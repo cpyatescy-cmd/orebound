@@ -1,0 +1,58 @@
+{
+  "ilo": {
+    "name": "Archivist Ilo",
+    "role": "Survey Desk // Vesta Station",
+    "color": "#c79cff",
+    "portrait": "res://assets/portraits/ilo.svg",
+    "bio": "A patient signal archivist who treats every anomaly like a page from a burned library."
+  },
+  "mara": {
+    "name": "Mara Venn",
+    "role": "Freeholder Auditor",
+    "color": "#6ee7a8",
+    "portrait": "res://assets/portraits/mara.svg",
+    "bio": "An auditor who disappeared with a ledger and came back with a grudge."
+  },
+  "vey": {
+    "name": "Director Vey",
+    "role": "Concord Logistics",
+    "color": "#4fd1ff",
+    "portrait": "res://assets/portraits/vey.svg",
+    "bio": "The calm voice of the old compact. Believes order is a service you have to pay for."
+  },
+  "sable": {
+    "name": "Sable Voss",
+    "role": "Gunnery Officer",
+    "color": "#ff8a5c",
+    "portrait": "res://assets/portraits/sable.svg",
+    "bio": "Ex-Syndicate enforcement. Practical about firepower and impolite about everything else."
+  },
+  "rine": {
+    "name": "Rine Okada",
+    "role": "Mining Foreman",
+    "color": "#ffcf6b",
+    "portrait": "res://assets/portraits/rine.svg",
+    "bio": "Twenty years on the deep belts. Can read a rock face through a cracked canopy."
+  },
+  "toma": {
+    "name": "Toma Reyes",
+    "role": "Quartermaster",
+    "color": "#5ce0c0",
+    "portrait": "res://assets/portraits/toma.svg",
+    "bio": "Keeps the hold packed, the manifests honest and the brokers slightly nervous."
+  },
+  "cinder": {
+    "name": "Cinder Broker",
+    "role": "Syndicate Factor",
+    "color": "#ff9a5c",
+    "portrait": "res://assets/portraits/cinder.svg",
+    "bio": "A smiling voice on a secure channel. Every offer has a second page."
+  },
+  "vex": {
+    "name": "Vex Ardent",
+    "role": "Navigator",
+    "color": "#9fd8ff",
+    "portrait": "res://assets/portraits/vex.svg",
+    "bio": "A rim runner who knows the fold lanes by feel and the safe ones by scar tissue."
+  }
+}

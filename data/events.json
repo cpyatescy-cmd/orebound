@@ -1,0 +1,194 @@
+[
+  {
+    "id": "ore_glut",
+    "name": "Ore Glut",
+    "desc": "A convoy of independent miners dumped a record haul on the local exchange. Ore prices are collapsing.",
+    "weight": 12,
+    "duration": [
+      240,
+      420
+    ],
+    "min_tier": 0,
+    "price_mods": {
+      "cat:ore": -0.24,
+      "cat:refined": 0.04
+    }
+  },
+  {
+    "id": "refinery_fire",
+    "name": "Refinery Fire",
+    "desc": "A coolant line ruptured at the local refinery. Output is down until repairs finish, so refined goods are scarce.",
+    "weight": 10,
+    "duration": [
+      300,
+      540
+    ],
+    "min_tier": 0,
+    "price_mods": {
+      "cat:refined": 0.28,
+      "cat:ore": 0.05
+    }
+  },
+  {
+    "id": "military_buildup",
+    "name": "Military Buildup",
+    "desc": "A fleet tender is buying every hull plate, circuit and thruster it can find. Component demand is surging.",
+    "weight": 9,
+    "duration": [
+      360,
+      600
+    ],
+    "min_tier": 1,
+    "price_mods": {
+      "cat:component": 0.32,
+      "cat:refined": 0.12,
+      "cat:ore": 0.06
+    }
+  },
+  {
+    "id": "consumer_boom",
+    "name": "Consumer Boom",
+    "desc": "A new habitat ring opened and residents are spending. Food, medicine and luxury goods are moving fast.",
+    "weight": 10,
+    "duration": [
+      260,
+      480
+    ],
+    "min_tier": 0,
+    "price_mods": {
+      "cat:commodity": 0.26,
+      "cat:chemical": 0.08
+    }
+  },
+  {
+    "id": "water_crisis",
+    "name": "Water Crisis",
+    "desc": "A recycler failure has left the habitat short of water. Ice and potable water are worth a fortune.",
+    "weight": 8,
+    "duration": [
+      280,
+      480
+    ],
+    "min_tier": 0,
+    "price_mods": {
+      "item:ice": 0.45,
+      "item:water": 0.3,
+      "cat:commodity": 0.08
+    }
+  },
+  {
+    "id": "tech_surplus",
+    "name": "Tech Surplus",
+    "desc": "A salvage convoy arrived with a hold full of circuits. Component prices are softening.",
+    "weight": 9,
+    "duration": [
+      260,
+      450
+    ],
+    "min_tier": 1,
+    "price_mods": {
+      "cat:component": -0.22,
+      "cat:refined": -0.06
+    }
+  },
+  {
+    "id": "pirate_blockade",
+    "name": "Pirate Blockade",
+    "desc": "Raiders are interdicting freighters on the jump lane. Every imported good carries a risk premium.",
+    "weight": 7,
+    "duration": [
+      320,
+      540
+    ],
+    "min_tier": 1,
+    "price_mods": {
+      "cat:commodity": 0.18,
+      "cat:chemical": 0.2,
+      "cat:component": 0.1,
+      "cat:refined": 0.1
+    }
+  },
+  {
+    "id": "prospector_strike",
+    "name": "Prospector Strike",
+    "desc": "The mining crews walked out over hazard pay. Ore is tight and refiners are bidding up whatever is left.",
+    "weight": 8,
+    "duration": [
+      280,
+      480
+    ],
+    "min_tier": 0,
+    "price_mods": {
+      "cat:ore": 0.24,
+      "cat:refined": 0.1
+    }
+  },
+  {
+    "id": "shipyard_contract",
+    "name": "Shipyard Contract",
+    "desc": "A shipyard won a government order. Stainless steel, titanium and thrusters are all in demand.",
+    "weight": 7,
+    "duration": [
+      360,
+      600
+    ],
+    "min_tier": 2,
+    "price_mods": {
+      "item:steel": 0.2,
+      "item:stainless_steel": 0.24,
+      "item:titanium": 0.28,
+      "item:thruster": 0.24
+    }
+  },
+  {
+    "id": "ice_comet",
+    "name": "Ice Comet",
+    "desc": "A shattered comet is shedding clean volatiles across the system. Ice is abundant and cheap, for now.",
+    "weight": 8,
+    "duration": [
+      240,
+      420
+    ],
+    "min_tier": 0,
+    "price_mods": {
+      "item:ice": -0.35,
+      "item:water": -0.18,
+      "item:methane_ice": -0.15
+    }
+  },
+  {
+    "id": "blockade_runners",
+    "name": "Faction Blockade",
+    "desc": "Warships are stopping freighters at the fold point. Consumer goods are scarce and arrivals run a real risk of ambush.",
+    "weight": 7,
+    "duration": [
+      300,
+      480
+    ],
+    "min_tier": 1,
+    "blockade": 1,
+    "price_mods": {
+      "cat:commodity": 0.26,
+      "cat:chemical": 0.14,
+      "cat:component": 0.1
+    }
+  },
+  {
+    "id": "total_blockade",
+    "name": "Total Blockade",
+    "desc": "A full interdiction cordon has closed the system. Prices are extreme and every jump is a gamble.",
+    "weight": 4,
+    "duration": [
+      360,
+      600
+    ],
+    "min_tier": 3,
+    "blockade": 2,
+    "price_mods": {
+      "cat:commodity": 0.42,
+      "cat:chemical": 0.24,
+      "cat:component": 0.18,
+      "cat:refined": 0.1
+    }
+  }
+]

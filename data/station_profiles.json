@@ -1,0 +1,58 @@
+{
+  "sol": {
+    "prosperity": 82,
+    "morale": 68,
+    "charter": "concord",
+    "population": 8,
+    "needs": { "food": 0.12, "water": 0.08, "medicine": 0.18, "fuel": 0.1 }
+  },
+  "proxima": {
+    "prosperity": 58,
+    "morale": 74,
+    "charter": "freeholders",
+    "population": 5,
+    "needs": { "food": 0.24, "water": 0.2, "medicine": 0.34, "fuel": 0.18 }
+  },
+  "vega": {
+    "prosperity": 74,
+    "morale": 55,
+    "charter": "syndicate",
+    "population": 6,
+    "needs": { "food": 0.28, "water": 0.16, "medicine": 0.26, "fuel": 0.12 }
+  },
+  "tau_ceti": {
+    "prosperity": 46,
+    "morale": 61,
+    "charter": "concord",
+    "population": 3,
+    "needs": { "food": 0.3, "water": 0.22, "medicine": 0.42, "fuel": 0.2 }
+  },
+  "outer_rim": {
+    "prosperity": 34,
+    "morale": 79,
+    "charter": "freeholders",
+    "population": 2,
+    "needs": { "food": 0.38, "water": 0.3, "medicine": 0.45, "fuel": 0.28 }
+  },
+  "silent_verge": {
+    "prosperity": 22,
+    "morale": 40,
+    "charter": "freeholders",
+    "population": 1,
+    "needs": { "food": 0.4, "water": 0.32, "medicine": 0.5, "fuel": 0.36 }
+  },
+  "silent_nave": {
+    "prosperity": 16,
+    "morale": 35,
+    "charter": "freeholders",
+    "population": 1,
+    "needs": { "food": 0.45, "water": 0.38, "medicine": 0.55, "fuel": 0.4 }
+  },
+  "silent_core": {
+    "prosperity": 10,
+    "morale": 30,
+    "charter": "freeholders",
+    "population": 1,
+    "needs": { "food": 0.5, "water": 0.42, "medicine": 0.6, "fuel": 0.45 }
+  }
+}

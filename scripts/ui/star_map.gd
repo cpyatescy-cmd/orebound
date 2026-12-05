@@ -1,0 +1,351 @@
+extends Control
+## A real star-map canvas. Systems are placed from their galaxy coordinates.
+## Undiscovered systems appear only as dim unidentified contacts; their name,
+## faction, ore and prices are hidden until a jump reveals them.
+##
+## Left-click a contact to inspect it. Left-click a legend row to toggle that
+## layer. Right-click anywhere to drop or remove a navigation pin.
+
+signal system_picked(system_id: String)
+
+var systems: Array = []
+var selected_id := ""
+var current_id := ""
+var pins: Array = []
+var filters: Dictionary = {
+	"core": true,
+	"deep": true,
+	"claims": true,
+	"property": true,
+	"pins": true,
+}
+
+var _pulse := 0.0
+var _hover_id := ""
+var _legend_rows: Array = []
+
+
+func _ready() -> void:
+	if custom_minimum_size.y <= 0.0:
+		custom_minimum_size = Vector2(0, 340)
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	focus_mode = Control.FOCUS_ALL
+	set_process(true)
+
+
+func _process(delta: float) -> void:
+	_pulse += delta
+	queue_redraw()
+
+
+func _gui_input(event: InputEvent) -> void:
+	if event is InputEventMouseMotion:
+		var hit := _hit_test(event.position)
+		if hit != _hover_id:
+			_hover_id = hit
+			mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if not hit.is_empty() else Control.CURSOR_ARROW
+			queue_redraw()
+	elif event is InputEventMouseButton and event.pressed:
+		if event.button_index == MOUSE_BUTTON_LEFT:
+			grab_focus()
+			if _toggle_legend_at(event.position):
+				accept_event()
+				return
+			var hit := _hit_test(event.position)
+			if not hit.is_empty():
+				selected_id = hit
+				system_picked.emit(hit)
+				accept_event()
+		elif event.button_index == MOUSE_BUTTON_RIGHT:
+			_toggle_pin_at(event.position)
+			accept_event()
+	elif event is InputEventKey or event is InputEventJoypadButton:
+		if event.is_action_pressed("ui_right") or event.is_action_pressed("ui_down"):
+			_cycle_selection(1)
+			accept_event()
+		elif event.is_action_pressed("ui_left") or event.is_action_pressed("ui_up"):
+			_cycle_selection(-1)
+			accept_event()
+		elif event.is_action_pressed("ui_accept"):
+			if not selected_id.is_empty():
+				system_picked.emit(selected_id)
+			accept_event()
+
+
+func _cycle_selection(step: int) -> void:
+	var ids: Array = []
+	for entry in systems:
+		if bool(entry.get("discovered", false)) or bool(entry.get("current", false)):
+			ids.append(String(entry.get("id", "")))
+	if ids.is_empty():
+		return
+	var index := ids.find(selected_id)
+	if index < 0:
+		index = 0 if step > 0 else ids.size() - 1
+	else:
+		index = wrapi(index + step, 0, ids.size())
+	selected_id = String(ids[index])
+	system_picked.emit(selected_id)
+	queue_redraw()
+
+
+func _toggle_legend_at(local: Vector2) -> bool:
+	for row in _legend_rows:
+		var rect: Rect2 = row["rect"]
+		if rect.has_point(local):
+			var key := String(row["key"])
+			filters[key] = not bool(filters.get(key, true))
+			queue_redraw()
+			return true
+	return false
+
+
+func _toggle_pin_at(local: Vector2) -> void:
+	# Remove a nearby pin first, otherwise add one at the clicked map point.
+	for i in range(pins.size() - 1, -1, -1):
+		var p: Array = pins[i].get("pos", [0.0, 0.0])
+		if _to_screen(Vector2(float(p[0]), float(p[1]))).distance_to(local) <= 16.0:
+			pins.remove_at(i)
+			queue_redraw()
+			return
+	var map_pos := _screen_to_map(local)
+	pins.append({"pos": [map_pos.x, map_pos.y], "label": "NAV %d" % (pins.size() + 1)})
+	queue_redraw()
+
+
+func _map_points() -> Dictionary:
+	var pts: Dictionary = {}
+	for entry in systems:
+		var gp: Array = entry.get("pos", [0.0, 0.0])
+		pts[String(entry.get("id", ""))] = Vector2(float(gp[0]), float(gp[1]))
+	return pts
+
+
+func _screen_transform() -> Dictionary:
+	var pts := _map_points()
+	var minv := Vector2(99999, 99999)
+	var maxv := Vector2(-99999, -99999)
+	for p in pts.values():
+		minv.x = minf(minv.x, p.x)
+		minv.y = minf(minv.y, p.y)
+		maxv.x = maxf(maxv.x, p.x)
+		maxv.y = maxf(maxv.y, p.y)
+	if absf(maxv.x - minv.x) < 0.01:
+		maxv.x = minv.x + 1.0
+	if absf(maxv.y - minv.y) < 0.01:
+		maxv.y = minv.y + 1.0
+	var margin := 56.0
+	var usable := Vector2(maxf(10.0, size.x - margin * 2.0), maxf(10.0, size.y - margin * 2.0))
+	var span := maxv - minv
+	var scale_v := minf(usable.x / span.x, usable.y / span.y)
+	var center_map := (minv + maxv) * 0.5
+	var center_screen := size * 0.5
+	return {"scale": scale_v, "center": center_map, "screen": center_screen}
+
+
+func _to_screen(p: Vector2) -> Vector2:
+	var t := _screen_transform()
+	return Vector2(t["screen"]) + (p - Vector2(t["center"])) * float(t["scale"])
+
+
+func _screen_to_map(local: Vector2) -> Vector2:
+	var t := _screen_transform()
+	return (local - Vector2(t["screen"])) / maxf(0.001, float(t["scale"])) + Vector2(t["center"])
+
+
+func _entry_visible(entry: Dictionary) -> bool:
+	var deep := bool(entry.get("generated", false))
+	if deep and not bool(filters.get("deep", true)):
+		return false
+	if not deep and not bool(filters.get("core", true)):
+		return false
+	return true
+
+
+func _hit_test(local: Vector2) -> String:
+	var best := ""
+	var best_d := 22.0
+	for entry in systems:
+		if not _entry_visible(entry):
+			continue
+		var id := String(entry.get("id", ""))
+		if id.is_empty():
+			continue
+		var gp: Array = entry.get("pos", [0.0, 0.0])
+		var p := _to_screen(Vector2(float(gp[0]), float(gp[1])))
+		var d := local.distance_to(p)
+		if d < best_d:
+			best_d = d
+			best = id
+	return best
+
+
+func _draw() -> void:
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0.015, 0.035, 0.062, 0.98))
+	draw_rect(Rect2(Vector2(0.5, 0.5), size - Vector2(1, 1)), Color(0.17, 0.31, 0.45, 0.7), false, 1.0)
+	var visible_count := 0
+	for entry in systems:
+		if _entry_visible(entry):
+			visible_count += 1
+	if visible_count == 0:
+		draw_string(get_theme_default_font(), Vector2(0, size.y * 0.5), "ALL LAYERS HIDDEN  -  CLICK A LEGEND ROW TO ENABLE A LAYER",
+			HORIZONTAL_ALIGNMENT_CENTER, size.x, 12, Color(0.62, 0.7, 0.82, 0.95))
+
+	var t := _screen_transform()
+	var center: Vector2 = t["screen"]
+	for i in range(1, 4):
+		draw_arc(center, 90.0 + float(i) * 62.0, 0.0, TAU, 96, Color(0.2, 0.38, 0.55, 0.10), 1.0)
+	for gx in range(1, 6):
+		var x := size.x * float(gx) / 6.0
+		draw_line(Vector2(x, 8), Vector2(x, size.y - 8), Color(0.2, 0.38, 0.55, 0.06), 1.0)
+	for gy in range(1, 5):
+		var y := size.y * float(gy) / 5.0
+		draw_line(Vector2(8, y), Vector2(size.x - 8, y), Color(0.2, 0.38, 0.55, 0.06), 1.0)
+
+	var current_pos := Vector2.ZERO
+	for entry in systems:
+		if String(entry.get("id", "")) == current_id:
+			var gp: Array = entry.get("pos", [0.0, 0.0])
+			current_pos = _to_screen(Vector2(float(gp[0]), float(gp[1])))
+			break
+
+	# Jump lanes from the current system to every visible discovered contact.
+	if bool(filters.get("core", true)) or bool(filters.get("deep", true)):
+		for entry in systems:
+			var id := String(entry.get("id", ""))
+			if id == current_id or not bool(entry.get("discovered", false)) or not _entry_visible(entry):
+				continue
+			var gp: Array = entry.get("pos", [0.0, 0.0])
+			var p := _to_screen(Vector2(float(gp[0]), float(gp[1])))
+			draw_dashed_line(current_pos, p, Color(0.3, 0.55, 0.75, 0.22), 1.0, 6.0)
+
+	for entry in systems:
+		if not _entry_visible(entry):
+			continue
+		_draw_system(entry)
+	if bool(filters.get("pins", true)):
+		_draw_pins()
+	_draw_legend()
+
+	draw_string(get_theme_default_font(), Vector2(16, size.y - 16),
+		"LEFT CLICK INSPECT / TOGGLE LEGEND  //  RIGHT CLICK DROP OR REMOVE NAV PIN  //  DIM ? = UNCHARTED",
+		HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(0.45, 0.6, 0.75, 0.8))
+
+
+func _draw_system(entry: Dictionary) -> void:
+	var id := String(entry.get("id", ""))
+	var gp: Array = entry.get("pos", [0.0, 0.0])
+	var p := _to_screen(Vector2(float(gp[0]), float(gp[1])))
+	var discovered := bool(entry.get("discovered", false))
+	var col := Color(String(entry.get("color", "#7f90a8")))
+	var selected := id == selected_id
+	var current := id == current_id
+	var locked := bool(entry.get("locked", false))
+	if discovered:
+		var glow := 15.0 + (3.0 * sin(_pulse * 2.4 + float(id.hash() % 7))) if selected else 12.0
+		draw_circle(p, glow, Color(col.r, col.g, col.b, 0.10))
+		draw_circle(p, 6.0, col)
+		draw_arc(p, 11.0, 0.0, TAU, 24, Color(col.r, col.g, col.b, 0.7), 1.4)
+		if locked:
+			draw_arc(p, 15.0, -0.6, 0.6, 14, Color(1.0, 0.35, 0.35, 0.85), 1.6)
+			draw_arc(p, 15.0, PI - 0.6, PI + 0.6, 14, Color(1.0, 0.35, 0.35, 0.85), 1.6)
+		if current:
+			draw_arc(p, 17.0 + 2.0 * sin(_pulse * 3.0), 0.0, TAU, 32, Color(0.43, 0.9, 0.65, 0.9), 2.0)
+		if bool(entry.get("claimable", false)):
+			draw_arc(p, 13.0, -0.5, 0.5, 12, Color(1.0, 0.81, 0.42, 0.55), 1.2)
+		if bool(filters.get("claims", true)) and int(entry.get("claims", 0)) > 0:
+			draw_arc(p, 20.0, 0.35, PI - 0.35, 18, Color(0.43, 0.9, 0.65, 0.8), 1.5)
+			_draw_claim_markers(p, int(entry.get("claims", 0)))
+		if bool(filters.get("property", true)) and int(entry.get("outposts", 0)) > 0:
+			_draw_property_marker(p)
+		if int(entry.get("signal", 0)) > 0:
+			var sq := p + Vector2(18, -20)
+			var sd := PackedVector2Array([
+				sq + Vector2(0, -5), sq + Vector2(5, 0), sq + Vector2(0, 5), sq + Vector2(-5, 0),
+			])
+			draw_colored_polygon(sd, Color(0.78, 0.61, 1.0, 0.95))
+			draw_arc(sq, 8.0, 0.0, TAU, 18, Color(0.78, 0.61, 1.0, 0.55), 1.0)
+		if float(entry.get("war", 0.0)) > 0.08:
+			draw_arc(p, 24.0 + 2.0 * sin(_pulse * 3.0), 0.0, TAU, 32, Color(1.0, 0.42, 0.3, 0.65), 1.8)
+	else:
+		draw_circle(p, 4.0, Color(0.35, 0.42, 0.52, 0.8))
+		draw_arc(p, 8.0, 0.0, TAU, 16, Color(0.35, 0.42, 0.52, 0.35), 1.0)
+		draw_string(get_theme_default_font(), p + Vector2(-3.5, 3.5), "?", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color(0.62, 0.7, 0.82, 0.85))
+	if discovered:
+		var label := String(entry.get("name", id))
+		draw_string(get_theme_default_font(), p + Vector2(-90, 25), label, HORIZONTAL_ALIGNMENT_CENTER, 180, 12,
+			Color(0.82, 0.9, 1.0, 0.92) if selected or current else Color(0.62, 0.74, 0.88, 0.8))
+		if id == _hover_id:
+			var detail := ""
+			if locked:
+				detail = "LOCKED // " + String(entry.get("gate", "TECH REQUIRED"))
+			else:
+				detail = "TIER %d  //  RISK %d%%" % [int(entry.get("tier", 0)), int(float(entry.get("risk", 0.0)) * 100.0)]
+			draw_string(get_theme_default_font(), p + Vector2(-110, 39), detail, HORIZONTAL_ALIGNMENT_CENTER, 220, 10,
+				Color(1.0, 0.45, 0.45, 0.95) if locked else Color(0.55, 0.68, 0.82, 0.9))
+
+
+func _draw_claim_markers(p: Vector2, count: int) -> void:
+	var shown := mini(count, 4)
+	for i in range(shown):
+		var cp := p + Vector2(14.0 + float(i) * 7.0, 14.0)
+		var diamond := PackedVector2Array([cp + Vector2(0, -3), cp + Vector2(3, 0), cp + Vector2(0, 3), cp + Vector2(-3, 0)])
+		draw_colored_polygon(diamond, Color(0.43, 0.9, 0.65, 0.95))
+	if count > 4:
+		draw_string(get_theme_default_font(), p + Vector2(42, 18), "+%d" % (count - 4), HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color(0.43, 0.9, 0.65, 0.95))
+
+
+func _draw_property_marker(p: Vector2) -> void:
+	var q := p + Vector2(-28, -18)
+	draw_rect(Rect2(q - Vector2(4, 4), Vector2(8, 8)), Color(1.0, 0.81, 0.42, 0.95))
+	draw_rect(Rect2(q - Vector2(5, 5), Vector2(10, 10)), Color(1.0, 0.81, 0.42, 0.6), false, 1.0)
+	draw_string(get_theme_default_font(), q + Vector2(8, 4), "PLAYER", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(1.0, 0.81, 0.42, 0.95))
+
+
+func _draw_pins() -> void:
+	for pin in pins:
+		var gp: Array = pin.get("pos", [0.0, 0.0])
+		var p := _to_screen(Vector2(float(gp[0]), float(gp[1])))
+		var flag := PackedVector2Array([
+			p + Vector2(0, -9), p + Vector2(9, -4), p + Vector2(0, 1),
+		])
+		draw_line(p + Vector2(0, -10), p + Vector2(0, 8), Color(1.0, 0.81, 0.42, 0.9), 1.5)
+		draw_colored_polygon(flag, Color(1.0, 0.81, 0.42, 0.9))
+		draw_string(get_theme_default_font(), p + Vector2(12, 1), String(pin.get("label", "NAV")), HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color(1.0, 0.81, 0.42, 0.9))
+
+
+func _draw_legend() -> void:
+	var claim_total := 0
+	var property_total := 0
+	for entry in systems:
+		if not bool(entry.get("discovered", false)):
+			continue
+		claim_total += int(entry.get("claims", 0))
+		property_total += int(entry.get("outposts", 0))
+	var rows := [
+		{"key": "core", "label": "CORE SYSTEMS", "color": Color("#4fd1ff")},
+		{"key": "deep", "label": "DEEP SPACE", "color": Color("#c79cff")},
+		{"key": "claims", "label": "ASTEROID CLAIMS (%d)" % claim_total, "color": Color("#6ee7a8")},
+		{"key": "property", "label": "PLAYER PROPERTY (%d)" % property_total, "color": Color("#ffcf6b")},
+		{"key": "pins", "label": "NAV PINS (%d)" % pins.size(), "color": Color("#ffe0a0")},
+	]
+	_legend_rows.clear()
+	var x := 14.0
+	var y := 14.0
+	var w := 190.0
+	var h := 18.0
+	draw_rect(Rect2(Vector2(x - 8, y - 8), Vector2(w, float(rows.size()) * h + 14)), Color(0.02, 0.05, 0.09, 0.86))
+	draw_rect(Rect2(Vector2(x - 8, y - 8), Vector2(w, float(rows.size()) * h + 14)), Color(0.2, 0.38, 0.55, 0.45), false, 1.0)
+	for row in rows:
+		var key := String(row["key"])
+		var on := bool(filters.get(key, true))
+		var rect := Rect2(Vector2(x, y), Vector2(w - 16, h - 1))
+		draw_rect(Rect2(Vector2(x, y + 3), Vector2(9, 9)), Color(row["color"]).darkened(0.2) if on else Color(0.2, 0.25, 0.3, 0.7))
+		draw_rect(Rect2(Vector2(x, y + 3), Vector2(9, 9)), row["color"] if on else Color(0.25, 0.3, 0.36, 0.8), false, 1.0)
+		draw_string(get_theme_default_font(), Vector2(x + 16, y + 12), String(row["label"]),
+			HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(0.8, 0.88, 1.0, 0.95) if on else Color(0.4, 0.48, 0.58, 0.8))
+		_legend_rows.append({"key": key, "rect": rect})
+		y += h
+	draw_string(get_theme_default_font(), Vector2(x, y + 14), "CLICK ROW TO FILTER",
+		HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color(0.45, 0.6, 0.75, 0.8))

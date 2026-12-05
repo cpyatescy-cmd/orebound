@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Orebound Live Markets</title>
+<style>
+  :root { --bg:#070d16; --panel:#0c1724; --line:#1d3448; --text:#dbe7f3; --muted:#7f90a8; --accent:#4fd1ff; --gold:#ffcf6b; --green:#6ee7a8; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; background: radial-gradient(circle at 30% 0%, #10243a, var(--bg) 55%); color: var(--text); }
+  header { padding: 28px 32px 18px; border-bottom: 1px solid var(--line); display:flex; align-items:baseline; gap:18px; flex-wrap:wrap; }
+  h1 { margin:0; font-size: 28px; letter-spacing: .18em; color: var(--accent); font-weight: 600; }
+  .sub { color: var(--muted); font-size: 12px; }
+  main { padding: 22px 32px 48px; }
+  .bar { display:flex; gap:12px; align-items:center; flex-wrap:wrap; margin-bottom:18px; }
+  select, button { background:#0a1520; color:var(--text); border:1px solid var(--line); padding:8px 12px; border-radius:6px; font:inherit; }
+  button { cursor:pointer; color:var(--accent); }
+  .status { color:var(--muted); font-size:12px; }
+  table { width:100%; border-collapse: collapse; background: rgba(10,21,32,.78); border:1px solid var(--line); }
+  th, td { padding: 9px 12px; border-bottom: 1px solid rgba(29,52,72,.6); text-align:right; font-size: 13px; }
+  th:first-child, td:first-child { text-align:left; }
+  th { color: var(--muted); font-weight: 500; text-transform: uppercase; font-size: 10px; letter-spacing: .08em; }
+  tr:hover td { background: rgba(79,209,255,.05); }
+  .buy { color: var(--gold); } .sell { color: var(--green); }
+  .low { color:#ff8a5c; } .high { color:#c79cff; }
+  .foot { color:var(--muted); font-size:11px; margin-top:14px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>ORE BOUND</h1>
+  <div class="sub">LIVE MARKET API // localhost:8787</div>
+  <div class="sub"><a href="factory.html" style="color:#ffcf6b;text-decoration:none">factory / outpost API →</a></div>
+</header>
+<main>
+  <div class="bar">
+    <label class="status" for="system">SYSTEM</label>
+    <select id="system"><option value="">ALL SYSTEMS</option></select>
+    <button id="refresh">REFRESH</button>
+    <span class="status" id="status">connecting…</span>
+  </div>
+  <table>
+    <thead><tr><th>Item</th><th>Category</th><th>Buy</th><th>Sell</th><th>Stock</th><th>Pressure</th><th>Event</th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table>
+  <div class="foot">Start the game and open <code>http://127.0.0.1:8787/api/markets</code> directly for raw JSON. CORS is enabled for this page.</div>
+</main>
+<script>
+const $ = (s) => document.querySelector(s);
+let cache = null;
+async function load() {
+  try {
+    const res = await fetch('http://127.0.0.1:8787/api/markets', {cache:'no-store'});
+    if (!res.ok) throw new Error(res.status);
+    cache = await res.json();
+    const sel = $('#system');
+    const current = sel.value;
+    sel.innerHTML = '<option value="">ALL SYSTEMS</option>' + cache.systems.map(s => `<option value="${s.id}">${s.name}</option>`).join('');
+    sel.value = current;
+    render();
+    $('#status').textContent = 'updated ' + cache.generated_at;
+  } catch (e) {
+    $('#status').textContent = 'API offline — start the game (port 8787)';
+  }
+}
+function render() {
+  if (!cache) return;
+  const wanted = $('#system').value;
+  const systems = cache.systems.filter(s => !wanted || s.id === wanted);
+  const rows = [];
+  for (const s of systems) {
+    for (const it of s.items) {
+      const pressure = it.pressure > 0.02 ? `<span class="high">+${(it.pressure*100).toFixed(1)}%</span>` : it.pressure < -0.02 ? `<span class="low">${(it.pressure*100).toFixed(1)}%</span>` : '—';
+      rows.push(`<tr><td>${it.name}<div class="status">${s.name}</div></td><td>${it.category}</td><td class="buy">${it.buy}</td><td class="sell">${it.sell}</td><td class="${it.stock < 20 ? 'low' : ''}">${it.stock}</td><td>${pressure}</td><td>${(it.event_mod*100).toFixed(0)}%</td></tr>`);
+    }
+  }
+  $('#rows').innerHTML = rows.join('');
+}
+$('#system').addEventListener('change', render);
+$('#refresh').addEventListener('click', load);
+load();
+setInterval(load, 5000);
+</script>
+</body>
+</html>

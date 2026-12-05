@@ -1,0 +1,267 @@
+[
+  {
+    "id": "c_hermatite",
+    "type": "extraction",
+    "tier": 0,
+    "title": "Hematite Quota",
+    "item": "hematite",
+    "amount": 40,
+    "reward": 420,
+    "rep": 3,
+    "time_limit": 900,
+    "requires": [],
+    "desc": "Vesta's foundry needs 40 units of hematite. Mine it from any inner-belt rock."
+  },
+  {
+    "id": "c_steel",
+    "type": "processing",
+    "tier": 0,
+    "title": "Steel for the Commons",
+    "item": "steel",
+    "amount": 8,
+    "reward": 900,
+    "rep": 4,
+    "time_limit": 1200,
+    "requires": [],
+    "desc": "Refine eight units of steel at any station. Smelt it yourself or buy the iron."
+  },
+  {
+    "id": "c_food_sol",
+    "type": "delivery",
+    "tier": 0,
+    "title": "Provisions for Vesta",
+    "item": "food",
+    "amount": 12,
+    "system": "sol",
+    "reward": 700,
+    "rep": 5,
+    "time_limit": 1500,
+    "requires": [],
+    "desc": "Bring 12 food rations to Vesta Station. Buy them cheap at Proxima if you can fold there."
+  },
+  {
+    "id": "c_ice",
+    "type": "extraction",
+    "tier": 0,
+    "title": "Coolant Reserves",
+    "item": "ice",
+    "amount": 30,
+    "reward": 380,
+    "rep": 2,
+    "time_limit": 900,
+    "requires": [],
+    "desc": "Thirty units of water ice, any belt, any system."
+  },
+  {
+    "id": "c_circuits",
+    "type": "processing",
+    "tier": 1,
+    "title": "Control Boards",
+    "item": "circuit",
+    "amount": 6,
+    "reward": 3200,
+    "rep": 6,
+    "time_limit": 1800,
+    "requires": [],
+    "desc": "Fabricate six circuit boards. Wafers and copper are the bottleneck."
+  },
+  {
+    "id": "c_lithium",
+    "type": "extraction",
+    "tier": 1,
+    "title": "Cell Stockpile",
+    "item": "lithium",
+    "amount": 24,
+    "reward": 900,
+    "rep": 4,
+    "time_limit": 1200,
+    "requires": [],
+    "desc": "Proxima's battery works wants 24 lithium. It only occurs in that system's belts."
+  },
+  {
+    "id": "c_medicine_proxima",
+    "type": "delivery",
+    "tier": 1,
+    "title": "Medicine for Proxima",
+    "item": "medicine",
+    "amount": 8,
+    "system": "proxima",
+    "reward": 1500,
+    "rep": 7,
+    "time_limit": 1800,
+    "requires": [],
+    "desc": "Their clinics are short. Medical supplies fetch a premium at Proxima Commons."
+  },
+  {
+    "id": "c_rutile",
+    "type": "extraction",
+    "tier": 2,
+    "title": "Titanium Feedstock",
+    "item": "rutile",
+    "amount": 28,
+    "reward": 1700,
+    "rep": 6,
+    "time_limit": 1800,
+    "requires": [],
+    "desc": "Vega Foundry is hungry for rutile. The blue giant's belts are your best bet."
+  },
+  {
+    "id": "c_tools_vega",
+    "type": "delivery",
+    "tier": 2,
+    "title": "Machine Tools for Vega",
+    "item": "machine_tools",
+    "amount": 6,
+    "system": "vega",
+    "reward": 2000,
+    "rep": 8,
+    "time_limit": 2100,
+    "requires": [],
+    "desc": "Machine tools are cheap at Vega, but the foundry will pay to have them delivered anyway."
+  },
+  {
+    "id": "c_battery",
+    "type": "processing",
+    "tier": 2,
+    "title": "Grid Batteries",
+    "item": "battery",
+    "amount": 4,
+    "reward": 2200,
+    "rep": 9,
+    "time_limit": 2400,
+    "requires": [
+      "chemistry2"
+    ],
+    "desc": "Four lithium-cobalt cells for the station grid. Requires electrochemistry training."
+  },
+  {
+    "id": "c_iridium",
+    "type": "extraction",
+    "tier": 3,
+    "title": "Catalyst Seam",
+    "item": "iridium",
+    "amount": 18,
+    "reward": 3200,
+    "rep": 10,
+    "time_limit": 2400,
+    "requires": [],
+    "desc": "Eighteen iridium for the fuel-cell plant. Tau Ceti has the only workable seams."
+  },
+  {
+    "id": "c_luxury_rim",
+    "type": "delivery",
+    "tier": 4,
+    "title": "Rim Comforts",
+    "item": "luxury_goods",
+    "amount": 5,
+    "system": "outer_rim",
+    "reward": 5200,
+    "rep": 14,
+    "time_limit": 3000,
+    "requires": [],
+    "desc": "The listening post will pay absurdly for five luxury goods. The margin is real."
+  },
+  {
+    "id": "c_bounty_pirates",
+    "type": "bounty",
+    "tier": 0,
+    "title": "Pirate Sweep",
+    "item": "kills",
+    "amount": 3,
+    "reward": 1200,
+    "rep": 5,
+    "time_limit": 1800,
+    "requires": [],
+    "desc": "Raiders are working the inner belt. Destroy three hostile ships and the guild will clear the bounty."
+  },
+  {
+    "id": "c_bounty_raiders",
+    "type": "bounty",
+    "tier": 2,
+    "title": "Raider Pack",
+    "item": "kills",
+    "amount": 8,
+    "reward": 3600,
+    "rep": 9,
+    "time_limit": 2400,
+    "requires": [
+      "command1"
+    ],
+    "desc": "A coordinated pack is preying on freighters. Eight kills buys the lane back."
+  },
+  {
+    "id": "c_sensor_arrays",
+    "type": "processing",
+    "tier": 1,
+    "title": "Survey Array Order",
+    "item": "sensor_array",
+    "amount": 6,
+    "reward": 6800,
+    "rep": 7,
+    "time_limit": 1800,
+    "requires": [
+      "chemistry1"
+    ],
+    "desc": "Six sensor arrays for the survey service. Optical lenses and circuits are the bottleneck."
+  },
+  {
+    "id": "c_cargo_pods",
+    "type": "processing",
+    "tier": 1,
+    "title": "Pod Frames",
+    "item": "cargo_pod",
+    "amount": 4,
+    "reward": 10500,
+    "rep": 8,
+    "time_limit": 2100,
+    "requires": [
+      "metallurgy1"
+    ],
+    "desc": "Four pressurised cargo pods for a frontier hauler refit. Hull plate and steel plate go into every frame."
+  },
+  {
+    "id": "c_shield_emitters",
+    "type": "processing",
+    "tier": 2,
+    "title": "Deflector Grid",
+    "item": "shield_emitter",
+    "amount": 3,
+    "reward": 8200,
+    "rep": 9,
+    "time_limit": 2400,
+    "requires": [
+      "metallurgy2"
+    ],
+    "desc": "Three shield emitters for the station defense grid. Superconductors and magnet cores are required."
+  },
+  {
+    "id": "c_jump_cores",
+    "type": "processing",
+    "tier": 3,
+    "title": "Fold Core Program",
+    "item": "jump_core",
+    "amount": 2,
+    "reward": 21000,
+    "rep": 14,
+    "time_limit": 3000,
+    "requires": [
+      "astrogation3"
+    ],
+    "desc": "Two jump cores for the long-range courier program. Reactor cores and superalloy billets make these slow to build."
+  },
+  {
+    "id": "c_station_cores",
+    "type": "processing",
+    "tier": 3,
+    "title": "Habitat Spine",
+    "item": "station_core",
+    "amount": 1,
+    "reward": 23000,
+    "rep": 15,
+    "time_limit": 3000,
+    "requires": [
+      "fabrication1"
+    ],
+    "desc": "One station core for a new habitat. The contract pays for the reactor, shield, hull and command spine."
+  }
+]

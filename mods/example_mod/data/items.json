@@ -1,0 +1,10 @@
+{
+  "example_alloy": {
+    "name": "Example Alloy",
+    "cat": "refined",
+    "volume": 1,
+    "value": 150,
+    "color": "#7fe0d0",
+    "desc": "A sample item added by a data mod. Safe to delete or disable."
+  }
+}

@@ -1,0 +1,3321 @@
+extends CanvasLayer
+class_name StationUI
+## Station interface: refining, fabrication, market, storage, shipyard, skills,
+## contracts and the star map. The window can be dragged and its height resized, and the
+## active tab survives the state-driven rebuild after every button press.
+
+const ACCENT := Color("#4fd1ff")
+const GOLD := Color("#ffcf6b")
+const GREEN := Color("#6ee7a8")
+const RED := Color("#ff6b6b")
+const MUTED := Color("#7f90a8")
+const TEXT := Color("#dbe7f3")
+
+const MIN_WINDOW := Vector2(980, 580)
+const VIEWPORT_SIZE := Vector2(1600, 900)
+const MISSION_LOG_RESERVE := 394.0
+const STAR_MAP_HEIGHT := 480.0
+const FACTORY_TAB_INDEX := 6
+const CONTRACT_TYPES := ["extraction", "processing", "delivery", "bounty", "story"]
+const FactoryGridScript := preload("res://scripts/ui/factory_grid.gd")
+const FactoryIsoViewScript := preload("res://scripts/ui/factory_iso_view.gd")
+const PriceChartScript := preload("res://scripts/ui/price_chart.gd")
+const StarMapScript := preload("res://scripts/ui/star_map.gd")
+const StationVistaScript := preload("res://scripts/ui/station_vista.gd")
+
+var main
+
+var _root: Control
+var _host: Control
+var _window: PanelContainer
+var _grip: Button
+var _page_host: Control
+var _sidebar: VBoxContainer
+var _side_panel: PanelContainer
+var _header_bar: Control
+var _footer_label: Label
+var _factory_mode := false
+var _starmap_selected := ""
+var _page_controls: Array = []
+var _page_titles: Array = []
+var _page_categories: Array = []
+var _page_icons: Array = []
+var _page_buttons: Array = []
+var _page_scroll: Dictionary = {}
+var _trade_item := "food"
+var _trade_option: OptionButton
+var _order_item := "coal"
+var _order_option: OptionButton
+var _order_price_edit: LineEdit
+var _order_amount_spin: SpinBox
+var _order_price_value := 0
+var _recipe_search := { "refine": "", "fabricate": "" }
+var _recipe_rows: Dictionary = {}
+var _recipe_empty: Dictionary = {}
+var _open := false
+var _station: Station
+var _factory_tool := "conveyor"
+var _factory_grid
+var _factory_iso := true
+var _factory_iso_view
+var _factory_buttons: Dictionary = {}
+var _credits_label: Label
+var _content_width := 900.0
+var _contract_type := "extraction"
+var _contract_tab_buttons: Dictionary = {}
+var _cargo_item_option: OptionButton
+var _cargo_target_option: OptionButton
+var _cargo_amount_spin: SpinBox
+var _factory_stats_label: Label
+var _factory_ops_label: Label
+var _factory_buffer_box: VBoxContainer
+var _factory_selected_cell := Vector2i(-1, -1)
+var _factory_recipe_option: OptionButton
+var _factory_machine_label: Label
+var _factory_expansion_label: Label
+var _factory_raid_label: Label
+var _rebinding_action := ""
+
+var _win_rect := Rect2(18, 52, 1188, 792)
+var _tab_index := 0
+var _dragging := false
+var _resizing := false
+var _drag_mouse := Vector2.ZERO
+var _drag_origin := Vector2.ZERO
+var _drag_size := Vector2.ZERO
+
+var _job_visual: Dictionary = {}
+var _job_pulse := 0.0
+var _vista
+var _last_viewport := Vector2.ZERO
+var _last_screen := -1
+var _last_dpi_scale := 0.0
+var _window_check := 0.0
+var _rebuild_pending := false
+var _rebuild_debounce := 0.0
+
+
+func _ready() -> void:
+	layer = 40
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	var wr: Array = Game.ui_layout.get("win_rect", [])
+	if wr.size() == 4:
+		_win_rect = Rect2(float(wr[0]), float(wr[1]), float(wr[2]), float(wr[3]))
+	_tab_index = int(Game.ui_layout.get("tab", 0))
+	Game.apply_ui_scale()
+
+	_root = Control.new()
+	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_root.visible = false
+	add_child(_root)
+
+	var vista = StationVistaScript.new()
+	vista.set_anchors_preset(Control.PRESET_FULL_RECT)
+	vista.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(vista)
+	_vista = vista
+
+	var dim := ColorRect.new()
+	dim.color = Color(0.01, 0.02, 0.04, 0.25)
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dim.mouse_filter = Control.MOUSE_FILTER_STOP
+	_root.add_child(dim)
+
+	_host = Control.new()
+	_host.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_host.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(_host)
+
+	Game.changed.connect(_on_game_changed)
+	get_window().size_changed.connect(_on_window_changed)
+	_last_viewport = _viewport_size()
+	_last_screen = DisplayServer.window_get_current_screen()
+	_last_dpi_scale = DisplayServer.screen_get_scale(_last_screen)
+
+
+func _on_game_changed() -> void:
+	if not _open:
+		return
+	if _tab_index >= 0 and _tab_index < _page_titles.size() \
+			and String(_page_titles[_tab_index]) == Loc.t("tab.factory", "Factory Floor"):
+		_refresh_factory_panel()
+	else:
+		_request_rebuild()
+
+
+func _input(event: InputEvent) -> void:
+	if not _open or Game.ui_menu_open:
+		return
+	if not _rebinding_action.is_empty() and event is InputEventKey and event.pressed and not event.echo:
+		Game.rebind_action(_rebinding_action, int(event.physical_keycode))
+		_rebinding_action = ""
+		get_viewport().set_input_as_handled()
+		call_deferred("_rebuild")
+		return
+	# Text fields own the keyboard while focused. In particular, typing Q/E or
+	# Enter in the recipe search must not switch station tabs.
+	var focus := get_viewport().gui_get_focus_owner()
+	if event is InputEventKey and (focus is LineEdit or focus is TextEdit):
+		if event.is_action_pressed("ui_cancel"):
+			focus.release_focus()
+			get_viewport().set_input_as_handled()
+		return
+	if event.is_action_pressed("ui_cancel"):
+		close()
+		get_viewport().set_input_as_handled()
+		return
+	if event.is_action_pressed("tab_left"):
+		_select_page(_tab_index - 1)
+		get_viewport().set_input_as_handled()
+		return
+	if event.is_action_pressed("tab_right"):
+		_select_page(_tab_index + 1)
+		get_viewport().set_input_as_handled()
+		return
+	if event is InputEventMouseMotion:
+		var mouse: Vector2 = event.position
+		var vp := _viewport_size()
+		if _dragging:
+			var delta: Vector2 = mouse - _drag_mouse
+			var pos: Vector2 = _drag_origin + delta
+			pos.x = clampf(pos.x, 6.0, maxf(6.0, vp.x - MISSION_LOG_RESERVE - MIN_WINDOW.x - 6.0))
+			pos.y = clampf(pos.y, 6.0, vp.y - _win_rect.size.y - 6.0)
+			_win_rect.position = pos
+			_apply_window_rect()
+		elif _resizing:
+			var delta: Vector2 = mouse - _drag_mouse
+			var max_size := Vector2(
+				vp.x - _win_rect.position.x - MISSION_LOG_RESERVE - 6.0,
+				vp.y - _win_rect.position.y - 6.0
+			)
+			var sz: Vector2 = _drag_size + delta
+			sz.x = clampf(sz.x, MIN_WINDOW.x, maxf(MIN_WINDOW.x, max_size.x))
+			sz.y = clampf(sz.y, MIN_WINDOW.y, maxf(MIN_WINDOW.y, max_size.y))
+			_win_rect.size = sz
+			_apply_window_rect()
+	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
+		_dragging = false
+		_resizing = false
+	elif event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode == KEY_ESCAPE:
+			close()
+			get_viewport().set_input_as_handled()
+
+
+func _process(delta: float) -> void:
+	_window_check -= delta
+	if _window_check <= 0.0:
+		_window_check = 0.5
+		var screen := DisplayServer.window_get_current_screen()
+		var dpi := DisplayServer.screen_get_scale(screen)
+		var vp := _viewport_size()
+		var viewport_changed := absf(vp.x - _last_viewport.x) > 0.5 or absf(vp.y - _last_viewport.y) > 0.5
+		if screen != _last_screen or viewport_changed or absf(dpi - _last_dpi_scale) > 0.01:
+			_on_window_changed()
+	if _rebuild_pending:
+		if not _open:
+			_rebuild_pending = false
+		else:
+			_rebuild_debounce -= delta
+			if _rebuild_debounce <= 0.0:
+				_rebuild_pending = false
+				_rebuild()
+				return
+	if not _open or _job_visual.is_empty():
+		return
+	var bar = _job_visual.get("bar")
+	if bar == null or not is_instance_valid(bar):
+		return
+	if not Game.crafting_busy():
+		_job_visual = {}
+		return
+	_job_pulse += delta
+	bar.value = Game.craft_progress() * 100.0
+	var fill = _job_visual.get("fill")
+	if fill is StyleBoxFlat:
+		fill.bg_color = ACCENT.lerp(GREEN, 0.5 + 0.5 * sin(_job_pulse * 4.0))
+	var lbl = _job_visual.get("label")
+	if lbl != null and is_instance_valid(lbl):
+		lbl.text = "RUN %d  //  %d%%  //  ETA %s" % [
+			Game.craft_job_runs(), int(round(Game.craft_progress() * 100.0)),
+			_duration_text(Game.craft_time_left()),
+		]
+
+
+func _viewport_size() -> Vector2:
+	var vp := get_viewport().get_visible_rect().size
+	if vp.x > 1.0 and vp.y > 1.0:
+		return vp
+	return VIEWPORT_SIZE
+
+
+func _available_window_width(vp: Vector2) -> float:
+	# Pages share one width and always stop short of the mission-log reserve
+	# and the device's reported safe area (notch / rounded corners).
+	var safe := Game.display_safe_insets(vp)
+	return maxf(0.0, vp.x - _win_rect.position.x - MISSION_LOG_RESERVE - 6.0 - safe.z)
+
+
+func _window_min_size() -> Vector2:
+	return Vector2(minf(MIN_WINDOW.x, maxf(320.0, _win_rect.size.x)), MIN_WINDOW.y)
+
+
+func _refresh_content_width() -> void:
+	_content_width = maxf(320.0, _win_rect.size.x - 44.0 - 188.0 - 12.0 - 18.0)
+
+
+func _refresh_content_width_and_queue() -> void:
+	var previous := _content_width
+	_refresh_content_width()
+	if not is_equal_approx(previous, _content_width):
+		_request_rebuild()
+
+
+func _on_window_changed() -> void:
+	var vp := _viewport_size()
+	var old_vp := _last_viewport if _last_viewport.x > 1.0 else vp
+	_last_viewport = vp
+	_last_screen = DisplayServer.window_get_current_screen()
+	_last_dpi_scale = DisplayServer.screen_get_scale(_last_screen)
+	if _window == null or not is_instance_valid(_window):
+		return
+	if _factory_mode:
+		var factory_safe := Game.display_safe_insets(vp)
+		_window.position = Vector2(factory_safe.x, factory_safe.y)
+		_window.size = vp - Vector2(factory_safe.x + factory_safe.z, factory_safe.y + factory_safe.w)
+		_window.custom_minimum_size = _window.size
+		_sync_grip()
+		return
+	var safe := Game.display_safe_insets(vp)
+	var old_max_y := old_vp.y - _win_rect.position.y - 6.0
+	var fill_y := _win_rect.size.y >= old_max_y - 8.0
+	_win_rect.position.x = clampf(_win_rect.position.x, 6.0 + safe.x,
+		maxf(6.0 + safe.x, vp.x - MIN_WINDOW.x - MISSION_LOG_RESERVE - 6.0 - safe.z))
+	_win_rect.position.y = clampf(_win_rect.position.y, 6.0 + safe.y,
+		maxf(6.0 + safe.y, vp.y - MIN_WINDOW.y - 6.0 - safe.w))
+	# Width is derived from the reserved mission-log gutter, never from page content.
+	_win_rect.size.x = _available_window_width(vp)
+	var max_h := maxf(MIN_WINDOW.y, vp.y - _win_rect.position.y - 6.0 - safe.w)
+	if fill_y:
+		_win_rect.size.y = max_h
+	_win_rect.size.y = clampf(_win_rect.size.y, MIN_WINDOW.y, max_h)
+	_refresh_content_width_and_queue()
+	_window.position = _win_rect.position
+	_window.size = _win_rect.size
+	_window.custom_minimum_size = _window_min_size()
+	_sync_grip()
+
+
+func _request_rebuild() -> void:
+	_rebuild_pending = true
+	_rebuild_debounce = 0.25
+
+
+func _apply_window_rect() -> void:
+	var vp := _viewport_size()
+	var safe := Game.display_safe_insets(vp)
+	if not _factory_mode:
+		_win_rect.position.x = maxf(_win_rect.position.x, 6.0 + safe.x)
+		_win_rect.position.y = maxf(_win_rect.position.y, 6.0 + safe.y)
+		_win_rect.size.x = _available_window_width(vp)
+		_refresh_content_width_and_queue()
+	if _window != null and is_instance_valid(_window):
+		_window.position = _win_rect.position
+		_window.size = _win_rect.size
+		_window.custom_minimum_size = _window_min_size()
+	Game.ui_layout["win_rect"] = [_win_rect.position.x, _win_rect.position.y, _win_rect.size.x, _win_rect.size.y]
+	_sync_grip()
+
+
+func _sync_grip() -> void:
+	if _grip == null or not is_instance_valid(_grip):
+		return
+	_grip.position = _win_rect.position + _win_rect.size - Vector2(30, 30)
+	_grip.size = Vector2(24, 24)
+
+
+func open(station: Station) -> void:
+	_station = station
+	if _vista != null:
+		_vista.accent = station.accent
+		_vista.station_name = station.station_name
+	Game.current_station_key = "%s:%s" % [Game.current_system, station.station_name]
+	_open = true
+	_root.visible = true
+	_rebuild()
+	if not _page_buttons.is_empty() and is_instance_valid(_page_buttons[0]):
+		_page_buttons[0].grab_focus()
+
+
+func close() -> void:
+	_open = false
+	_rebuild_pending = false
+	if _factory_mode:
+		_set_factory_mode(false)
+	Game.current_station_key = ""
+	_root.visible = false
+	if main != null:
+		main.on_station_closed()
+
+
+func is_open() -> bool:
+	return _open
+
+
+func _on_tab_changed(index: int) -> void:
+	var was_factory := _tab_index == FACTORY_TAB_INDEX
+	_tab_index = index
+	Game.ui_layout["tab"] = index
+	if not _open:
+		return
+	if index == FACTORY_TAB_INDEX:
+		_refresh_factory_panel()
+	elif was_factory:
+		call_deferred("_rebuild")
+
+
+# ------------------------------------------------------------------ layout
+
+func _rebuild() -> void:
+	_rebuild_pending = false
+	if not _open:
+		return
+	for i in range(_page_controls.size()):
+		if is_instance_valid(_page_controls[i]):
+			_page_scroll[String(_page_titles[i])] = _page_controls[i].scroll_vertical
+	for c in _host.get_children():
+		_host.remove_child(c)
+		c.queue_free()
+	_window = null
+	_page_host = null
+	_sidebar = null
+	_grip = null
+	_job_visual = {}
+	_page_controls.clear()
+	_page_titles.clear()
+	_page_categories.clear()
+	_page_buttons.clear()
+	_recipe_rows.clear()
+	_recipe_empty.clear()
+	if _station == null:
+		return
+
+	var vp := _viewport_size()
+	_win_rect.position.x = clampf(_win_rect.position.x, 6.0,
+		maxf(6.0, vp.x - MIN_WINDOW.x - MISSION_LOG_RESERVE - 6.0))
+	_win_rect.position.y = clampf(_win_rect.position.y, 6.0, vp.y - MIN_WINDOW.y - 6.0)
+	_win_rect.size.x = _available_window_width(vp)
+	_win_rect.size.y = clampf(_win_rect.size.y, MIN_WINDOW.y, vp.y - _win_rect.position.y - 6.0)
+	_refresh_content_width()
+
+	_window = PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.04, 0.07, 0.12, 0.98)
+	sb.border_color = Color(0.25, 0.45, 0.62, 0.6)
+	sb.set_border_width_all(1)
+	sb.set_corner_radius_all(10)
+	_window.add_theme_stylebox_override("panel", sb)
+	_window.position = _win_rect.position
+	_window.size = _win_rect.size
+	_window.custom_minimum_size = _window_min_size()
+	_window.mouse_filter = Control.MOUSE_FILTER_STOP
+	_host.add_child(_window)
+
+	var margin := MarginContainer.new()
+	margin.add_theme_constant_override("margin_left", 22)
+	margin.add_theme_constant_override("margin_right", 22)
+	margin.add_theme_constant_override("margin_top", 14)
+	margin.add_theme_constant_override("margin_bottom", 14)
+	_window.add_child(margin)
+
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 9)
+	margin.add_child(v)
+
+	_header(v)
+
+	var body := HBoxContainer.new()
+	body.add_theme_constant_override("separation", 12)
+	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	v.add_child(body)
+
+	var side_panel := PanelContainer.new()
+	var side_sb := StyleBoxFlat.new()
+	side_sb.bg_color = Color(0.03, 0.06, 0.10, 0.92)
+	side_sb.border_color = Color(0.18, 0.32, 0.45, 0.55)
+	side_sb.set_border_width_all(1)
+	side_sb.set_corner_radius_all(7)
+	side_sb.content_margin_left = 8
+	side_sb.content_margin_right = 8
+	side_sb.content_margin_top = 8
+	side_sb.content_margin_bottom = 8
+	side_panel.add_theme_stylebox_override("panel", side_sb)
+	side_panel.custom_minimum_size = Vector2(188, 0)
+	body.add_child(side_panel)
+	_side_panel = side_panel
+
+	_sidebar = VBoxContainer.new()
+	_sidebar.add_theme_constant_override("separation", 4)
+	_sidebar.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_sidebar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var side_scroll := ScrollContainer.new()
+	side_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	side_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	side_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	side_scroll.follow_focus = true
+	side_panel.add_child(side_scroll)
+	side_scroll.add_child(_sidebar)
+
+	var scroll_host := ScrollContainer.new()
+	scroll_host.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll_host.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll_host.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	scroll_host.clip_contents = true
+	body.add_child(scroll_host)
+
+	_page_host = VBoxContainer.new()
+	_page_host.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_page_host.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_page_host.custom_minimum_size = Vector2(_content_width, 0)
+	_page_host.add_theme_constant_override("separation", 0)
+	scroll_host.add_child(_page_host)
+
+	_add_page(Loc.t("tab.refine", "Refine"), "INDUSTRY", "⚙", func(page): _build_refine_tab(page))
+	_add_page(Loc.t("tab.fabricate", "Fabricate"), "INDUSTRY", "🔧", func(page): _build_fabricate_tab(page))
+	_add_page(Loc.t("tab.factory", "Factory Floor"), "INDUSTRY", "🏭", func(page): _build_factory_floor_tab(page))
+	_add_page(Loc.t("tab.market", "Market"), "MARKET", "💰", func(page): _build_market_tab(page))
+	_add_page(Loc.t("tab.contracts", "Contracts"), "MARKET", "📜", func(page): _build_contracts_tab(page))
+	_add_page(Loc.t("tab.trade", "Trade"), "MARKET", "📈", func(page): _build_trade_tab(page))
+	_add_page(Loc.t("tab.storage", "Storage"), "MARKET", "📦", func(page): _build_storage_tab(page))
+	_add_page(Loc.t("tab.skills", "Skills"), "PERSONAL", "🧠", func(page): _build_skills_tab(page))
+	_add_page(Loc.t("tab.research", "Research"), "PERSONAL", "🔬", func(page): _build_research_tab(page))
+	_add_page(Loc.t("tab.cargo", "Cargo"), "PERSONAL", "📋", func(page): _build_cargo_tab(page))
+	_add_page(Loc.t("tab.story", "Story"), "PERSONAL", "🛰", func(page): _build_story_tab(page))
+	_add_page(Loc.t("tab.shipyard", "Shipyard"), "SHIPYARD", "🚀", func(page): _build_shipyard_tab(page))
+	_add_page(Loc.t("tab.outfitting", "Outfitting"), "SHIPYARD", "🛠", func(page): _build_outfitting_tab(page))
+	_add_page(Loc.t("tab.upgrades", "Upgrades"), "SHIPYARD", "⬆", func(page): _build_upgrades_tab(page))
+	_add_page(Loc.t("tab.fleet", "Fleet"), "SHIPYARD", "👥", func(page): _build_fleet_tab(page))
+	_add_page(Loc.t("tab.starmap", "Star Map"), "NAVIGATION", "🗺", func(page): _build_starmap_tab(page))
+
+	_build_sidebar()
+	_footer(v)
+	_select_page(clampi(_tab_index, 0, _page_controls.size() - 1))
+
+	_grip = Button.new()
+	_grip.text = "◢"
+	_grip.flat = true
+	_grip.focus_mode = Control.FOCUS_NONE
+	_grip.add_theme_font_size_override("font_size", 14)
+	_grip.add_theme_color_override("font_color", MUTED)
+	_grip.tooltip_text = "Drag to resize height"
+	_grip.mouse_default_cursor_shape = Control.CURSOR_FDIAGSIZE
+	_grip.gui_input.connect(_on_grip_input)
+	_host.add_child(_grip)
+	if _factory_mode:
+		_grip.visible = false
+	_sync_grip()
+
+
+func _header(v: VBoxContainer) -> void:
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 12)
+	h.mouse_filter = Control.MOUSE_FILTER_STOP
+	h.mouse_default_cursor_shape = Control.CURSOR_MOVE
+	h.gui_input.connect(_on_header_input)
+	v.add_child(h)
+	_header_bar = h
+
+	var drag := Label.new()
+	drag.text = "⠿"
+	drag.add_theme_font_size_override("font_size", 18)
+	drag.add_theme_color_override("font_color", MUTED)
+	drag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	drag.tooltip_text = "Drag the header to move this window"
+	h.add_child(drag)
+
+	var title := Label.new()
+	title.text = _station.station_name.to_upper()
+	title.add_theme_font_size_override("font_size", 26)
+	title.add_theme_color_override("font_color", _station.accent)
+	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_child(title)
+
+	var sys := DB.system_data(Game.current_system)
+	var sub := Label.new()
+	var player_owned := _station.tier != "hub" and _station.tier != "commerce" and _station.tier != "mining"
+	var station_role := "COMMUNAL HUB  -  NO PLAYER OWNERSHIP"
+	if player_owned:
+		station_role = "PLAYER-OWNED FRONTIER OUTPOST"
+	elif _station.tier == "commerce":
+		station_role = "NPC COMMERCE STATION  -  VIEW ONLY"
+	elif _station.tier == "mining":
+		station_role = "NPC MINING STATION  -  VIEW ONLY"
+	sub.text = "  //  %s  //  %s" % [
+		String(sys.get("name", Game.current_system)).to_upper(),
+		station_role,
+	]
+	sub.add_theme_font_size_override("font_size", 12)
+	sub.add_theme_color_override("font_color", GREEN if player_owned else MUTED)
+	sub.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_child(sub)
+
+	var spacer := Control.new()
+	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_child(spacer)
+
+	var credits := Label.new()
+	credits.text = "%s cr" % _thousands(Game.credits)
+	credits.add_theme_font_size_override("font_size", 22)
+	credits.add_theme_color_override("font_color", GOLD)
+	credits.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	credits.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_child(credits)
+	_credits_label = credits
+
+	var menu_btn := _button(h, "MENU", MUTED, 70)
+	menu_btn.tooltip_text = "Open the save and options menu"
+	menu_btn.pressed.connect(func():
+		if main != null and main.has_method("_toggle_pause_menu"):
+			main._toggle_pause_menu()
+	)
+
+	var close_btn := _button(h, "DEPART", ACCENT, 82)
+	close_btn.pressed.connect(close)
+
+
+func _on_header_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		if event.pressed:
+			_dragging = true
+			_resizing = false
+			_drag_mouse = get_viewport().get_mouse_position()
+			_drag_origin = _win_rect.position
+			get_viewport().set_input_as_handled()
+		else:
+			_dragging = false
+
+
+func _on_grip_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		if event.pressed:
+			_resizing = true
+			_dragging = false
+			_drag_mouse = get_viewport().get_mouse_position()
+			_drag_size = _win_rect.size
+			get_viewport().set_input_as_handled()
+		else:
+			_resizing = false
+
+
+func _footer(v: VBoxContainer) -> void:
+	var l := Label.new()
+	l.text = "v%s  •  Drag the header to move this window  •  drag the lower-right corner to resize height  •  Esc to depart  •  Ctrl-click a build button to run it repeatedly" % Game.VERSION
+	l.add_theme_font_size_override("font_size", 10)
+	l.add_theme_color_override("font_color", MUTED)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(l)
+	_footer_label = l
+
+
+func _add_page(title: String, category: String, icon: String, builder: Callable) -> void:
+	var scroll := ScrollContainer.new()
+	scroll.name = title
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.custom_minimum_size = Vector2(_content_width, 300)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	scroll.clip_contents = true
+	scroll.visible = false
+	_page_host.add_child(scroll)
+	var v := VBoxContainer.new()
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.custom_minimum_size = Vector2(_content_width, 0)
+	v.add_theme_constant_override("separation", 9)
+	scroll.add_child(v)
+	_page_controls.append(scroll)
+	_page_titles.append(title)
+	_page_categories.append(category)
+	_page_icons.append(icon)
+	builder.call(v)
+	_fit_page_width(v)
+	if _page_scroll.has(title):
+		scroll.set_deferred("scroll_vertical", int(_page_scroll[title]))
+
+
+func _fit_page_width(node: Node) -> void:
+	## Keep every page inside the fixed column left of the mission log. Content
+	## that is too wide for the column wraps rather than growing the station window.
+	for child in node.get_children():
+		if not (child is Control):
+			continue
+		var control := child as Control
+		if control.custom_minimum_size.x > _content_width:
+			control.custom_minimum_size.x = _content_width
+		if control is Label:
+			var label := control as Label
+			if label.autowrap_mode == TextServer.AUTOWRAP_OFF \
+				and label.get_minimum_size().x > _content_width:
+				label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+				label.custom_minimum_size = Vector2(0, 0)
+				label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_fit_page_width(control)
+
+
+func _build_sidebar() -> void:
+	for child in _sidebar.get_children():
+		child.queue_free()
+	_page_buttons.clear()
+	var last_category := ""
+	for i in range(_page_titles.size()):
+		var category := String(_page_categories[i])
+		if category != last_category:
+			last_category = category
+			var head := Label.new()
+			head.text = category
+			head.add_theme_font_size_override("font_size", 10)
+			head.add_theme_color_override("font_color", MUTED)
+			head.add_theme_constant_override("outline_size", 0)
+			_sidebar.add_child(head)
+		var btn := Button.new()
+		btn.text = "%s  %s" % [_icons_for(i), String(_page_titles[i])]
+		btn.flat = true
+		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		btn.add_theme_font_size_override("font_size", 13)
+		btn.add_theme_color_override("font_color", TEXT)
+		btn.custom_minimum_size = Vector2(0, 30)
+		btn.pressed.connect(_select_page.bind(i))
+		_sidebar.add_child(btn)
+		_page_buttons.append(btn)
+	var spacer := Control.new()
+	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_sidebar.add_child(spacer)
+
+
+func _icons_for(index: int) -> String:
+	if index >= 0 and index < _page_icons.size():
+		return String(_page_icons[index])
+	return "•"
+
+
+func _select_page(index: int) -> void:
+	if _page_controls.is_empty():
+		return
+	if _tab_index >= 0 and _tab_index < _page_controls.size() and is_instance_valid(_page_controls[_tab_index]):
+		_page_scroll[String(_page_titles[_tab_index])] = _page_controls[_tab_index].scroll_vertical
+	index = clampi(index, 0, _page_controls.size() - 1)
+	_tab_index = index
+	Game.ui_layout["tab"] = index
+	for i in range(_page_controls.size()):
+		_page_controls[i].visible = i == index
+		if i < _page_buttons.size() and is_instance_valid(_page_buttons[i]):
+			_page_buttons[i].add_theme_color_override("font_color", ACCENT if i == index else TEXT)
+			_page_buttons[i].modulate = Color(1.12, 1.12, 1.12) if i == index else Color.WHITE
+	if index < _page_buttons.size() and is_instance_valid(_page_buttons[index]):
+		_page_buttons[index].grab_focus()
+	var is_factory := String(_page_titles[index]) == Loc.t("tab.factory", "Factory Floor")
+	_set_factory_mode(is_factory)
+	if is_factory:
+		_refresh_factory_panel()
+
+
+func _set_factory_mode(enabled: bool) -> void:
+	_factory_mode = enabled
+	if _window == null or not is_instance_valid(_window):
+		return
+	if enabled:
+		var vp := _viewport_size()
+		_window.position = Vector2.ZERO
+		_window.size = vp
+		_window.custom_minimum_size = vp
+		if _grip != null and is_instance_valid(_grip):
+			_grip.visible = false
+		if _header_bar != null and is_instance_valid(_header_bar):
+			_header_bar.visible = false
+		if _side_panel != null and is_instance_valid(_side_panel):
+			_side_panel.visible = false
+		if _footer_label != null and is_instance_valid(_footer_label):
+			_footer_label.visible = false
+		if main != null and main.hud != null and main.hud.has_method("set_factory_mode"):
+			main.hud.set_factory_mode(true)
+	else:
+		var vp := _viewport_size()
+		_win_rect.position.x = clampf(_win_rect.position.x, 6.0,
+			maxf(6.0, vp.x - MIN_WINDOW.x - MISSION_LOG_RESERVE - 6.0))
+		_win_rect.position.y = clampf(_win_rect.position.y, 6.0,
+			maxf(6.0, vp.y - MIN_WINDOW.y - 6.0))
+		_win_rect.size.x = _available_window_width(vp)
+		_win_rect.size.y = clampf(_win_rect.size.y, MIN_WINDOW.y,
+			vp.y - _win_rect.position.y - 6.0)
+		_refresh_content_width()
+		# Shrink the minimum before assigning the normal size. The factory view
+		# sets a full-viewport minimum, and assigning size first would keep the
+		# window at viewport size until the next rebuild.
+		_window.custom_minimum_size = _window_min_size()
+		_window.position = _win_rect.position
+		_window.size = _win_rect.size
+		if _grip != null and is_instance_valid(_grip):
+			_grip.visible = true
+		if _header_bar != null and is_instance_valid(_header_bar):
+			_header_bar.visible = true
+		if _side_panel != null and is_instance_valid(_side_panel):
+			_side_panel.visible = true
+		if _footer_label != null and is_instance_valid(_footer_label):
+			_footer_label.visible = true
+		if main != null and main.hud != null and main.hud.has_method("set_factory_mode"):
+			main.hud.set_factory_mode(false)
+
+
+func _is_player_station() -> bool:
+	return _station != null and (_station.tier == "outpost" or Game.debug_player_station)
+
+
+func _is_factory_readonly() -> bool:
+	return not _is_player_station()
+
+
+func _select_page_by_title(title: String) -> bool:
+	for i in range(_page_titles.size()):
+		if String(_page_titles[i]) == title:
+			_select_page(i)
+			return true
+	return false
+
+
+# ------------------------------------------------------------------ tabs
+
+func _build_refine_tab(v: VBoxContainer) -> void:
+	_section(v, "REFINING BAY", "Raw ore in, refined material out. Harder chemistry takes longer; watch the live progress bar while the bay runs. Cargo and station storage are both used.")
+	_job_panel(v, "refine")
+	_recipe_search_bar(v, "refine")
+	_recipe_rows["refine"] = []
+	for recipe in Game.recipes_sorted_for_station("refine"):
+		var row := _recipe_row(v, recipe)
+		_recipe_rows["refine"].append({ "control": row, "text": _recipe_search_text(recipe) })
+	var empty := _label(v, "No refining recipes match this search.", 12, MUTED)
+	empty.visible = false
+	_recipe_empty["refine"] = empty
+	_apply_recipe_filter("refine")
+
+
+func _build_fabricate_tab(v: VBoxContainer) -> void:
+	_section(v, "FABRICATION BAY", "Combine refined materials into components, tools and ship parts. Builds are timed by recipe complexity; tracked builds pin their requirements on the flight HUD.")
+	_job_panel(v, "fabricate")
+	_recipe_search_bar(v, "fabricate")
+	_recipe_rows["fabricate"] = []
+	for recipe in Game.recipes_sorted_for_station("fabricate"):
+		var row := _recipe_row(v, recipe)
+		_recipe_rows["fabricate"].append({ "control": row, "text": _recipe_search_text(recipe) })
+	var empty := _label(v, "No fabrication recipes match this search.", 12, MUTED)
+	empty.visible = false
+	_recipe_empty["fabricate"] = empty
+	_apply_recipe_filter("fabricate")
+
+
+func _recipe_search_bar(v: VBoxContainer, category: String) -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	v.add_child(row)
+	_label(row, "SEARCH", 12, MUTED)
+	var edit := LineEdit.new()
+	edit.placeholder_text = "Filter recipes by name, process, input or output"
+	edit.text = String(_recipe_search.get(category, ""))
+	edit.custom_minimum_size = Vector2(360, 30)
+	edit.add_theme_font_size_override("font_size", 13)
+	edit.text_changed.connect(func(text): _set_recipe_search(category, text))
+	row.add_child(edit)
+	var clear := _button(row, "CLEAR", MUTED, 78)
+	clear.pressed.connect(func():
+		edit.text = ""
+		_set_recipe_search(category, "")
+	)
+	var spacer := Control.new()
+	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(spacer)
+
+
+func _set_recipe_search(category: String, text: String) -> void:
+	_recipe_search[category] = text.strip_edges().to_lower()
+	_apply_recipe_filter(category)
+
+
+func _apply_recipe_filter(category: String) -> void:
+	var query := String(_recipe_search.get(category, "")).to_lower()
+	var visible_count := 0
+	for entry in _recipe_rows.get(category, []):
+		var control: Control = entry.get("control")
+		if control == null or not is_instance_valid(control):
+			continue
+		var matches := query.is_empty() or String(entry.get("text", "")).contains(query)
+		control.visible = matches
+		if matches:
+			visible_count += 1
+	var empty: Label = _recipe_empty.get(category)
+	if empty != null and is_instance_valid(empty):
+		empty.visible = visible_count == 0
+
+
+func _recipe_search_text(recipe: Dictionary) -> String:
+	var parts := [
+		String(recipe.get("id", "")),
+		String(recipe.get("name", "")),
+		String(recipe.get("process", "")),
+		String(recipe.get("desc", "")),
+		_inputs_text(recipe),
+		_outputs_text(recipe),
+	]
+	return " ".join(parts).to_lower()
+
+
+func _job_panel(v: VBoxContainer, category: String) -> void:
+	if not Game.crafting_busy() or Game.craft_job_category() != category:
+		return
+	var card := _card(v)
+	var job_title := "REFINERY RUN" if category == "refine" else "FABRICATION RUN"
+	_label(card, "%s  //  %s" % [job_title, Game.craft_job_name().to_upper()], 16, GREEN)
+	var bar := ProgressBar.new()
+	bar.min_value = 0.0
+	bar.max_value = 100.0
+	bar.value = Game.craft_progress() * 100.0
+	bar.show_percentage = false
+	bar.custom_minimum_size = Vector2(0, 18)
+	var fill := StyleBoxFlat.new()
+	fill.bg_color = ACCENT
+	fill.set_corner_radius_all(4)
+	bar.add_theme_stylebox_override("fill", fill)
+	var bg := StyleBoxFlat.new()
+	bg.bg_color = Color(0.02, 0.05, 0.09, 0.95)
+	bg.set_corner_radius_all(4)
+	bar.add_theme_stylebox_override("background", bg)
+	card.add_child(bar)
+	var lbl := _label(card, "RUN %d  //  %d%%  //  ETA %s" % [
+		Game.craft_job_runs(), int(round(Game.craft_progress() * 100.0)),
+		_duration_text(Game.craft_time_left()),
+	], 12, GOLD)
+	_job_visual = { "bar": bar, "fill": fill, "label": lbl }
+
+
+func _build_market_tab(v: VBoxContainer) -> void:
+	_section(v, "COMMODITIES", "Prices are local and reactive: your trades, faction traffic and system events all move them. Buy low in one system, sell high in another.")
+	var fid := DB.system_faction(Game.current_system)
+	var rep := Game.faction_rep(fid)
+	_label(v, "%s   //   REP %d   //   %s" % [
+		DB.faction_name(fid).to_upper(), rep, _standing(rep),
+	], 13, DB.faction_color(fid))
+	_heading(v, "SYSTEM EVENTS")
+	var events := Game.active_events_for(Game.current_system)
+	if events.is_empty():
+		_label(v, "  No active system events. Local prices are stable.", 12, MUTED)
+	for e in events:
+		var event_card := _card(v)
+		_label(event_card, "%s   //   %s LEFT" % [
+			String(e.get("name", "System Event")).to_upper(),
+			Game.format_time(float(e.get("remaining", 0.0))),
+		], 13, Color("#c79cff"))
+		var effect_line := _label(event_card, "EFFECT  //  %s" % Game.event_effect_summary(e), 11, GOLD)
+		effect_line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		effect_line.custom_minimum_size = Vector2(0, 0)
+		var desc_line := _label(event_card, String(e.get("desc", "")), 10, MUTED)
+		desc_line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		desc_line.custom_minimum_size = Vector2(0, 0)
+
+	if not Game.economy_feed.is_empty():
+		_heading(v, "FACTION ACTIVITY")
+		for line in Game.economy_feed.slice(0, 4):
+			_label(v, "  " + String(line), 11, MUTED)
+
+	_build_order_panel(v)
+
+	_heading(v, "FOR SALE")
+	for id in DB.buyable_ids():
+		var row := _market_row(v, DB.item_name(id), _buy_price_text(id), Game.item_count(id))
+		var b1 := _cost_button(row, "BUY 1", ACCENT, 84, Game.buy_price(id, 1))
+		b1.pressed.connect(_buy.bind(id, 1))
+		var b5 := _cost_button(row, "BUY 5", ACCENT, 84, Game.buy_price(id, 5))
+		b5.pressed.connect(_buy.bind(id, 5))
+		var b25 := _cost_button(row, "BUY 25", ACCENT, 90, Game.buy_price(id, 25))
+		b25.pressed.connect(_buy.bind(id, 25))
+
+	_heading(v, "SHIP SERVICES")
+	var fuel_row := _market_row(v, "Refined Fuel", "%d cr per unit" % DB.fuel_price, int(Game.fuel))
+	var fr := _cost_button(fuel_row, "REFUEL", GREEN, 110, int(ceil((Game.fuel_max - Game.fuel) * float(DB.fuel_price))))
+	fr.pressed.connect(_refuel)
+	var repair_row := _market_row(v, "Hull Repair", "%d cr" % Game.repair_cost(), int(Game.hull))
+	var rr := _cost_button(repair_row, "REPAIR", GREEN, 110, Game.repair_cost())
+	rr.disabled = Game.repair_cost() <= 0 or Game.credits < Game.repair_cost()
+	rr.pressed.connect(_repair)
+
+	_heading(v, "BLACK MARKET")
+	_label(v, "Contraband pays well but raises system heat. Customs may seize it and fine you on arrival. Defense Grid modules reduce scan risk.", 11, MUTED)
+	for id in DB.contraband_ids():
+		var iid := String(id)
+		var row := _market_row(v, DB.item_name(iid), "buy %d cr   sell %d cr" % [
+			Game.black_market_buy_price(iid), Game.black_market_sell_price(iid),
+		], Game.item_count(iid))
+		var bb := _cost_button(row, "BUY", Color("#c79cff"), 84, Game.black_market_buy_price(iid))
+		bb.pressed.connect(_buy_contraband.bind(iid, 1))
+		var bs := _button(row, "SELL", GOLD, 84)
+		bs.disabled = Game.item_count(iid) <= 0
+		bs.pressed.connect(_sell_contraband.bind(iid, -1))
+	_label(v, "HEAT  %d  //  FINES PAID  %d" % [int(Game.heat_for(Game.current_system)), Game.enforcement_fines], 11,
+		RED if Game.heat_for(Game.current_system) > 40.0 else MUTED)
+
+	_heading(v, "YOUR CARGO")
+	var any := false
+	for id in Game.items.keys():
+		var count := Game.item_count(id)
+		if count <= 0 or DB.item_value(id) <= 0 or DB.is_contraband(id):
+			continue
+		any = true
+		var row := _market_row(v, DB.item_name(id), _sell_price_text(id), count)
+		var s1 := _button(row, "SELL 1", GOLD, 84)
+		s1.pressed.connect(_sell.bind(id, 1))
+		var sa := _button(row, "SELL ALL", GOLD, 100)
+		sa.pressed.connect(_sell.bind(id, -1))
+	if not any:
+		_label(v, "  Empty. Go mine something.", 13, MUTED)
+
+
+func _build_order_panel(v: VBoxContainer) -> void:
+	_heading(v, "LIMIT ORDERS  //  STATION EXCHANGE")
+	var ids := DB.buyable_ids()
+	if ids.is_empty():
+		return
+	if _order_item not in ids.map(func(x): return String(x)):
+		_order_item = String(ids[0])
+	var book := Game.order_book(_order_item)
+	_label(v, "BROKER FEE %.0f%% (min %d cr)   //   SLOTS %d / %d   //   NPC BID %d cr   //   NPC ASK %d cr   //   STOCK %d" % [
+		Game.ORDER_FEE_RATE * 100.0, Game.ORDER_FEE_MIN, Game.active_order_count(), Game.order_slots(),
+		int(book["npc_bid"]), int(book["npc_ask"]), int(book["stock"]),
+	], 11, MUTED)
+	_label(v, "Limit orders hold escrow until filled or cancelled. Buy orders pay at the NPC ask or better; sell orders receive the NPC bid or better. Fills only occur in the order's system.", 11, MUTED).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+
+	var select_row := HBoxContainer.new()
+	select_row.add_theme_constant_override("separation", 10)
+	v.add_child(select_row)
+	_label(select_row, "ITEM", 12, MUTED)
+	var select := OptionButton.new()
+	select.custom_minimum_size = Vector2(320, 30)
+	select.add_theme_font_size_override("font_size", 13)
+	var selected_index := 0
+	for i in range(ids.size()):
+		var iid := String(ids[i])
+		select.add_item(DB.item_name(iid), i)
+		select.set_item_metadata(i, iid)
+		if iid == _order_item:
+			selected_index = i
+	select.select(selected_index)
+	select.item_selected.connect(_select_order_item)
+	_order_option = select
+	select_row.add_child(select)
+
+	if _order_price_value <= 0:
+		_order_price_value = int(book["npc_ask"])
+	var fields := HBoxContainer.new()
+	fields.add_theme_constant_override("separation", 10)
+	v.add_child(fields)
+	_label(fields, "PRICE", 12, MUTED)
+	_order_price_edit = LineEdit.new()
+	_order_price_edit.text = str(_order_price_value)
+	_order_price_edit.custom_minimum_size = Vector2(110, 30)
+	_order_price_edit.add_theme_font_size_override("font_size", 13)
+	fields.add_child(_order_price_edit)
+	_label(fields, "AMOUNT", 12, MUTED)
+	_order_amount_spin = SpinBox.new()
+	_order_amount_spin.min_value = 1
+	_order_amount_spin.max_value = 999
+	_order_amount_spin.value = 5
+	_order_amount_spin.custom_minimum_size = Vector2(96, 30)
+	fields.add_child(_order_amount_spin)
+	var buy_btn := _button(fields, "PLACE BUY", ACCENT, 120)
+	buy_btn.pressed.connect(_place_order.bind("buy"))
+	var sell_btn := _button(fields, "PLACE SELL", GOLD, 120)
+	sell_btn.pressed.connect(_place_order.bind("sell"))
+	_label(fields, "2%% fee  //  min %d cr" % Game.ORDER_FEE_MIN, 11, MUTED)
+
+	var bids: Array = book["bids"]
+	var asks: Array = book["asks"]
+	if bids.is_empty() and asks.is_empty():
+		_label(v, "  No player orders here. NPC exchange remains available above.", 11, MUTED)
+	for entry in bids:
+		var row := _market_row(v, "YOUR BID  //  %s" % DB.item_name(_order_item),
+			"%d cr  //  %d / %d filled" % [int(entry["price"]), int(entry["filled"]), int(entry["amount"])], 0)
+		var cancel := _button(row, "CANCEL", RED, 84)
+		cancel.pressed.connect(_cancel_order.bind(int(entry["id"])))
+	for entry in asks:
+		var row2 := _market_row(v, "YOUR ASK  //  %s" % DB.item_name(_order_item),
+			"%d cr  //  %d / %d filled" % [int(entry["price"]), int(entry["filled"]), int(entry["amount"])], 0)
+		var cancel2 := _button(row2, "CANCEL", RED, 84)
+		cancel2.pressed.connect(_cancel_order.bind(int(entry["id"])))
+
+	var all_orders := Game.trade_orders_for_current()
+	var other := all_orders.filter(func(o): return String(o.get("item", "")) != _order_item)
+	if not other.is_empty():
+		_heading(v, "OTHER OPEN ORDERS")
+		for o in other:
+			var remaining := int(o.get("amount", 0)) - int(o.get("filled", 0))
+			var row3 := _market_row(v, "%s  //  %s" % [
+				String(o.get("side", "")).to_upper(), DB.item_name(String(o.get("item", ""))),
+			], "%d cr  //  %d remaining" % [int(o.get("price", 0)), remaining], 0)
+			var cancel3 := _button(row3, "CANCEL", RED, 84)
+			cancel3.pressed.connect(_cancel_order.bind(int(o.get("id", 0))))
+
+
+func _select_order_item(index: int) -> void:
+	if _order_option == null:
+		return
+	_order_item = String(_order_option.get_item_metadata(index))
+	_order_price_value = Game.buy_price(_order_item, 1)
+	call_deferred("_rebuild")
+
+
+func _place_order(side: String) -> void:
+	if _order_price_edit == null or _order_amount_spin == null:
+		return
+	var price := int(_order_price_edit.text.strip_edges())
+	var amount := int(_order_amount_spin.value)
+	_order_price_value = price
+	Game.place_trade_order(_order_item, side, price, amount)
+	call_deferred("_rebuild")
+
+
+func _cancel_order(order_id: int) -> void:
+	Game.cancel_trade_order(order_id)
+	call_deferred("_rebuild")
+
+
+func _build_cargo_tab(v: VBoxContainer) -> void:
+	_section(v, "CARGO MANIFEST", "Inspect your own hold, jettison cargo into space, or hand it directly to another pilot in this system.")
+	_label(v, "CAPACITY  %d / %d     FREE  %d     UNITS  %d     VALUE  %d cr" % [
+		Game.cargo_used(), Game.cargo_capacity, Game.free_capacity(),
+		Game.cargo_total_units(), Game.cargo_total_value(),
+	], 14, GREEN if Game.free_capacity() > 0 else RED)
+
+	var manifest := Game.cargo_manifest()
+	if manifest.is_empty():
+		_label(v, "  Cargo hold is empty.", 13, MUTED)
+	else:
+		for entry in manifest:
+			var card := _card(v)
+			var h := HBoxContainer.new()
+			h.add_theme_constant_override("separation", 12)
+			card.add_child(h)
+			var left := VBoxContainer.new()
+			left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			h.add_child(left)
+			_label(left, "%s   //   TIER %d   //   %s" % [
+				String(entry["name"]), int(entry["tier"]), String(entry["category"]).to_upper(),
+			], 15, TEXT)
+			_label(left, "%d units   //   %d vol each   //   %d cr total" % [
+				int(entry["count"]), int(entry["volume"]), int(entry["value"]),
+			], 12, MUTED)
+			var actions := HBoxContainer.new()
+			actions.add_theme_constant_override("separation", 6)
+			h.add_child(actions)
+			var drop_one := _button(actions, "DROP 1", MUTED, 84)
+			drop_one.tooltip_text = "Jettison one unit into space"
+			drop_one.pressed.connect(_drop_cargo.bind(String(entry["id"]), 1))
+			var drop_all := _button(actions, "DROP ALL", RED, 100)
+			drop_all.tooltip_text = "Jettison the entire stack into space"
+			drop_all.pressed.connect(_drop_cargo.bind(String(entry["id"]), int(entry["count"])))
+
+	_heading(v, "TRANSFER TO PILOT")
+	var targets := _cargo_transfer_targets()
+	if Net.mode == "off":
+		_label(v, "  Multiplayer is offline. Host or join a session to transfer cargo to another pilot.", 12, MUTED)
+		return
+	if targets.is_empty():
+		_label(v, "  No other pilots are in this system. Cargo transfers require both ships to be at the same station/system.", 12, MUTED)
+		return
+	if manifest.is_empty():
+		_label(v, "  Nothing in the hold to transfer.", 12, MUTED)
+		return
+
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	v.add_child(row)
+	_label(row, "ITEM", 10, MUTED)
+	_cargo_item_option = OptionButton.new()
+	_cargo_item_option.custom_minimum_size = Vector2(240, 32)
+	for entry in manifest:
+		_cargo_item_option.add_item(String(entry["name"]))
+		_cargo_item_option.set_item_metadata(_cargo_item_option.item_count - 1, String(entry["id"]))
+	_cargo_item_option.item_selected.connect(_on_cargo_item_selected)
+	row.add_child(_cargo_item_option)
+
+	_label(row, "TO", 10, MUTED)
+	_cargo_target_option = OptionButton.new()
+	_cargo_target_option.custom_minimum_size = Vector2(190, 32)
+	for target in targets:
+		_cargo_target_option.add_item(String(target["name"]))
+		_cargo_target_option.set_item_metadata(_cargo_target_option.item_count - 1, int(target["peer_id"]))
+	row.add_child(_cargo_target_option)
+
+	_label(row, "AMOUNT", 10, MUTED)
+	_cargo_amount_spin = SpinBox.new()
+	_cargo_amount_spin.min_value = 1
+	_cargo_amount_spin.max_value = int(manifest[0]["count"])
+	_cargo_amount_spin.value = 1
+	_cargo_amount_spin.custom_minimum_size = Vector2(96, 32)
+	row.add_child(_cargo_amount_spin)
+
+	var send := _button(row, "TRANSFER", ACCENT, 112)
+	send.pressed.connect(_transfer_cargo_from_panel)
+	_label(v, "Direct cargo handoff to a pilot in the same system. The recipient's free cargo space is respected; any excess is returned.", 10, MUTED)
+	_on_cargo_item_selected(0)
+
+
+func _on_cargo_item_selected(index: int) -> void:
+	if _cargo_item_option == null or _cargo_amount_spin == null:
+		return
+	if index < 0 or index >= _cargo_item_option.item_count:
+		return
+	var item_id := String(_cargo_item_option.get_item_metadata(index))
+	_cargo_amount_spin.max_value = maxi(1, Game.item_count(item_id))
+	_cargo_amount_spin.value = mini(float(_cargo_amount_spin.value), _cargo_amount_spin.max_value)
+
+
+func _transfer_cargo_from_panel() -> void:
+	if _cargo_item_option == null or _cargo_target_option == null or _cargo_amount_spin == null:
+		return
+	if _cargo_item_option.item_count <= 0 or _cargo_target_option.item_count <= 0:
+		return
+	var item_id := String(_cargo_item_option.get_item_metadata(_cargo_item_option.selected))
+	var target := int(_cargo_target_option.get_item_metadata(_cargo_target_option.selected))
+	if Game.send_cargo_to_player(target, item_id, int(_cargo_amount_spin.value)):
+		_rebuild()
+
+
+func _drop_cargo(item_id: String, amount: int) -> void:
+	if main != null and main.has_method("drop_cargo"):
+		main.drop_cargo(item_id, amount)
+	else:
+		Game.jettison_item(item_id, amount)
+	_rebuild()
+
+
+func _cargo_transfer_targets() -> Array:
+	var out: Array = []
+	if not Net.active():
+		return out
+	var local_id := Net.local_peer_id()
+	for peer_id in Net.players.keys():
+		if int(peer_id) == local_id:
+			continue
+		var rec: Dictionary = Net.players[peer_id]
+		if String(rec.get("system", "")) != Game.current_system:
+			continue
+		out.append({
+			"peer_id": int(peer_id),
+			"name": String(rec.get("name", "Pilot %d" % int(peer_id))),
+		})
+	out.sort_custom(func(a, b): return String(a["name"]).to_lower() < String(b["name"]).to_lower())
+	return out
+
+
+func _build_storage_tab(v: VBoxContainer) -> void:
+	_section(v, "STATION STORAGE", "Offload ore to make cargo room. Storage grows with navigation, surveying and outposts.")
+	_label(v, "CAPACITY  %d / %d     FREE  %d" % [
+		Game.storage_used(), Game.storage_capacity(), Game.storage_free()
+	], 14, GREEN if Game.storage_free() > 0 else RED)
+
+	_heading(v, "AUTOMATED PLATFORM DELIVERIES")
+	var sites: Dictionary = Game.platform_state.get(Game.current_system, {})
+	var any_platform := false
+	for id in sites:
+		var st: Dictionary = sites[id]
+		if not bool(st.get("deployed", false)):
+			continue
+		any_platform = true
+		var reserve := int(st.get("reserve", 0))
+		_label(v, "%s  //  %s  //  %d shipped  //  %s" % [
+			String(st.get("name", id)),
+			DB.item_name(String(st.get("ore", ""))),
+			int(st.get("delivered", 0)),
+			"%d reserve" % reserve if reserve > 0 else "EXHAUSTED",
+		], 12, GREEN if reserve > 0 else MUTED)
+	if not any_platform:
+		_label(v, "  No platforms online here. Anchor one on a large static asteroid to ship ore home.", 12, MUTED)
+
+	_heading(v, "CARGO  ->  STATION")
+	var cargo_any := false
+	for id in Game.items.keys():
+		if Game.item_count(id) <= 0:
+			continue
+		cargo_any = true
+		var row := _market_row(v, DB.item_name(id), "vol %d" % DB.item_volume(id), Game.item_count(id))
+		var d5 := _button(row, "DEPOSIT 5", ACCENT, 110)
+		d5.pressed.connect(_deposit.bind(id, 5))
+		var da := _button(row, "ALL", ACCENT, 76)
+		da.pressed.connect(_deposit.bind(id, -1))
+	if not cargo_any:
+		_label(v, "  Cargo hold is empty.", 13, MUTED)
+
+	_heading(v, "STATION  ->  CARGO")
+	var store_any := false
+	for id in Game.storage_items():
+		var count := Game.storage_count(id)
+		if count <= 0:
+			continue
+		store_any = true
+		var row := _market_row(v, DB.item_name(id), "vol %d" % DB.item_volume(id), count)
+		var w5 := _button(row, "TAKE 5", GOLD, 100)
+		w5.pressed.connect(_withdraw.bind(id, 5))
+		var wa := _button(row, "ALL", GOLD, 76)
+		wa.pressed.connect(_withdraw.bind(id, -1))
+	if not store_any:
+		_label(v, "  Nothing stored here yet.", 13, MUTED)
+
+
+func _build_shipyard_tab(v: VBoxContainer) -> void:
+	_section(v, "SHIPYARD", "Only owned hulls stored at this station, plus the ship you are flying, are listed below. Other owned hulls stay at the station where you left them; the purchase catalog is separate.")
+
+	var current := Game.current_ship_data()
+	var card := _card(v)
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 18)
+	card.add_child(h)
+	_ship_preview(h, Game.current_ship, 270, 128)
+	var info := VBoxContainer.new()
+	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(info)
+	_label(info, "CURRENT HULL:  %s" % String(current.get("name", Game.current_ship)), 18, ACCENT)
+	_label(info, "Class %s   |   Cargo %d   |   Mining %.1f   |   Speed %d   |   Hull %d" % [
+		String(current.get("class", "Vessel")),
+		int(current.get("cargo", 60)),
+		float(current.get("mining", 9.0)),
+		int(current.get("speed", 560)),
+		int(current.get("hull", 100)),
+	], 13, TEXT)
+	var desc := _label(info, String(current.get("desc", "")), 12, MUTED)
+	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	desc.custom_minimum_size = Vector2(0, 0)
+
+	_heading(v, "HULL INSURANCE")
+	var sid := Game.current_ship
+	if sid == "kestrel":
+		_label(v, "  The starter Kestrel is self-insured. Buy a larger hull to insure it.", 12, MUTED)
+	else:
+		var active := Game.has_insurance(sid)
+		var premium := Game.insurance_premium(sid)
+		var payout := Game.insurance_payout(sid)
+		_label(v, "POLICY  //  %s  //  PREMIUM %d cr  //  PAYOUT %d cr  //  %s" % [
+			String(current.get("name", sid)).to_upper(), premium, payout,
+			"ACTIVE" if active else "UNINSURED",
+		], 13, GREEN if active else GOLD)
+		_label(v, "A policy pays once if this hull is destroyed. The ship is lost and a replacement Kestrel is issued; cargo is not covered.", 11, MUTED).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		var ins_btn := _cost_button(v, "INSURED" if active else "INSURE  //  %d cr" % premium,
+			MUTED if active else ACCENT, 190, premium)
+		ins_btn.disabled = active or Game.credits < premium
+		ins_btn.pressed.connect(_buy_insurance)
+
+	_heading(v, "YOUR HULLS  //  CURRENT STATION")
+	var here := Game.ships_in_current_station()
+	for id in here:
+		var data := DB.ship_data(id)
+		var row := _market_row(v, String(data.get("name", id)),
+			"cargo %d   mine %.1f   speed %d" % [
+				int(data.get("cargo", 0)), float(data.get("mining", 0.0)), int(data.get("speed", 0)),
+			], 0)
+		var btn := _button(row, "CURRENT" if id == Game.current_ship else "SELECT", ACCENT, 100)
+		btn.disabled = id == Game.current_ship or not Game.can_select_ship(id)
+		btn.pressed.connect(_select_ship.bind(id))
+	var elsewhere := Game.owned_ships.filter(func(id): return not here.has(id))
+	if not elsewhere.is_empty():
+		_label(v, "  %d other owned hull%s stored at another station." % [
+			elsewhere.size(), "" if elsewhere.size() == 1 else "s",
+		], 11, MUTED)
+
+	_heading(v, "AVAILABLE TO PURCHASE")
+	for id in DB.ship_ids_sorted():
+		if id in Game.owned_ships:
+			continue
+		var data := DB.ship_data(id)
+		var card2 := _card(v)
+		var row2 := HBoxContainer.new()
+		row2.add_theme_constant_override("separation", 18)
+		card2.add_child(row2)
+		_ship_preview(row2, id, 230, 118)
+		var left := VBoxContainer.new()
+		left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row2.add_child(left)
+		_label(left, "%s  //  %d cr" % [String(data.get("name", id)), int(data.get("cost", 0))], 16, TEXT)
+		_label(left, "%s   Cargo %d   Mining %.1f   Speed %d   Hull %d" % [
+			String(data.get("class", "")), int(data.get("cargo", 0)),
+			float(data.get("mining", 0.0)), int(data.get("speed", 0)), int(data.get("hull", 0)),
+		], 12, MUTED)
+		var note := _label(left, "Requires: %s" % _requirement_text(data.get("requires", [])), 11,
+			GREEN if Game.can_buy_ship(id) else MUTED)
+		note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		var d := _label(left, String(data.get("desc", "")), 12, MUTED)
+		d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		d.custom_minimum_size = Vector2(0, 0)
+		var btn := _cost_button(row2, "BUY", GREEN, 96, int(data.get("cost", 0)))
+		btn.disabled = not Game.can_buy_ship(id)
+		btn.pressed.connect(_buy_ship.bind(id))
+
+	_heading(v, "OUTPOST & PLATFORM DEPLOYMENT")
+	_label(v, "Outpost kits aboard: %d     Mining platforms aboard: %d" % [
+		Game.item_count("outpost_kit"), Game.item_count("mining_platform"),
+	], 14, GREEN if Game.item_count("outpost_kit") + Game.item_count("mining_platform") > 0 else MUTED)
+	_label(v, "Fabricate an outpost kit, fly to the system's green survey beacon, then press B.", 12, MUTED)
+	_label(v, "Mining platforms anchor on large static asteroids (radar rings). Press B alongside one to start passive ore delivery.", 12, MUTED)
+	_label(v, "Platform cargo ships to %s storage. Each system keeps its own outpost, platforms, storage and depleted fields." % Game.factory_station_name(), 12, MUTED)
+
+
+func _build_upgrades_tab(v: VBoxContainer) -> void:
+	_section(v, "HULL UPGRADES", "Permanent upgrade lines for the active hull. Each line has its own cap and skill or research gate, and persists when you swap ships at a station.")
+	var current := Game.current_ship_data()
+	_label(v, "ACTIVE HULL  //  %s" % String(current.get("name", Game.current_ship)).to_upper(), 18, ACCENT)
+	_label(v, "CARGO %d   //   MINING x%.2f   //   ENGINE x%.2f   //   CREDITS %d" % [
+		Game.cargo_capacity, Game.mining_multiplier(), Game.engine_multiplier(), Game.credits,
+	], 13, TEXT)
+
+	var last_tier := -1
+	for data in DB.hull_upgrades_sorted():
+		var tier := int(data.get("tier", 0))
+		if tier != last_tier:
+			last_tier = tier
+			var tier_name := "CORE SYSTEMS"
+			match tier:
+				1: tier_name = "INDUSTRIAL"
+				2: tier_name = "COMBAT & SURVEY"
+				3: tier_name = "ADVANCED"
+			_heading(v, "TIER %d  //  %s" % [tier, tier_name])
+		_upgrade_row(v, data)
+
+	_heading(v, "CURRENT EFFECTS")
+	_label(v, "CARGO CAPACITY  %d" % Game.cargo_capacity, 12, GREEN)
+	_label(v, "MINING SPEED  x%.2f" % Game.mining_multiplier(), 12, GREEN)
+	_label(v, "ENGINE OUTPUT  x%.2f" % Game.engine_multiplier(), 12, GREEN)
+	_label(v, "FUEL BURN  x%.2f" % Game.fuel_multiplier(), 12, GREEN)
+	_label(v, "HULL / SHIELD  %d / %d" % [int(Game.hull_max), int(Game.shield_max)], 12, GREEN)
+	_label(v, "WEAPON DAMAGE / RANGE  %.1f / %d" % [Game.weapon_damage(), int(Game.weapon_range())], 12, GREEN)
+	_label(v, "SCAN RANGE BONUS  +%d" % int(Game.scan_range_bonus()), 12, GREEN)
+	_label(v, "SALVAGE YIELD  x%.2f" % Game.salvage_multiplier(), 12, GREEN)
+	_label(v, "SALE VALUE  x%.2f" % Game.trade_multiplier(), 12, GREEN)
+
+
+func _ship_preview(parent: Node, ship_id: String, w: float, h: float) -> void:
+	var box := Control.new()
+	box.custom_minimum_size = Vector2(w, h)
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(box)
+
+	var glow := Panel.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.015, 0.035, 0.06, 0.95)
+	sb.border_color = Color(0.18, 0.36, 0.5, 0.7)
+	sb.set_border_width_all(1)
+	sb.set_corner_radius_all(6)
+	glow.add_theme_stylebox_override("panel", sb)
+	glow.set_anchors_preset(Control.PRESET_FULL_RECT)
+	glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(glow)
+
+	var preview := Ship.new()
+	preview.configure(ship_id)
+	preview.set_physics_process(false)
+	preview.process_mode = Node.PROCESS_MODE_DISABLED
+	preview.scale = Vector2(2.35, 2.35)
+	preview.position = Vector2(w * 0.5, h * 0.5)
+	preview.rotation = -0.08
+	box.add_child(preview)
+
+	var tag := Label.new()
+	tag.text = String(DB.ship_data(ship_id).get("shape", "hull")).to_upper()
+	tag.position = Vector2(8, h - 20)
+	tag.add_theme_font_size_override("font_size", 9)
+	tag.add_theme_color_override("font_color", MUTED)
+	tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(tag)
+
+
+func _build_skills_tab(v: VBoxContainer) -> void:
+	_section(v, "SKILL TREE", "Spend points earned from objectives and contracts. Skills unlock recipes, ships and star systems.")
+	_label(v, "SKILL POINTS  %d      REPUTATION  %d      LEARNED  %d" % [
+		Game.skill_points, Game.reputation, Game.skills.size()
+	], 15, GOLD)
+
+	if not Game.skills_unlocked():
+		_locked_progression_card(v, "SKILL TREE LOCKED", Game.skills_unlock_reason(),
+			"Skill points held: %d" % Game.skill_points)
+		_build_settings_section(v)
+		return
+
+	for tier in range(DB.max_skill_tier() + 1):
+		_heading(v, "TIER %d" % tier)
+		for s in DB.skills_in_tier(tier):
+			var id := String(s["id"])
+			var card := _card(v)
+			var h := HBoxContainer.new()
+			h.add_theme_constant_override("separation", 16)
+			card.add_child(h)
+			var left := VBoxContainer.new()
+			left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			h.add_child(left)
+			_label(left, "%s   (%d pt%s)" % [
+				String(s.get("name", id)), int(s.get("cost", 1)), "" if int(s.get("cost", 1)) == 1 else "s",
+			], 16, TEXT if Game.has_skill(id) else ACCENT)
+			_label(left, String(s.get("effect", "")), 12, GREEN)
+			var d := _label(left, String(s.get("desc", "")), 12, MUTED)
+			d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			d.custom_minimum_size = Vector2(0, 0)
+			_label(left, "Requires: %s" % _requirement_text(s.get("requires", [])), 11, MUTED)
+			var text := "LEARNED"
+			if not Game.has_skill(id):
+				text = "LEARN" if Game.can_learn_skill(id) else "LOCKED"
+			var btn := _button(h, text, GREEN if Game.has_skill(id) else ACCENT, 110)
+			btn.disabled = Game.has_skill(id) or not Game.can_learn_skill(id)
+			btn.pressed.connect(_learn.bind(id))
+
+	_build_settings_section(v)
+
+
+func _locked_progression_card(v: VBoxContainer, title: String, reason: String, extra: String = "") -> void:
+	var card := _card(v)
+	_label(card, title, 18, GOLD)
+	var msg := _label(card, reason, 13, MUTED)
+	msg.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	msg.custom_minimum_size = Vector2(0, 0)
+	if not extra.is_empty():
+		_label(card, extra, 11, GOLD)
+	var step := Game.campaign_current()
+	if not step.is_empty():
+		_label(card, "CURRENT CAMPAIGN  //  %s" % String(step.get("name", "")), 12, ACCENT)
+		var text := _label(card, String(step.get("text", "")), 11, MUTED)
+		text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		text.custom_minimum_size = Vector2(0, 0)
+
+
+func _build_settings_section(v: VBoxContainer) -> void:
+	_heading(v, "ACCESSIBILITY & SETTINGS")
+	_label(v, "UI SCALE  %.0f%%   //   HIGH CONTRAST  %s   //   CAPTIONS  %s   //   TOUCH  %s   //   MUSIC  %s" % [
+		float(Game.settings.get("ui_scale", 1.0)) * 100.0,
+		"ON" if bool(Game.settings.get("high_contrast", false)) else "OFF",
+		"ON" if bool(Game.settings.get("captions", true)) else "OFF",
+		String(Game.settings.get("touch_controls", "auto")).to_upper(),
+		"ON" if bool(Game.settings.get("music", true)) else "OFF",
+	], 13, GOLD)
+	var settings_row := HFlowContainer.new()
+	settings_row.add_theme_constant_override("h_separation", 8)
+	settings_row.add_theme_constant_override("v_separation", 6)
+	v.add_child(settings_row)
+	var scale_btn := _button(settings_row, "UI SCALE", ACCENT, 120)
+	scale_btn.pressed.connect(_cycle_ui_scale)
+	var contrast_btn := _button(settings_row, "HIGH CONTRAST", ACCENT, 150)
+	contrast_btn.pressed.connect(Game.toggle_high_contrast)
+	var caption_btn := _button(settings_row, "CAPTIONS", ACCENT, 120)
+	caption_btn.pressed.connect(Game.toggle_captions)
+	var music_btn := _button(settings_row, "MUSIC", ACCENT, 100)
+	music_btn.pressed.connect(Game.toggle_music)
+	var touch_btn := _button(settings_row, "TOUCH CONTROLS", ACCENT, 170)
+	touch_btn.pressed.connect(func(): Game.cycle_touch_controls(); call_deferred("_rebuild"))
+	var layout_btn := _button(settings_row, "RESET WINDOW", MUTED, 150)
+	layout_btn.pressed.connect(_reset_layout)
+	var remap_btn := _button(settings_row, "REMAP FIRE", ACCENT, 130)
+	remap_btn.pressed.connect(_start_rebind.bind("fire"))
+
+
+func _build_contracts_tab(v: VBoxContainer) -> void:
+	var saved_type := String(Game.ui_layout.get("contract_type", "extraction"))
+	if saved_type in CONTRACT_TYPES:
+		_contract_type = saved_type
+	if _contract_type not in CONTRACT_TYPES:
+		_contract_type = "extraction"
+	_section(v, "CONTRACT BOARD", "Jobs run on a clock. Each contract type has its own board. Finish before the quick-turn window closes for bonus credits, then press TURN IN. Nothing completes automatically.")
+	var tabs := HFlowContainer.new()
+	tabs.add_theme_constant_override("h_separation", 8)
+	tabs.add_theme_constant_override("v_separation", 6)
+	v.add_child(tabs)
+	_contract_tab_buttons.clear()
+	for type in CONTRACT_TYPES:
+		var active := _contract_active_count(type)
+		var open := _contract_open_count(type)
+		var selected: bool = type == _contract_type
+		var btn := _button(tabs, "%s%s  %d/%d" % ["▸ " if selected else "   ", _contract_type_name(type), active, open],
+			GOLD if selected else MUTED, 190)
+		btn.add_theme_font_size_override("font_size", 13)
+		btn.modulate = Color(1.16, 1.16, 1.16) if selected else Color.WHITE
+		btn.tooltip_text = "%d active, %d open" % [active, open]
+		btn.pressed.connect(_set_contract_type.bind(type))
+		_contract_tab_buttons[type] = btn
+
+	var description := _label(v, _contract_type_description(_contract_type), 12, MUTED)
+	description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	description.custom_minimum_size = Vector2(0, 0)
+
+	var type_name := _contract_type_name(_contract_type)
+	_heading(v, "ACTIVE  //  %s" % type_name)
+	var active_count := 0
+	for cid in Game.active_contracts:
+		var c := DB.contract_by_id(String(cid))
+		if c.is_empty() or String(c.get("type", "")) != _contract_type:
+			continue
+		active_count += 1
+		var row := _contract_row(v, c)
+		var ready := Game.can_turn_in_contract(c)
+		var btn := _button(row, "TURN IN", GREEN if ready else MUTED, 130)
+		btn.disabled = not ready
+		btn.tooltip_text = "Ready to turn in" if ready else Game.turn_in_reason(c)
+		btn.pressed.connect(_turn_in.bind(String(cid)))
+	if active_count == 0:
+		_label(v, "  No active %s contracts." % type_name.to_lower(), 13, MUTED)
+
+	_heading(v, "AVAILABLE  //  %s" % type_name)
+	var open_count := 0
+	for c in DB.contracts:
+		if String(c.get("type", "")) != _contract_type:
+			continue
+		var id := String(c["id"])
+		if id in Game.active_contracts or id in Game.completed_contracts or id in Game.failed_contracts:
+			continue
+		open_count += 1
+		var row := _contract_row(v, c, false)
+		var btn := _button(row, "ACCEPT", ACCENT, 110)
+		btn.disabled = not Game.can_accept_contract(c)
+		btn.pressed.connect(_accept_contract.bind(id))
+	if open_count == 0:
+		_label(v, "  No new %s contracts on the board." % type_name.to_lower(), 13, MUTED)
+
+	_heading(v, "HISTORY  //  %s" % type_name)
+	var completed_names := PackedStringArray()
+	for cid in Game.completed_contracts:
+		var c := DB.contract_by_id(String(cid))
+		if String(c.get("type", "")) == _contract_type:
+			completed_names.append(String(c.get("title", cid)))
+	var failed_names := PackedStringArray()
+	for cid in Game.failed_contracts:
+		var c := DB.contract_by_id(String(cid))
+		if String(c.get("type", "")) == _contract_type:
+			failed_names.append(String(c.get("title", cid)))
+	if completed_names.is_empty() and failed_names.is_empty():
+		_label(v, "  No completed or failed %s contracts." % type_name.to_lower(), 13, MUTED)
+	else:
+		if not completed_names.is_empty():
+			var done := _label(v, "  COMPLETED:  " + "   /   ".join(completed_names), 12, GREEN)
+			done.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		if not failed_names.is_empty():
+			var failed := _label(v, "  FAILED:  " + "   /   ".join(failed_names), 12, RED)
+			failed.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+
+
+func _contract_type_name(type: String) -> String:
+	match type:
+		"extraction": return "EXTRACTION"
+		"processing": return "PROCESSING"
+		"delivery": return "DELIVERY"
+		"bounty": return "BOUNTY"
+		"story": return "STORYLINE"
+	return type.to_upper()
+
+
+func _contract_type_description(type: String) -> String:
+	match type:
+		"extraction":
+			return "Ore and raw-material quotas. Cargo and this station's storage both count toward the quota, and the goods are consumed on turn-in."
+		"processing":
+			return "Craft or refine a specific item after accepting. Only production completed for that contract counts toward the quota."
+		"delivery":
+			return "Carry goods to the named system and hand them over at its station. The cargo is consumed on turn-in."
+		"bounty":
+			return "Destroy hostile ships after accepting. Kills scored before acceptance do not count toward the quota."
+		"story":
+			return "Authored story operations. These do not consume a normal contract slot. Accept here, complete the chapter objective, then turn in at any station."
+	return "Contract board."
+
+
+func _contract_active_count(type: String) -> int:
+	var count := 0
+	for cid in Game.active_contracts:
+		if String(DB.contract_by_id(String(cid)).get("type", "")) == type:
+			count += 1
+	return count
+
+
+func _contract_open_count(type: String) -> int:
+	var count := 0
+	for c in DB.contracts:
+		if String(c.get("type", "")) != type:
+			continue
+		var id := String(c.get("id", ""))
+		if id in Game.active_contracts or id in Game.completed_contracts or id in Game.failed_contracts:
+			continue
+		count += 1
+	return count
+
+
+func _set_contract_type(type: String) -> void:
+	if type not in CONTRACT_TYPES:
+		return
+	_contract_type = type
+	Game.ui_layout["contract_type"] = type
+	_rebuild()
+
+
+func _build_story_tab(v: VBoxContainer) -> void:
+	_section(v, "STORYLINES", "First Light is the introduction: it teaches the Kestrel's controls, introduces the people who run the frontier, and establishes the world. Complete it to unlock the Quiet Signal mystery, the Cinder War and the Freeholder Ledger. Story operations do not consume normal contract slots.")
+	var station := Game.station_state()
+	if not station.is_empty():
+		var dossier := _card(v)
+		_heading(dossier, "STATION DOSSIER  //  %s" % String(DB.system_data(Game.current_system).get("name", Game.current_system)).to_upper())
+		_label(dossier, "CHARTER %s   PROSPERITY %d   MORALE %d" % [
+			String(station.get("charter", "freeholders")).to_upper(), int(station.get("prosperity", 0.0)),
+			int(station.get("morale", 0.0)),
+		], 12, TEXT)
+		var needs: Dictionary = station.get("needs", {})
+		_story_bar(dossier, "FOOD", float(needs.get("food", 0.0)))
+		_story_bar(dossier, "WATER", float(needs.get("water", 0.0)))
+		_story_bar(dossier, "MEDICINE", float(needs.get("medicine", 0.0)))
+		_story_bar(dossier, "FUEL", float(needs.get("fuel", 0.0)))
+		var supply_row := HFlowContainer.new()
+		supply_row.add_theme_constant_override("h_separation", 8)
+		supply_row.add_theme_constant_override("v_separation", 6)
+		dossier.add_child(supply_row)
+		for entry in [["food", "FOOD"], ["water", "WATER"], ["medicine", "MEDICINE"], ["fuel_cell", "FUEL"]]:
+			var item_id := String(entry[0])
+			var have := Game.item_count(item_id) + Game.storage_count(item_id)
+			var btn := _button(supply_row, "DELIVER %s  (%d)" % [String(entry[1]), have], GREEN if have > 0 else MUTED, 180)
+			btn.disabled = have <= 0
+			btn.tooltip_text = "Deliver one unit to this station from cargo or storage"
+			btn.pressed.connect(_deliver_station_supply.bind(item_id))
+
+	for row in Game.story_overview():
+		var card := _card(v)
+		var color := Color(String(row.get("color", "#c79cff")))
+		_label(card, String(row.get("name", "")).to_upper(), 15, color)
+		var tagline := _label(card, String(row.get("tagline", "")), 11, MUTED)
+		tagline.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		var status := "COMPLETE"
+		if not bool(row.get("completed", false)):
+			if bool(row.get("locked", false)):
+				status = "LOCKED"
+			elif not (row.get("choices", []) as Array).is_empty():
+				status = "DECISION READY"
+			else:
+				status = "CHAPTER %d / %d" % [int(row.get("index", 0)) + 1, int(row.get("total", 0))]
+		_label(card, "%s  //  %s" % [status, String(row.get("chapter_name", ""))], 12, GOLD if status == "DECISION READY" else color)
+		var body := _label(card, String(row.get("chapter_text", "")), 11, TEXT)
+		body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		body.custom_minimum_size = Vector2(0, 0)
+		if bool(row.get("completed", false)):
+			_label(card, "Archive complete. Review the ending in the codex below.", 11, MUTED)
+			continue
+		if bool(row.get("locked", false)):
+			_label(card, "LOCKED  //  %s" % String(row.get("unlock_text", "")), 11, MUTED)
+			continue
+		var progress: Dictionary = row.get("progress", {})
+		_label(card, "OBJECTIVE  //  %s   [%d / %d]" % [
+			String(row.get("objective", "")), int(progress.get("have", 0)), int(progress.get("need", 0)),
+		], 11, GOLD)
+		if not (row.get("choices", []) as Array).is_empty():
+			_label(card, "The decision is yours. Each choice changes faction standing, station charters and the ending.", 11, GREEN)
+			for choice in row.get("choices", []):
+				_label(card, String(choice.get("text", "")), 10, MUTED)
+				var choice_btn := _button(card, String(choice.get("name", "CHOOSE")), color, 360)
+				choice_btn.pressed.connect(_choose_story.bind(String(row.get("id", "")), String(choice.get("id", ""))))
+			continue
+		var mission_id := String(row.get("mission_id", ""))
+		var mission: Dictionary = row.get("mission", {})
+		if not mission.is_empty():
+			_label(card, "OPERATION  //  %s" % String(mission.get("title", "")), 12, TEXT)
+			var desc := _label(card, String(mission.get("desc", "")), 10, MUTED)
+			desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			if bool(row.get("active", false)):
+				var ready := bool(progress.get("done", false))
+				var turn_btn := _button(card, "TURN IN" if ready else "IN PROGRESS", GREEN if ready else MUTED, 220)
+				turn_btn.disabled = not ready
+				turn_btn.tooltip_text = "Ready to turn in" if ready else Game.turn_in_reason(mission)
+				if ready:
+					turn_btn.pressed.connect(_turn_in.bind(mission_id))
+			elif bool(row.get("can_accept", false)):
+				var accept := _button(card, "ACCEPT OPERATION", color, 220)
+				accept.pressed.connect(_accept_story.bind(mission_id))
+
+	_heading(v, "WAR FRONTS")
+	var fronts := Game.war_fronts()
+	if fronts.is_empty():
+		_label(v, "No active front. Complete The Proxima Incident to open the Cinder War.", 11, MUTED)
+	else:
+		for front in fronts:
+			var intensity := int(round(float(front.get("intensity", 0.0)) * 100.0))
+			_label(v, "%s  //  %s  //  %d%% intensity  //  %d battles" % [
+				String(front.get("name", "")), String(front.get("controller", "contest")).to_upper(),
+				intensity, int(front.get("battles", 0)),
+			], 11, RED if bool(front.get("active", false)) else MUTED)
+
+	_heading(v, "CREW & CONTACTS")
+	for character_id in DB.character_ids():
+		var character := DB.character_by_id(String(character_id))
+		if character.is_empty():
+			continue
+		var name_label := _label(v, "%s  //  %s" % [
+			String(character.get("name", character_id)), String(character.get("role", "Contact")),
+		], 11, Color(String(character.get("color", "#4fd1ff"))))
+		name_label.add_theme_constant_override("outline_size", 0)
+		var bio := _label(v, String(character.get("bio", "")), 10, MUTED)
+		bio.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		bio.custom_minimum_size = Vector2(0, 0)
+
+	_heading(v, "CODEX")
+	var codex := Game.story_codex_entries()
+	if codex.is_empty():
+		_label(v, "No entries recovered yet. Scan anomalies and signal nodes.", 11, MUTED)
+	else:
+		for entry in codex:
+			var title := _label(v, String(entry.get("title", "")), 11, GOLD)
+			title.add_theme_constant_override("outline_size", 0)
+			var text := _label(v, String(entry.get("text", "")), 10, MUTED)
+			text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			text.custom_minimum_size = Vector2(0, 0)
+
+
+func _story_bar(parent: Node, label_text: String, value: float) -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	parent.add_child(row)
+	var label := _label(row, label_text, 10, MUTED)
+	label.custom_minimum_size = Vector2(88, 0)
+	var bar := ProgressBar.new()
+	bar.max_value = 1.0
+	bar.value = clampf(value, 0.0, 1.0)
+	bar.show_percentage = false
+	bar.custom_minimum_size = Vector2(0, 12)
+	bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(bar)
+	var value_label := _label(row, "%d%%" % int(round(clampf(value, 0.0, 1.0) * 100.0)), 10,
+		RED if value > 0.7 else GOLD if value > 0.4 else GREEN)
+	value_label.custom_minimum_size = Vector2(46, 0)
+	value_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+
+
+func _accept_story(contract_id: String) -> void:
+	Game.accept_contract(contract_id)
+
+
+func _choose_story(story_id: String, choice_id: String) -> void:
+	Game.story_choose(story_id, choice_id)
+
+
+func _deliver_station_supply(item_id: String) -> void:
+	Game.deliver_station_supply(Game.current_system, item_id, 1)
+
+
+func _build_starmap_tab(v: VBoxContainer) -> void:
+	_section(v, "STAR MAP", "Galaxy seed %d. Discovered systems reveal their name, faction, ores, prices and hazard level. Dim contacts are uncharted until a jump reveals them." % Game.galaxy_seed)
+	var selected := _starmap_selected
+	if selected.is_empty() or DB.system_data(selected).is_empty():
+		selected = Game.current_system
+	var entries: Array = []
+	for sid in DB.system_ids_sorted():
+		var id := String(sid)
+		var data := DB.system_data(id)
+		var gp: Array = data.get("galaxy_pos", [0.0, 0.0])
+		var faction := DB.system_faction(id)
+		var gate := Game.jump_gate(id)
+		entries.append({
+			"id": id,
+			"name": String(data.get("name", id)),
+			"pos": gp,
+			"tier": int(data.get("tier", 0)),
+			"risk": float(data.get("risk", 0.0)),
+			"discovered": id in Game.discovered_systems,
+			"current": id == Game.current_system,
+			"claimable": Game.can_own_system(id),
+			"claims": Game.claim_count(id),
+			"outposts": Game.outpost_count(id),
+			"generated": bool(data.get("generated", false)),
+			"locked": not gate.is_empty(),
+			"gate": String(gate.get("name", "")),
+			"color": DB.faction_color(faction).to_html(false),
+			"signal": Game.pending_signal_count(id),
+			"war": Game.war_intensity(id),
+		})
+	var canvas: Variant = StarMapScript.new()
+	canvas.systems = entries
+	canvas.selected_id = selected
+	canvas.current_id = Game.current_system
+	canvas.pins = Game.starmap_pins
+	canvas.filters = Game.starmap_filters
+	canvas.custom_minimum_size = Vector2(0, STAR_MAP_HEIGHT)
+	canvas.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	canvas.system_picked.connect(_pick_starmap)
+	v.add_child(canvas)
+
+	var data := DB.system_data(selected)
+	var discovered := selected in Game.discovered_systems
+	var card := _card(v)
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 16)
+	card.add_child(h)
+	var left := VBoxContainer.new()
+	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(left)
+	if not discovered:
+		_label(left, "UNCHARTED CONTACT   //   SIGNAL %d" % (abs(selected.hash()) % 9000 + 1000), 20, Color("#c79cff"))
+		var hint := _label(left, "Long-range sensors detect a gravity well but no navigation data. Learn the required jump chart and fold into the system to reveal it.", 12, MUTED)
+		hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		hint.custom_minimum_size = Vector2(0, 0)
+		var req := String(data.get("unlocked_by", ""))
+		if not req.is_empty():
+			_label(left, "Required chart: %s" % String(DB.skill_by_id(req).get("name", req)), 12, GOLD)
+	else:
+		_label(left, "%s   //   TIER %d   //   RISK %d%%" % [
+			String(data.get("name", selected)), int(data.get("tier", 0)), int(float(data.get("risk", 0.0)) * 100.0),
+		], 20, ACCENT)
+		var d := _label(left, String(data.get("description", "")), 12, MUTED)
+		d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		d.custom_minimum_size = Vector2(0, 0)
+		var ores := DB.ore_ids_in_system(selected)
+		var ore_names := PackedStringArray()
+		for ore in ores:
+			ore_names.append(DB.item_name(String(ore)))
+		_label(left, "Ores: %s" % "  ".join(ore_names), 11, TEXT)
+		var belt_names := PackedStringArray()
+		for belt in data.get("belts", []):
+			belt_names.append(String(belt.get("name", "Asteroid Belt")))
+		_label(left, "Belts: %s" % "  //  ".join(belt_names), 11, MUTED)
+		var sfid := DB.system_faction(selected)
+		_label(left, "Faction: %s   //   Your standing: %d (%s)" % [
+			DB.faction_name(sfid), Game.faction_rep(sfid), _standing(Game.faction_rep(sfid)),
+		], 11, DB.faction_color(sfid))
+		var sys_events := Game.active_events_for(selected)
+		if not sys_events.is_empty():
+			var event_names := PackedStringArray()
+			for e in sys_events:
+				event_names.append("%s (%s)" % [
+					String(e.get("name", "")), Game.format_time(float(e.get("remaining", 0.0))),
+				])
+			_label(left, "Events: %s" % "   //   ".join(event_names), 11, Color("#c79cff"))
+		_label(left, "Jump: %d cr   //   FACTORY %d / %d   //   CLAIMS %d" % [
+			int(data.get("jump_cost", 0)), Game.outpost_count(selected), Game.outpost_limit(), Game.claim_count(selected),
+		], 11, GOLD)
+
+	var gate := Game.jump_gate(selected)
+	var reason := Game.jump_reason(selected)
+	var btn_text := "CURRENT" if selected == Game.current_system else "JUMP"
+	if not reason.is_empty() and selected != Game.current_system:
+		btn_text = "JUMP LOCKED"
+	var jump_btn := _button(h, btn_text, GREEN if reason.is_empty() else MUTED, 140)
+	jump_btn.disabled = not Game.can_jump(selected)
+	jump_btn.tooltip_text = "Jump drive ready" if reason.is_empty() else reason
+	jump_btn.pressed.connect(_jump.bind(selected))
+	if not reason.is_empty() and selected != Game.current_system:
+		var note := _label(left, reason, 11, RED)
+		note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	if not gate.is_empty():
+		var gate_row := HBoxContainer.new()
+		gate_row.add_theme_constant_override("separation", 8)
+		left.add_child(gate_row)
+		_label(gate_row, "TECH GATE  //  %s  //  %s" % [
+			String(gate.get("name", "")), String(gate.get("detail", "")),
+		], 11, GOLD)
+		var gate_btn := _button(gate_row,
+			"OPEN SKILLS" if String(gate.get("kind", "")) == "skill" else "OPEN RESEARCH",
+			ACCENT, 150)
+		gate_btn.pressed.connect(func():
+			if String(gate.get("kind", "")) == "skill":
+				_select_page_by_title(Loc.t("tab.skills", "Skills"))
+			else:
+				_select_page_by_title(Loc.t("tab.research", "Research"))
+		)
+
+	if not discovered:
+		return
+
+	# Asteroid claims and factory ownership for the selected system.
+	_heading(v, "ASTEROID CLAIMS   //   %s" % ("PLAYER-OWNED SPACE" if Game.can_own_system(selected) else "COMMUNAL SPACE"))
+	if not Game.can_own_system(selected):
+		_label(v, "  Sol is communal: no asteroid claims and no player-owned factories. Outlying systems sell exclusive claims.", 12, MUTED)
+	else:
+		var intro := _label(v, "  Buy an exclusive claim, then anchor a mining platform. One player-owned factory is allowed per system.", 11, MUTED)
+		intro.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		for site in data.get("large_asteroids", []):
+			var site_id := String(site.get("id", ""))
+			var st := Game.platform_state_for(selected, site_id)
+			var claimed := Game.is_asteroid_claimed(selected, site_id)
+			var row := _market_row(v, String(site.get("name", site_id)),
+				"%s  //  %s + %s  //  reserve %d  //  yield %d / %.1fs" % [
+					"CLAIMED" if claimed else "UNCLAIMED",
+					DB.item_name(String(st.get("ore", site.get("ore", "")))),
+					DB.item_name(String(st.get("secondary", site.get("secondary", "")))),
+					int(st.get("reserve", site.get("reserve", 0))),
+					int(st.get("yield", site.get("yield", 1))),
+					float(st.get("cycle", site.get("cycle", 8.0))),
+				], 0)
+			var status := "ACTIVE" if bool(st.get("deployed", false)) else "IDLE"
+			_label(row, status, 11, GREEN if status == "ACTIVE" else MUTED)
+			var claim_reason := Game.asteroid_claim_reason(selected, site_id)
+			var claim_btn := _cost_button(row, "CLAIMED" if claimed else "CLAIM  //  %d cr" % Game.asteroid_claim_cost(selected, site_id),
+				GREEN if claimed else ACCENT, 190, Game.asteroid_claim_cost(selected, site_id))
+			claim_btn.disabled = claimed or not claim_reason.is_empty()
+			claim_btn.tooltip_text = claim_reason if not claim_reason.is_empty() else "Exclusive mining and platform rights."
+			claim_btn.pressed.connect(_claim_asteroid.bind(selected, site_id))
+
+	_heading(v, "FACTORY STATUS")
+	if Game.outpost_count(selected) <= 0:
+		_label(v, "  No player-owned factory here. Deploy an outpost kit at the survey beacon to establish one.", 12, MUTED)
+	else:
+		_label(v, "  Outpost tier %d   //   factory slots %d / %d" % [
+			Game.outpost_level(selected), Game.outpost_count(selected), Game.outpost_limit(),
+		], 12, GREEN)
+		var summary := Game.factory_summary(selected)
+		_label(v, "  Status %s   //   modules %d   //   power %.0f/%.0f   //   ops/min %d" % [
+			String(summary["status"]), int(summary["modules"]), float(summary["power_produced"]),
+			float(summary["power_used"]), int(summary["ops_per_min"]),
+		], 11, MUTED)
+
+
+func _pick_starmap(system_id: String) -> void:
+	_starmap_selected = system_id
+	call_deferred("_rebuild")
+
+
+func _claim_asteroid(system_id: String, site_id: String) -> void:
+	Game.claim_asteroid(system_id, site_id)
+	call_deferred("_rebuild")
+
+
+# ------------------------------------------------------------------ new tabs
+
+func _build_outfitting_tab(v: VBoxContainer) -> void:
+	_section(v, "SHIP OUTFITTING", "Modules slot into weapon, shield, engine and utility mounts. Every fitted module changes your live stats; removed modules stay in storage and can be refitted for free.")
+	_label(v, "DAMAGE %.1f   RANGE %d   SHIELD %d   CARGO %d   SPEED x%.2f   SALVAGE x%.2f" % [
+		Game.weapon_damage(), int(Game.weapon_range()), int(Game.shield_max),
+		Game.cargo_capacity, Game.engine_multiplier(), Game.salvage_multiplier(),
+	], 13, GREEN)
+	var auto_btn := _button(v, "AUTOPILOT  %s" % ("ON" if Game.autopilot_enabled else "OFF"), ACCENT, 200)
+	auto_btn.disabled = not Game.autopilot_available()
+	auto_btn.pressed.connect(Game.toggle_autopilot)
+
+	for slot in ["weapon", "shield", "engine", "utility"]:
+		_heading(v, "%s SLOTS  %d / %d" % [slot.to_upper(), Game.slot_used(slot), Game.slot_capacity(slot)])
+		var fitted: Array = Game.loadout.get(slot, [])
+		if fitted.is_empty():
+			_label(v, "  Empty.", 12, MUTED)
+		for mid in fitted:
+			var data := DB.module_data(String(mid))
+			var row := _market_row(v, String(data.get("name", mid)), _effects_text(data.get("effects", {})), 0)
+			var off := _button(row, "REMOVE", MUTED, 100)
+			off.pressed.connect(_unequip_module.bind(String(mid)))
+
+	_heading(v, "AVAILABLE MODULES")
+	for id in DB.module_ids():
+		var mid := String(id)
+		var data := DB.module_data(mid)
+		var card := _card(v)
+		var h := HBoxContainer.new()
+		h.add_theme_constant_override("separation", 14)
+		card.add_child(h)
+		var left := VBoxContainer.new()
+		left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		h.add_child(left)
+		_label(left, "%s   //   %s   //   %d cr" % [
+			String(data.get("name", mid)), String(data.get("slot", "utility")).to_upper(), int(data.get("cost", 0)),
+		], 16, TEXT)
+		_label(left, _effects_text(data.get("effects", {})), 12, GREEN)
+		var d := _label(left, String(data.get("desc", "")), 12, MUTED)
+		d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		d.custom_minimum_size = Vector2(0, 0)
+		_label(left, "Requires: %s   //   fitted %d   stored %d" % [
+			_gate_text(data.get("requires", [])), Game.module_equipped_count(mid), Game.stored_module_count(mid),
+		], 11, GREEN if Game.module_requirements_met(mid) else MUTED)
+
+		var right := VBoxContainer.new()
+		right.add_theme_constant_override("separation", 4)
+		h.add_child(right)
+		if Game.stored_module_count(mid) > 0:
+			var fit := _button(right, "FIT STORED", ACCENT, 128)
+			fit.pressed.connect(_equip_stored.bind(mid))
+		var buy := _cost_button(right, "BUY & FIT", GREEN, 128, int(data.get("cost", 0)))
+		buy.disabled = not Game.can_acquire_module(mid)
+		buy.pressed.connect(_acquire_module.bind(mid))
+
+
+func _preview_factory_summary(state: Dictionary) -> Dictionary:
+	var cells: Dictionary = state.get("cells", {})
+	var belts: Dictionary = state.get("belts", {})
+	var modules := 0
+	var processors := 0
+	var power_produced := 0.0
+	var power_used := 0.0
+	var defense := 0.0
+	var storage := 0
+	var buffer: Dictionary = {}
+	for key in cells.keys():
+		var data := DB.factory_module_data(String(cells[key]))
+		var category := String(data.get("category", ""))
+		if category == "belt":
+			continue
+		modules += 1
+		if category == "processor":
+			processors += 1
+		if category == "power":
+			power_produced += float(data.get("power", 0))
+		else:
+			power_used += float(data.get("power", 0))
+		if category == "defense":
+			defense += float(data.get("defense", 0))
+		storage += int(data.get("storage", 0))
+		var buf: Dictionary = state.get("buffers", {}).get(key, {})
+		for id in buf.get("in", {}):
+			buffer[String(id)] = int(buffer.get(String(id), 0)) + int(buf["in"][id])
+		for id in buf.get("out", {}):
+			buffer[String(id)] = int(buffer.get(String(id), 0)) + int(buf["out"][id])
+	return {
+		"modules": modules,
+		"processors": processors,
+		"ports": 0,
+		"inputs": 0,
+		"outputs": 0,
+		"belts": belts.size(),
+		"defense": defense,
+		"storage": storage,
+		"power_produced": power_produced,
+		"power_used": power_used,
+		"power_factor": 1.0,
+		"ops": 0,
+		"ops_per_min": 0,
+		"health": 100.0,
+		"sold": 0,
+		"shipped": 0,
+		"buffer": buffer,
+		"status": "NPC EXAMPLE // VIEW ONLY",
+		"cols": int(state.get("cols", 16)),
+		"rows": int(state.get("rows", 9)),
+		"damaged": 0,
+		"repair_cost": 0,
+		"raid_timer": 0.0,
+		"raid_wave": 0,
+		"raids_repelled": 0,
+		"last_raid": "",
+	}
+
+
+func _build_factory_floor_tab(v: VBoxContainer) -> void:
+	var readonly := _is_factory_readonly()
+	var preview_state: Dictionary = Game.hub_factory_preview() if readonly else {}
+	var summary := _preview_factory_summary(preview_state) if readonly else Game.factory_summary()
+	var status_color := GOLD if readonly else GREEN
+	if not readonly:
+		if String(summary["status"]) == "POWER SHORTAGE" or String(summary["status"]) == "PORTS MISSING" or String(summary["status"]) == "RAID DAMAGE":
+			status_color = RED
+		elif String(summary["status"]) == "IDLE":
+			status_color = GOLD
+
+	var root := HBoxContainer.new()
+	root.add_theme_constant_override("separation", 12)
+	root.custom_minimum_size = Vector2(0, 820)
+	root.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	v.add_child(root)
+
+	var left := VBoxContainer.new()
+	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	left.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	left.add_theme_constant_override("separation", 7)
+	root.add_child(left)
+
+	var right_panel := PanelContainer.new()
+	var right_sb := StyleBoxFlat.new()
+	right_sb.bg_color = Color(0.03, 0.06, 0.10, 0.96)
+	right_sb.border_color = Color(0.18, 0.32, 0.45, 0.55)
+	right_sb.set_border_width_all(1)
+	right_sb.set_corner_radius_all(7)
+	right_sb.content_margin_left = 8
+	right_sb.content_margin_right = 8
+	right_sb.content_margin_top = 8
+	right_sb.content_margin_bottom = 8
+	right_panel.add_theme_stylebox_override("panel", right_sb)
+	right_panel.custom_minimum_size = Vector2(286, 0)
+	root.add_child(right_panel)
+	var right := VBoxContainer.new()
+	right.add_theme_constant_override("separation", 6)
+	right_panel.add_child(right)
+
+	var top_row := HBoxContainer.new()
+	top_row.add_theme_constant_override("separation", 8)
+	left.add_child(top_row)
+	_label(top_row, "NPC FACTORY FLOOR" if readonly else "FACTORY FLOOR", 20, ACCENT)
+	if readonly:
+		_label(top_row, "VIEW ONLY", 11, GOLD)
+	var top_spacer := Control.new()
+	top_spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top_row.add_child(top_spacer)
+	var return_btn := _button(top_row, "◀  BACK TO STATION", GOLD, 224)
+	return_btn.add_theme_font_size_override("font_size", 15)
+	return_btn.add_theme_color_override("font_hover_color", Color.WHITE)
+	return_btn.tooltip_text = "Return to the station overview"
+	var back_sb := StyleBoxFlat.new()
+	back_sb.bg_color = Color(0.13, 0.21, 0.29, 0.98)
+	back_sb.border_color = GOLD
+	back_sb.set_border_width_all(1)
+	back_sb.set_corner_radius_all(5)
+	back_sb.content_margin_left = 12
+	back_sb.content_margin_right = 12
+	return_btn.add_theme_stylebox_override("normal", back_sb)
+	var back_hover: StyleBoxFlat = back_sb.duplicate()
+	back_hover.bg_color = Color(0.19, 0.34, 0.44, 0.98)
+	back_hover.border_color = ACCENT
+	return_btn.add_theme_stylebox_override("hover", back_hover)
+	return_btn.add_theme_stylebox_override("pressed", back_hover)
+	return_btn.add_theme_stylebox_override("focus", back_hover)
+	return_btn.pressed.connect(func(): _select_page_by_title(Loc.t("tab.refine", "Refine")))
+	_factory_stats_label = _label(left, "POWER %.0f / %.0f   //   DEFENSE %.0f   //   MODULES %d   //   BELTS %d   //   SIZE %dx%d   //   %s" % [
+		float(summary["power_produced"]), float(summary["power_used"]), float(summary["defense"]),
+		int(summary["modules"]), int(summary["belts"]), int(summary["cols"]), int(summary["rows"]),
+		String(summary["status"]),
+	], 13, status_color)
+	_factory_ops_label = _label(left, "OPS %d (%d/min)   //   HEALTH %.0f%%   //   SOLD %d cr   //   SHIPPED %d   //   STORAGE +%d   //   DAMAGED %d" % [
+		int(summary["ops"]), int(summary.get("ops_per_min", 0)), float(summary.get("health", 100.0)),
+		int(summary["sold"]), int(summary["shipped"]), int(summary["storage"]), int(summary["damaged"]),
+	], 11, GOLD)
+
+	var view_row := HBoxContainer.new()
+	view_row.add_theme_constant_override("separation", 8)
+	left.add_child(view_row)
+	var toggle := _button(view_row, "2D GRID" if _factory_iso else "3D ISO", ACCENT, 110)
+	toggle.pressed.connect(_toggle_factory_view)
+	_label(view_row, "3D: wheel zoom / middle-drag orbit. 2D: gamepad cursor. View only: inspect the example layout.", 10, MUTED)
+
+	if _factory_iso:
+		var iso = FactoryIsoViewScript.new()
+		iso.main = main
+		iso.station_ui = self
+		iso.system_id = Game.current_system
+		iso.preview_state = preview_state
+		iso.view_only = readonly
+		iso.custom_minimum_size = Vector2(640, 480)
+		iso.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		iso.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		_factory_iso_view = iso
+		_factory_grid = null
+		left.add_child(iso)
+	else:
+		var grid = FactoryGridScript.new()
+		grid.main = main
+		grid.station_ui = self
+		grid.system_id = Game.current_system
+		grid.preview_state = preview_state
+		grid.view_only = readonly
+		grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		_factory_grid = grid
+		_factory_iso_view = null
+		left.add_child(grid)
+
+	if not readonly and _factory_selected_cell.x >= 0:
+		_build_machine_config(left)
+
+	if readonly:
+		_factory_buttons.clear()
+		_build_view_only_factory_panel(right, preview_state, summary)
+		return
+
+	# Build list on the right.
+	var title := _label(right, "BUILD", 14, GOLD)
+	title.add_theme_constant_override("outline_size", 0)
+	var palette_scroll := ScrollContainer.new()
+	palette_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	palette_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	right.add_child(palette_scroll)
+	var palette := VBoxContainer.new()
+	palette.add_theme_constant_override("separation", 5)
+	palette.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	palette_scroll.add_child(palette)
+	_factory_buttons.clear()
+	if Game.factory_starter_locked() and _factory_tool not in ["delivery_point", "remove", "configure"]:
+		_factory_tool = "delivery_point"
+	for id in DB.factory_module_ids():
+		var mid := String(id)
+		var data := DB.factory_module_data(mid)
+		var text := "%s  //  %s" % [String(data.get("name", mid)), "FREE" if int(data.get("cost", 0)) == 0 else "%d cr" % int(data.get("cost", 0))]
+		var btn := _cost_button(palette, text, ACCENT if _factory_tool == mid else TEXT, 254, int(data.get("cost", 0)))
+		var locked := Game.factory_starter_locked() and mid != "delivery_point"
+		btn.disabled = locked
+		btn.tooltip_text = "Place the free Delivery Point first." if locked else "%s\nMaterials: %s" % [
+			String(data.get("desc", "")), _materials_text(data.get("materials", {})),
+		]
+		btn.pressed.connect(_select_factory_tool.bind(mid))
+		_factory_buttons[mid] = btn
+	var configure_btn := _button(palette, "CONFIGURE MACHINE", ACCENT if _factory_tool == "configure" else MUTED, 254)
+	configure_btn.pressed.connect(_select_factory_tool.bind("configure"))
+	_factory_buttons["configure"] = configure_btn
+	var remove_btn := _button(palette, "DISMANTLE", RED, 254)
+	remove_btn.pressed.connect(_select_factory_tool.bind("remove"))
+	_factory_buttons["remove"] = remove_btn
+	var focus_btn := _button(palette, "FOCUS GRID  //  GAMEPAD", ACCENT, 254)
+	focus_btn.pressed.connect(func():
+		if _factory_grid != null and is_instance_valid(_factory_grid):
+			_factory_grid.grab_focus()
+	)
+
+	var admin := VBoxContainer.new()
+	admin.add_theme_constant_override("separation", 4)
+	right.add_child(admin)
+	_heading(admin, "FLOOR EXPANSION")
+	var next_cols := mini(Game.FACTORY_MAX_COLS, int(summary["cols"]) + 4)
+	var next_rows := mini(Game.FACTORY_MAX_ROWS, int(summary["rows"]) + 2)
+	_factory_expansion_label = _label(admin, "CURRENT %dx%d  //  NEXT %dx%d  //  %d cr  //  %s" % [
+		int(summary["cols"]), int(summary["rows"]), next_cols, next_rows,
+		Game.factory_expansion_cost(), _materials_text(Game.factory_expansion_materials()),
+	], 10, GOLD)
+	var expand_reason := Game.factory_expansion_reason()
+	var expand_btn := _cost_button(admin, "EXPAND FLOOR", GREEN, 254, Game.factory_expansion_cost())
+	expand_btn.disabled = not expand_reason.is_empty()
+	expand_btn.tooltip_text = expand_reason
+	expand_btn.pressed.connect(_expand_factory)
+
+	_heading(admin, "RAID STATUS")
+	_factory_raid_label = _label(admin, _factory_raid_text(summary), 10, RED if int(summary["damaged"]) > 0 else MUTED)
+	if int(summary["damaged"]) > 0:
+		var repair_btn := _cost_button(admin, "REPAIR ALL  //  %d cr" % int(summary["repair_cost"]), GREEN, 254, int(summary["repair_cost"]))
+		repair_btn.disabled = Game.credits < int(summary["repair_cost"])
+		repair_btn.pressed.connect(_repair_factory)
+
+	_heading(admin, "OUTPOST TIER")
+	if Game.outposts_by_system.has(Game.current_system):
+		_label(admin, "TIER %d / 3  //  +180 STORAGE + DEFENSE" % Game.outpost_level(), 10, GOLD)
+		var outpost_reason := Game.outpost_upgrade_reason()
+		var outpost_btn := _cost_button(admin, "UPGRADE OUTPOST  //  %d cr" % Game.outpost_upgrade_cost(), GREEN, 254, Game.outpost_upgrade_cost())
+		outpost_btn.disabled = not outpost_reason.is_empty()
+		outpost_btn.tooltip_text = outpost_reason
+		outpost_btn.pressed.connect(_upgrade_outpost)
+	else:
+		_label(admin, "No outpost here.", 10, MUTED)
+
+	_heading(admin, "BUFFERS")
+	_factory_buffer_box = VBoxContainer.new()
+	_factory_buffer_box.add_theme_constant_override("separation", 1)
+	admin.add_child(_factory_buffer_box)
+	_fill_factory_buffer(summary["buffer"])
+
+
+func _build_view_only_factory_panel(right: VBoxContainer, state: Dictionary, summary: Dictionary) -> void:
+	_label(right, "NPC EXAMPLE FLOOR", 14, GOLD)
+	var note := _label(right, "Communal station factory. Inspect the layout, belts and buffers, then build your own floor at a player-owned outpost.", 10, MUTED)
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	note.custom_minimum_size = Vector2(254, 0)
+	_heading(right, "LAYOUT")
+	var counts: Dictionary = {}
+	for key in state.get("cells", {}).keys():
+		var mid := String(state["cells"][key])
+		counts[mid] = int(counts.get(mid, 0)) + 1
+	for id in DB.factory_module_ids():
+		var mid := String(id)
+		if int(counts.get(mid, 0)) <= 0:
+			continue
+		var data := DB.factory_module_data(mid)
+		_label(right, "%s x%d" % [String(data.get("name", mid)), int(counts[mid])], 10, TEXT)
+	_heading(right, "BUFFERS")
+	_factory_buffer_box = VBoxContainer.new()
+	_factory_buffer_box.add_theme_constant_override("separation", 1)
+	right.add_child(_factory_buffer_box)
+	_fill_factory_buffer(summary["buffer"])
+	_heading(right, "PLAYER OWNERSHIP")
+	var own := _label(right, "Factory construction, expansion and upgrades are disabled here. Only player outposts can be edited.", 10, GOLD)
+	own.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	own.custom_minimum_size = Vector2(254, 0)
+
+
+func _build_machine_config(v: VBoxContainer) -> void:
+	var at := _factory_selected_cell
+	var type := Game.factory_module_at(Game.current_system, at.x, at.y)
+	var data := DB.factory_module_data(type)
+	if String(data.get("category", "")) != "processor":
+		_label(v, "MACHINE CONFIG: select a refinery or fabricator cell.", 11, MUTED)
+		return
+	_heading(v, "MACHINE CONFIG  //  CELL %d,%d" % [at.x, at.y])
+	var recipe := Game.factory_recipe_at(Game.current_system, at.x, at.y)
+	var buf := Game.factory_building_buffer(Game.current_system, Game.factory_key(at.x, at.y))
+	_factory_machine_label = _label(v, "%s   //   %s   //   IN %d   //   OUT %d" % [
+		String(data.get("name", type)), "AUTO" if recipe.is_empty() else String(DB.recipe_by_id(recipe).get("name", recipe)),
+		_factory_dict_total(buf.get("in", {})), _factory_dict_total(buf.get("out", {})),
+	], 12, ACCENT)
+	_factory_recipe_option = OptionButton.new()
+	_factory_recipe_option.add_theme_font_size_override("font_size", 13)
+	_factory_recipe_option.custom_minimum_size = Vector2(420, 34)
+	_factory_recipe_option.add_item("AUTO  //  choose any available recipe", 0)
+	_factory_recipe_option.set_item_metadata(0, "auto")
+	var index := 0
+	var select_index := 0
+	for r in Game.factory_recipes_for(Game.current_system, at.x, at.y):
+		index += 1
+		var rid := String(r.get("id", ""))
+		_factory_recipe_option.add_item("%s  //  %s" % [String(r.get("name", rid)), String(r.get("process", ""))], index)
+		_factory_recipe_option.set_item_metadata(index, rid)
+		if rid == recipe:
+			select_index = index
+	_factory_recipe_option.select(select_index)
+	_factory_recipe_option.item_selected.connect(_set_factory_recipe_from_option)
+	v.add_child(_factory_recipe_option)
+	_label(v, "AUTO picks the first available unlocked recipe from this machine's input buffer. Manual recipes stay selected until changed.", 10, MUTED)
+
+
+func _factory_dict_total(d: Dictionary) -> int:
+	var total := 0
+	for key in d:
+		total += int(d[key])
+	return total
+
+
+func _factory_raid_text(summary: Dictionary) -> String:
+	if int(summary["modules"]) <= 0:
+		return "No active factory modules. Raids only target working floors."
+	return "NEXT RAID IN %s   //   WAVE %d   //   REPELLED %d   //   LAST: %s" % [
+		Game.format_time(float(summary["raid_timer"])), int(summary["raid_wave"]),
+		int(summary["raids_repelled"]), String(summary["last_raid"]) if not String(summary["last_raid"]).is_empty() else "none",
+	]
+
+
+func _toggle_factory_view() -> void:
+	_factory_iso = not _factory_iso
+	call_deferred("_rebuild")
+
+
+func _select_factory_tool(tool: String) -> void:
+	if _is_factory_readonly():
+		return
+	_factory_tool = tool
+	for id in _factory_buttons:
+		var btn = _factory_buttons[id]
+		if not is_instance_valid(btn):
+			continue
+		var is_selected := String(id) == tool
+		var color := ACCENT if is_selected else (RED if String(id) == "remove" else TEXT)
+		btn.add_theme_color_override("font_color", color)
+		btn.modulate = Color(1.15, 1.15, 1.15) if is_selected else Color.WHITE
+	if _factory_grid != null and is_instance_valid(_factory_grid):
+		_factory_grid.queue_redraw()
+
+
+func _select_factory_cell(at: Vector2i) -> void:
+	_factory_selected_cell = at
+	_factory_tool = "configure"
+	call_deferred("_rebuild")
+
+
+func _set_factory_recipe_from_option(index: int) -> void:
+	if _factory_recipe_option == null or not is_instance_valid(_factory_recipe_option):
+		return
+	var rid := String(_factory_recipe_option.get_item_metadata(index))
+	if Game.set_factory_recipe(Game.current_system, _factory_selected_cell.x, _factory_selected_cell.y, rid):
+		call_deferred("_rebuild")
+
+
+func _expand_factory() -> void:
+	if _is_factory_readonly():
+		return
+	if Game.expand_factory(Game.current_system):
+		call_deferred("_rebuild")
+
+
+func _repair_factory() -> void:
+	if _is_factory_readonly():
+		return
+	if Game.repair_factory_damage(Game.current_system):
+		call_deferred("_rebuild")
+
+
+func _upgrade_outpost() -> void:
+	if _is_factory_readonly():
+		return
+	if Game.upgrade_outpost(Game.current_system):
+		call_deferred("_rebuild")
+
+
+func _cycle_ui_scale() -> void:
+	Game.cycle_ui_scale()
+	call_deferred("_rebuild")
+
+
+func _select_trade_item(index: int) -> void:
+	if _trade_option == null or not is_instance_valid(_trade_option):
+		return
+	_trade_item = String(_trade_option.get_item_metadata(index))
+	call_deferred("_rebuild")
+
+
+func _reset_layout() -> void:
+	Game.reset_ui_layout()
+	var wr: Array = Game.ui_layout.get("win_rect", [])
+	if wr.size() == 4:
+		_win_rect = Rect2(float(wr[0]), float(wr[1]), float(wr[2]), float(wr[3]))
+	_tab_index = 0
+	call_deferred("_rebuild")
+
+
+func _start_rebind(action: String) -> void:
+	_rebinding_action = action
+	Game.toast.emit("Press a key to rebind %s" % action.capitalize(), Color("#ffcf6b"))
+
+
+func _refresh_factory_panel() -> void:
+	if _credits_label != null and is_instance_valid(_credits_label):
+		_credits_label.text = "%s cr" % _thousands(Game.credits)
+	if _is_factory_readonly():
+		return
+	if _factory_stats_label == null or not is_instance_valid(_factory_stats_label):
+		return
+	var summary := Game.factory_summary()
+	var status_color := GREEN
+	if String(summary["status"]) == "POWER SHORTAGE" or String(summary["status"]) == "PORTS MISSING" or String(summary["status"]) == "RAID DAMAGE":
+		status_color = RED
+	elif String(summary["status"]) == "IDLE":
+		status_color = GOLD
+	_factory_stats_label.text = "POWER  %.0f / %.0f   //   DEFENSE  %.0f   //   MODULES  %d   //   BELTS  %d   //   SIZE  %dx%d   //   STATUS  %s" % [
+		float(summary["power_produced"]), float(summary["power_used"]), float(summary["defense"]),
+		int(summary["modules"]), int(summary["belts"]), int(summary["cols"]), int(summary["rows"]),
+		String(summary["status"]),
+	]
+	_factory_stats_label.add_theme_color_override("font_color", status_color)
+	if _factory_ops_label != null and is_instance_valid(_factory_ops_label):
+		_factory_ops_label.text = "OPS %d (%d/min)   //   HEALTH %.0f%%   //   SOLD %d cr   //   SHIPPED %d   //   STORAGE +%d   //   DAMAGED %d" % [
+			int(summary["ops"]), int(summary.get("ops_per_min", 0)), float(summary.get("health", 100.0)),
+			int(summary["sold"]), int(summary["shipped"]), int(summary["storage"]), int(summary["damaged"]),
+		]
+	if _factory_raid_label != null and is_instance_valid(_factory_raid_label):
+		_factory_raid_label.text = _factory_raid_text(summary)
+		_factory_raid_label.add_theme_color_override("font_color", RED if int(summary["damaged"]) > 0 else MUTED)
+	if _factory_machine_label != null and is_instance_valid(_factory_machine_label):
+		var at := _factory_selected_cell
+		var type := Game.factory_module_at(Game.current_system, at.x, at.y)
+		var data := DB.factory_module_data(type)
+		if String(data.get("category", "")) == "processor":
+			var recipe := Game.factory_recipe_at(Game.current_system, at.x, at.y)
+			var buf := Game.factory_building_buffer(Game.current_system, Game.factory_key(at.x, at.y))
+			_factory_machine_label.text = "%s   //   %s   //   IN %d   //   OUT %d" % [
+				String(data.get("name", type)),
+				"AUTO" if recipe.is_empty() else String(DB.recipe_by_id(recipe).get("name", recipe)),
+				_factory_dict_total(buf.get("in", {})), _factory_dict_total(buf.get("out", {})),
+			]
+	_fill_factory_buffer(summary["buffer"])
+	if _factory_grid != null and is_instance_valid(_factory_grid):
+		_factory_grid.queue_redraw()
+
+
+func _fill_factory_buffer(buffer: Dictionary) -> void:
+	if _factory_buffer_box == null or not is_instance_valid(_factory_buffer_box):
+		return
+	for child in _factory_buffer_box.get_children():
+		_factory_buffer_box.remove_child(child)
+		child.queue_free()
+	if buffer.is_empty():
+		_label(_factory_buffer_box, "  Empty. Place an Ore Input connected to station storage and a generator to start.", 12, MUTED)
+		return
+	var ids: Array = buffer.keys()
+	ids.sort_custom(func(a, b): return String(a) < String(b))
+	for id in ids:
+		var iid := String(id)
+		_label(_factory_buffer_box, "%s   %d" % [DB.item_name(iid), int(buffer[iid])], 11, TEXT)
+
+
+func _officer_row(v: VBoxContainer, oid: String, hired: bool) -> void:
+	var data := DB.officer_by_id(oid)
+	var card := _card(v)
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 14)
+	card.add_child(h)
+	var left := VBoxContainer.new()
+	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	left.add_theme_constant_override("separation", 2)
+	h.add_child(left)
+	_label(left, "%s  //  %s" % [String(data.get("name", oid)), String(data.get("role", "Officer"))], 15, TEXT)
+	_label(left, _effects_text(data.get("effects", {})), 12, GREEN if hired else ACCENT)
+	var note := _label(left, String(data.get("desc", "")), 11, MUTED)
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	note.custom_minimum_size = Vector2(0, 0)
+	var right := VBoxContainer.new()
+	right.custom_minimum_size = Vector2(150, 0)
+	right.alignment = BoxContainer.ALIGNMENT_CENTER
+	right.add_theme_constant_override("separation", 4)
+	h.add_child(right)
+	_label(right, "ON PAYROLL" if hired else "%d cr" % int(data.get("cost", 0)), 12,
+		GREEN if hired else GOLD)
+	var btn := _button(right, "DISMISS" if hired else "HIRE", RED if hired else ACCENT, 110)
+	btn.disabled = not hired and not Game.can_hire_officer(oid)
+	btn.tooltip_text = "Remove this officer from your payroll." if hired else "Hire this officer."
+	btn.pressed.connect((_fire_officer if hired else _hire_officer).bind(oid))
+
+
+func _hauler_row(v: VBoxContainer, hid: String, data: Dictionary) -> void:
+	var card := _card(v)
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 14)
+	card.add_child(h)
+	var left := VBoxContainer.new()
+	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	left.add_theme_constant_override("separation", 2)
+	h.add_child(left)
+	_label(left, String(data.get("name", hid)), 15, TEXT)
+	_label(left, "capacity %d   //   cycle %ds   //   %d cr" % [
+		int(data.get("capacity", 0)), int(data.get("cycle", 0)), int(data.get("cost", 0)),
+	], 12, ACCENT)
+	var note := _label(left, String(data.get("desc", "")), 11, MUTED)
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	note.custom_minimum_size = Vector2(0, 0)
+	var right := VBoxContainer.new()
+	right.custom_minimum_size = Vector2(120, 0)
+	right.alignment = BoxContainer.ALIGNMENT_CENTER
+	h.add_child(right)
+	var btn := _cost_button(right, "BUY", GREEN, 104, int(data.get("cost", 0)))
+	btn.disabled = not Game.can_buy_hauler(hid)
+	btn.pressed.connect(_buy_hauler.bind(hid))
+
+
+func _build_fleet_tab(v: VBoxContainer) -> void:
+	_section(v, Loc.t("section.fleet", "FLEET & OFFICERS"), "Officers add permanent bonuses. Escorts fly with you and engage raiders. Logistics haulers run automated trade lanes and deposit the margin.")
+	_label(v, "OFFICERS %d   //   ESCORTS %d / 3   //   HAULERS %d / %d" % [
+		Game.officers.size(), Game.escorts.size(), Game.haulers.size(), Game.MAX_HAULERS,
+	], 14, GOLD)
+	_label(v, "UPKEEP  %d cr / min   //   UNPAID CYCLES  %d   //   EFFICIENCY  %.0f%%" % [
+		Game.crew_upkeep(), Game.unpaid_wages, Game.upkeep_penalty() * 100.0,
+	], 12, RED if Game.unpaid_wages > 0 else MUTED)
+
+	_heading(v, "HIRED OFFICERS  (%d)" % Game.officers.size())
+	if Game.officers.is_empty():
+		_label(v, "  No officers on payroll.", 12, MUTED)
+	for oid in Game.officers:
+		_officer_row(v, String(oid), true)
+
+	var station_name := String(_station.station_name if _station != null else Game.current_station_key)
+	_heading(v, "AVAILABLE OFFICERS  //  %s" % station_name.to_upper())
+	_label(v, "ROSTER ROTATES IN %s  //  Hired officers leave the local list." % Game.format_time(Game.officer_rotation_seconds_left()), 11, MUTED)
+	var available := Game.available_officers()
+	if available.is_empty():
+		_label(v, "  No officers available here right now. The roster rotates in %s." % Game.format_time(Game.officer_rotation_seconds_left()), 12, MUTED)
+	for oid in available:
+		_officer_row(v, String(oid), false)
+
+	_heading(v, "ESCORT WING")
+	_label(v, "Commission an escort for 3200 cr. Requires Flight Command (command1). Maximum three escorts.", 12, MUTED)
+	var escort_btn := _button(v, "COMMISSION ESCORT", ACCENT, 220)
+	escort_btn.disabled = not Game.can_commission_escort()
+	escort_btn.pressed.connect(_commission_escort)
+	for e in Game.escorts:
+		_label(v, "  %s  //  damage %.1f" % [String(e.get("name", "Escort")), float(e.get("damage", 0.0))], 12, GREEN)
+
+	_heading(v, "LOGISTICS FLEET")
+	for id in DB.hauler_ids():
+		var hid := String(id)
+		_hauler_row(v, hid, DB.hauler_data(hid))
+	for rec in Game.haulers:
+		var data := DB.hauler_data(String(rec.get("hauler", "")))
+		_label(v, "  %s  //  next run in %s  //  earned %d cr" % [
+			String(data.get("name", "Freighter")), Game.format_time(maxf(0.0, float(data.get("cycle", 20.0)) - float(rec.get("timer", 0.0)))),
+			int(rec.get("earned", 0)),
+		], 12, GREEN)
+		var manifest := String(rec.get("manifest", ""))
+		if not manifest.is_empty():
+			var manifest_label := _label(v, "    MANIFEST: %s" % manifest, 10, MUTED)
+			manifest_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			manifest_label.custom_minimum_size = Vector2(0, 0)
+
+	if Net.active():
+		_heading(v, "ONLINE PLAYERS  //  %d / %d" % [Net.online_count(), Net.MAX_PLAYERS])
+		_label(v, "Press T in flight to open chat. Commands: /help  /who  /leaderboard  /w <pilot> <text>  /me <action>", 11, MUTED).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		for p in Net.players_snapshot():
+			_label(v, "  #%d  %s  //  %s  //  %d cr  //  score %d%s" % [
+				int(p["peer_id"]), String(p["name"]), String(p["system"]).to_upper(),
+				int(p["credits"]), int(p["score"]), "  //  HOST" if bool(p["host"]) else "",
+			], 11, GREEN if bool(p["host"]) else TEXT)
+		_heading(v, "LEADERBOARD")
+		var board := Net.leaderboard(8)
+		if board.is_empty():
+			_label(v, "  No scored pilots in this session.", 11, MUTED)
+		for i in range(board.size()):
+			var entry: Dictionary = board[i]
+			_label(v, "  %d.  %s  //  %d points  //  %s" % [
+				i + 1, String(entry.get("name", "Pilot")), int(entry.get("score", 0)),
+				String(entry.get("system", "")).to_upper(),
+			], 12, GOLD if i == 0 else TEXT)
+
+
+func _build_research_tab(v: VBoxContainer) -> void:
+	_section(v, Loc.t("section.research", "BLUEPRINT RESEARCH"), "Anomalies and campaign steps award research points. Blueprints unlock recipes, modules and ships that are otherwise gated.")
+	if not Game.research_unlocked():
+		_locked_progression_card(v, "BLUEPRINT RESEARCH LOCKED", Game.research_unlock_reason(),
+			"Research points held: %d" % Game.research_points)
+		return
+	_label(v, "RESEARCH POINTS  %d      COMPLETED  %d / %d" % [
+		Game.research_points, Game.researched_blueprints.size(), DB.blueprints.size(),
+	], 15, GOLD)
+	var fund := _button(v, "FUND RESEARCH  (1500 cr -> +1 point)", Color("#c79cff"), 320)
+	fund.disabled = Game.credits < 1500
+	fund.pressed.connect(_fund_research)
+
+	_heading(v, "BLUEPRINTS")
+	for b in DB.blueprints:
+		var bid := String(b.get("id", ""))
+		var card := _card(v)
+		var h := HBoxContainer.new()
+		h.add_theme_constant_override("separation", 14)
+		card.add_child(h)
+		var left := VBoxContainer.new()
+		left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		h.add_child(left)
+		var researched := Game.blueprint_researched(bid)
+		_label(left, "%s   //   %d research + %d cr" % [
+			String(b.get("name", bid)), int(b.get("research", 1)), int(b.get("cost", 0)),
+		], 16, GREEN if researched else TEXT)
+		_label(left, "Unlocks: %s" % _blueprint_unlock_text(b), 12, ACCENT)
+		var d := _label(left, String(b.get("desc", "")), 12, MUTED)
+		d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		d.custom_minimum_size = Vector2(0, 0)
+		_label(left, "Requires: %s" % _gate_text(b.get("requires", [])), 11, MUTED)
+		var btn := _button(h, "RESEARCHED" if researched else "RESEARCH", GREEN if researched else ACCENT, 126)
+		btn.disabled = researched or not Game.can_research(bid)
+		btn.tooltip_text = "Complete" if researched else Game.blueprint_research_reason(bid)
+		btn.pressed.connect(_research.bind(bid))
+
+
+func _build_trade_tab(v: VBoxContainer) -> void:
+	_section(v, Loc.t("section.trade", "TRADE PLANNER"), "Live arbitrage between discovered systems. Buy price is what you pay here; sell price is what another market pays. Jump costs are not included.")
+	var item_select := OptionButton.new()
+	item_select.add_theme_font_size_override("font_size", 13)
+	item_select.custom_minimum_size = Vector2(360, 32)
+	var items := Game.available_trade_items()
+	var selected_index := 0
+	for i in range(items.size()):
+		var iid := String(items[i])
+		item_select.add_item(DB.item_name(iid), i)
+		item_select.set_item_metadata(i, iid)
+		if iid == _trade_item:
+			selected_index = i
+	if not items.is_empty() and _trade_item not in items.map(func(x): return String(x)):
+		_trade_item = String(items[0])
+	item_select.select(selected_index)
+	item_select.item_selected.connect(_select_trade_item)
+	_trade_option = item_select
+	v.add_child(item_select)
+	var routes := Game.best_trade_routes(10)
+	if routes.is_empty():
+		_label(v, "No profitable routes right now. Explore another system or wait for prices to move.", 12, MUTED)
+	for r in routes:
+		var row := _market_row(v, "%s   %s -> %s" % [
+			DB.item_name(String(r["item"])),
+			String(DB.system_data(String(r["from"])).get("name", r["from"])),
+			String(DB.system_data(String(r["to"])).get("name", r["to"])),
+		], "buy %d   sell %d" % [int(r["buy"]), int(r["sell"])], 0)
+		_label(row, "+%d cr / unit" % int(r["margin"]), 14, GREEN)
+
+	_heading(v, "REMOTE MARKET BOARD  //  %s" % DB.item_name(_trade_item).to_upper())
+	var here_buy := Game.buy_price(_trade_item, 1)
+	for sid in Game.discovered_systems:
+		var sys_id := String(sid)
+		var sys_name := String(DB.system_data(sys_id).get("name", sys_id))
+		var local_buy := Game.buy_price(_trade_item, 1, sys_id)
+		var local_sell := Game.sell_price(_trade_item, 1, sys_id)
+		var stock := Game.market_stock_for(sys_id, _trade_item)
+		var trend := Game.price_trend(sys_id, _trade_item)
+		var delta := local_sell - here_buy
+		var row2 := _market_row(v, sys_name, "buy %d   sell %d   stock %d   %s" % [
+			local_buy, local_sell, stock, trend,
+		], 0)
+		_label(row2, "%+d cr vs here" % delta, 13, GREEN if delta > 0 else (RED if delta < 0 else MUTED))
+		if sys_id == Game.current_system:
+			_label(row2, "CURRENT", 11, ACCENT)
+
+	_heading(v, "PRICE CHART  //  %s" % DB.item_name(_trade_item).to_upper())
+	var chart = PriceChartScript.new()
+	chart.history = Game.price_history_for(Game.current_system, _trade_item)
+	chart.color = DB.item_color(_trade_item)
+	v.add_child(chart)
+
+	_heading(v, "PRICE TRENDS")
+	for id in DB.buyable_ids():
+		var iid := String(id)
+		var history := Game.price_history_for(Game.current_system, iid)
+		var trend := Game.price_trend(Game.current_system, iid)
+		var last := Game.sell_price(iid, 1)
+		var spark := ""
+		for v2 in history.slice(maxi(0, history.size() - 6)):
+			spark += "%d " % int(v2)
+		_label(v, "%s   //   %d cr   //   %s   //   %s" % [
+			DB.item_name(iid), last, trend, spark.strip_edges(),
+		], 11, GREEN if trend == "UP" else (RED if trend == "DOWN" else MUTED))
+
+
+# ------------------------------------------------------------------ rows
+
+func _upgrade_row(v: VBoxContainer, data: Dictionary) -> void:
+	var key := String(data.get("id", ""))
+	var level := Game.upgrade_level(key)
+	var cap := Game.max_upgrade_level(key)
+	var maxed := level >= cap
+	var lock_reason := Game.upgrade_lock_reason(key)
+	var cost := Game.upgrade_cost(key)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 14)
+	v.add_child(row)
+
+	var left := VBoxContainer.new()
+	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(left)
+	_label(left, "%s   Mk %d / %d" % [String(data.get("name", key)), level + 1, cap + 1], 15, TEXT)
+	_label(left, String(data.get("effect", "")), 11, MUTED)
+	if not lock_reason.is_empty():
+		_label(left, "LOCKED  //  %s" % lock_reason, 11, RED)
+
+	var btn := _button(row, "LOCKED" if not lock_reason.is_empty() else ("MAXED" if maxed else "%d cr" % cost),
+		ACCENT, 110)
+	btn.disabled = not lock_reason.is_empty() or maxed or Game.credits < cost
+	if not lock_reason.is_empty():
+		btn.tooltip_text = lock_reason
+	elif maxed:
+		btn.tooltip_text = "Maximum level reached"
+	elif Game.credits < cost:
+		btn.tooltip_text = "Need %d more credits" % (cost - Game.credits)
+	btn.pressed.connect(_upgrade.bind(key))
+
+
+func _recipe_row(v: VBoxContainer, recipe: Dictionary) -> Control:
+	var card := _card(v)
+	var panel: Control = card.get_parent() as Control
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 14)
+	card.add_child(h)
+
+	var left := VBoxContainer.new()
+	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	left.add_theme_constant_override("separation", 2)
+	h.add_child(left)
+
+	var title := _label(left, "%s   //   T%d" % [String(recipe["name"]), int(recipe.get("tier", 0))], 16, TEXT)
+	title.tooltip_text = "%s\n%s\n\n%s" % [
+		String(recipe.get("process", "")), String(recipe.get("desc", "")),
+		"Inputs: %s\nOutputs: %s" % [_inputs_text(recipe), _outputs_text(recipe)],
+	]
+	var io := _label(left, "%s   ->   %s" % [_inputs_text(recipe), _outputs_text(recipe)], 12, _io_color(recipe))
+	io.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	io.custom_minimum_size = Vector2(0, 0)
+	var source_ids: Array = []
+	for iid in recipe.get("inputs", {}):
+		var source := DB.recipe_for_output(String(iid))
+		if not source.is_empty() and String(source.get("id", "")) != String(recipe.get("id", "")):
+			source_ids.append(String(iid))
+	if not source_ids.is_empty():
+		var source_row := HFlowContainer.new()
+		source_row.add_theme_constant_override("h_separation", 6)
+		source_row.add_theme_constant_override("v_separation", 2)
+		left.add_child(source_row)
+		_label(source_row, "CRAFT INPUTS", 10, MUTED)
+		for iid in source_ids:
+			var source_recipe := DB.recipe_for_output(String(iid))
+			var link := LinkButton.new()
+			link.text = "%s (%s)" % [DB.item_name(String(iid)), String(source_recipe.get("name", ""))]
+			link.add_theme_font_size_override("font_size", 10)
+			link.add_theme_color_override("font_color", ACCENT)
+			link.tooltip_text = "Open the %s recipe" % String(source_recipe.get("name", ""))
+			link.pressed.connect(_goto_recipe.bind(String(iid)))
+			source_row.add_child(link)
+	var runs := Game.max_craftable(String(recipe["id"]))
+	var time_text := "TIME %s" % _duration_text(Game.recipe_time(recipe))
+	if runs > 1:
+		time_text += "   //   x%d  %s" % [runs, _duration_text(Game.recipe_time(recipe, runs))]
+	_label(left, time_text, 10, GOLD)
+	if not Game.recipe_unlocked(recipe):
+		var req_bp := String(recipe.get("requires_blueprint", ""))
+		var link := LinkButton.new()
+		link.add_theme_font_size_override("font_size", 11)
+		link.add_theme_color_override("font_color", RED)
+		if not req_bp.is_empty() and not Game.blueprint_researched(req_bp):
+			var bp := DB.blueprint_by_id(req_bp)
+			link.text = "LOCKED  //  Research %s" % String(bp.get("name", req_bp))
+			link.tooltip_text = "Open the Research page and complete the missing blueprint."
+			link.pressed.connect(_goto_research.bind(req_bp))
+		else:
+			var skill_id := String(recipe.get("requires_skill", ""))
+			var skill := DB.skill_by_id(skill_id)
+			link.text = "LOCKED  //  Learn %s" % String(skill.get("name", "required skill"))
+			link.tooltip_text = "Open the Skills page and learn the missing skill."
+			link.pressed.connect(_goto_skill.bind(skill_id))
+		left.add_child(link)
+
+	var right := VBoxContainer.new()
+	right.custom_minimum_size = Vector2(196, 0)
+	right.alignment = BoxContainer.ALIGNMENT_CENTER
+	right.add_theme_constant_override("separation", 4)
+	h.add_child(right)
+
+	var rid := String(recipe["id"])
+	var track := CheckBox.new()
+	track.text = "TRACK"
+	track.button_pressed = Game.tracked_recipe == rid
+	track.tooltip_text = "Show this recipe's required items in the mission log."
+	track.toggled.connect(func(on):
+		if on and Game.tracked_recipe != rid:
+			Game.set_tracked_recipe(rid)
+		elif not on and Game.tracked_recipe == rid:
+			Game.set_tracked_recipe(rid)
+	)
+	right.add_child(track)
+
+	var busy := Game.crafting_busy()
+	var active_here := busy and String(Game.craft_job.get("recipe_id", "")) == rid
+	var btns := HBoxContainer.new()
+	btns.add_theme_constant_override("separation", 6)
+	right.add_child(btns)
+	var btn := _button(btns, "WORKING" if active_here else "BUILD", ACCENT, 94)
+	btn.disabled = busy or not Game.can_craft(recipe)
+	btn.tooltip_text = "Ctrl-click to repeat until inputs run out"
+	btn.pressed.connect(_craft.bind(rid))
+	var all_btn := _button(btns, "ALL", GOLD, 58)
+	all_btn.disabled = busy or not Game.can_craft(recipe)
+	all_btn.tooltip_text = "Repeat until inputs, skill or cargo space run out"
+	all_btn.pressed.connect(_craft_all.bind(rid))
+	return panel
+
+
+func _goto_skill(skill_id: String) -> void:
+	_select_page_by_title(Loc.t("tab.skills", "Skills"))
+	var skill := DB.skill_by_id(skill_id)
+	Game.toast.emit("Find %s on the Skills page" % String(skill.get("name", skill_id)), Color("#ffcf6b"))
+
+
+func _goto_research(blueprint_id: String) -> void:
+	_select_page_by_title(Loc.t("tab.research", "Research"))
+	var bp := DB.blueprint_by_id(blueprint_id)
+	Game.toast.emit("Find %s on the Research page" % String(bp.get("name", blueprint_id)), Color("#ffcf6b"))
+
+
+func _goto_recipe(item_id: String) -> void:
+	var source := DB.recipe_for_output(item_id)
+	if source.is_empty():
+		return
+	var category := String(source.get("category", ""))
+	if category != "refine" and category != "fabricate":
+		return
+	_recipe_search[category] = String(source.get("name", ""))
+	_select_page_by_title(Loc.t("tab.refine", "Refine") if category == "refine"
+		else Loc.t("tab.fabricate", "Fabricate"))
+	call_deferred("_rebuild")
+
+
+func _contract_row(v: VBoxContainer, c: Dictionary, active := true) -> HBoxContainer:
+	var card := _card(v)
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 16)
+	card.add_child(h)
+	var left := VBoxContainer.new()
+	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(left)
+	_label(left, "%s   [%s]" % [String(c.get("title", "")), String(c.get("type", "")).to_upper()], 16, TEXT)
+	var d := _label(left, String(c.get("desc", "")), 12, MUTED)
+	d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	d.custom_minimum_size = Vector2(0, 0)
+	var danger := Game.contract_danger(c)
+	_label(left, "DANGER  //  %s   (%s)" % [String(danger.get("label", "LOW")), String(danger.get("detail", ""))],
+		11, Color(String(danger.get("color", "#6ee7a8"))))
+	if not String(danger.get("missing_text", "")).is_empty():
+		_label(left, "MISSING REQUIREMENTS  //  %s" % String(danger.get("missing_text", "")), 10, RED)
+	var p := Game.contract_progress(c)
+	var timer := ""
+	var bonus := ""
+	if active:
+		var cid := String(c.get("id", ""))
+		var left_s := Game.contract_time_left(cid)
+		bonus = "Quick bonus: +%d cr %s" % [
+			Game.contract_quick_bonus(cid),
+			"if turned in within %s" % Game.format_time(Game.contract_quick_bonus_left(cid))
+				if Game.contract_quick_bonus_left(cid) > 0.0 else "(window closed)",
+		]
+		timer = "   Time left: %s" % Game.format_time(left_s)
+	else:
+		bonus = "Quick bonus range: %d-%d cr" % [
+			int(float(c.get("reward", 0)) * 0.15), int(float(c.get("reward", 0)) * 0.45),
+		]
+		timer = "   Time limit: %s" % Game.format_time(Game.contract_time_limit(c))
+	_label(left, "Target: %s x%d      Reward: %d cr, %d rep%s" % [
+		DB.item_name(String(c.get("item", ""))), int(c.get("amount", 0)),
+		int(c.get("reward", 0)), int(c.get("rep", 0)), timer,
+	], 12, GOLD)
+	_label(left, "Progress: %s      %s" % [
+		"%d / %d" % [int(p["have"]), int(p["need"])], bonus,
+	], 11, GREEN if p["done"] else MUTED)
+	return h
+
+
+func _market_row(v: VBoxContainer, title: String, price: String, have: int) -> HBoxContainer:
+	var card := _card(v)
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 12)
+	card.add_child(h)
+
+	var name_l := _label(h, title, 15, TEXT)
+	name_l.custom_minimum_size = Vector2(200, 0)
+
+	var price_l := _label(h, price, 12, MUTED)
+	price_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+
+	if have > 0:
+		_label(h, "hold %d" % have, 12, MUTED)
+	return h
+
+
+func _card(v: VBoxContainer) -> VBoxContainer:
+	var card := PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.06, 0.10, 0.16, 0.95)
+	sb.set_corner_radius_all(6)
+	sb.content_margin_left = 14
+	sb.content_margin_right = 14
+	sb.content_margin_top = 9
+	sb.content_margin_bottom = 9
+	card.add_theme_stylebox_override("panel", sb)
+	v.add_child(card)
+	var inner := VBoxContainer.new()
+	inner.add_theme_constant_override("separation", 3)
+	card.add_child(inner)
+	return inner
+
+
+# ------------------------------------------------------------------ actions
+
+func _craft(id: String) -> void:
+	if Input.is_key_pressed(KEY_CTRL) or Input.is_key_pressed(KEY_SHIFT):
+		Game.craft_max(id)
+	else:
+		Game.craft(id)
+
+
+func _craft_all(id: String) -> void:
+	Game.craft_max(id)
+
+
+func _track_recipe(id: String) -> void:
+	Game.set_tracked_recipe(id)
+
+
+func _buy(id: String, amount: int) -> void:
+	Game.buy(id, amount)
+
+
+func _sell(id: String, amount: int) -> void:
+	if amount <= 0:
+		amount = Game.item_count(id)
+	Game.sell(id, amount)
+
+
+func _refuel() -> void:
+	Game.refuel(Game.fuel_max)
+
+
+func _repair() -> void:
+	Game.repair_hull()
+
+
+func _deposit(id: String, amount: int) -> void:
+	Game.deposit_item(id, amount)
+
+
+func _withdraw(id: String, amount: int) -> void:
+	Game.withdraw_item(id, amount)
+
+
+func _upgrade(key: String) -> void:
+	Game.buy_upgrade(key)
+
+
+func _learn(id: String) -> void:
+	Game.learn_skill(id)
+
+
+func _buy_ship(id: String) -> void:
+	Game.buy_ship(id)
+	call_deferred("_rebuild")
+
+
+func _buy_insurance() -> void:
+	Game.buy_insurance(Game.current_ship)
+	call_deferred("_rebuild")
+
+
+func _select_ship(id: String) -> void:
+	Game.select_ship(id)
+
+
+func _accept_contract(id: String) -> void:
+	Game.accept_contract(id)
+
+
+func _turn_in(id: String) -> void:
+	Game.turn_in_contract(id)
+
+
+func _jump(id: String) -> void:
+	if not Game.can_jump(id):
+		return
+	close()
+	Game.jump_to(id)
+
+
+func _acquire_module(id: String) -> void:
+	Game.acquire_module(id)
+
+
+func _unequip_module(id: String) -> void:
+	Game.unequip_module(id)
+
+
+func _equip_stored(id: String) -> void:
+	Game.equip_stored_module(id)
+
+
+func _hire_officer(id: String) -> void:
+	Game.hire_officer(id)
+
+
+func _fire_officer(id: String) -> void:
+	Game.fire_officer(id)
+
+
+func _commission_escort() -> void:
+	Game.commission_escort()
+
+
+func _buy_hauler(id: String) -> void:
+	Game.buy_hauler(id)
+
+
+func _research(id: String) -> void:
+	Game.research_blueprint(id)
+
+
+func _fund_research() -> void:
+	Game.fund_research()
+
+
+func _buy_contraband(id: String, amount: int) -> void:
+	Game.buy_contraband(id, amount)
+
+
+func _sell_contraband(id: String, amount: int) -> void:
+	if amount <= 0:
+		amount = Game.item_count(id)
+	Game.sell_contraband(id, amount)
+
+
+# ------------------------------------------------------------------ helpers
+
+func _section(v: VBoxContainer, title: String, subtitle: String) -> void:
+	_label(v, title, 18, ACCENT)
+	var l := _label(v, subtitle, 12, MUTED)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size = Vector2(0, 0)
+
+
+func _heading(v: VBoxContainer, title: String) -> void:
+	var l := _label(v, title, 12, GOLD)
+	l.add_theme_constant_override("outline_size", 0)
+
+
+func _label(parent: Node, text: String, size: int, color: Color) -> Label:
+	var l := Label.new()
+	l.text = Loc.localize(text)
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_color", color)
+	if bool(Game.settings.get("high_contrast", false)):
+		l.add_theme_constant_override("outline_size", 2)
+		l.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 0.95))
+	# Long readouts and descriptions should wrap inside their row/page rather
+	# than forcing the station window or a button outside the content column.
+	if l.text.length() > 30:
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.custom_minimum_size = Vector2(0, 0)
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	parent.add_child(l)
+	return l
+
+
+func _button(parent: Node, text: String, color: Color, width: int = 96) -> Button:
+	var b := Button.new()
+	b.text = Loc.localize(text)
+	b.add_theme_font_size_override("font_size", 14)
+	b.add_theme_color_override("font_color", color)
+	if bool(Game.settings.get("high_contrast", false)):
+		b.add_theme_constant_override("outline_size", 2)
+		b.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 0.95))
+	b.custom_minimum_size = Vector2(width, 34)
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	parent.add_child(b)
+	return b
+
+
+func _cost_button(parent: Node, text: String, color: Color, width: int, cost: int) -> Button:
+	var b := _button(parent, text, color, width)
+	if Game.credits < cost:
+		b.tooltip_text = "Not enough credits: need %d more" % (cost - Game.credits)
+	return b
+
+
+func _inputs_text(recipe: Dictionary) -> String:
+	var parts := PackedStringArray()
+	for id in recipe["inputs"]:
+		parts.append("%s %d/%d" % [
+			DB.item_name(id),
+			mini(Game.crafting_item_count(String(id)), int(recipe["inputs"][id])),
+			int(recipe["inputs"][id]),
+		])
+	return "IN:  " + "   ".join(parts)
+
+
+func _outputs_text(recipe: Dictionary) -> String:
+	var parts := PackedStringArray()
+	for id in recipe["outputs"]:
+		parts.append("%s x%d" % [DB.item_name(id), int(recipe["outputs"][id])])
+	return "   ".join(parts)
+
+
+func _io_color(recipe: Dictionary) -> Color:
+	if not Game.recipe_unlocked(recipe):
+		return RED.darkened(0.15)
+	return GREEN if Game.has_crafting_items(recipe["inputs"]) else RED.darkened(0.15)
+
+
+func _effects_text(effects: Dictionary) -> String:
+	if effects.is_empty():
+		return "no stat change"
+	var parts := PackedStringArray()
+	var labels := {
+		"weapon_damage": "damage +%.1f",
+		"weapon_range": "range +%.0f",
+		"fire_rate": "fire rate +%.0f%%",
+		"weapon": "damage +%.1f",
+		"mining": "mining +%.0f%%",
+		"cargo": "cargo +%.0f",
+		"shield": "shield +%.0f",
+		"speed": "speed +%.0f%%",
+		"fuel": "fuel +%.0f",
+		"salvage": "salvage +%.0f%%",
+		"trade": "trade +%.0f%%",
+		"scan_range": "scan range +%.0f",
+		"craft_speed": "build speed +%.0f%%",
+		"storage": "storage +%.0f",
+		"platform_yield": "platform yield +%.0f%%",
+		"defense": "scan defence +%.0f%%",
+		"repair": "repair cost -50%%",
+		"auto_repair": "auto-repair +%.1f%%/s",
+	}
+	for key in effects:
+		var k := String(key)
+		var val := float(effects[key])
+		if k == "repair":
+			parts.append("repair cost -50%")
+			continue
+		if k == "autopilot":
+			parts.append("autopilot module")
+			continue
+		if k == "auto_repair":
+			val *= 100.0
+		if k in ["mining", "speed", "salvage", "trade", "craft_speed", "platform_yield", "defense", "fire_rate"]:
+			val *= 100.0
+		if labels.has(k):
+			parts.append(String(labels[k]) % val)
+		else:
+			parts.append("%s %+0.1f" % [k, val])
+	return "   ".join(parts)
+
+
+func _materials_text(materials: Dictionary) -> String:
+	if materials.is_empty():
+		return "none"
+	var parts := PackedStringArray()
+	for id in materials:
+		parts.append("%s %d/%d" % [
+			DB.item_name(String(id)),
+			mini(Game.crafting_item_count(String(id)), int(materials[id])),
+			int(materials[id]),
+		])
+	return "   ".join(parts)
+
+
+func _gate_text(reqs) -> String:
+	if reqs.is_empty():
+		return "none"
+	var parts := PackedStringArray()
+	for req in reqs:
+		var rid := String(req)
+		var label := rid
+		var skill := DB.skill_by_id(rid)
+		var bp := DB.blueprint_by_id(rid)
+		if not skill.is_empty():
+			label = String(skill.get("name", rid))
+		elif not bp.is_empty():
+			label = String(bp.get("name", rid))
+		parts.append(label + ("  [OK]" if Game.requirement_met(rid) else ""))
+	return "  ".join(parts)
+
+
+func _blueprint_unlock_text(b: Dictionary) -> String:
+	if b.has("unlocks_recipe"):
+		return DB.recipe_by_id(String(b["unlocks_recipe"])).get("name", String(b["unlocks_recipe"]))
+	if b.has("unlocks_module"):
+		return String(DB.module_data(String(b["unlocks_module"])).get("name", b["unlocks_module"]))
+	if b.has("unlocks_ship"):
+		return String(DB.ship_data(String(b["unlocks_ship"])).get("name", b["unlocks_ship"]))
+	return "unknown"
+
+
+func _buy_price_text(id: String) -> String:
+	var price := Game.buy_price(id, 1)
+	var mod := Game.local_price_modifier(Game.current_system, id) * Game.faction_buy_modifier(Game.current_system)
+	var stock := Game.market_stock_for(Game.current_system, id)
+	if is_equal_approx(mod, 1.0):
+		return "%d cr each  //  stock %d" % [price, stock]
+	return "%d cr each  (x%.2f local)  //  stock %d" % [price, mod, stock]
+
+
+func _sell_price_text(id: String) -> String:
+	var price := Game.sell_price(id, 1)
+	var mod := Game.local_price_modifier(Game.current_system, id) * Game.faction_sell_modifier(Game.current_system)
+	if has_bonus_trade():
+		mod *= 1.1
+	if is_equal_approx(mod, 1.0):
+		return "%d cr each" % price
+	return "%d cr each  (x%.2f local)" % [price, mod]
+
+
+func _standing(rep: int) -> String:
+	if rep >= 30:
+		return "ALLIED"
+	if rep >= 10:
+		return "FRIENDLY"
+	if rep <= -20:
+		return "HOSTILE"
+	if rep <= -5:
+		return "WARY"
+	return "NEUTRAL"
+
+
+func has_bonus_trade() -> bool:
+	return Game.has_skill("command2")
+
+
+func _requirement_text(reqs) -> String:
+	if reqs.is_empty():
+		return "none"
+	var names := PackedStringArray()
+	for req in reqs:
+		var s := DB.skill_by_id(String(req))
+		names.append(String(s.get("name", req)) + ("  [OK]" if Game.has_skill(String(req)) else ""))
+	return "  ".join(names)
+
+
+func _duration_text(seconds: float) -> String:
+	var total := maxi(0, int(ceil(seconds)))
+	if total < 60:
+		return "%ds" % total
+	return "%dm %02ds" % [total / 60, total % 60]
+
+
+func _thousands(n: int) -> String:
+	var s := str(n)
+	var out := ""
+	var count := 0
+	for i in range(s.length() - 1, -1, -1):
+		out = s[i] + out
+		count += 1
+		if count % 3 == 0 and i > 0:
+			out = "," + out
+	return out

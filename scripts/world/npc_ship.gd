@@ -1,0 +1,257 @@
+extends Node2D
+## A lightweight faction ship that lives in the system: miners cut rocks,
+## traders buy and sell commodities, and fabricators turn stock into components.
+## Their actions feed the same supply/demand model as the player's trades.
+
+const SPEED := 145.0
+
+var main
+var faction_id := "concord"
+var role := "miner"
+var system_id := "sol"
+var color := Color("#4fd1ff")
+var display_name := "Faction Ship"
+var state := "seek"
+var timer := 0.0
+var cargo: Dictionary = {}
+var cargo_total := 0
+var capacity := 14
+var target = null
+
+var _t := 0.0
+var _rng := RandomNumberGenerator.new()
+var _beam := false
+var _orbit_target := Vector2.ZERO
+var _tag: Label
+var _fab_recipe := "hull_plate"
+
+
+func configure(p_main, p_faction: String, p_role: String, p_system: String) -> void:
+	main = p_main
+	faction_id = p_faction
+	role = p_role
+	system_id = p_system
+	color = DB.faction_color(faction_id)
+	display_name = "%s %s" % [
+		String(DB.faction_data(faction_id).get("short", faction_id.to_upper())).capitalize(),
+		role.capitalize(),
+	]
+	_rng.seed = hash("%s:%s:%s" % [p_system, p_faction, p_role])
+	capacity = _rng.randi_range(10, 20)
+	if role == "fabricator":
+		timer = _rng.randf_range(3.0, 7.0)
+	elif role == "trader":
+		timer = _rng.randf_range(2.0, 6.0)
+	else:
+		state = "seek"
+
+
+func _ready() -> void:
+	add_to_group("npc_ships")
+	_tag = Label.new()
+	_tag.text = display_name.to_upper()
+	_tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_tag.position = Vector2(-70, -36)
+	_tag.size = Vector2(140, 16)
+	_tag.add_theme_font_size_override("font_size", 9)
+	_tag.add_theme_color_override("font_color", color)
+	_tag.add_theme_constant_override("outline_size", 3)
+	_tag.add_theme_color_override("font_outline_color", Color(0.01, 0.02, 0.04, 0.95))
+	_tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_tag)
+
+
+func _process(delta: float) -> void:
+	_t += delta
+	if main == null:
+		return
+	if role == "miner":
+		_mine_ai(delta)
+	elif role == "trader":
+		_trade_ai(delta)
+	else:
+		_fabricate_ai(delta)
+	if _tag != null and is_instance_valid(_tag):
+		_tag.position = Vector2(-70, -36).rotated(-rotation)
+		_tag.rotation = -rotation
+	queue_redraw()
+
+
+func _station_pos() -> Vector2:
+	if main != null and main.has_method("hub_station"):
+		var hub = main.hub_station()
+		if hub != null and is_instance_valid(hub):
+			return hub.global_position
+	return Vector2.ZERO
+
+
+func _move_to(point: Vector2, delta: float, arrive: float = 28.0) -> bool:
+	var to := point - global_position
+	var dist := to.length()
+	if dist <= arrive:
+		return true
+	global_position += to / dist * minf(SPEED * delta, dist)
+	rotation = lerp_angle(rotation, to.angle(), clampf(delta * 3.0, 0.0, 1.0))
+	return false
+
+
+func _orbit_point() -> Vector2:
+	if _orbit_target == Vector2.ZERO or global_position.distance_to(_orbit_target) < 36.0:
+		var a := _t * 0.22 + float(_rng.randi() % 7)
+		_orbit_target = _station_pos() + Vector2(cos(a), sin(a)) * _rng.randf_range(170.0, 310.0)
+	return _orbit_target
+
+
+func _pick_asteroid():
+	if main == null:
+		return null
+	var candidates: Array = []
+	for a in main.asteroids:
+		if is_instance_valid(a) and a.richness > 0:
+			candidates.append(a)
+	if candidates.is_empty():
+		return null
+	candidates.sort_custom(func(a, b):
+		return global_position.distance_squared_to(a.global_position) < global_position.distance_squared_to(b.global_position)
+	)
+	var pick := mini(candidates.size() - 1, _rng.randi_range(0, 3))
+	return candidates[pick]
+
+
+func _mine_ai(delta: float) -> void:
+	match state:
+		"seek":
+			_beam = false
+			target = _pick_asteroid()
+			if target == null:
+				_move_to(_orbit_point(), delta)
+			else:
+				state = "travel"
+		"travel":
+			if target == null or not is_instance_valid(target) or target.richness <= 0:
+				state = "seek"
+				return
+			if _move_to(target.global_position, delta, target.radius * 0.9 + 64.0):
+				state = "mine"
+				timer = 0.0
+		"mine":
+			if target == null or not is_instance_valid(target) or target.richness <= 0:
+				state = "return"
+				_beam = false
+				return
+			_beam = true
+			timer += delta
+			if timer >= 0.55:
+				timer = 0.0
+				var got: int = target.mine(1, false)
+				if got > 0:
+					cargo[target.ore_id] = int(cargo.get(target.ore_id, 0)) + got
+					cargo_total += got
+			if cargo_total >= capacity:
+				state = "return"
+				_beam = false
+		"return":
+			_beam = false
+			if _move_to(_orbit_point(), delta, 44.0):
+				_sell_cargo()
+				state = "wait"
+				timer = _rng.randf_range(3.0, 7.0)
+		"wait":
+			_move_to(_orbit_point(), delta, 44.0)
+			timer -= delta
+			if timer <= 0.0:
+				state = "seek"
+
+
+func _trade_ai(delta: float) -> void:
+	match state:
+		"seek":
+			_move_to(_orbit_point(), delta)
+			timer -= delta
+			if timer <= 0.0:
+				_buy_random()
+				state = "sell"
+				timer = _rng.randf_range(5.0, 9.0)
+		"sell":
+			_move_to(_orbit_point(), delta)
+			timer -= delta
+			if timer <= 0.0:
+				_sell_cargo()
+				state = "seek"
+				timer = _rng.randf_range(4.0, 9.0)
+
+
+func _fabricate_ai(delta: float) -> void:
+	_move_to(_orbit_point(), delta, 44.0)
+	timer -= delta
+	if timer <= 0.0:
+		_fab_recipe = _pick_recipe()
+		Game.npc_fabricate(system_id, _fab_recipe, faction_id)
+		timer = _rng.randf_range(7.0, 13.0)
+		_fab_pulse()
+
+
+func _pick_recipe() -> String:
+	var pool := ["coke", "iron", "steel", "glass", "hull_plate", "circuit", "thruster"]
+	var valid: Array = []
+	for id in pool:
+		if not DB.recipe_by_id(String(id)).is_empty():
+			valid.append(id)
+	return String(valid[_rng.randi() % valid.size()]) if not valid.is_empty() else "coke"
+
+
+func _buy_random() -> void:
+	var ids := DB.buyable_ids()
+	if ids.is_empty():
+		return
+	var item := String(ids[_rng.randi() % ids.size()])
+	var amount := _rng.randi_range(3, 8)
+	cargo[item] = amount
+	cargo_total = amount
+	Game.npc_trade(system_id, item, amount, faction_id, false)
+
+
+func _sell_cargo() -> void:
+	for id in cargo.keys():
+		var amount := int(cargo[id])
+		if amount > 0:
+			Game.npc_trade(system_id, String(id), amount, faction_id, true)
+	cargo.clear()
+	cargo_total = 0
+
+
+func _fab_pulse() -> void:
+	var tween := create_tween()
+	tween.tween_property(self, "scale", Vector2(1.35, 1.35), 0.16)
+	tween.tween_property(self, "scale", Vector2.ONE, 0.32)
+
+
+func _draw() -> void:
+	var hull := Color(0.11, 0.16, 0.22, 0.98)
+	# engine glow
+	draw_circle(Vector2(-13, 0), 5, Color(color.r, color.g, color.b, 0.28))
+	# role-specific silhouette
+	if role == "miner":
+		draw_colored_polygon(PackedVector2Array([
+			Vector2(15, 0), Vector2(-8, -9), Vector2(-4, 0), Vector2(-8, 9),
+		]), hull)
+		draw_line(Vector2(4, -5), Vector2(14, -5), color, 1.6)
+		draw_line(Vector2(4, 5), Vector2(14, 5), color, 1.6)
+	elif role == "trader":
+		draw_colored_polygon(PackedVector2Array([
+			Vector2(12, 0), Vector2(4, -8), Vector2(-12, -8), Vector2(-12, 8), Vector2(4, 8),
+		]), hull)
+		for i in range(3):
+			draw_rect(Rect2(Vector2(-8 + i * 5, -5), Vector2(3, 10)), color.darkened(0.15))
+	else:
+		draw_circle(Vector2.ZERO, 9, hull)
+		draw_arc(Vector2.ZERO, 12, _t * 1.5, _t * 1.5 + 4.4, 16, color, 2.0)
+		draw_circle(Vector2.ZERO, 3, color)
+
+	draw_line(Vector2(8, 0), Vector2(18, 0), color.lightened(0.2), 1.2)
+	draw_arc(Vector2.ZERO, 17, 0.0, TAU, 20, Color(color.r, color.g, color.b, 0.18), 1.0)
+
+	if _beam and target != null and is_instance_valid(target):
+		var to_target: Vector2 = target.global_position - global_position
+		draw_line(Vector2.ZERO, to_target, Color(color.r, color.g, color.b, 0.55), 1.8)
+		draw_circle(to_target, 3.0, color.lightened(0.35))

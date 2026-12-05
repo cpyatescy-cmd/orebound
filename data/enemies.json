@@ -1,0 +1,93 @@
+{
+  "echo_drone": {
+    "name": "Echo Drone",
+    "color": "#c79cff",
+    "hp": 42,
+    "hp_per_tier": 8,
+    "shield": 0,
+    "damage": 4,
+    "damage_per_tier": 1.2,
+    "speed": 218,
+    "fire_timer": [0.7, 1.2],
+    "special": "echo",
+    "desc": "A lattice maintenance drone that repeats the last weapon cadence it heard."
+  },
+  "warden": {
+    "name": "Caretaker Warden",
+    "color": "#9c7cff",
+    "hp": 130,
+    "hp_per_tier": 22,
+    "shield": 40,
+    "damage": 7,
+    "damage_per_tier": 1.8,
+    "speed": 128,
+    "fire_timer": [1.3, 2.0],
+    "special": "slow",
+    "desc": "A heavy lattice guard. Its tether field drags on a ship's drive."
+  },
+  "signal_wraith": {
+    "name": "Signal Wraith",
+    "color": "#4fd1ff",
+    "hp": 55,
+    "hp_per_tier": 10,
+    "shield": 0,
+    "damage": 5,
+    "damage_per_tier": 1.4,
+    "speed": 238,
+    "fire_timer": [0.9, 1.5],
+    "special": "disrupt",
+    "desc": "A false return with guns. It scrambles sensors and disappears from the scope."
+  },
+  "cinder_corvette": {
+    "name": "Cinder Corvette",
+    "color": "#ff8a5c",
+    "hp": 118,
+    "hp_per_tier": 20,
+    "shield": 25,
+    "damage": 9,
+    "damage_per_tier": 2.0,
+    "speed": 190,
+    "fire_timer": [1.0, 1.6],
+    "special": "burst",
+    "desc": "A Syndicate line corvette built for lane interdiction and plausible deniability."
+  },
+  "sentinel_patrol": {
+    "name": "Concord Sentinel",
+    "color": "#4fd1ff",
+    "hp": 155,
+    "hp_per_tier": 24,
+    "shield": 55,
+    "damage": 8,
+    "damage_per_tier": 1.8,
+    "speed": 182,
+    "fire_timer": [1.1, 1.8],
+    "special": "shield",
+    "desc": "A Concord patrol hull with a layered deflector grid."
+  },
+  "saboteur_drone": {
+    "name": "Saboteur Drone",
+    "color": "#ffcf6b",
+    "hp": 38,
+    "hp_per_tier": 6,
+    "shield": 0,
+    "damage": 6,
+    "damage_per_tier": 1.2,
+    "speed": 262,
+    "fire_timer": [0.6, 1.0],
+    "special": "sabotage",
+    "desc": "A fast corporate drone that hunts station infrastructure and unescorted haulers."
+  },
+  "caretaker_prime": {
+    "name": "Caretaker Prime",
+    "color": "#ff6b6b",
+    "hp": 380,
+    "hp_per_tier": 45,
+    "shield": 120,
+    "damage": 13,
+    "damage_per_tier": 2.2,
+    "speed": 108,
+    "fire_timer": [0.8, 1.2],
+    "special": "disrupt",
+    "desc": "The local lattice core's final defence shell. It does not retreat."
+  }
+}

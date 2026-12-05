@@ -1,0 +1,401 @@
+{
+  "intro": [
+    {
+      "id": "intro_01",
+      "speaker": "ilo",
+      "scene": "res://assets/scenes/vesta_station.svg",
+      "text": "Kestrel, this is Archivist Ilo at Vesta Station. Your claim paperwork is optimistic, your fuel margin is worse, and I have decided to like you anyway."
+    },
+    {
+      "id": "intro_02",
+      "speaker": "rine",
+      "scene": "res://assets/scenes/kestrel_survey.svg",
+      "text": "You are flying a survey tug with a mining laser and a cargo hold held together by paint. That is either courage or a rounding error. Cut rock first. We will argue about the rest later."
+    },
+    {
+      "id": "intro_03",
+      "speaker": "toma",
+      "scene": "res://assets/scenes/refinery_floor.svg",
+      "text": "When you dock, talk to me before you sell. Raw ore buys fuel. Refined stock buys a future. The difference is how many times you let the chain pass through your hands."
+    },
+    {
+      "id": "intro_04",
+      "speaker": "vey",
+      "scene": "res://assets/scenes/concord_patrol.svg",
+      "text": "Concord traffic control reminds you that frontier claims are legal until someone with a fleet disagrees. Keep your transponder clean and your hull intact."
+    },
+    {
+      "id": "intro_05",
+      "speaker": "mara",
+      "scene": "res://assets/scenes/ledger_fire.svg",
+      "text": "If a Syndicate broker offers you a generous contract, read the part where the refinery catches fire. I have seen that page before."
+    },
+    {
+      "id": "intro_06",
+      "speaker": "sable",
+      "scene": "res://assets/scenes/pirate_wreck.svg",
+      "text": "And if the shooting starts, put your nose on the target and hold the trigger. We will work out the paperwork after the debris stops moving."
+    },
+    {
+      "id": "intro_07",
+      "speaker": "ilo",
+      "scene": "res://assets/scenes/dock_ring.svg",
+      "text": "Dock at Vesta when you have something worth assaying. Open the Story tab and accept the First Light operation; it will walk you through the rest of the loop. The channel is open. Try not to make the archive larger than it needs to be."
+    }
+  ],
+  "chapters": {
+    "intro_01": {
+      "intro": [
+        { "id": "intro_01_i1", "speaker": "rine", "text": "Kestrel, this is Rine Okada on the Vesta flight deck. You are cleared for the near belt. W and S are thrust, A and D turn, and E fires the mining laser when a rock is in range. Do not argue with the asteroid. It has been here longer." },
+        { "id": "intro_01_i2", "speaker": "toma", "text": "Toma Reyes, quartermaster. Your hold is small and your debt is not. Twelve units of hematite covers today's fuel and proves the claim is real. Sell the rest after you refine it." },
+        { "id": "intro_01_i3", "speaker": "ilo", "text": "Archivist Ilo. While you are out there, watch for anything that does not match the chart. The archive pays for anomalies, and I pay attention." }
+      ],
+      "complete": [
+        { "id": "intro_01_d1", "speaker": "rine", "scene": "res://assets/scenes/kestrel_survey.svg", "text": "Twelve units and an intact canopy. That is a better first day than most. The claim is real. Now learn what to do with it." },
+        { "id": "intro_01_d2", "speaker": "toma", "text": "Dock at Vesta and open the Industry tab. Coke, iron, steel. Raw ore buys fuel. Refined stock buys a future." }
+      ]
+    },
+    "intro_02": {
+      "intro": [
+        { "id": "intro_02_i1", "speaker": "toma", "text": "Docking is F. The Industry tab turns hematite and coal into iron, coke and steel. The Market tab turns steel into credits. The Contracts board turns credits into reputation. In that order, usually." },
+        { "id": "intro_02_i2", "speaker": "vey", "text": "Director Vey, Concord Logistics. Every lane you use is chartered, every contract you sign is registered, and every archive you open is sealed. That is not a threat. It is a service schedule." },
+        { "id": "intro_02_i3", "speaker": "mara", "text": "Mara Venn. When a broker tells you a shortage is natural, check who owns the warehouse. Concord keeps order. The Syndicate keeps the invoice. Somebody has to keep the receipts." }
+      ],
+      "complete": [
+        { "id": "intro_02_d1", "speaker": "toma", "scene": "res://assets/scenes/refinery_floor.svg", "text": "First steel batch. You are not just digging anymore. You are moving a supply chain. That is leverage." },
+        { "id": "intro_02_d2", "speaker": "vey", "text": "Manifest logged. Concord appreciates a pilot who files before the inspectors arrive. The appreciation is not monetary." }
+      ]
+    },
+    "intro_03": {
+      "intro": [
+        { "id": "intro_03_i1", "speaker": "ilo", "text": "R scans the nearest anomaly. Salvage, wreck telemetry, sometimes a data core. Bring back the recording, not just the cargo. The tone is the part that matters." },
+        { "id": "intro_03_i2", "speaker": "mara", "text": "The Quiet Signal is older than the Freeholder charter and older than Concord's first patrol. If Ilo is right, it is also older than the factions. That makes it either a library or a weapon." }
+      ],
+      "complete": [
+        { "id": "intro_03_d1", "speaker": "ilo", "scene": "res://assets/scenes/silent_reach.svg", "text": "Eleven point three seconds, repeating. The wreck is a relay echo, not a distress call. The lattice is still maintaining itself after the civilisation that built it stopped answering." },
+        { "id": "intro_03_d2", "speaker": "vey", "text": "Concord has no record of that frequency. File the recording. Do not transmit it again until the admiralty has a policy for it." }
+      ]
+    },
+    "intro_04": {
+      "intro": [
+        { "id": "intro_04_i1", "speaker": "sable", "text": "Sable Voss, gunnery. Space fires, shields recharge when nothing is shooting at you, and a raider pack loses its nerve when the lead ship breaks. Two kills and you will know which end of the argument you are on." },
+        { "id": "intro_04_i2", "speaker": "vex", "text": "Vex Ardent, navigator. The Star Map shows fold lanes. Red lanes are war fronts, violet are signal echoes, and the ones with no colour are the ones nobody came back from. Fuel is cheaper here than where you need it." },
+        { "id": "intro_04_i3", "speaker": "mara", "text": "Concord wants a compact. The Syndicate wants a market. The Freeholders want a frontier that answers to the people who work it. Every raider you meet is somebody's business model." }
+      ],
+      "complete": [
+        { "id": "intro_04_d1", "speaker": "sable", "scene": "res://assets/scenes/pirate_wreck.svg", "text": "Two down and the lane is still open. The frontier is a market with guns. You just learned which one it respects." },
+        { "id": "intro_04_d2", "speaker": "vex", "text": "Route logged. The fold lanes are longer than the map admits. Keep your fuel margin honest and the rest is just paperwork with debris." }
+      ]
+    },
+    "intro_05": {
+      "intro": [
+        { "id": "intro_05_i1", "speaker": "ilo", "text": "You have flown, refined, scanned and fought. The frontier has shown you what it costs. Now choose who gets to write the next chart, and the long arcs begin." },
+        { "id": "intro_05_i2", "speaker": "vey", "text": "Concord offers order. The archive stays sealed, the lanes stay patrolled, and the paperwork stays real." },
+        { "id": "intro_05_i3", "speaker": "mara", "text": "The Freeholders offer a frontier that belongs to the people who work it. No guild, no cartel, no central archive." },
+        { "id": "intro_05_i4", "speaker": "cinder", "text": "The Syndicate offers a career. The credits clear on time and the questions are optional. Ask Sable how that worked out for her." }
+      ],
+      "complete": []
+    },
+    "qs_01": {
+      "intro": [
+        { "id": "qs_01_intro_1", "speaker": "ilo", "text": "The first data core is in your hold. Bring it to a station and scan one anomaly cleanly. I want the tone without the wreckage talking over it." },
+        { "id": "qs_01_intro_2", "speaker": "sable", "text": "Wrecks attract raiders. If the salvage starts moving, shoot it before it finishes the sentence." }
+      ],
+      "complete": [
+        { "id": "qs_01_done_1", "speaker": "ilo", "scene": "res://assets/scenes/silent_reach.svg", "text": "There it is. Eleven point three seconds, repeating. That is not a distress call. That is a clock." },
+        { "id": "qs_01_done_2", "speaker": "vey", "text": "Concord has no record of that frequency. File the recording and do not transmit it again." }
+      ]
+    },
+    "qs_02": {
+      "intro": [
+        { "id": "qs_02_intro_1", "speaker": "ilo", "text": "Five dead beacons answer the same tone. Scan two signal nodes and we can start triangulating the lattice." },
+        { "id": "qs_02_intro_2", "speaker": "vex", "text": "Those echoes are old enough to be navigation hazards. I will mark the clean approach lanes." }
+      ],
+      "complete": [
+        { "id": "qs_02_done_1", "speaker": "ilo", "text": "Two points become a line. The line points outward. We are not looking at a beacon network anymore. We are looking at a map." },
+        { "id": "qs_02_done_2", "speaker": "mara", "text": "Maps are property. Make sure the right people know you found it." }
+      ]
+    },
+    "qs_03": {
+      "intro": [
+        { "id": "qs_03_intro_1", "speaker": "ilo", "text": "Four nodes agree on a coordinate beyond the Outer Rim. Complete the lattice before the factions decide to complete it for you." },
+        { "id": "qs_03_intro_2", "speaker": "vey", "text": "If the route is real, Concord will want it surveyed and sealed. In that order." }
+      ],
+      "complete": [
+        { "id": "qs_03_done_1", "speaker": "ilo", "text": "The coordinate is real. The Silent Reach is real. And the tone has stopped repeating for the first time in centuries." },
+        { "id": "qs_03_done_2", "speaker": "mara", "text": "When a signal stops repeating, it is usually because something is listening for an answer." }
+      ]
+    },
+    "qs_04": {
+      "intro": [
+        { "id": "qs_04_intro_1", "speaker": "vex", "text": "I have the fold lane. Jump to Silent Verge and keep your scanner wide. The route is quiet, but quiet is not the same as empty." },
+        { "id": "qs_04_intro_2", "speaker": "sable", "text": "First rule of a dead system: assume the defense grid did not get the message." }
+      ],
+      "complete": [
+        { "id": "qs_04_done_1", "speaker": "ilo", "scene": "res://assets/scenes/silent_reach.svg", "text": "Every station log ends mid-sentence. No evacuations. No distress calls. Just maintenance entries and then nothing." },
+        { "id": "qs_04_done_2", "speaker": "vey", "text": "Mark the system. Do not claim it yet. We need to know what is still running before we put our name on it." }
+      ]
+    },
+    "qs_05": {
+      "intro": [
+        { "id": "qs_05_intro_1", "speaker": "sable", "text": "The wardens are awake. Six kills buys us a window. Do not let them separate you from the lattice node." },
+        { "id": "qs_05_intro_2", "speaker": "ilo", "text": "They are not guarding the node. They are maintaining it. There is a difference, and it is not comforting." }
+      ],
+      "complete": [
+        { "id": "qs_05_done_1", "speaker": "sable", "scene": "res://assets/scenes/silent_reach.svg", "text": "Six down. The rest are pulling back to the core. That is not retreat. That is a perimeter." },
+        { "id": "qs_05_done_2", "speaker": "ilo", "text": "The Caretaker has stopped classifying us as debris. It has started classifying us as a decision." }
+      ]
+    },
+    "qs_06": {
+      "intro": [
+        { "id": "qs_06_intro_1", "speaker": "mara", "text": "The core is open. Whatever you do next, do it because you chose it, not because a faction made the choice look inevitable." },
+        { "id": "qs_06_intro_2", "speaker": "vey", "text": "Concord can contain it. The Freeholders can open it. The Syndicate can sell it. The only wrong answer is leaving it to drift." }
+      ],
+      "complete": []
+    },
+    "cw_01": {
+      "intro": [
+        { "id": "cw_01_intro_1", "speaker": "vey", "text": "A Concord food convoy died at the Proxima fold. The distress call says pirates. Recover a clean scan before the story hardens into propaganda." },
+        { "id": "cw_01_intro_2", "speaker": "sable", "text": "If the wreck is still warm, the shooters may still be nearby. Bring a weapon and a reason to use it." }
+      ],
+      "complete": [
+        { "id": "cw_01_done_1", "speaker": "sable", "scene": "res://assets/scenes/pirate_wreck.svg", "text": "Cinder drive signatures under Concord transponder paint. That is not piracy. That is a receipt." },
+        { "id": "cw_01_done_2", "speaker": "vey", "text": "Do not broadcast that. Not yet. If the lanes hear it before the admiralty does, we lose the chance to contain it." }
+      ]
+    },
+    "cw_02": {
+      "intro": [
+        { "id": "cw_02_intro_1", "speaker": "sable", "text": "Blockades are up. The Syndicate calls it protection. Concord calls it an act of war. The lanes call it Tuesday. Keep a corridor open." },
+        { "id": "cw_02_intro_2", "speaker": "toma", "text": "And keep your hold full. War prices are ugly, but empty holds are worse." }
+      ],
+      "complete": [
+        { "id": "cw_02_done_1", "speaker": "rine", "scene": "res://assets/scenes/concord_patrol.svg", "text": "Four raiders down and the corridor is still open. That is more than the guild managed." },
+        { "id": "cw_02_done_2", "speaker": "vey", "text": "Concord is moving a tender into the Proxima front. That means the next convoy will be escorted, and the next fight will be bigger." }
+      ]
+    },
+    "cw_03": {
+      "intro": [
+        { "id": "cw_03_intro_1", "speaker": "mara", "text": "The black box is a Syndicate range recorder with a Concord overlay. Someone paid to start this war. Eight more raiders buy you the proof and the room to use it." },
+        { "id": "cw_03_intro_2", "speaker": "cinder", "text": "Careful, auditor. Evidence has a way of becoming a target." }
+      ],
+      "complete": [
+        { "id": "cw_03_done_1", "speaker": "sable", "text": "We have the recorder, the wreckage and enough survivors to make it stick. The false flag is real." },
+        { "id": "cw_03_done_2", "speaker": "mara", "text": "Then the only question left is who gets to use the truth first." }
+      ]
+    },
+    "cw_04": {
+      "intro": [
+        { "id": "cw_04_intro_1", "speaker": "vey", "text": "Every faction is at the table because every faction is losing. Back Concord and the patrols return. Hand the lanes to the Syndicate and the tariffs become permanent." },
+        { "id": "cw_04_intro_2", "speaker": "mara", "text": "Or arm the Freeholders and force a ceasefire. The evidence in your hold decides which argument wins." }
+      ],
+      "complete": []
+    },
+    "cw_05": {
+      "intro": [
+        { "id": "cw_05_intro_1", "speaker": "toma", "text": "The shooting stopped. The repair queue did not. File the reconstruction order and let the docks breathe again." },
+        { "id": "cw_05_intro_2", "speaker": "vey", "text": "A ceasefire is a machine. It needs fuel, parts and someone willing to maintain it." }
+      ],
+      "complete": [
+        { "id": "cw_05_done_1", "speaker": "mara", "text": "The lanes are open and the ledger is still ours. That is not peace. It is a start." },
+        { "id": "cw_05_done_2", "speaker": "toma", "text": "I have already rerouted three haulers. The frontier does not wait for a ceremony." }
+      ]
+    },
+    "fl_01": {
+      "intro": [
+        { "id": "fl_01_intro_1", "speaker": "mara", "text": "Mara Venn. I audited station contracts until someone decided I had seen enough. My first ledger fragment is in a wreck. Bring it back." },
+        { "id": "fl_01_intro_2", "speaker": "toma", "text": "If she is telling the truth, the fragment is worth more than the wreck around it. If she is lying, it is still worth something." }
+      ],
+      "complete": [
+        { "id": "fl_01_done_1", "speaker": "mara", "scene": "res://assets/scenes/ledger_fire.svg", "text": "Three names redacted. One column labelled accelerated distress. That refinery fire was an acquisition strategy." },
+        { "id": "fl_01_done_2", "speaker": "toma", "text": "I know that fire. I lost a docking bay in it. Keep talking." }
+      ]
+    },
+    "fl_02": {
+      "intro": [
+        { "id": "fl_02_intro_1", "speaker": "rine", "text": "Food, water, medicine and fuel. Four levers. Pull all four and a station sells its docking bay for a fraction of its value." },
+        { "id": "fl_02_intro_2", "speaker": "toma", "text": "Deliver three supplies before the squeeze closes. We keep a station open or we learn who bought the debt." }
+      ],
+      "complete": [
+        { "id": "fl_02_done_1", "speaker": "toma", "scene": "res://assets/scenes/refinery_floor.svg", "text": "Three stations still have lights on because of you. The Syndicate noticed." },
+        { "id": "fl_02_done_2", "speaker": "mara", "text": "Good. Let them notice. The next fragment is in a wreck they marked as an accident." }
+      ]
+    },
+    "fl_03": {
+      "intro": [
+        { "id": "fl_03_intro_1", "speaker": "mara", "text": "Three more fragments. They name the buyer, the arsonist and the station that was meant to fail. Scan the wrecks before the Syndicate cleans them." },
+        { "id": "fl_03_intro_2", "speaker": "sable", "text": "Clean-up crews usually bring guns. I will be on the channel." }
+      ],
+      "complete": [
+        { "id": "fl_03_done_1", "speaker": "mara", "scene": "res://assets/scenes/ledger_fire.svg", "text": "The ledger is complete. And so is the list of people who signed it." },
+        { "id": "fl_03_done_2", "speaker": "toma", "text": "The stations are asking what happens next. They deserve an answer before the courts get one." }
+      ]
+    },
+    "fl_04": {
+      "intro": [
+        { "id": "fl_04_intro_1", "speaker": "mara", "text": "The stations are ready to choose. Sign with Concord for protection, take Syndicate money for stability, or form an independent compact with your outpost as its first anchor." },
+        { "id": "fl_04_intro_2", "speaker": "vey", "text": "A charter is a small constitution. Choose carefully. You will have to live inside it." }
+      ],
+      "complete": []
+    },
+    "fl_05": {
+      "intro": [
+        { "id": "fl_05_intro_1", "speaker": "toma", "text": "The charter is signed. Now it has to survive a quarter of bad weather, a price shock and the first person who decides the rules do not apply to them." },
+        { "id": "fl_05_intro_2", "speaker": "rine", "text": "That is not a bug. That is the job." }
+      ],
+      "complete": [
+        { "id": "fl_05_done_1", "speaker": "mara", "text": "The charter survived its first quarter. The ledger is public. The stations are still open. It is not utopia, but it is a place where the next auditor might survive." },
+        { "id": "fl_05_done_2", "speaker": "toma", "text": "Filed and recorded. The frontier has a rulebook now. Try not to set it on fire." }
+      ]
+    }
+  },
+  "objectives": {
+    "first_haul": [
+      { "id": "obj_first_haul", "speaker": "rine", "text": "First haul is in. Not enough to retire on, but enough to prove the claim is not a hole in the dark. Keep cutting." }
+    ],
+    "iron_will": [
+      { "id": "obj_iron_will", "speaker": "rine", "text": "Iron in the hold. Now you are refining, not just digging. That is the difference between a miner and an industrialist." }
+    ],
+    "steel_yourself": [
+      { "id": "obj_steel_yourself", "speaker": "toma", "text": "Steel is the first honest product of a supply chain. Coke, iron, heat and patience. Sell it, or build something that outlives the run." }
+    ],
+    "market_presence": [
+      { "id": "obj_market_presence", "speaker": "toma", "text": "Four hundred credits from sales. The market knows your transponder now. That is either an opportunity or a warning." }
+    ],
+    "flat_pack": [
+      { "id": "obj_flat_pack", "speaker": "toma", "text": "An Outpost Kit. Flat-packed tyranny in a crate. Find a beacon and plant it before someone else does." }
+    ],
+    "frontier": [
+      { "id": "obj_frontier", "speaker": "mara", "text": "Your first outpost is online. That is not just property. That is a vote for who gets to live out here." }
+    ],
+    "licensed": [
+      { "id": "obj_licensed", "speaker": "ilo", "text": "Flight certification logged. You are officially allowed to make the mistakes the rest of us made without paperwork." }
+    ],
+    "first_contract": [
+      { "id": "obj_first_contract", "speaker": "toma", "text": "First contract closed. The board will keep your name in the rotation. That is how a stranger becomes a supplier." }
+    ],
+    "charted": [
+      { "id": "obj_charted", "speaker": "vex", "text": "Second system charted. The fold lanes are longer than the map wants you to believe. Keep your fuel margin honest." }
+    ]
+  },
+  "contracts": {
+    "extraction": [
+      { "id": "contract_extraction_1", "speaker": "rine", "text": "Quota delivered. Rock, cargo, contract. The simplest loop in the frontier, and the one everything else stands on." }
+    ],
+    "processing": [
+      { "id": "contract_processing_1", "speaker": "toma", "text": "Processing order closed. You turned stock into something a shipyard can use. That is value added, and value added is leverage." }
+    ],
+    "delivery": [
+      { "id": "contract_delivery_1", "speaker": "toma", "text": "Delivery logged. Somebody's lights stay on because your hold arrived on time. Do not tell them it was easy." }
+    ],
+    "bounty": [
+      { "id": "contract_bounty_1", "speaker": "sable", "text": "Bounty cleared. The lanes are a little quieter and the guild is a little poorer. Try not to let the next one get behind you." }
+    ]
+  },
+  "campaign": {
+    "ch_first_light": [
+      { "id": "camp_first_light", "speaker": "rine", "text": "Twenty-five units. The claim is real and the Kestrel is still in one piece. That is a better first day than most." }
+    ],
+    "ch_foundations": [
+      { "id": "camp_foundations", "speaker": "mara", "text": "Your first outpost is online. A fixed station is a liability. A station you built is an anchor. Remember that when someone offers to buy it." }
+    ],
+    "ch_working_hands": [
+      { "id": "camp_working_hands", "speaker": "toma", "text": "Three contracts closed. The board knows your name now. That is how a stranger becomes a supplier." }
+    ],
+    "ch_further_out": [
+      { "id": "camp_further_out", "speaker": "vex", "text": "Three systems surveyed. The charts past the first fold are guesses with better handwriting. Keep your fuel margin honest." }
+    ],
+    "ch_teeth": [
+      { "id": "camp_teeth", "speaker": "sable", "text": "Ten kills. The raiders know your silhouette now. That is not a bad thing. Fear is cheaper than armour." }
+    ],
+    "ch_industry": [
+      { "id": "camp_industry", "speaker": "toma", "text": "Four production modules on your floor. You are not just moving ore anymore. You are moving a supply chain." }
+    ],
+    "ch_quiet_truth": [
+      { "id": "camp_quiet_truth", "speaker": "ilo", "text": "Five anomaly cores. The archive is no longer a rumour. It is a pattern, and the pattern is looking back." }
+    ],
+    "ch_rimward": [
+      { "id": "camp_rimward", "speaker": "vex", "text": "The last chart points past the rim. You took the fold, saw what was listening, and came back with a story. That is the job." }
+    ]
+  },
+  "docked": [
+    { "id": "dock_intro_01", "speaker": "ilo", "text": "First ore logged. Open the Story tab and accept the First Light operation. It teaches the rest of the loop: dock, refine, scan and fight.", "requires_flags": ["intro_launched"] },
+    { "id": "dock_intro_02", "speaker": "toma", "text": "Steel in the hold means the chain works. Next step is a clean scan. Ilo pays for anomalies and pays better for the strange ones.", "requires_flags": ["intro_industry"] },
+    { "id": "dock_intro_03", "speaker": "sable", "text": "You have a recording and a hull. Next lesson is combat. Two raiders in the lanes will teach you more than any manual.", "requires_flags": ["intro_signal"] },
+    { "id": "dock_intro_04", "speaker": "mara", "text": "Two raiders down. You have flown, refined, scanned and fought. The compass choice is waiting on the Story tab.", "requires_flags": ["intro_combat"] },
+    { "id": "dock_01", "speaker": "ilo", "text": "While you are docked, bring the survey desk anything strange. I would rather read a mystery than another fuel invoice." },
+    { "id": "dock_02", "speaker": "toma", "text": "Check the board before you leave. A full hold and an empty contract slot is just expensive storage." },
+    { "id": "dock_03", "speaker": "rine", "text": "If the belt is quiet, it is because something scared the rock. Scan before you cut." },
+    { "id": "dock_04", "speaker": "sable", "text": "Weapons are not a personality, but they do settle arguments. Keep the capacitor charged." },
+    { "id": "dock_05", "speaker": "vex", "text": "Fuel is cheap here. Fuel is never cheap where you actually need it. Top off." },
+    { "id": "dock_06", "speaker": "vey", "text": "Concord thanks you for keeping your transponder clean. The thank-you is not monetary." },
+    { "id": "dock_07", "speaker": "mara", "text": "If a station looks too calm, read its supply manifest. Somebody is always being squeezed." },
+    { "id": "dock_08", "speaker": "cinder", "text": "The Syndicate is always buying. Bring us something rare and we will discuss how rare." },
+    { "id": "dock_09", "speaker": "ilo", "text": "The signal archive grows every time you dock. I am beginning to think the tone is not a message. It is a countdown." },
+    { "id": "dock_10", "speaker": "toma", "text": "Upkeep is due. Officers eat, haulers burn fuel, and the station charges for the air. Plan for all three." },
+    { "id": "dock_11", "speaker": "rine", "text": "Your mining laser is only as good as the rock you point it at. Check the belt before the contract." },
+    { "id": "dock_12", "speaker": "sable", "text": "If the war comes here, the docking ring becomes a chokepoint. Remember that when you pick a side." },
+    { "id": "dock_war_01", "speaker": "vey", "text": "The front is moving. Concord is holding the core lanes, but the frontier is turning into a shooting gallery.", "requires_flags": ["cinder_war_open"] },
+    { "id": "dock_war_02", "speaker": "sable", "text": "Cinder corvettes are running in packs. Break the lead ship first and the rest lose their nerve.", "requires_flags": ["cinder_war_escalated"] },
+    { "id": "dock_ledger_01", "speaker": "mara", "text": "The stations are watching you now. Every delivery is a vote for the kind of frontier you want.", "requires_flags": ["ledger_squeeze"] },
+    { "id": "dock_ledger_02", "speaker": "toma", "text": "Charters are cheap to sign and expensive to keep. Read the maintenance clause.", "requires_flags": ["ledger_charter_signed"] },
+    { "id": "dock_silent_01", "speaker": "ilo", "text": "The Silent Reach is on the board now. If the archive starts singing again, record it. Do not answer it.", "requires_flags": ["quiet_signal_reach"] },
+    { "id": "dock_repeat_01", "speaker": "toma", "text": "Check the board, check the hold, check the fuel gauge. In that order. The frontier charges extra for skipping one.", "repeatable": true },
+    { "id": "dock_repeat_02", "speaker": "rine", "text": "Every quiet belt is a lie until you scan it. Every rich belt is a lie until you cut it. Keep the laser warm.", "repeatable": true },
+    { "id": "dock_repeat_03", "speaker": "sable", "text": "The lanes are calm. That usually means someone is reloading. Keep the shield capacitor honest.", "repeatable": true },
+    { "id": "dock_repeat_04", "speaker": "ilo", "text": "The archive is still open. Bring me a mystery, a wreck or a clean sensor reading. I am not picky.", "repeatable": true }
+  ],
+  "endings": {
+    "intro_campaign:concord": [
+      { "id": "end_intro_concord_1", "speaker": "vey", "text": "Concord berth confirmed. Your transponder is clean and your archive access is sealed. The long lanes are open, and the first Quiet Signal file is already waiting." },
+      { "id": "end_intro_concord_2", "speaker": "ilo", "text": "Order buys you time. Time is what an archive needs. Do not let the seal make you stop listening." }
+    ],
+    "intro_campaign:freeholders": [
+      { "id": "end_intro_freeholders_1", "speaker": "mara", "text": "Independent compact logged. No guild, no cartel, no central archive. The frontier belongs to the people who keep it running." },
+      { "id": "end_intro_freeholders_2", "speaker": "rine", "text": "That means every argument is yours now. Good. You were starting to look like somebody who could win one." }
+    ],
+    "intro_campaign:syndicate": [
+      { "id": "end_intro_syndicate_1", "speaker": "cinder", "text": "The Cinder account is open. Credits clear before the contract finishes printing. The frontier is a market. Welcome to the supply side." },
+      { "id": "end_intro_syndicate_2", "speaker": "sable", "text": "A leash with a credit line. Try not to let them pull it before you find out what the Quiet Signal is worth." }
+    ],
+    "quiet_signal:silence": [
+      { "id": "end_qs_silence_1", "speaker": "ilo", "text": "The lattice is dark. The Silent Reach is just a coordinate again. I keep waiting for the tone to come back, and that is how I know it is really gone." },
+      { "id": "end_qs_silence_2", "speaker": "vey", "text": "Containment logged. Concord will call it prudence. History will call it whatever the survivors decide." }
+    ],
+    "quiet_signal:broadcast": [
+      { "id": "end_qs_broadcast_1", "speaker": "ilo", "text": "Every faction received the archive at the same moment. For one hour, nobody owned the past. It was the loudest silence I have ever heard." },
+      { "id": "end_qs_broadcast_2", "speaker": "mara", "text": "They will fight over the interpretation. Good. That is what an open archive is for." }
+    ],
+    "quiet_signal:weaponise": [
+      { "id": "end_qs_weaponise_1", "speaker": "cinder", "text": "The coordinates are on the market. The Silent Reach is a toll road now, and the toll is whatever we say it is." },
+      { "id": "end_qs_weaponise_2", "speaker": "sable", "text": "Somewhere out there, the Caretaker is still counting. I hope it is counting us." }
+    ],
+    "cinder_war:concord": [
+      { "id": "end_cw_concord_1", "speaker": "vey", "text": "The old compact holds. Patrols are back on the lanes, prices are settling, and the frontier remembers who kept the lights on." },
+      { "id": "end_cw_concord_2", "speaker": "mara", "text": "Order is a service. Make sure they keep paying for it." }
+    ],
+    "cinder_war:freeholders": [
+      { "id": "end_cw_freeholders_1", "speaker": "mara", "text": "No guild, no cartel. Every independent hauler gets a gun and every station gets a vote. The peace is loud, armed and local." },
+      { "id": "end_cw_freeholders_2", "speaker": "rine", "text": "That is not stability. That is a frontier with teeth. I can work with that." }
+    ],
+    "cinder_war:syndicate": [
+      { "id": "end_cw_syndicate_1", "speaker": "cinder", "text": "The lanes are smooth, the tariffs are predictable, and the ledger of who paid for the war has been filed somewhere very secure." },
+      { "id": "end_cw_syndicate_2", "speaker": "sable", "text": "Peace is a product. Try not to read the ingredients." }
+    ],
+    "cinder_war:ceasefire": [
+      { "id": "end_cw_ceasefire_1", "speaker": "vey", "text": "The false flag is published. Nobody wins, nobody surrenders, and the lanes reopen under a neutral charter." },
+      { "id": "end_cw_ceasefire_2", "speaker": "mara", "text": "A ceasefire is a machine. We just became the maintenance crew." }
+    ],
+    "freeholder_ledger:independent": [
+      { "id": "end_fl_independent_1", "speaker": "mara", "text": "The Freeworks compact is signed. Stations own their docks, workers own their votes, and the ledger stays public." },
+      { "id": "end_fl_independent_2", "speaker": "toma", "text": "The Syndicate is already hiring lawyers. That means it worked." }
+    ],
+    "freeholder_ledger:concord": [
+      { "id": "end_fl_concord_1", "speaker": "vey", "text": "The garrison charter is in force. Every hub has a patrol, every worker has a pension, and every ledger has a seal." },
+      { "id": "end_fl_concord_2", "speaker": "mara", "text": "Safer and quieter. I am not sure those are the same thing." }
+    ],
+    "freeholder_ledger:syndicate": [
+      { "id": "end_fl_syndicate_1", "speaker": "cinder", "text": "The stations stay open and the ledger stays closed. The frontier is a company town with excellent plumbing." },
+      { "id": "end_fl_syndicate_2", "speaker": "toma", "text": "And no appeals process. I hope the plumbing is worth it." }
+    ]
+  }
+}

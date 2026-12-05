@@ -1,0 +1,82 @@
+{
+  "trades": [
+    {
+      "id": "ore_buy",
+      "kind": "buy",
+      "roles": ["trader", "fabricator"],
+      "items": ["hematite", "coal", "iron", "copper", "steel", "aluminium"],
+      "amount": [4, 12],
+      "price_mult": [1.08, 1.30],
+      "weight": 14
+    },
+    {
+      "id": "component_buy",
+      "kind": "buy",
+      "roles": ["fabricator"],
+      "items": ["circuit", "hull_plate", "thruster", "sensor_array", "battery", "steel_plate"],
+      "amount": [2, 6],
+      "price_mult": [1.15, 1.40],
+      "weight": 8
+    },
+    {
+      "id": "supply_sell",
+      "kind": "sell",
+      "roles": ["trader"],
+      "items": ["food", "medicine", "machine_tools", "methane", "chlorine"],
+      "amount": [2, 8],
+      "price_mult": [0.75, 0.92],
+      "weight": 10
+    },
+    {
+      "id": "fuel_sell",
+      "kind": "sell",
+      "roles": ["miner", "trader"],
+      "items": ["coke", "hydrogen", "oxygen", "water"],
+      "amount": [4, 12],
+      "price_mult": [0.80, 0.95],
+      "weight": 8
+    }
+  ],
+  "contracts": [
+    {
+      "id": "ore_quota",
+      "type": "extraction",
+      "roles": ["miner", "fabricator"],
+      "items": ["hematite", "coal", "quartz", "bauxite", "ice", "chalcopyrite"],
+      "amount": [8, 28],
+      "reward_mult": [1.40, 1.90],
+      "time": [300, 600],
+      "weight": 12
+    },
+    {
+      "id": "component_order",
+      "type": "processing",
+      "roles": ["fabricator", "trader"],
+      "items": ["circuit", "hull_plate", "thruster", "sensor_array", "battery", "steel_plate"],
+      "amount": [2, 5],
+      "reward_mult": [1.35, 1.80],
+      "time": [600, 1200],
+      "weight": 8
+    },
+    {
+      "id": "rush_delivery",
+      "type": "delivery",
+      "roles": ["trader"],
+      "items": ["food", "medicine", "machine_tools"],
+      "amount": [3, 8],
+      "reward_mult": [1.50, 2.00],
+      "time": [600, 1200],
+      "weight": 6
+    },
+    {
+      "id": "pirate_sweep",
+      "type": "bounty",
+      "roles": ["trader", "fabricator", "miner"],
+      "item": "kills",
+      "amount": [2, 5],
+      "reward_mult": [1.60, 2.20],
+      "time": [300, 900],
+      "weight": 6
+    }
+  ]
+}

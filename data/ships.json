@@ -1,0 +1,87 @@
+{
+  "kestrel": {
+    "name": "Kestrel-7 Surveyor",
+    "class": "Surveyor",
+    "cost": 0,
+    "requires": [],
+    "cargo": 60,
+    "mining": 9,
+    "speed": 560,
+    "hull": 100,
+    "turn": 3.2,
+    "shape": "dart",
+    "accent": "#4fd1ff",
+    "hull_color": "#dbe7f3",
+    "desc": "A reliable single-seat survey craft. Balanced, cheap to run, and easy to repair."
+  },
+  "prospector": {
+    "name": "Prospector Mk II",
+    "class": "Miner",
+    "cost": 3500,
+    "requires": [
+      "pilot1"
+    ],
+    "cargo": 110,
+    "mining": 14,
+    "speed": 520,
+    "hull": 140,
+    "turn": 2.9,
+    "shape": "drill",
+    "accent": "#ffcf6b",
+    "hull_color": "#e7d9b8",
+    "desc": "A reinforced mining hull with a carbide drill nose and an expanded ore bay."
+  },
+  "hauler": {
+    "name": "Bastion Hauler",
+    "class": "Freighter",
+    "cost": 11000,
+    "fuel_bonus": 30,
+    "requires": [
+      "pilot2"
+    ],
+    "cargo": 280,
+    "mining": 5,
+    "speed": 400,
+    "hull": 200,
+    "turn": 2.2,
+    "shape": "hauler",
+    "accent": "#6ee7a8",
+    "hull_color": "#c3d6cf",
+    "desc": "Containerised cargo barge for long trade runs. Slow, tough, and holds a fortune."
+  },
+  "wraith": {
+    "name": "Wraith Interceptor",
+    "class": "Interceptor",
+    "cost": 22000,
+    "requires": [
+      "pilot3"
+    ],
+    "cargo": 70,
+    "mining": 10,
+    "speed": 840,
+    "hull": 95,
+    "turn": 4.1,
+    "shape": "arrow",
+    "accent": "#ff8a5c",
+    "hull_color": "#e3c6c0",
+    "desc": "A slim, overpowered courier. Fast enough to outrun anything the rim can throw at you."
+  },
+  "sovereign": {
+    "name": "Sovereign Flagship",
+    "class": "Capital",
+    "cost": 52000,
+    "requires": [
+      "pilot3",
+      "metallurgy3"
+    ],
+    "cargo": 190,
+    "mining": 20,
+    "speed": 650,
+    "hull": 260,
+    "turn": 2.5,
+    "shape": "cruiser",
+    "accent": "#c79cff",
+    "hull_color": "#d8d3e8",
+    "desc": "An iridium-armoured command ship. Mining, hauling and firepower in one hull."
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "id": "orebound_example",
+  "name": "Example Data Mod",
+  "version": "1.0.0",
+  "author": "Orebound",
+  "description": "Disabled by default. Enable this mod, or copy the folder to user://mods, to see a data-only mod add an item and a recipe.",
+  "enabled": false,
+  "load_order": 100,
+  "data_dir": "data"
+}

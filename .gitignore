@@ -1,0 +1,28 @@
+# Godot 4 import cache / editor state
+.godot/
+
+# Export output
+export/
+build/
+builds/
+*.pck
+*.apk
+*.aab
+*.ipa
+*.keystore
+*.jks
+*.mobileprovision
+
+# Generated preview captures
+_shot*.png
+_shot*.png.import
+
+# Local logs, saves, temporary/editor files
+*.log
+*.tmp
+*.bak
+logs/
+.env
+.env.*
+.DS_Store
+Thumbs.db

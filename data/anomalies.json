@@ -1,0 +1,76 @@
+[
+  {
+    "id": "derelict_freighter",
+    "name": "Derelict Freighter",
+    "color": "#ffcf6b",
+    "desc": "A gutted hauler drifting without power. The cargo racks are still partly sealed.",
+    "loot": [
+      { "item": "steel", "amount": 6, "chance": 0.85 },
+      { "item": "circuit", "amount": 2, "chance": 0.55 },
+      { "item": "machine_tools", "amount": 2, "chance": 0.35 }
+    ],
+    "credits": [120, 420],
+    "research": [1, 2],
+    "hull_damage": [0, 8],
+    "weight": 10
+  },
+  {
+    "id": "unstable_wreck",
+    "name": "Unstable Wreck",
+    "color": "#ff8a5c",
+    "desc": "A warship broken across a rock. Live munitions are cooking off in the aft magazine.",
+    "loot": [
+      { "item": "titanium", "amount": 4, "chance": 0.75 },
+      { "item": "thruster", "amount": 1, "chance": 0.40 },
+      { "item": "battery", "amount": 2, "chance": 0.35 }
+    ],
+    "credits": [220, 700],
+    "research": [2, 4],
+    "hull_damage": [8, 24],
+    "weight": 7
+  },
+  {
+    "id": "xenolith",
+    "name": "Xenolith",
+    "color": "#c79cff",
+    "desc": "A crystalline body that does not match any known ore assay. The sensors refuse to agree on its mass.",
+    "loot": [
+      { "item": "rare_earth", "amount": 5, "chance": 0.80 },
+      { "item": "iridium", "amount": 2, "chance": 0.45 },
+      { "item": "superconductor", "amount": 1, "chance": 0.20 }
+    ],
+    "credits": [300, 900],
+    "research": [3, 6],
+    "hull_damage": [0, 6],
+    "weight": 5
+  },
+  {
+    "id": "ghost_beacon",
+    "name": "Ghost Beacon",
+    "color": "#4fd1ff",
+    "desc": "A pre-collapse navigation beacon, still broadcasting on a dead frequency. Its data core is intact.",
+    "loot": [
+      { "item": "silicon_wafer", "amount": 3, "chance": 0.70 },
+      { "item": "circuit", "amount": 2, "chance": 0.60 }
+    ],
+    "credits": [180, 520],
+    "research": [4, 7],
+    "hull_damage": [0, 0],
+    "weight": 6
+  },
+  {
+    "id": "hulk_cluster",
+    "name": "Hulk Cluster",
+    "color": "#6ee7a8",
+    "desc": "Half a dozen shattered prospector hulls tangled together. Someone marked the site and never came back.",
+    "loot": [
+      { "item": "hematite", "amount": 10, "chance": 0.90 },
+      { "item": "copper", "amount": 5, "chance": 0.60 },
+      { "item": "hull_plate", "amount": 1, "chance": 0.40 }
+    ],
+    "credits": [90, 300],
+    "research": [1, 2],
+    "hull_damage": [0, 12],
+    "weight": 9
+  }
+]

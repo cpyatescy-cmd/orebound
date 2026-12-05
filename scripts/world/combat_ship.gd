@@ -1,0 +1,291 @@
+extends Node2D
+## Lightweight combat ship used for pirate raiders and player escorts. The AI is
+## deliberately simple: raiders close and fire on the player, escorts screen the
+## player and engage the nearest hostile. Damage is applied through Game so
+## shields, hull and bounty bookkeeping stay in one place.
+
+const ACCENT := Color("#4fd1ff")
+const RED := Color("#ff6b6b")
+
+var main
+var role := "hostile"
+var faction_id := ""
+var system_id := "sol"
+var display_name := "Raider"
+var color := RED
+var hp := 60.0
+var hp_max := 60.0
+var damage := 7.0
+var speed := 190.0
+var fire_timer := 1.2
+var orbit_angle := 0.0
+var archetype := ""
+var special := ""
+var shield := 0.0
+var shield_max := 0.0
+
+var _t := 0.0
+var _flash := 0.0
+var _beam_target := Vector2.ZERO
+var _beam_timer := 0.0
+var _label: Label
+
+
+func configure(p_main, p_role: String, p_faction: String, p_system: String, tier: int = 0, p_archetype: String = "") -> void:
+	main = p_main
+	role = p_role
+	faction_id = p_faction
+	system_id = p_system
+	archetype = p_archetype
+	orbit_angle = randf() * TAU
+	if role == "hostile":
+		color = RED
+		display_name = "Cinder Raider" if faction_id == "syndicate" else "Pirate Raider"
+		hp_max = 56.0 + float(tier) * 22.0
+		damage = 6.0 + float(tier) * 2.5
+		speed = 178.0 + float(tier) * 12.0
+		fire_timer = randf_range(0.8, 1.8)
+		add_to_group("hostiles")
+	elif role == "patrol":
+		color = DB.faction_color(faction_id) if not faction_id.is_empty() else Color("#4fd1ff")
+		display_name = "%s Patrol" % (String(DB.faction_data(faction_id).get("short", "Faction")).capitalize())
+		hp_max = 90.0 + float(tier) * 18.0
+		damage = 7.0 + float(tier) * 2.0
+		speed = 205.0
+		fire_timer = randf_range(0.6, 1.4)
+		add_to_group("patrols")
+	else:
+		color = ACCENT
+		display_name = "Wing Escort"
+		hp_max = 70.0
+		damage = 6.0
+		speed = 230.0
+		fire_timer = randf_range(0.5, 1.2)
+		add_to_group("escorts")
+	var enemy := DB.enemy_data(archetype)
+	if not enemy.is_empty():
+		display_name = String(enemy.get("name", display_name))
+		color = Color(String(enemy.get("color", "#ff6b6b")))
+		hp_max = float(enemy.get("hp", hp_max)) + float(enemy.get("hp_per_tier", 0.0)) * float(tier)
+		damage = float(enemy.get("damage", damage)) + float(enemy.get("damage_per_tier", 0.0)) * float(tier)
+		speed = float(enemy.get("speed", speed))
+		shield_max = float(enemy.get("shield", 0.0))
+		shield = shield_max
+		special = String(enemy.get("special", ""))
+		var fire_range: Array = enemy.get("fire_timer", [0.8, 1.6])
+		fire_timer = randf_range(float(fire_range[0]), float(fire_range[1]))
+	hp = hp_max
+
+
+func _ready() -> void:
+	z_index = 6
+	_label = Label.new()
+	_label.text = display_name.to_upper()
+	_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_label.position = Vector2(-40, -34)
+	_label.size = Vector2(80, 14)
+	_label.add_theme_font_size_override("font_size", 9)
+	_label.add_theme_color_override("font_color", color)
+	_label.add_theme_constant_override("outline_size", 3)
+	_label.add_theme_color_override("font_outline_color", Color(0.01, 0.02, 0.04, 0.95))
+	_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_label)
+
+
+func _process(delta: float) -> void:
+	_t += delta
+	_flash = maxf(0.0, _flash - delta)
+	_beam_timer = maxf(0.0, _beam_timer - delta)
+	if main == null or not is_instance_valid(main.ship):
+		queue_redraw()
+		return
+	if role == "hostile":
+		_hostile_ai(delta)
+	elif role == "patrol":
+		_patrol_ai(delta)
+	else:
+		_escort_ai(delta)
+	rotation = lerp_angle(rotation, (main.ship.global_position - global_position).angle(), clampf(delta * 2.4, 0.0, 1.0))
+	if _label != null and is_instance_valid(_label):
+		_label.position = Vector2(-40, -34).rotated(-rotation)
+		_label.rotation = -rotation
+	queue_redraw()
+
+
+func _hostile_ai(delta: float) -> void:
+	var to_player: Vector2 = main.ship.global_position - global_position
+	var dist := to_player.length()
+	if dist > 360.0:
+		global_position += to_player / maxf(1.0, dist) * speed * delta
+	else:
+		orbit_angle += delta * 1.1
+		var ring: Vector2 = main.ship.global_position + Vector2(cos(orbit_angle), sin(orbit_angle)) * 300.0
+		var to_ring := ring - global_position
+		global_position += to_ring.normalized() * speed * 0.7 * delta
+	fire_timer -= delta
+	if fire_timer <= 0.0 and dist < 470.0:
+		fire_timer = randf_range(1.3, 2.1)
+		_beam_target = main.ship.global_position
+		_beam_timer = 0.12
+		Game.damage_player(damage)
+		_apply_special()
+		if is_instance_valid(Audio):
+			Audio.play("hit")
+
+
+func _apply_special() -> void:
+	match special:
+		"slow":
+			Game.apply_ship_slow(2.6)
+		"disrupt":
+			Game.disrupt_sensors(4.0)
+		"echo":
+			Game.disrupt_sensors(1.4)
+		"burst":
+			Game.damage_player(damage * 0.45)
+		"sabotage":
+			Game.apply_ship_slow(1.2)
+			Game.disrupt_sensors(1.2)
+
+
+func _patrol_ai(delta: float) -> void:
+	var hostile_rep := not faction_id.is_empty() and Game.faction_rep(faction_id) <= -30
+	if hostile_rep:
+		add_to_group("hostiles")
+		var to_player: Vector2 = main.ship.global_position - global_position
+		var dist := to_player.length()
+		if dist > 380.0:
+			global_position += to_player / maxf(1.0, dist) * speed * delta
+		fire_timer -= delta
+		if fire_timer <= 0.0 and dist < 520.0:
+			fire_timer = randf_range(1.0, 1.8)
+			_beam_target = main.ship.global_position
+			_beam_timer = 0.12
+			Game.damage_player(damage)
+			if is_instance_valid(Audio):
+				Audio.play("hit")
+		return
+	remove_from_group("hostiles")
+	var target = main.nearest_hostile(900.0)
+	if target != null and is_instance_valid(target):
+		var to_target: Vector2 = target.global_position - global_position
+		var dist := to_target.length()
+		if dist > 300.0:
+			global_position += to_target / maxf(1.0, dist) * speed * delta
+		fire_timer -= delta
+		if fire_timer <= 0.0 and dist < 620.0:
+			fire_timer = randf_range(0.9, 1.5)
+			_beam_target = target.global_position
+			_beam_timer = 0.10
+			target.take_damage(damage)
+			if is_instance_valid(Audio):
+				Audio.play("laser")
+	else:
+		var hub = main.hub_station() if main.has_method("hub_station") else null
+		if hub == null:
+			return
+		orbit_angle += delta * 0.35
+		var ring: Vector2 = hub.global_position + Vector2(cos(orbit_angle), sin(orbit_angle)) * 520.0
+		var to_ring := ring - global_position
+		global_position += to_ring.normalized() * speed * 0.5 * delta
+
+
+func _escort_ai(delta: float) -> void:
+	var hostile = main.nearest_hostile(620.0)
+	if hostile != null and is_instance_valid(hostile):
+		var to_target: Vector2 = hostile.global_position - global_position
+		var dist := to_target.length()
+		if dist > 260.0:
+			global_position += to_target / maxf(1.0, dist) * speed * delta
+		fire_timer -= delta
+		if fire_timer <= 0.0 and dist < 540.0:
+			fire_timer = randf_range(0.9, 1.5)
+			_beam_target = hostile.global_position
+			_beam_timer = 0.10
+			hostile.take_damage(damage)
+			if is_instance_valid(Audio):
+				Audio.play("laser")
+	else:
+		var slot := _escort_slot()
+		var to_slot: Vector2 = slot - global_position
+		if to_slot.length() > 46.0:
+			global_position += to_slot.normalized() * speed * delta
+
+
+func _escort_slot() -> Vector2:
+	var forward: Vector2 = Vector2.RIGHT.rotated(main.ship.rotation)
+	var side: Vector2 = Vector2.DOWN.rotated(main.ship.rotation)
+	var idx := 0
+	if is_instance_valid(main) and main.escorts is Array:
+		idx = maxi(0, main.escorts.find(self) if main.escorts.has(self) else 0)
+	return main.ship.global_position - forward * (110.0 + idx * 42.0) + side * (70.0 + idx * 34.0)
+
+
+func take_damage(amount: float) -> void:
+	if amount <= 0.0 or hp <= 0.0:
+		return
+	if shield > 0.0:
+		var absorbed := minf(shield, amount)
+		shield -= absorbed
+		amount -= absorbed
+	hp -= amount
+	_flash = 0.15
+	if hp <= 0.0:
+		_burst()
+		if role == "hostile":
+			Game.register_kill(system_id, "", hp_max)
+		elif role == "patrol":
+			Game.toast.emit("Faction patrol destroyed", Color("#ff6b6b"))
+		else:
+			Game.toast.emit("Escort %s destroyed" % display_name, Color("#ff6b6b"))
+		if main != null and main.has_method("remove_combat_ship"):
+			main.remove_combat_ship(self)
+		queue_free()
+
+
+func _burst() -> void:
+	var p := CPUParticles2D.new()
+	p.amount = 34
+	p.one_shot = true
+	p.emitting = true
+	p.lifetime = 0.8
+	p.spread = 180.0
+	p.initial_velocity_min = 30.0
+	p.initial_velocity_max = 160.0
+	p.gravity = Vector2.ZERO
+	p.scale_amount_min = 1.0
+	p.scale_amount_max = 3.5
+	p.color = Color(1.0, 0.55, 0.25, 0.9)
+	p.position = position
+	if main != null and main is Node:
+		main.add_child(p)
+		p.finished.connect(p.queue_free)
+	else:
+		p.queue_free()
+
+
+func _draw() -> void:
+	var hull := Color(0.10, 0.12, 0.17, 0.98)
+	if _flash > 0.0:
+		hull = Color(1.0, 0.85, 0.85, 0.98)
+	# engine
+	draw_circle(Vector2(-11, 0), 4.5, Color(color.r, color.g, color.b, 0.28))
+	draw_colored_polygon(PackedVector2Array([
+		Vector2(17, 0), Vector2(-9, -10), Vector2(-2, 0), Vector2(-9, 10),
+	]), hull)
+	draw_line(Vector2(0, -7), Vector2(12, -3), color, 1.4)
+	draw_line(Vector2(0, 7), Vector2(12, 3), color, 1.4)
+	draw_circle(Vector2(5, 0), 2.0, color)
+	draw_arc(Vector2.ZERO, 16.0, 0.0, TAU, 18, Color(color.r, color.g, color.b, 0.22), 1.0)
+	if shield_max > 0.0 and shield > 0.0:
+		draw_arc(Vector2.ZERO, 21.0, 0.0, TAU, 24,
+			Color(0.45, 0.75, 1.0, 0.55 * clampf(shield / maxf(1.0, shield_max), 0.0, 1.0)), 1.4)
+
+	# health pip bar
+	var w := 30.0
+	var frac := clampf(hp / maxf(1.0, hp_max), 0.0, 1.0)
+	draw_rect(Rect2(Vector2(-w * 0.5, 17), Vector2(w, 3.5)), Color(0.05, 0.07, 0.10, 0.9))
+	draw_rect(Rect2(Vector2(-w * 0.5, 17), Vector2(w * frac, 3.5)), RED if role == "hostile" else ACCENT)
+
+	if _beam_timer > 0.0:
+		draw_line(Vector2(12, 0), to_local(_beam_target), Color(1.0, 0.7, 0.35, 0.85), 2.0)

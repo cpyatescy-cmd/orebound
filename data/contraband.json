@@ -1,0 +1,14 @@
+{
+  "narcotics": {
+    "systems": ["sol", "proxima", "vega", "tau_ceti"],
+    "multiplier": 2.1,
+    "fine": 140,
+    "desc": "Unlicensed stimulants. Legal nowhere that matters, valuable everywhere that does."
+  },
+  "arms_cache": {
+    "systems": ["sol", "tau_ceti", "outer_rim"],
+    "multiplier": 1.8,
+    "fine": 220,
+    "desc": "Military-grade weapons and munitions. The Concord treats these as a serious problem."
+  }
+}

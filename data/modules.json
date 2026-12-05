@@ -1,0 +1,153 @@
+{
+  "pulse_laser": {
+    "name": "Pulse Laser Mk I",
+    "slot": "weapon",
+    "cost": 900,
+    "requires": [],
+    "effects": {
+      "weapon_damage": 7,
+      "weapon_range": 70
+    },
+    "desc": "A compact capacitor-fed laser. Cheap, reliable, and enough to make a pirate think twice."
+  },
+  "pulse_laser_2": {
+    "name": "Pulse Laser Mk II",
+    "slot": "weapon",
+    "cost": 3600,
+    "requires": [
+      "command1"
+    ],
+    "effects": {
+      "weapon_damage": 14,
+      "weapon_range": 110,
+      "fire_rate": 0.18
+    },
+    "desc": "Twin emitter array with a faster cycling bank. More damage and a longer reach."
+  },
+  "mining_array": {
+    "name": "Focused Mining Array",
+    "slot": "utility",
+    "cost": 1400,
+    "requires": [],
+    "effects": {
+      "mining": 0.35
+    },
+    "desc": "Extra focusing lenses and a bigger cooling loop. Cuts ore 35% faster."
+  },
+  "cargo_pod": {
+    "name": "Expanded Cargo Pod",
+    "slot": "utility",
+    "cost": 700,
+    "requires": [],
+    "effects": {
+      "cargo": 35
+    },
+    "desc": "A bolt-on pressurised container. Adds 35 units of cargo capacity."
+  },
+  "shield_mk1": {
+    "name": "Deflector Shield Mk I",
+    "slot": "shield",
+    "cost": 1100,
+    "requires": [],
+    "effects": {
+      "shield": 45
+    },
+    "desc": "A basic magnetic deflector. Absorbs incoming fire before it reaches the hull."
+  },
+  "shield_mk2": {
+    "name": "Deflector Shield Mk II",
+    "slot": "shield",
+    "cost": 4800,
+    "requires": [
+      "metallurgy2",
+      "bp_shield2"
+    ],
+    "effects": {
+      "shield": 110
+    },
+    "desc": "A superconducting lattice shield. Much stronger, and it regenerates faster."
+  },
+  "drive_tuner": {
+    "name": "Drive Tuning Kit",
+    "slot": "engine",
+    "cost": 1500,
+    "requires": [
+      "pilot1"
+    ],
+    "effects": {
+      "speed": 0.12
+    },
+    "desc": "Recalibrated injectors and a lighter coupling. Adds 12% top speed."
+  },
+  "fuel_scoop": {
+    "name": "Auxiliary Fuel Scoop",
+    "slot": "utility",
+    "cost": 1200,
+    "requires": [],
+    "effects": {
+      "fuel": 40
+    },
+    "desc": "An extra bunker and a condensate scoop. Adds 40 fuel capacity."
+  },
+  "targeting_core": {
+    "name": "Targeting Core",
+    "slot": "utility",
+    "cost": 1800,
+    "requires": [
+      "command1"
+    ],
+    "effects": {
+      "weapon_damage": 4,
+      "fire_rate": 0.22,
+      "weapon_range": 40
+    },
+    "desc": "Predictive targeting and a hot-shot capacitor. Faster, harder-hitting shots."
+  },
+  "salvage_rig": {
+    "name": "Salvage Rig",
+    "slot": "utility",
+    "cost": 2000,
+    "requires": [
+      "mining2"
+    ],
+    "effects": {
+      "salvage": 0.3
+    },
+    "desc": "Cutting claws and a magnetic grapple. Better loot from derelicts and wrecks."
+  },
+  "scanner_array": {
+    "name": "Deep Scanner Array",
+    "slot": "utility",
+    "cost": 1800,
+    "requires": [],
+    "effects": {
+      "scan_range": 260
+    },
+    "desc": "Long-baseline sensor booms. Extends asteroid and anomaly scan range considerably."
+  },
+  "mining_laser_2": {
+    "name": "Twin Mining Laser",
+    "slot": "weapon",
+    "cost": 3200,
+    "requires": [
+      "mining2"
+    ],
+    "effects": {
+      "mining": 0.55
+    },
+    "desc": "A second cutting head slaved to the primary beam. Cuts ore far faster."
+  },
+  "autopilot_core": {
+    "name": "Autopilot Core",
+    "slot": "utility",
+    "cost": 3200,
+    "requires": [
+      "pilot2"
+    ],
+    "effects": {
+      "autopilot": 1,
+      "speed": 0.05
+    },
+    "desc": "Flight-assist computer. Press P to let the ship steer toward the current mining target."
+  }
+}

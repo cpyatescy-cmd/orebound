@@ -1,0 +1,33 @@
+{
+  "small": {
+    "hp_ceiling": 100,
+    "rolls": 1,
+    "items": {
+      "hematite": [2, 4],
+      "coal": [1, 3],
+      "quartz": [1, 2],
+      "circuit": [0, 1]
+    }
+  },
+  "medium": {
+    "hp_ceiling": 260,
+    "rolls": 2,
+    "items": {
+      "steel": [2, 4],
+      "circuit": [1, 3],
+      "hull_plate": [0, 2],
+      "titanium": [0, 2]
+    }
+  },
+  "large": {
+    "hp_ceiling": 9999,
+    "rolls": 3,
+    "items": {
+      "steel": [4, 8],
+      "hull_plate": [2, 4],
+      "thruster": [1, 2],
+      "battery": [1, 2],
+      "superconductor": [0, 2]
+    }
+  }
+}

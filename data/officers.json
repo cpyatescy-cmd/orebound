@@ -1,0 +1,106 @@
+[
+  {
+    "id": "o_rine",
+    "name": "Rine Okada",
+    "role": "Mining Foreman",
+    "cost": 1800,
+    "effects": {
+      "mining": 0.2
+    },
+    "desc": "Twenty years on the deep belts. Reads a rock face better than most scanners."
+  },
+  {
+    "id": "o_sable",
+    "name": "Sable Voss",
+    "role": "Gunnery Officer",
+    "cost": 2400,
+    "effects": {
+      "weapon": 4,
+      "fire_rate": 0.1
+    },
+    "desc": "Ex-Syndicate enforcement. Calm on the trigger and very good at leading a target."
+  },
+  {
+    "id": "o_toma",
+    "name": "Toma Reyes",
+    "role": "Quartermaster",
+    "cost": 2000,
+    "effects": {
+      "cargo": 30,
+      "trade": 0.02
+    },
+    "desc": "Keeps the hold packed and the brokers honest. Somehow always finds another crate."
+  },
+  {
+    "id": "o_vex",
+    "name": "Vex Ardent",
+    "role": "Navigator",
+    "cost": 2600,
+    "effects": {
+      "speed": 0.08,
+      "fuel": 30
+    },
+    "desc": "A rim runner who knows the fold lanes by feel. Squeezes more out of every burn."
+  },
+  {
+    "id": "o_holt",
+    "name": "Holt Mercer",
+    "role": "Cargo Handler",
+    "cost": 1900,
+    "effects": {
+      "cargo": 45
+    },
+    "desc": "A dock loader who treats every hold like a puzzle. Finds space nobody else can."
+  },
+  {
+    "id": "o_iquo",
+    "name": "Iquo Saye",
+    "role": "Shield Engineer",
+    "cost": 2600,
+    "effects": {
+      "shield": 30
+    },
+    "desc": "Keeps deflector coils tuned and relays balanced. Nothing gets through on her watch."
+  },
+  {
+    "id": "o_brandt",
+    "name": "Brandt Keel",
+    "role": "Survey Analyst",
+    "cost": 1700,
+    "effects": {
+      "scan_range": 150
+    },
+    "desc": "Patient, methodical, and very good at separating a false return from a real seam."
+  },
+  {
+    "id": "o_marek",
+    "name": "Marek Sol",
+    "role": "Trade Broker",
+    "cost": 3000,
+    "effects": {
+      "trade": 0.04
+    },
+    "desc": "Knows which dock is short and which broker is bluffing. Turns that into margin."
+  },
+  {
+    "id": "o_yara",
+    "name": "Yara Quill",
+    "role": "Salvage Specialist",
+    "cost": 2300,
+    "effects": {
+      "salvage": 0.28
+    },
+    "desc": "Reads a wreck like a crime scene. Removes the valuable parts without waking the rest."
+  },
+  {
+    "id": "o_cass",
+    "name": "Cass Vorn",
+    "role": "Fuel Engineer",
+    "cost": 2100,
+    "effects": {
+      "fuel": 35,
+      "fuel_efficiency": 0.04
+    },
+    "desc": "A former tanker engineer who coaxes extra range out of every drop of propellant."
+  }
+]

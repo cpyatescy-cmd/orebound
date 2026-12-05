@@ -1,0 +1,32 @@
+{
+  "concord": {
+    "name": "Concord Mining Guild",
+    "short": "CONCORD",
+    "color": "#4fd1ff",
+    "home": "sol",
+    "specialty": "ore",
+    "desc": "The old industrial compact. Runs the Sol foundries and keeps the core systems supplied with bulk ore and machinery.",
+    "trade_bonus": 0.0015,
+    "ships": { "miner": 2, "trader": 1, "fabricator": 1 }
+  },
+  "freeholders": {
+    "name": "Freeholder Collective",
+    "short": "FREEHOLD",
+    "color": "#6ee7a8",
+    "home": "proxima",
+    "specialty": "commodity",
+    "desc": "Independent prospectors and agricultural co-ops. They move food, water and medicine along the frontier and dislike tariffs.",
+    "trade_bonus": 0.0012,
+    "ships": { "miner": 2, "trader": 1, "fabricator": 0 }
+  },
+  "syndicate": {
+    "name": "Cinder Syndicate",
+    "short": "SYNDICATE",
+    "color": "#ffcf6b",
+    "home": "vega",
+    "specialty": "component",
+    "desc": "A tightly run fabrication cartel. They buy raw stock cheap, turn it into high-value components, and sell into every market they can reach.",
+    "trade_bonus": 0.0018,
+    "ships": { "miner": 1, "trader": 1, "fabricator": 2 }
+  }
+}

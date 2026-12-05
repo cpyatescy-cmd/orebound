@@ -1,0 +1,1459 @@
+extends CanvasLayer
+class_name HUD
+## In-flight heads-up display: ship status, objectives, contracts, tracked build,
+## prompts, radar, and a notification bar that always renders above station menus.
+
+const ACCENT := Color("#4fd1ff")
+const GOLD := Color("#ffcf6b")
+const GREEN := Color("#6ee7a8")
+const RED := Color("#ff6b6b")
+const MUTED := Color("#7f90a8")
+const TEXT := Color("#dbe7f3")
+const PANEL_BG := Color(0.03, 0.06, 0.11, 0.82)
+
+const RECENT_OBJECTIVE_TIME := 5.0
+const TOAST_HOME_Y := 14.0
+
+var main
+
+var _root: Control
+var _system_label: Label
+var _ship_label: Label
+var _credits: Label
+var _hull_label: Label
+var _hull_bar: ProgressBar
+var _hull_fill: StyleBoxFlat
+var _shield_label: Label
+var _shield_bar: ProgressBar
+var _shield_fill: StyleBoxFlat
+var _cargo_label: Label
+var _cargo_bar: ProgressBar
+var _cargo_fill: StyleBoxFlat
+var _fuel_label: Label
+var _fuel_bar: ProgressBar
+var _fuel_fill: StyleBoxFlat
+var _fuel_status_label: Label
+var _combat_status_label: Label
+var _platform_label: Label
+var _heat_label: Label
+var _event_label: Label
+var _contract_label: Label
+var _contract_summary_label: Label
+var _speed: Label
+var _prompt: Label
+var _warning: Label
+var _objectives_box: VBoxContainer
+var _objectives_panel: Control
+var _last_log_viewport := Vector2.ZERO
+var _minimap: Minimap
+var _chat_panel: PanelContainer
+var _chat_label: Label
+var _chat_input: LineEdit
+
+var _track_box: VBoxContainer
+var _track_name: Label
+var _track_detail: Label
+var _track_status: Label
+
+var _log_mode := "objectives"
+var _log_dirty := true
+var _log_signature := ""
+var _objectives_tab: Button
+var _contracts_tab: Button
+var _campaign_tab: Button
+var _log_timer := 0.0
+var _contract_time_labels: Dictionary = {}
+
+var _known_completed: Dictionary = {}
+var _recent_completed: Dictionary = {}
+var _first_log := true
+
+var _log_layer: CanvasLayer
+var _log_root: Control
+var _log_title: Label
+var _objectives_scroll: ScrollContainer
+var _docked_state := false
+var _pre_dock_mode := "objectives"
+
+var _toast_layer: CanvasLayer
+var _toast_panel: PanelContainer
+var _toast: Label
+var _toast_queue: Array = []
+var _toast_busy := false
+var _toast_tween: Tween
+var _toast_y := TOAST_HOME_Y
+var _status_panel: Control
+var _help_panel: Control
+var _last_layout_viewport := Vector2.ZERO
+var _last_touch_ui := false
+
+var _ticker_layer: CanvasLayer
+var _ticker_panel: PanelContainer
+var _ticker_label: Label
+var _ticker_clip: Control
+var _ticker_timer := 0.0
+var _ticker_scroll := 0.0
+var _ticker_text := ""
+var _offer_layer: CanvasLayer
+var _offer_panel: PanelContainer
+var _offer_title: Label
+var _offer_text: Label
+var _offer_time: Label
+var _dialogue_layer: CanvasLayer
+var _dialogue_panel: PanelContainer
+var _dialogue_speaker: Label
+var _dialogue_role: Label
+var _dialogue_text: Label
+var _dialogue_count: Label
+var _dialogue_continue: Button
+var _dialogue_skip: Button
+var _dialogue_source := ""
+var _dialogue_portrait: TextureRect
+var _dialogue_scene: TextureRect
+var _dialogue_textures: Dictionary = {}
+
+
+func _ready() -> void:
+	layer = 10
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_root = Control.new()
+	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_root)
+
+	# The mission log lives on its own higher layer so it stays readable above
+	# the station window and its dimmed backdrop.
+	_log_layer = CanvasLayer.new()
+	_log_layer.layer = 45
+	add_child(_log_layer)
+	_log_root = Control.new()
+	_log_root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_log_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_log_layer.add_child(_log_root)
+
+	_build_status_panel()
+	_build_objectives_panel()
+	_build_bottom_bar()
+	_build_toast()
+	_build_ticker()
+	_build_chat()
+	_build_npc_offer()
+	_build_dialogue()
+
+	Game.changed.connect(_refresh)
+	Game.toast.connect(_on_toast)
+	Net.chat_received.connect(_on_chat_received)
+	Game.dialogue_changed.connect(_on_dialogue_changed)
+	Game.dialogue_finished.connect(_on_dialogue_finished)
+	if not Game.dialogue_active.is_empty():
+		_on_dialogue_changed(Game.dialogue_active)
+	_refresh()
+	_refresh_chat()
+
+
+# ------------------------------------------------------------------ build
+
+func _build_status_panel() -> void:
+	var v := _panel(_root, Vector2(18, 18), Vector2(340, 0))
+	_status_panel = v.get_parent() as Control
+
+	var title := _label(v, "ORE  BOUND", 22, ACCENT)
+	title.add_theme_constant_override("outline_size", 0)
+
+	_system_label = _label(v, "SOL BELT", 11, MUTED)
+	_ship_label = _label(v, "KESTREL-7 SURVEYOR", 13, TEXT)
+
+	_credits = _label(v, "0 cr", 20, GOLD)
+	v.add_child(_spacer(4))
+
+	_hull_label = _label(v, "HULL  0 / 0", 12, MUTED)
+	_hull_bar = _bar(v, Color("#ff6b6b"))
+	_hull_fill = _hull_bar.get_theme_stylebox("fill")
+
+	_shield_label = _label(v, "SHIELD  0 / 0", 12, MUTED)
+	_shield_bar = _bar(v, Color("#4fd1ff"))
+	_shield_fill = _shield_bar.get_theme_stylebox("fill")
+
+	_cargo_label = _label(v, "CARGO  0 / 0", 12, MUTED)
+	_cargo_bar = _bar(v, Color("#4fd1ff"))
+	_cargo_fill = _cargo_bar.get_theme_stylebox("fill")
+
+	_fuel_label = _label(v, "FUEL  0 / 0", 12, MUTED)
+	_fuel_bar = _bar(v, Color("#6ee7a8"))
+	_fuel_fill = _fuel_bar.get_theme_stylebox("fill")
+	_fuel_status_label = _label(v, "", 10, GREEN)
+	_combat_status_label = _label(v, "", 10, RED)
+	_combat_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_combat_status_label.custom_minimum_size = Vector2(300, 0)
+
+	_platform_label = _label(v, "PROPERTY  //  NO CLAIMS  //  NO OUTPOST", 11, MUTED)
+	_heat_label = _label(v, "HEAT  0  //  KILLS  0  //  ESCORTS  0", 10, MUTED)
+	_event_label = _label(v, "NO ACTIVE SYSTEM EVENTS", 10, MUTED)
+	_event_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_event_label.custom_minimum_size = Vector2(300, 0)
+
+	_track_box = VBoxContainer.new()
+	_track_box.add_theme_constant_override("separation", 3)
+	_track_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_track_box.visible = false
+	v.add_child(_track_box)
+	_track_box.add_child(_spacer(5))
+	_label(_track_box, "TRACKED BUILD", 10, GOLD)
+	_track_name = _label(_track_box, "", 14, TEXT)
+	_track_detail = _label(_track_box, "", 11, MUTED)
+	_track_detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_track_detail.custom_minimum_size = Vector2(300, 0)
+	_track_status = _label(_track_box, "", 11, GREEN)
+
+
+func _build_objectives_panel() -> void:
+	var v := _panel(_log_root, Vector2(1224, 18), Vector2(358, 0))
+	_objectives_panel = v.get_parent() as Control
+
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 8)
+	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(head)
+	_log_title = _label(head, "MISSION LOG", 13, ACCENT)
+
+	var space := Control.new()
+	space.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	space.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	head.add_child(space)
+
+	_objectives_tab = _tab_button(head, "OBJECTIVES", "objectives")
+	_contracts_tab = _tab_button(head, "CONTRACTS", "contracts")
+	_campaign_tab = _tab_button(head, "STORY", "story")
+
+	_contract_label = _label(v, "REP 0   SKILLS 0   PTS 0", 11, MUTED)
+	_contract_summary_label = _label(v, "CONTRACTS 0/0   COMPLETED 0   FAILED 0", 10, GOLD)
+	v.add_child(_spacer(2))
+
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(330, 236)
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	scroll.mouse_filter = Control.MOUSE_FILTER_PASS
+	v.add_child(scroll)
+	_objectives_scroll = scroll
+
+	_objectives_box = VBoxContainer.new()
+	_objectives_box.custom_minimum_size = Vector2(318, 0)
+	_objectives_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_objectives_box.add_theme_constant_override("separation", 7)
+	scroll.add_child(_objectives_box)
+	_style_log_tabs()
+
+
+func _build_bottom_bar() -> void:
+	var help := _panel(_root, Vector2(18, 744), Vector2(0, 0))
+	_help_panel = help.get_parent() as Control
+	_label(help, "W / S   thrust / brake", 11, MUTED)
+	_label(help, "A / D   rotate      E   mine", 11, MUTED)
+	_label(help, "R   scan / salvage      F   dock", 11, MUTED)
+	_label(help, "SPACE   fire weapons      B   deploy      F5 / F9 save / load", 11, MUTED)
+
+	_prompt = Label.new()
+	_prompt.position = Vector2(380, 688)
+	_prompt.size = Vector2(840, 30)
+	_prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_prompt.add_theme_font_size_override("font_size", 18)
+	_prompt.add_theme_color_override("font_color", TEXT)
+	_prompt.add_theme_constant_override("outline_size", 4)
+	_prompt.add_theme_color_override("font_outline_color", Color(0.01, 0.02, 0.04, 0.92))
+	_prompt.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(_prompt)
+
+	_warning = Label.new()
+	_warning.position = Vector2(380, 720)
+	_warning.size = Vector2(840, 26)
+	_warning.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_warning.add_theme_font_size_override("font_size", 15)
+	_warning.add_theme_color_override("font_color", RED)
+	_warning.add_theme_constant_override("outline_size", 4)
+	_warning.add_theme_color_override("font_outline_color", Color(0.01, 0.02, 0.04, 0.92))
+	_warning.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(_warning)
+
+	_minimap = Minimap.new()
+	_minimap.main = main
+	_minimap.position = Vector2(1600 - 298, 900 - 316)
+	_root.add_child(_minimap)
+
+	_speed = Label.new()
+	_speed.position = Vector2(1600 - 298, 900 - 30)
+	_speed.size = Vector2(200, 20)
+	_speed.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_speed.add_theme_font_size_override("font_size", 12)
+	_speed.add_theme_color_override("font_color", MUTED)
+	_root.add_child(_speed)
+
+
+func _build_ticker() -> void:
+	_ticker_layer = CanvasLayer.new()
+	_ticker_layer.layer = 55
+	add_child(_ticker_layer)
+	_ticker_panel = PanelContainer.new()
+	_ticker_panel.position = Vector2(350, 854)
+	_ticker_panel.size = Vector2(900, 34)
+	_ticker_panel.custom_minimum_size = Vector2(900, 34)
+	_ticker_panel.visible = false
+	_ticker_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.02, 0.05, 0.09, 0.95)
+	sb.border_color = Color(0.75, 0.35, 0.9, 0.7)
+	sb.border_width_top = 2
+	sb.set_corner_radius_all(6)
+	sb.content_margin_left = 12
+	sb.content_margin_right = 12
+	sb.content_margin_top = 5
+	sb.content_margin_bottom = 5
+	_ticker_panel.add_theme_stylebox_override("panel", sb)
+	_ticker_layer.add_child(_ticker_panel)
+
+	var row := HBoxContainer.new()
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ticker_panel.add_child(row)
+	var live := Label.new()
+	live.text = "◉ LIVE"
+	live.add_theme_font_size_override("font_size", 10)
+	live.add_theme_color_override("font_color", Color("#ff6b6b"))
+	live.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(live)
+	var clip := Control.new()
+	clip.clip_contents = true
+	clip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	clip.custom_minimum_size = Vector2(0, 22)
+	clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(clip)
+	_ticker_clip = clip
+	_ticker_label = Label.new()
+	_ticker_label.add_theme_font_size_override("font_size", 12)
+	_ticker_label.add_theme_color_override("font_color", Color("#e0c4ff"))
+	_ticker_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ticker_label.position = Vector2(0, 2)
+	clip.add_child(_ticker_label)
+
+
+func _build_chat() -> void:
+	_chat_panel = PanelContainer.new()
+	_chat_panel.position = Vector2(380, 520)
+	_chat_panel.custom_minimum_size = Vector2(382, 150)
+	_chat_panel.visible = false
+	_chat_panel.mouse_filter = Control.MOUSE_FILTER_PASS
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.02, 0.05, 0.09, 0.92)
+	sb.border_color = Color(0.28, 0.55, 0.75, 0.65)
+	sb.set_border_width_all(1)
+	sb.set_corner_radius_all(6)
+	sb.content_margin_left = 10
+	sb.content_margin_right = 10
+	sb.content_margin_top = 7
+	sb.content_margin_bottom = 7
+	_chat_panel.add_theme_stylebox_override("panel", sb)
+	_root.add_child(_chat_panel)
+
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 4)
+	_chat_panel.add_child(v)
+	var head := HBoxContainer.new()
+	v.add_child(head)
+	_label(head, "SECTOR CHAT", 11, ACCENT)
+	var hint := _label(head, "T to talk", 10, MUTED)
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+
+	_chat_label = Label.new()
+	_chat_label.custom_minimum_size = Vector2(360, 92)
+	_chat_label.add_theme_font_size_override("font_size", 11)
+	_chat_label.add_theme_color_override("font_color", TEXT)
+	_chat_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_chat_label.clip_text = true
+	_chat_label.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	_chat_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(_chat_label)
+
+	_chat_input = LineEdit.new()
+	_chat_input.visible = false
+	_chat_input.placeholder_text = "Message  //  Enter sends  //  Esc cancels"
+	_chat_input.custom_minimum_size = Vector2(360, 26)
+	_chat_input.add_theme_font_size_override("font_size", 12)
+	_chat_input.text_submitted.connect(_submit_chat)
+	_chat_input.focus_exited.connect(_close_chat_input)
+	v.add_child(_chat_input)
+
+
+func _build_npc_offer() -> void:
+	_offer_layer = CanvasLayer.new()
+	_offer_layer.layer = 48
+	add_child(_offer_layer)
+	_offer_panel = PanelContainer.new()
+	_offer_panel.position = Vector2(380, 96)
+	_offer_panel.custom_minimum_size = Vector2(820, 0)
+	_offer_panel.visible = false
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.04, 0.07, 0.11, 0.97)
+	sb.border_color = Color(0.72, 0.56, 0.28, 0.85)
+	sb.set_border_width_all(1)
+	sb.set_corner_radius_all(7)
+	sb.content_margin_left = 14
+	sb.content_margin_right = 14
+	sb.content_margin_top = 9
+	sb.content_margin_bottom = 9
+	_offer_panel.add_theme_stylebox_override("panel", sb)
+	_offer_layer.add_child(_offer_panel)
+
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 5)
+	_offer_panel.add_child(v)
+	_offer_title = _label(v, "NPC HAIL", 11, GOLD)
+	_offer_text = _label(v, "", 12, TEXT)
+	_offer_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_offer_text.custom_minimum_size = Vector2(780, 0)
+
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	v.add_child(row)
+	_offer_time = _label(row, "EXPIRES", 10, MUTED)
+	var spacer := Control.new()
+	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(spacer)
+	var accept := Button.new()
+	accept.text = "ACCEPT"
+	accept.custom_minimum_size = Vector2(120, 30)
+	accept.add_theme_font_size_override("font_size", 12)
+	accept.add_theme_color_override("font_color", GREEN)
+	accept.pressed.connect(func():
+		Game.accept_npc_offer()
+		_update_npc_offer_panel()
+	)
+	row.add_child(accept)
+	var decline := Button.new()
+	decline.text = "DECLINE"
+	decline.custom_minimum_size = Vector2(110, 30)
+	decline.add_theme_font_size_override("font_size", 12)
+	decline.add_theme_color_override("font_color", MUTED)
+	decline.pressed.connect(func():
+		Game.decline_npc_offer()
+		_update_npc_offer_panel()
+	)
+	row.add_child(decline)
+
+
+func _build_dialogue() -> void:
+	_dialogue_layer = CanvasLayer.new()
+	_dialogue_layer.layer = 80
+	add_child(_dialogue_layer)
+	var root := Control.new()
+	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_dialogue_layer.add_child(root)
+
+	_dialogue_panel = PanelContainer.new()
+	_dialogue_panel.position = Vector2(248, 430)
+	_dialogue_panel.custom_minimum_size = Vector2(940, 0)
+	_dialogue_panel.visible = false
+	_dialogue_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.035, 0.055, 0.09, 0.98)
+	sb.border_color = Color(0.72, 0.56, 0.28, 0.9)
+	sb.set_border_width_all(1)
+	sb.border_width_left = 4
+	sb.set_corner_radius_all(7)
+	sb.content_margin_left = 16
+	sb.content_margin_right = 16
+	sb.content_margin_top = 10
+	sb.content_margin_bottom = 10
+	_dialogue_panel.add_theme_stylebox_override("panel", sb)
+	root.add_child(_dialogue_panel)
+
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 6)
+	_dialogue_panel.add_child(v)
+	var body := HBoxContainer.new()
+	body.add_theme_constant_override("separation", 14)
+	v.add_child(body)
+	_dialogue_portrait = TextureRect.new()
+	_dialogue_portrait.custom_minimum_size = Vector2(104, 128)
+	_dialogue_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_dialogue_portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	_dialogue_portrait.clip_contents = true
+	_dialogue_portrait.visible = false
+	body.add_child(_dialogue_portrait)
+	var text_col := VBoxContainer.new()
+	text_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	text_col.add_theme_constant_override("separation", 5)
+	body.add_child(text_col)
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 10)
+	text_col.add_child(head)
+	_dialogue_speaker = _label(head, "COMMS", 18, GOLD)
+	_dialogue_role = _label(head, "", 10, MUTED)
+	var spacer := Control.new()
+	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(spacer)
+	_dialogue_count = _label(head, "", 10, MUTED)
+	var content := HBoxContainer.new()
+	content.add_theme_constant_override("separation", 12)
+	text_col.add_child(content)
+	_dialogue_text = _label(content, "", 14, TEXT)
+	_dialogue_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_dialogue_text.custom_minimum_size = Vector2(540, 0)
+	_dialogue_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_dialogue_scene = TextureRect.new()
+	_dialogue_scene.custom_minimum_size = Vector2(200, 118)
+	_dialogue_scene.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_dialogue_scene.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	_dialogue_scene.clip_contents = true
+	_dialogue_scene.visible = false
+	content.add_child(_dialogue_scene)
+	var footer := HBoxContainer.new()
+	footer.add_theme_constant_override("separation", 8)
+	v.add_child(footer)
+	var gap := Control.new()
+	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	footer.add_child(gap)
+	_dialogue_skip = Button.new()
+	_dialogue_skip.text = "SKIP INTRO"
+	_dialogue_skip.custom_minimum_size = Vector2(130, 32)
+	_dialogue_skip.add_theme_font_size_override("font_size", 12)
+	_dialogue_skip.add_theme_color_override("font_color", MUTED)
+	_dialogue_skip.visible = false
+	_dialogue_skip.pressed.connect(Game.clear_dialogue)
+	footer.add_child(_dialogue_skip)
+	_dialogue_continue = Button.new()
+	_dialogue_continue.text = "CONTINUE"
+	_dialogue_continue.custom_minimum_size = Vector2(140, 32)
+	_dialogue_continue.add_theme_font_size_override("font_size", 12)
+	_dialogue_continue.add_theme_color_override("font_color", GREEN)
+	_dialogue_continue.pressed.connect(Game.advance_dialogue)
+	footer.add_child(_dialogue_continue)
+
+
+func _on_dialogue_changed(line: Dictionary) -> void:
+	if _dialogue_panel == null:
+		return
+	if line.is_empty():
+		_dialogue_panel.visible = false
+		_dialogue_source = ""
+		return
+	_dialogue_panel.visible = _root.visible and not line.is_empty()
+	var color := Color(String(line.get("speaker_color", "#ffcf6b")))
+	_dialogue_speaker.text = String(line.get("speaker_name", "COMMS")).to_upper()
+	_dialogue_speaker.add_theme_color_override("font_color", color)
+	_dialogue_role.text = String(line.get("speaker_role", "Incoming transmission"))
+	var portrait := _dialogue_texture(String(line.get("speaker_portrait", "")))
+	_dialogue_portrait.texture = portrait
+	_dialogue_portrait.visible = portrait != null
+	var scene_texture := _dialogue_texture(String(line.get("scene", "")))
+	_dialogue_scene.texture = scene_texture
+	_dialogue_scene.visible = scene_texture != null
+	_dialogue_text.text = String(line.get("text", ""))
+	var total := Game.dialogue_queue.size() + 1
+	_dialogue_count.text = "TRANSMISSION  //  %d REMAINING" % total
+	_dialogue_source = String(line.get("dialogue_source", ""))
+	_dialogue_skip.visible = _dialogue_source == "intro"
+	_dialogue_continue.text = "CLOSE" if Game.dialogue_queue.is_empty() else "CONTINUE"
+	if _dialogue_continue.visible and _dialogue_continue.is_inside_tree():
+		_dialogue_continue.grab_focus()
+	var sb := _dialogue_panel.get_theme_stylebox("panel") as StyleBoxFlat
+	if sb != null:
+		sb.border_color = color
+	var vp := get_viewport().get_visible_rect().size
+	_dialogue_panel.position = Vector2(
+		minf(maxf(18.0, (vp.x - 940.0) * 0.5), maxf(18.0, vp.x - 394.0 - 940.0 - 18.0)),
+		maxf(70.0, vp.y - 470.0))
+
+
+func _dialogue_texture(path: String) -> Texture2D:
+	if path.is_empty():
+		return null
+	if _dialogue_textures.has(path):
+		return _dialogue_textures[path] as Texture2D
+	var texture: Texture2D = load(path) as Texture2D
+	_dialogue_textures[path] = texture
+	return texture
+
+
+func _on_dialogue_finished(_source: String) -> void:
+	if _dialogue_panel != null:
+		_dialogue_panel.visible = false
+	_dialogue_source = ""
+
+
+func _refresh_dialogue_visibility() -> void:
+	if _dialogue_panel == null:
+		return
+	_dialogue_panel.visible = _root.visible and not Game.dialogue_active.is_empty()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not _root.visible or Game.dialogue_active.is_empty():
+		return
+	if event.is_action_pressed("ui_accept"):
+		Game.advance_dialogue()
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("ui_cancel") and _dialogue_source == "intro":
+		Game.clear_dialogue()
+		get_viewport().set_input_as_handled()
+
+
+func _update_npc_offer_panel() -> void:
+	if _offer_panel == null or not is_instance_valid(_offer_panel):
+		return
+	var show := not Game.npc_offer.is_empty() and _root.visible
+	_offer_panel.visible = show
+	if not show:
+		return
+	_offer_title.text = "NPC HAIL  //  %s" % String(Game.npc_offer.get("from_name", "Faction Ship")).to_upper()
+	_offer_text.text = String(Game.npc_offer.get("text", ""))
+	_offer_time.text = "EXPIRES %ds" % int(ceil(Game.npc_offer_remaining))
+
+
+func _update_fuel_status() -> void:
+	if _fuel_status_label == null or _fuel_bar == null or _fuel_label == null:
+		return
+	_fuel_bar.max_value = Game.fuel_max
+	_fuel_bar.value = Game.fuel
+	_fuel_label.text = "FUEL  %d / %d" % [int(Game.fuel), int(Game.fuel_max)]
+	_fuel_fill.bg_color = Color("#ff6b6b") if Game.fuel < Game.fuel_max * 0.2 else Color("#6ee7a8")
+	var parts := PackedStringArray()
+	if Game.fuel <= 0.0:
+		parts.append("EMERGENCY ION DRIVE  //  10% MAX SPEED")
+	if Game.fuel_regen_rate > 0.01:
+		parts.append("SOLAR COLLECTION  //  +%.1f FUEL/S" % Game.fuel_regen_rate)
+	_fuel_status_label.text = "   ".join(parts)
+	_fuel_status_label.add_theme_color_override("font_color",
+		GOLD if Game.fuel <= 0.0 else GREEN)
+
+
+func _update_combat_status() -> void:
+	if _combat_status_label == null:
+		return
+	var parts := PackedStringArray()
+	if Game.in_combat:
+		parts.append("COMBAT ACTIVE  //  DOCKING LOCKED  //  %ds" % int(ceil(Game.combat_timer)))
+	if Game.sensor_disruption_active():
+		parts.append("SENSOR DISRUPTION  //  WEAPON RANGE CUT")
+	if Game.ship_slow_active():
+		parts.append("ENGINE TETHER  //  SPEED CUT")
+	if Game.war_active():
+		parts.append("WAR FRONT  //  %d%% INTENSITY" % int(round(Game.war_intensity() * 100.0)))
+	var worst := Game.station_worst_need()
+	if not worst.is_empty() and float(worst.get("value", 0.0)) > 0.82:
+		parts.append("STATION SHORTAGE  //  %s" % String(worst.get("key", "")).to_upper())
+	_combat_status_label.text = "   ".join(parts)
+	_combat_status_label.add_theme_color_override("font_color", RED if Game.in_combat else GOLD)
+
+
+func _refresh_chat() -> void:
+	if _chat_label == null:
+		return
+	var lines := Net.chat_lines(7)
+	if lines.is_empty():
+		lines = ["No chat activity yet. Press T to open a channel."]
+	_chat_label.text = "\n".join(lines)
+
+
+func _on_chat_received(_from_name: String, _text: String, _channel: String) -> void:
+	_refresh_chat()
+
+
+func _update_chat_visibility() -> void:
+	if _chat_panel == null:
+		return
+	var should_show := Net.active() and Game.current_station_key.is_empty() \
+		and not Game.ui_menu_open and not get_tree().paused and not Game.dialogue_busy()
+	if _chat_panel.visible != should_show:
+		_chat_panel.visible = should_show
+		if should_show:
+			_refresh_chat()
+	if not should_show and _chat_input != null and _chat_input.visible:
+		_close_chat_input()
+
+
+func _open_chat() -> void:
+	if _chat_input == null or not Net.active():
+		return
+	_chat_input.visible = true
+	_chat_input.grab_focus()
+	Game.ui_capture_text = true
+
+
+func _close_chat_input() -> void:
+	if _chat_input == null or not _chat_input.visible:
+		return
+	_chat_input.visible = false
+	_chat_input.release_focus()
+	Game.ui_capture_text = false
+
+
+func _submit_chat(text: String) -> void:
+	var clean := Net.sanitize_chat(text)
+	if not clean.is_empty():
+		Net.send_chat(clean)
+	_chat_input.clear()
+	_close_chat_input()
+
+
+func _ticker_lane_width() -> float:
+	if _ticker_clip != null and _ticker_clip.size.x > 20.0:
+		return _ticker_clip.size.x
+	return 820.0
+
+
+func _process_ticker(delta: float) -> void:
+	if _ticker_label == null:
+		return
+	_ticker_timer -= delta
+	if _ticker_timer <= 0.0:
+		_ticker_timer = 0.5
+		var next := Game.event_ticker_text()
+		if next != _ticker_text:
+			var was_empty := _ticker_text.is_empty()
+			_ticker_text = next
+			_ticker_label.text = next
+			if was_empty or not _ticker_panel.visible:
+				_ticker_scroll = 0.0
+				_ticker_label.position.x = _ticker_lane_width()
+	if _ticker_text.is_empty():
+		_ticker_panel.visible = false
+		_ticker_scroll = 0.0
+		return
+	_ticker_panel.visible = Game.current_station_key.is_empty()
+	var lane := _ticker_lane_width()
+	_ticker_scroll += delta * 65.0
+	var text_width := _ticker_label.get_combined_minimum_size().x
+	_ticker_label.position.x = lane - _ticker_scroll
+	if _ticker_label.position.x < -text_width:
+		_ticker_scroll = 0.0
+		_ticker_label.position.x = lane
+
+
+func _build_toast() -> void:
+	# A dedicated CanvasLayer on top of everything (station UI included).
+	_toast_layer = CanvasLayer.new()
+	_toast_layer.layer = 60
+	add_child(_toast_layer)
+
+	_toast_panel = PanelContainer.new()
+	_toast_panel.position = Vector2(400, _toast_y)
+	_toast_panel.size = Vector2(800, 44)
+	_toast_panel.custom_minimum_size = Vector2(800, 44)
+	_toast_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.03, 0.07, 0.12, 0.96)
+	sb.border_color = Color(0.31, 0.56, 0.75, 0.85)
+	sb.set_border_width_all(1)
+	sb.border_width_bottom = 2
+	sb.set_corner_radius_all(8)
+	sb.content_margin_left = 18
+	sb.content_margin_right = 18
+	sb.content_margin_top = 8
+	sb.content_margin_bottom = 8
+	_toast_panel.add_theme_stylebox_override("panel", sb)
+	_toast_panel.modulate.a = 0.0
+	_toast_layer.add_child(_toast_panel)
+
+	_toast = Label.new()
+	_toast.text = ""
+	_toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_toast.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_toast.add_theme_font_size_override("font_size", 18)
+	_toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_toast_panel.add_child(_toast)
+
+
+# ------------------------------------------------------------------ update
+
+func _process(delta: float) -> void:
+	_process_ticker(delta)
+	_update_chat_visibility()
+	var touch_ui := Game.touch_controls_visible()
+	if touch_ui != _last_touch_ui:
+		_last_touch_ui = touch_ui
+		_last_log_viewport = Vector2.ZERO
+	_update_docked_state()
+	_update_log_panel_position()
+	_update_npc_offer_panel()
+	_update_fuel_status()
+	_update_combat_status()
+	if Net.active() and Input.is_action_just_pressed("chat") and _chat_input != null and not _chat_input.visible \
+			and Game.current_station_key.is_empty() and not Game.ui_menu_open \
+			and not get_tree().paused and not Game.dialogue_busy():
+		_open_chat()
+	if _chat_input != null and _chat_input.visible and Input.is_action_just_pressed("ui_cancel"):
+		_close_chat_input()
+	if main != null and is_instance_valid(main.ship):
+		_speed.text = "%d m/s" % int(main.ship.velocity.length())
+
+	# Continuous flight stats (fuel burn and shield regeneration do not raise the
+	# state-change signal every frame).
+	if _shield_bar != null:
+		_shield_bar.value = Game.shield
+		_shield_label.text = "%s  %d / %d" % [Loc.t("hud.shield", "SHIELD"), int(Game.shield), int(Game.shield_max)]
+		_shield_fill.bg_color = Color("#ff6b6b") if Game.shield <= 0.0 else Color("#4fd1ff")
+	if _fuel_bar != null:
+		_fuel_bar.value = Game.fuel
+		_fuel_label.text = "%s  %d / %d" % [Loc.t("hud.fuel", "FUEL"), int(Game.fuel), int(Game.fuel_max)]
+		_fuel_fill.bg_color = Color("#ff6b6b") if Game.fuel < Game.fuel_max * 0.2 else Color("#6ee7a8")
+
+	# completed objectives linger briefly, then drop off the log
+	if not _recent_completed.is_empty():
+		var expired := false
+		for id in _recent_completed.keys():
+			_recent_completed[id] = float(_recent_completed[id]) - delta
+			if float(_recent_completed[id]) <= 0.0:
+				_recent_completed.erase(id)
+				expired = true
+		if expired:
+			_log_dirty = true
+
+	_log_timer += delta
+	if _log_timer >= 0.25:
+		_log_timer = 0.0
+		_update_contract_times()
+		_update_event_line()
+	if _log_dirty:
+		_refresh_log(true)
+
+
+func _update_event_line() -> void:
+	if _event_label == null:
+		return
+	_event_label.text = Game.event_summary()
+	_event_label.add_theme_color_override("font_color",
+		Color("#c79cff") if not Game.active_events_for(Game.current_system).is_empty() else MUTED)
+
+
+func _refresh() -> void:
+	if _credits == null:
+		return
+	_credits.text = "%s cr" % _thousands(Game.credits)
+
+	var sys := DB.system_data(Game.current_system)
+	_system_label.text = String(sys.get("name", Game.current_system)).to_upper()
+	var ship := DB.ship_data(Game.current_ship)
+	_ship_label.text = "%s  //  %s" % [
+		String(ship.get("name", Game.current_ship)).to_upper(),
+		String(ship.get("class", "VESSEL")).to_upper(),
+	]
+
+	_hull_label.text = "%s  %d / %d" % [Loc.t("hud.hull", "HULL"), int(Game.hull), int(Game.hull_max)]
+	_hull_bar.max_value = maxf(1.0, Game.hull_max)
+	_hull_bar.value = Game.hull
+	_hull_fill.bg_color = Color("#ff6b6b") if Game.hull < Game.hull_max * 0.3 else Color("#e0a06b")
+
+	_shield_label.text = "%s  %d / %d" % [Loc.t("hud.shield", "SHIELD"), int(Game.shield), int(Game.shield_max)]
+	_shield_bar.max_value = maxf(1.0, Game.shield_max)
+	_shield_bar.value = Game.shield
+	_shield_fill.bg_color = Color("#ff6b6b") if Game.shield <= 0.0 else Color("#4fd1ff")
+
+	var used := Game.cargo_used()
+	_cargo_label.text = "CARGO  %d / %d" % [used, Game.cargo_capacity]
+	_cargo_bar.max_value = maxf(1.0, float(Game.cargo_capacity))
+	_cargo_bar.value = float(used)
+	_cargo_fill.bg_color = Color("#ff9f43") if used >= Game.cargo_capacity else Color("#4fd1ff")
+
+	_fuel_label.text = "FUEL  %d / %d" % [int(Game.fuel), int(Game.fuel_max)]
+	_fuel_bar.max_value = Game.fuel_max
+	_fuel_bar.value = Game.fuel
+	_fuel_fill.bg_color = Color("#ff6b6b") if Game.fuel < Game.fuel_max * 0.2 else Color("#6ee7a8")
+
+	var platforms := Game.platform_summary(Game.current_system)
+	_platform_label.text = "PROPERTY  //  OUTPOST %d/%d  //  CLAIMS %d  //  PLATFORMS %d ONLINE  //  %d SHIPPED" % [
+		Game.outpost_count(Game.current_system), Game.outpost_limit(), Game.claim_count(Game.current_system),
+		int(platforms["online"]), int(platforms["delivered"]),
+	]
+	_platform_label.add_theme_color_override("font_color",
+		GREEN if Game.outpost_count(Game.current_system) > 0 or int(platforms["online"]) > 0 else (
+			GOLD if Game.claim_count(Game.current_system) > 0 else MUTED))
+
+	_heat_label.text = "HEAT %d  //  DEF %.0f  //  KILLS %d  //  ESCORTS %d  //  HAULERS %d" % [
+		int(Game.heat_for(Game.current_system)), Game.base_defense(Game.current_system),
+		Game.kills, Game.escorts.size(), Game.haulers.size(),
+	]
+	_heat_label.add_theme_color_override("font_color",
+		RED if Game.heat_for(Game.current_system) > 40.0 else MUTED)
+
+	_contract_label.text = "REP %d   SKILLS %d   PTS %d" % [
+		Game.reputation, Game.skills.size(), Game.skill_points,
+	]
+	_contract_summary_label.text = "CONTRACTS %d/%d   COMPLETED %d   FAILED %d" % [
+		Game.active_contracts.size(), Game.contract_slots(),
+		Game.completed_contracts.size(), Game.failed_contracts.size(),
+	]
+	_contract_summary_label.add_theme_color_override("font_color",
+		GOLD if not Game.active_contracts.is_empty() else MUTED)
+
+	_refresh_tracked()
+	_note_completions()
+	_refresh_log(false)
+
+
+func _refresh_tracked() -> void:
+	var recipe := Game.tracked_recipe_data()
+	_track_box.visible = not recipe.is_empty()
+	if recipe.is_empty():
+		return
+	var unlocked := Game.recipe_unlocked(recipe)
+	_track_name.text = String(recipe.get("name", Game.tracked_recipe))
+	var lines := PackedStringArray()
+	for id in recipe.get("inputs", {}):
+		var need := int(recipe["inputs"][id])
+		var have := Game.crafting_item_count(String(id))
+		lines.append("  %s   %d/%d" % [DB.item_name(String(id)), mini(have, need), need])
+	var outputs := PackedStringArray()
+	for id in recipe.get("outputs", {}):
+		outputs.append("%s x%d" % [DB.item_name(String(id)), int(recipe["outputs"][id])])
+	_track_detail.text = "IN\n%s\nOUT  %s" % ["\n".join(lines), "   ".join(outputs)]
+	if not unlocked:
+		var skill := DB.skill_by_id(String(recipe.get("requires_skill", "")))
+		_track_status.text = "LOCKED  //  %s" % String(skill.get("name", "skill required"))
+		_track_status.add_theme_color_override("font_color", RED)
+	elif Game.can_craft(recipe):
+		_track_status.text = "READY TO BUILD AT A STATION"
+		_track_status.add_theme_color_override("font_color", GREEN)
+	else:
+		_track_status.text = "GATHERING MATERIALS"
+		_track_status.add_theme_color_override("font_color", GOLD)
+
+
+func _note_completions() -> void:
+	if _first_log:
+		for id in Game.completed:
+			_known_completed[String(id)] = true
+		_first_log = false
+		return
+	for id in Game.completed:
+		var key := String(id)
+		if _known_completed.has(key):
+			continue
+		_known_completed[key] = true
+		_recent_completed[key] = RECENT_OBJECTIVE_TIME
+		_log_dirty = true
+
+
+func _set_log_mode(mode: String) -> void:
+	if _log_mode == mode:
+		return
+	_log_mode = mode
+	_log_signature = ""
+	_style_log_tabs()
+	_refresh_log(true)
+
+
+func _style_log_tabs() -> void:
+	if _objectives_tab == null or _contracts_tab == null:
+		return
+	_objectives_tab.add_theme_color_override("font_color", ACCENT if _log_mode == "objectives" else MUTED)
+	_contracts_tab.add_theme_color_override("font_color", ACCENT if _log_mode == "contracts" else MUTED)
+	if _campaign_tab != null:
+		_campaign_tab.add_theme_color_override("font_color", ACCENT if _log_mode == "story" else MUTED)
+
+
+func _update_log_panel_position() -> void:
+	if _objectives_panel == null or not is_instance_valid(_objectives_panel):
+		return
+	var vp := get_viewport().get_visible_rect().size
+	if vp.x <= 1.0:
+		return
+	if vp == _last_log_viewport:
+		return
+	_last_log_viewport = vp
+	var safe := Game.display_safe_insets(vp)
+	var left := 18.0 + safe.x
+	var top := 18.0 + safe.y
+	var right := 18.0 + safe.z
+	var bottom := 18.0 + safe.w
+	var width := _objectives_panel.size.x
+	if width <= 1.0:
+		width = 358.0
+	# Top-left status, top-right mission log and the flight prompts.
+	if _status_panel != null and is_instance_valid(_status_panel):
+		_status_panel.position = Vector2(left, top)
+	_objectives_panel.position = Vector2(maxf(left, vp.x - width - right), top)
+	if _help_panel != null and is_instance_valid(_help_panel):
+		_help_panel.visible = not Game.touch_controls_visible()
+		_help_panel.position = Vector2(left, vp.y - 156.0 - bottom)
+	if _prompt != null and is_instance_valid(_prompt):
+		_prompt.position = Vector2((vp.x - 840.0) * 0.5, vp.y - 212.0 - bottom)
+	if _warning != null and is_instance_valid(_warning):
+		_warning.position = Vector2((vp.x - 840.0) * 0.5, vp.y - 180.0 - bottom)
+	if _ticker_panel != null and is_instance_valid(_ticker_panel):
+		_ticker_panel.position = Vector2((vp.x - 900.0) * 0.5, vp.y - 46.0 - bottom)
+	if _toast_panel != null and is_instance_valid(_toast_panel):
+		_toast_panel.position.x = (vp.x - 800.0) * 0.5
+	if _chat_panel != null and is_instance_valid(_chat_panel):
+		_chat_panel.position = Vector2((vp.x - 840.0) * 0.5, vp.y - 380.0 - bottom)
+	if _offer_panel != null and is_instance_valid(_offer_panel):
+		_offer_panel.position = Vector2((vp.x - 840.0) * 0.5, 96.0 + safe.y)
+	if _dialogue_panel != null and is_instance_valid(_dialogue_panel):
+		_dialogue_panel.position = Vector2((vp.x - 1104.0) * 0.5, vp.y - 470.0 - bottom)
+	# On phones the thumb cluster owns the bottom-right corner, so move the
+	# minimap under the status panel instead of hiding it.
+	if Game.touch_controls_visible():
+		var status_h: float = _status_panel.size.y if _status_panel != null else 180.0
+		var map_y: float = top + maxf(180.0, status_h) + 8.0
+		_minimap.position = Vector2(left, map_y)
+		_speed.position = Vector2(left, map_y + 204.0)
+	else:
+		_minimap.position = Vector2(vp.x - 298.0 - safe.z, vp.y - 316.0 - safe.w)
+		_speed.position = Vector2(vp.x - 298.0 - safe.z, vp.y - 30.0 - safe.w)
+
+
+func _update_docked_state() -> void:
+	var docked := not Game.current_station_key.is_empty()
+	if docked == _docked_state:
+		return
+	_docked_state = docked
+	if docked:
+		_pre_dock_mode = _log_mode if _log_mode != "docked" else "objectives"
+		_log_mode = "docked"
+		if _log_title != null:
+			_log_title.text = "MISSION LOG  //  DOCKED"
+		if _objectives_scroll != null:
+			_objectives_scroll.custom_minimum_size = Vector2(330, 430)
+	else:
+		_log_mode = _pre_dock_mode
+		if _log_mode == "docked":
+			_log_mode = "objectives"
+		if _log_title != null:
+			_log_title.text = "MISSION LOG"
+		if _objectives_scroll != null:
+			_objectives_scroll.custom_minimum_size = Vector2(330, 236)
+	for tab in [_objectives_tab, _contracts_tab, _campaign_tab]:
+		if tab != null:
+			tab.visible = not docked
+	_log_dirty = true
+	_style_log_tabs()
+	_refresh_log(true)
+
+
+func _refresh_log(force: bool) -> void:
+	if _objectives_box == null:
+		return
+	var sig := _log_mode + "|"
+	if _log_mode == "objectives":
+		for id in _recent_completed:
+			sig += String(id) + ","
+		for o in DB.objectives:
+			if String(o["id"]) not in Game.completed:
+				sig += String(o["id"]) + ","
+	elif _log_mode == "docked":
+		for id in _recent_completed:
+			sig += String(id) + ","
+		for o in DB.objectives:
+			if String(o["id"]) not in Game.completed:
+				sig += String(o["id"]) + ","
+		for cid in Game.active_contracts:
+			var c := DB.contract_by_id(String(cid))
+			var p := Game.contract_progress(c)
+			sig += "%s:%d/%d:%s," % [cid, int(p["have"]), int(p["need"]), str(Game.can_turn_in_contract(c))]
+		sig += "campaign:%d" % Game.campaign_index
+	elif _log_mode == "contracts":
+		for cid in Game.active_contracts:
+			var c := DB.contract_by_id(String(cid))
+			var p := Game.contract_progress(c)
+			sig += "%s:%d/%d:%s," % [cid, int(p["have"]), int(p["need"]), str(Game.can_turn_in_contract(c))]
+	elif _log_mode == "story":
+		sig += "campaign:%d|" % Game.campaign_index
+		for row in Game.story_overview():
+			var prog: Dictionary = row.get("progress", {})
+			sig += "%s:%d:%d/%d:%s:%s:%s," % [row.get("id", ""), int(row.get("index", 0)),
+				int(prog.get("have", 0)), int(prog.get("need", 0)), str(row.get("active", false)),
+				str(row.get("choice_made", "")), str(row.get("locked", false))]
+		sig += "war:%d|" % Game.story_war_phase()
+		for front in Game.war_fronts():
+			sig += "%s:%d:%s," % [front.get("system", ""), int(round(float(front.get("intensity", 0.0)) * 100.0)),
+				str(front.get("active", false))]
+		var stn := Game.station_state()
+		var needs: Dictionary = stn.get("needs", {})
+		sig += "needs:%d,%d,%d,%d|" % [
+			int(round(float(needs.get("food", 0.0)) * 100.0)),
+			int(round(float(needs.get("water", 0.0)) * 100.0)),
+			int(round(float(needs.get("medicine", 0.0)) * 100.0)),
+			int(round(float(needs.get("fuel", 0.0)) * 100.0)),
+		]
+		sig += "codex:%d|" % Game.story_codex_entries().size()
+	else:
+		sig += "campaign:%d" % Game.campaign_index
+	if not force and sig == _log_signature:
+		return
+	_log_signature = sig
+	_log_dirty = false
+
+	for c in _objectives_box.get_children():
+		_objectives_box.remove_child(c)
+		c.queue_free()
+	_contract_time_labels.clear()
+
+	if _log_mode == "objectives":
+		if _fill_objective_log() == 0:
+			_log_label("All objectives complete.", 12, GREEN)
+	elif _log_mode == "docked":
+		_fill_docked_log()
+	elif _log_mode == "contracts":
+		_fill_contract_log()
+	else:
+		_fill_story_log()
+
+
+func _fill_docked_log() -> void:
+	_log_label("OBJECTIVES", 11, GOLD)
+	if _fill_objective_log() == 0:
+		_log_label("All objectives complete.", 12, GREEN)
+	_log_label("CONTRACTS", 11, GOLD)
+	_fill_contract_log(true)
+	_log_label("STORY", 11, GOLD)
+	_fill_story_log()
+
+
+func _fill_objective_log() -> int:
+	var before := _objectives_box.get_child_count()
+	var shown := 0
+	for o in DB.objectives:
+		var id := String(o["id"])
+		var done := id in Game.completed
+		if done and not _recent_completed.has(id):
+			continue
+		if not done and shown >= 3:
+			continue
+		var lbl: Label
+		if done:
+			lbl = _log_label("OK  " + String(o["text"]), 12, GREEN)
+		else:
+			lbl = _log_label("> " + String(o["text"]), 12, TEXT if shown == 0 else MUTED)
+			shown += 1
+		lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		lbl.custom_minimum_size = Vector2(318, 0)
+	return _objectives_box.get_child_count() - before
+
+
+func _fill_contract_log(docked: bool = false) -> void:
+	if Game.active_contracts.is_empty():
+		_log_label("No active contracts.", 12, MUTED)
+		if not docked:
+			_log_label("Dock at a station and open the Contracts tab.", 11, MUTED)
+		return
+	for cid in Game.active_contracts:
+		var c := DB.contract_by_id(String(cid))
+		if c.is_empty():
+			continue
+		var p := Game.contract_progress(c)
+		var ready := Game.can_turn_in_contract(c)
+		var title := "%s  [%s]" % [
+			String(c.get("title", cid)),
+			"READY" if ready else String(c.get("type", "")).to_upper(),
+		]
+		_log_label(title, 12, GREEN if ready else TEXT)
+
+		var time := Game.contract_time_left(String(cid))
+		var bonus := Game.contract_quick_bonus(String(cid))
+		var bonus_live := Game.contract_quick_bonus_left(String(cid)) > 0.0
+		var progress := "%d / %d" % [int(p["have"]), int(p["need"])]
+		var time_lbl := _log_label("  %s   %s   quick +%d cr %s" % [
+			progress, Game.format_time(time), bonus, "(live)" if bonus_live else "(missed)",
+		], 11, GOLD if bonus_live else MUTED)
+		_contract_time_labels[String(cid)] = time_lbl
+		var note := _log_label("  "+String(c.get("desc", "")), 10, MUTED)
+		note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		note.custom_minimum_size = Vector2(318, 0)
+
+
+func _fill_story_log() -> void:
+	_log_label("CAMPAIGN", 11, GOLD)
+	_fill_campaign_log()
+	_log_label("STORYLINES", 11, GOLD)
+	for row in Game.story_overview():
+		var sid := String(row.get("id", ""))
+		var color := Color(String(row.get("color", "#c79cff")))
+		var status := "COMPLETE"
+		if not bool(row.get("completed", false)):
+			if bool(row.get("locked", false)):
+				status = "LOCKED"
+			elif not (row.get("choices", []) as Array).is_empty():
+				status = "DECISION READY"
+			else:
+				status = "CHAPTER %d/%d" % [int(row.get("index", 0)) + 1, int(row.get("total", 0))]
+		_log_label("%s  //  %s" % [String(row.get("name", sid)).to_upper(), status], 12, color)
+		var body := _log_label(String(row.get("chapter_text", "")), 10, TEXT)
+		body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		body.custom_minimum_size = Vector2(318, 0)
+		if bool(row.get("completed", false)):
+			_log_label("Archive complete. The ending is in the codex.", 10, MUTED)
+			continue
+		if bool(row.get("locked", false)):
+			_log_label("LOCKED  //  %s" % String(row.get("unlock_text", "")), 10, MUTED)
+			continue
+		var prog: Dictionary = row.get("progress", {})
+		_log_label("%s   %d / %d" % [String(row.get("objective", "")), int(prog.get("have", 0)), int(prog.get("need", 0))], 10, GOLD)
+		if not (row.get("choices", []) as Array).is_empty():
+			_log_label("Decide at a station from the Story tab.", 10, GREEN)
+		elif bool(row.get("active", false)):
+			_log_label("MISSION ACTIVE  //  TURN IN AT A STATION", 10, GREEN if bool(prog.get("done", false)) else MUTED)
+		elif bool(row.get("can_accept", false)):
+			_log_label("MISSION AVAILABLE  //  STORY OR CONTRACT BOARD", 10, GOLD)
+	_log_label("WAR FRONTS", 11, GOLD)
+	var fronts := Game.war_fronts()
+	if fronts.is_empty():
+		_log_label("No active front. The Cinder War has not opened.", 10, MUTED)
+	else:
+		for front in fronts:
+			var active := bool(front.get("active", false))
+			_log_label("%s  //  %s  //  %d%%%s" % [
+				String(front.get("name", "")), String(front.get("controller", "contest")).to_upper(),
+				int(round(float(front.get("intensity", 0.0)) * 100.0)),
+				"" if active else "  (quiet)",
+			], 10, RED if active else MUTED)
+	_log_label("STATION  //  %s" % String(DB.system_data(Game.current_system).get("name", Game.current_system)).to_upper(), 11, GOLD)
+	var stn := Game.station_state()
+	if stn.is_empty():
+		_log_label("No station profile in this system.", 10, MUTED)
+	else:
+		_log_label("CHARTER %s   PROSPERITY %d   MORALE %d" % [
+			String(stn.get("charter", "freeholders")).to_upper(), int(stn.get("prosperity", 0.0)),
+			int(stn.get("morale", 0.0)),
+		], 10, TEXT)
+		var needs: Dictionary = stn.get("needs", {})
+		_log_label("NEEDS  food %d%%  water %d%%  medicine %d%%  fuel %d%%" % [
+			int(round(float(needs.get("food", 0.0)) * 100.0)),
+			int(round(float(needs.get("water", 0.0)) * 100.0)),
+			int(round(float(needs.get("medicine", 0.0)) * 100.0)),
+			int(round(float(needs.get("fuel", 0.0)) * 100.0)),
+		], 10, GOLD if float(needs.get("water", 0.0)) > 0.7 else MUTED)
+	_log_label("CODEX  //  %d entries recovered" % Game.story_codex_entries().size(), 10, MUTED)
+
+
+func _fill_campaign_log() -> void:
+	var step := Game.campaign_current()
+	if step.is_empty():
+		_log_label("Campaign complete.", 12, GREEN)
+		_log_label("The rim is yours. Keep building.", 11, MUTED)
+		return
+	_log_label("%d. %s" % [Game.campaign_index + 1, String(step.get("name", ""))], 13, ACCENT)
+	var body := _log_label(String(step.get("text", "")), 11, TEXT)
+	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	body.custom_minimum_size = Vector2(318, 0)
+	var status := "IN PROGRESS" if not Game.campaign_goal_met() else "READY"
+	_log_label(status, 11, GREEN if Game.campaign_goal_met() else GOLD)
+	var reward: Dictionary = step.get("reward", {})
+	_log_label("Reward: %d cr   %d research   %d skill" % [
+		int(reward.get("credits", 0)), int(reward.get("research", 0)), int(reward.get("skill", 0)),
+	], 10, MUTED)
+	if Game.campaign_index > 0:
+		_log_label("Completed steps: %d" % Game.campaign_index, 10, MUTED)
+
+
+func _update_contract_times() -> void:
+	if _log_mode != "contracts" and _log_mode != "docked":
+		return
+	for cid in _contract_time_labels:
+		var lbl: Label = _contract_time_labels[cid]
+		if not is_instance_valid(lbl):
+			continue
+		var c := DB.contract_by_id(String(cid))
+		var p := Game.contract_progress(c)
+		var bonus := Game.contract_quick_bonus(String(cid))
+		var bonus_live := Game.contract_quick_bonus_left(String(cid)) > 0.0
+		lbl.text = "  %d / %d   %s   quick +%d cr %s" % [
+			int(p["have"]), int(p["need"]), Game.format_time(Game.contract_time_left(String(cid))),
+			bonus, "(live)" if bonus_live else "(missed)",
+		]
+		lbl.add_theme_color_override("font_color", GOLD if bonus_live else MUTED)
+
+
+func flash_system() -> void:
+	if _system_label == null:
+		return
+	var tw := create_tween()
+	tw.tween_property(_system_label, "modulate", Color(1.8, 1.8, 1.8), 0.12)
+	tw.tween_property(_system_label, "modulate", Color.WHITE, 0.6)
+
+
+func set_hud_visible(value: bool) -> void:
+	_root.visible = value
+	_log_layer.visible = value
+	_toast_layer.visible = value
+	if _offer_layer != null:
+		_offer_layer.visible = value
+	if _ticker_layer != null:
+		_ticker_layer.visible = value
+	_refresh_dialogue_visibility()
+
+
+func set_factory_mode(enabled: bool) -> void:
+	_root.visible = not enabled
+	_log_layer.visible = not enabled
+	if _offer_layer != null:
+		_offer_layer.visible = not enabled
+	if _ticker_layer != null:
+		_ticker_layer.visible = not enabled
+	_refresh_dialogue_visibility()
+	_toast_layer.visible = true
+	_toast_y = _toast_bottom_y() if enabled else TOAST_HOME_Y
+	if _toast_panel != null:
+		if _toast_tween != null:
+			_toast_tween.kill()
+		_toast_panel.position = Vector2(_toast_home_x(), _toast_y)
+		if _toast_panel.modulate.a > 0.01:
+			_toast_tween = create_tween()
+			_toast_tween.tween_interval(2.8)
+			_toast_tween.tween_property(_toast_panel, "modulate:a", 0.0, 0.35)
+			_toast_tween.tween_callback(_next_toast)
+
+
+func _toast_home_x() -> float:
+	return (get_viewport().get_visible_rect().size.x - 800.0) * 0.5
+
+
+func _toast_bottom_y() -> float:
+	var vp := get_viewport().get_visible_rect().size
+	var safe := Game.display_safe_insets(vp)
+	return vp.y - 62.0 - safe.w
+
+
+func set_prompt(text: String) -> void:
+	var localized := Loc.localize(text)
+	if _prompt.text != localized:
+		_prompt.text = localized
+
+
+func set_warning(text: String) -> void:
+	var localized := Loc.localize(text)
+	if _warning.text != localized:
+		_warning.text = localized
+
+
+# ------------------------------------------------------------------ notifications
+
+func _on_toast(text: String, color: Color) -> void:
+	_toast_queue.append({ "text": Loc.localize(text), "color": color })
+	if not _toast_busy:
+		_next_toast()
+
+
+func _next_toast() -> void:
+	if _toast_queue.is_empty():
+		_toast_busy = false
+		return
+	_toast_busy = true
+	var item: Dictionary = _toast_queue.pop_front()
+	_toast.text = String(item["text"])
+	_toast.add_theme_color_override("font_color", item["color"])
+	if _toast_tween != null and _toast_tween.is_valid():
+		_toast_tween.kill()
+	_toast_panel.modulate.a = 0.0
+	_toast_panel.position.y = _toast_y - 10.0
+	_toast_tween = create_tween()
+	_toast_tween.tween_property(_toast_panel, "modulate:a", 1.0, 0.12)
+	_toast_tween.parallel().tween_property(_toast_panel, "position:y", _toast_y, 0.16)
+	_toast_tween.tween_interval(2.8 if bool(Game.settings.get("captions", true)) else 1.2)
+	_toast_tween.tween_property(_toast_panel, "modulate:a", 0.0, 0.35)
+	_toast_tween.tween_callback(_next_toast)
+
+
+# ------------------------------------------------------------------ widgets
+
+func _panel(parent: Control, pos: Vector2, min_size: Vector2) -> VBoxContainer:
+	var panel := PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = PANEL_BG
+	sb.border_color = Color(0.25, 0.45, 0.62, 0.5)
+	sb.set_border_width_all(1)
+	sb.set_corner_radius_all(8)
+	sb.content_margin_left = 14
+	sb.content_margin_right = 14
+	sb.content_margin_top = 12
+	sb.content_margin_bottom = 12
+	panel.add_theme_stylebox_override("panel", sb)
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(panel)
+	panel.position = pos
+	panel.custom_minimum_size = min_size
+
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 4)
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_child(v)
+	return v
+
+
+func _tab_button(parent: Node, text: String, mode: String) -> Button:
+	var b := Button.new()
+	b.text = Loc.localize(text)
+	b.flat = true
+	b.focus_mode = Control.FOCUS_NONE
+	b.add_theme_font_size_override("font_size", 10)
+	b.add_theme_color_override("font_color", MUTED)
+	b.custom_minimum_size = Vector2(0, 18)
+	b.pressed.connect(_set_log_mode.bind(mode))
+	parent.add_child(b)
+	return b
+
+
+func _log_label(text: String, size: int, color: Color) -> Label:
+	var l := Label.new()
+	l.text = Loc.localize(text)
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_color", color)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size = Vector2(318, 0)
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if bool(Game.settings.get("high_contrast", false)):
+		l.add_theme_constant_override("outline_size", 2)
+		l.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 0.95))
+	_objectives_box.add_child(l)
+	return l
+
+
+func _label(parent: Node, text: String, size: int, color: Color) -> Label:
+	var l := Label.new()
+	l.text = Loc.localize(text)
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_color", color)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if bool(Game.settings.get("high_contrast", false)):
+		l.add_theme_constant_override("outline_size", 2)
+		l.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 0.95))
+	parent.add_child(l)
+	return l
+
+
+func _bar(parent: Node, color: Color) -> ProgressBar:
+	var b := ProgressBar.new()
+	b.show_percentage = false
+	b.custom_minimum_size = Vector2(0, 10)
+	b.max_value = 1.0
+	b.value = 0.0
+	b.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var bg := StyleBoxFlat.new()
+	bg.bg_color = Color(0.09, 0.13, 0.19)
+	bg.set_corner_radius_all(4)
+	var fg := StyleBoxFlat.new()
+	fg.bg_color = color
+	fg.set_corner_radius_all(4)
+	b.add_theme_stylebox_override("background", bg)
+	b.add_theme_stylebox_override("fill", fg)
+	parent.add_child(b)
+	return b
+
+
+func _spacer(height: int) -> Control:
+	var c := Control.new()
+	c.custom_minimum_size = Vector2(0, height)
+	return c
+
+
+func _thousands(n: int) -> String:
+	var s := str(n)
+	var out := ""
+	var count := 0
+	for i in range(s.length() - 1, -1, -1):
+		out = s[i] + out
+		count += 1
+		if count % 3 == 0 and i > 0:
+			out = "," + out
+	return out

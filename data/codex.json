@@ -1,0 +1,206 @@
+[
+  {
+    "id": "codex_intro_01",
+    "title": "The Kestrel",
+    "story": "intro_campaign",
+    "text": "A Kestrel-class survey tug is the cheapest hull that can mine, refine a little and still make a fold jump. Vesta Station leases them to pilots who cannot afford a better ship and cannot afford to stop flying. The debt is the point: it turns a pilot into a customer."
+  },
+  {
+    "id": "codex_intro_02",
+    "title": "The Chain",
+    "story": "intro_campaign",
+    "text": "Raw ore pays for fuel. Refined stock pays for upgrades. Components pay for a future. Every faction in the frontier taxes one link in that chain: Concord licenses the lanes, the Cinder Syndicate finances the brokers, and the Freeholders keep the independent stations alive. Learn the chain and you learn who is squeezing whom."
+  },
+  {
+    "id": "codex_intro_03",
+    "title": "The Tone",
+    "story": "intro_campaign",
+    "text": "Archivist Ilo has logged the same eleven-point-three-second pulse in wreck telemetry across six systems. It is older than the Concord compact and older than the Syndicate's first charter. The survey desk calls it the Quiet Signal. The factions call it a navigational hazard. Nobody calls it nothing."
+  },
+  {
+    "id": "codex_intro_04",
+    "title": "Three Powers",
+    "story": "intro_campaign",
+    "text": "Concord believes order is a service you pay for. The Cinder Syndicate believes every lane, station and shortage is a market. The Freeholders believe a station belongs to the people who work it. The war nobody names is a disagreement about who owns the map."
+  },
+  {
+    "id": "codex_intro_05",
+    "title": "First Light",
+    "story": "intro_campaign",
+    "text": "Every pilot picks a compass before the frontier picks one for them. The choice does not close the other arcs. It decides which voice is waiting when the Quiet Signal answers back."
+  },
+  {
+    "id": "codex_intro_end_concord",
+    "title": "Compass: Concord",
+    "story": "intro_campaign",
+    "text": "You filed with Concord. The lanes are patrolled, the paperwork is real, and the archive has a seal on it. Vey calls it a steady berth. Mara calls it a leash with better lighting."
+  },
+  {
+    "id": "codex_intro_end_freeholders",
+    "title": "Compass: Freeholders",
+    "story": "intro_campaign",
+    "text": "You signed the independent compact. No guild, no cartel, no central archive. The stations answer to the people who keep them running, which means every argument is now your argument."
+  },
+  {
+    "id": "codex_intro_end_syndicate",
+    "title": "Compass: Syndicate",
+    "story": "intro_campaign",
+    "text": "You took the Cinder offer. The credits cleared before the contract finished printing. Sable says a leash is still a leash. The Broker says a leash with a credit line is called a career."
+  },
+  {
+    "id": "codex_signal_01",
+    "title": "The Tone",
+    "story": "quiet_signal",
+    "text": "The tone is not a distress call. It is a timing pulse, repeating every 11.3 seconds, with a phase offset that matches the pre-collapse navigation grid. Someone built a clock that outlived its civilisation."
+  },
+  {
+    "id": "codex_signal_02",
+    "title": "The Ghost Lattice",
+    "story": "quiet_signal",
+    "text": "The ghost beacons are relay towers. The xenoliths are memory nodes. The derelicts are ships that followed the lattice and never came back. The network is still maintaining itself."
+  },
+  {
+    "id": "codex_signal_03",
+    "title": "The Quiet Truth",
+    "story": "quiet_signal",
+    "text": "Four nodes resolve a coordinate beyond the Outer Rim. The archive calls it the Silent Reach. The name is a warning, not a description."
+  },
+  {
+    "id": "codex_signal_04",
+    "title": "The Silent Reach",
+    "story": "quiet_signal",
+    "text": "Three systems, old stars, no live traffic. Every station log ends mid-sentence. The lattice is not a map. It is a maintenance route."
+  },
+  {
+    "id": "codex_signal_05",
+    "title": "The Caretaker",
+    "story": "quiet_signal",
+    "text": "The Caretaker is a maintenance intelligence. It does not hate ships. It classifies them as debris. Its wardens separate hulls from their power cores and leave the rest to drift."
+  },
+  {
+    "id": "codex_signal_06",
+    "title": "The Open Core",
+    "story": "quiet_signal",
+    "text": "The lattice can be silenced, broadcast, or sold. Each choice changes who owns the past, and who gets to write the next navigation chart."
+  },
+  {
+    "id": "codex_signal_end_silence",
+    "title": "Ending: The Long Silence",
+    "story": "quiet_signal",
+    "text": "The lattice goes dark. The Silent Reach becomes a dead coordinate again. Concord calls it containment. The Freeholders call it a library burned to keep the peace."
+  },
+  {
+    "id": "codex_signal_end_broadcast",
+    "title": "Ending: The Open Archive",
+    "story": "quiet_signal",
+    "text": "Every faction receives the archive at once. The monopoly on the past ends. The frontier argues about what the signal meant, which is the first honest conversation it has had in centuries."
+  },
+  {
+    "id": "codex_signal_end_weaponise",
+    "title": "Ending: The Toll Road",
+    "story": "quiet_signal",
+    "text": "The Cinder Syndicate turns the lattice into a navigation toll road. The Silent Reach is charted, armed and profitable. Somewhere in the dark, the Caretaker keeps counting."
+  },
+  {
+    "id": "codex_war_01",
+    "title": "The Proxima Incident",
+    "story": "cinder_war",
+    "text": "The convoy wreck carries Cinder drive signatures under Concord transponder paint. The false flag is crude enough to be deliberate and precise enough to start a war."
+  },
+  {
+    "id": "codex_war_02",
+    "title": "War Economy",
+    "story": "cinder_war",
+    "text": "Blockades turn hull plate, circuits and fuel cells into strategic goods. Every station with a machine shop becomes a target. Every hauler becomes a combatant or a coward."
+  },
+  {
+    "id": "codex_war_03",
+    "title": "The False Flag",
+    "story": "cinder_war",
+    "text": "The range recorder proves the convoy was fired on by a Syndicate corvette before the pirate codes were broadcast. The war is a contract, and someone was paid to start it."
+  },
+  {
+    "id": "codex_war_04",
+    "title": "The Fold Accord",
+    "story": "cinder_war",
+    "text": "Four delegations, one table, no good options. Concord wants order. The Syndicate wants the lanes. The Freeholders want the guns to point somewhere else. The evidence in your hold decides which argument wins."
+  },
+  {
+    "id": "codex_war_05",
+    "title": "Aftermath",
+    "story": "cinder_war",
+    "text": "The war ends in paperwork and repair queues. The lanes reopen. The prices settle. The people who started it are mostly still alive, which is its own kind of problem."
+  },
+  {
+    "id": "codex_war_end_concord",
+    "title": "Ending: The Old Compact",
+    "story": "cinder_war",
+    "text": "Concord restores the pre-war patrol grid. The frontier is safer, slower, and more expensive. The Syndicate keeps its shipyards and loses its toll booths."
+  },
+  {
+    "id": "codex_war_end_freeholders",
+    "title": "Ending: The Armed Frontier",
+    "story": "cinder_war",
+    "text": "The Freeholders arm every independent hauler and station. The lanes stay open because nobody can afford to close them. The peace is loud, armed and local."
+  },
+  {
+    "id": "codex_war_end_syndicate",
+    "title": "Ending: The Cinder Peace",
+    "story": "cinder_war",
+    "text": "The Syndicate wins the contract and writes the peace. Trade is smooth, tariffs are predictable, and the ledger of who paid for the war disappears into a holding company."
+  },
+  {
+    "id": "codex_war_end_ceasefire",
+    "title": "Ending: The Neutral Lane",
+    "story": "cinder_war",
+    "text": "The false flag is published. Nobody wins, nobody surrenders, and the lanes reopen under a neutral charter. The frontier learns that a ceasefire is a machine that needs constant maintenance."
+  },
+  {
+    "id": "codex_ledger_01",
+    "title": "Mara Venn's First Fragment",
+    "story": "freeholder_ledger",
+    "text": "The fragment is a station purchase ledger with three names redacted and one column labelled 'accelerated distress'. The refinery fire was not an accident. It was a acquisition strategy."
+  },
+  {
+    "id": "codex_ledger_02",
+    "title": "The Squeeze",
+    "story": "freeholder_ledger",
+    "text": "Food, water, medicine and fuel are the four levers. A station that runs short of all four will sell its docking bay for a fraction of its value. The Syndicate has been pulling all four."
+  },
+  {
+    "id": "codex_ledger_03",
+    "title": "The Complete Ledger",
+    "story": "freeholder_ledger",
+    "text": "The ledger names the buyer, the arsonist and the station that was meant to fail. It also names the auditor who was meant to disappear. Mara Venn is still alive, or someone is using her credentials."
+  },
+  {
+    "id": "codex_ledger_04",
+    "title": "The Charter",
+    "story": "freeholder_ledger",
+    "text": "A station charter is a small constitution. It sets tariffs, docking rights, defense obligations and who gets to vote when the next shortage arrives."
+  },
+  {
+    "id": "codex_ledger_05",
+    "title": "A Frontier That Works",
+    "story": "freeholder_ledger",
+    "text": "The charter survives its first quarter. The stations are still open. The ledger is public. It is not utopia, but it is a place where the next auditor might survive."
+  },
+  {
+    "id": "codex_ledger_end_independent",
+    "title": "Ending: The Freeworks",
+    "story": "freeholder_ledger",
+    "text": "The independent compact becomes the first station network owned by its workers. Tariffs stay low, the ledger stays public, and the Syndicate starts buying lawyers instead of arsonists."
+  },
+  {
+    "id": "codex_ledger_end_concord",
+    "title": "Ending: The Garrison Charter",
+    "story": "freeholder_ledger",
+    "text": "Concord signs the charter and stations a garrison at every hub. The frontier is safer. The ledger is sealed. The workers get a pension and a curfew."
+  },
+  {
+    "id": "codex_ledger_end_syndicate",
+    "title": "Ending: The Company Frontier",
+    "story": "freeholder_ledger",
+    "text": "The Syndicate deal keeps every station open and every ledger closed. The frontier becomes a company town with excellent plumbing and no appeals process."
+  }
+]

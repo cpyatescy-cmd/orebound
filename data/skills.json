@@ -1,0 +1,285 @@
+[
+  {
+    "id": "mining1",
+    "name": "Survey Mining",
+    "tier": 0,
+    "cost": 1,
+    "requires": [],
+    "effects": {
+      "mining": 0.25
+    },
+    "effect": "+25% mining speed",
+    "desc": "Proper beam calibration. The first thing every prospector learns."
+  },
+  {
+    "id": "pilot1",
+    "name": "Flight Certification",
+    "tier": 0,
+    "cost": 1,
+    "requires": [],
+    "effect": "Unlocks Prospector Mk II",
+    "desc": "Dock-side certification for reinforced mining hulls."
+  },
+  {
+    "id": "chemistry1",
+    "name": "Process Chemistry",
+    "tier": 0,
+    "cost": 1,
+    "requires": [],
+    "effect": "Unlocks water electrolysis and optical lenses",
+    "desc": "Understand what an electric current can do to a molecule."
+  },
+  {
+    "id": "astrogation1",
+    "name": "Jump Navigation I",
+    "tier": 0,
+    "cost": 1,
+    "requires": [],
+    "effect": "Unlocks Proxima Centauri",
+    "desc": "Plot a stable fold to the nearest star."
+  },
+  {
+    "id": "logistics1",
+    "name": "Cargo Logistics",
+    "tier": 0,
+    "cost": 1,
+    "requires": [],
+    "effects": {
+      "cargo": 40
+    },
+    "effect": "+40 cargo capacity",
+    "desc": "Strap things down properly and stop losing cargo to hard brakes."
+  },
+  {
+    "id": "mining2",
+    "name": "Deep Cutting",
+    "tier": 1,
+    "cost": 2,
+    "requires": [
+      "mining1"
+    ],
+    "effects": {
+      "mining": 0.5
+    },
+    "effect": "+50% mining speed",
+    "desc": "Focus the beam on crystal fractures instead of chewing through bulk rock."
+  },
+  {
+    "id": "metallurgy1",
+    "name": "Alloy Theory",
+    "tier": 1,
+    "cost": 1,
+    "requires": [
+      "chemistry1"
+    ],
+    "effect": "Unlocks stainless steel, steel plate, aluminium sheet and magnet cores",
+    "desc": "Chromium above 10.5% passivates the surface. Everything else follows."
+  },
+  {
+    "id": "command1",
+    "name": "Contract Broker",
+    "tier": 1,
+    "cost": 1,
+    "requires": [],
+    "effects": {
+      "contract_slots": 1,
+      "order_slots": 2
+    },
+    "effect": "+1 active contract slot",
+    "desc": "Station brokers will trust you with more than one job at a time."
+  },
+  {
+    "id": "astrogation2",
+    "name": "Jump Navigation II",
+    "tier": 1,
+    "cost": 2,
+    "requires": [
+      "astrogation1"
+    ],
+    "effect": "Unlocks Vega Reach",
+    "desc": "Longer folds need a chart of the intermediate gravity wells."
+  },
+  {
+    "id": "fabrication1",
+    "name": "Precision Fabrication",
+    "tier": 1,
+    "cost": 2,
+    "requires": [
+      "metallurgy1"
+    ],
+    "effect": "Unlocks photonic wafers and advanced circuits",
+    "desc": "Combining superconductors with logic requires a very clean bench."
+  },
+  {
+    "id": "chemistry2",
+    "name": "Electrochemistry",
+    "tier": 2,
+    "cost": 2,
+    "requires": [
+      "chemistry1"
+    ],
+    "effect": "Unlocks electrolytes and batteries",
+    "desc": "Lithium and cobalt make a cell that holds a serious charge."
+  },
+  {
+    "id": "metallurgy2",
+    "name": "Cryogenic Metallurgy",
+    "tier": 2,
+    "cost": 2,
+    "requires": [
+      "metallurgy1"
+    ],
+    "effect": "Unlocks titanium sheet and superconductors",
+    "desc": "Iridium-doped copper loses all resistance when chilled."
+  },
+  {
+    "id": "pilot2",
+    "name": "Advanced Piloting",
+    "tier": 2,
+    "cost": 2,
+    "requires": [
+      "pilot1"
+    ],
+    "effects": {
+      "speed": 0.12,
+      "fuel_efficiency": 0.15
+    },
+    "effect": "Unlocks Bastion Hauler and ion drives",
+    "desc": "Big hulls demand a different touch on the stick."
+  },
+  {
+    "id": "logistics2",
+    "name": "Station Warehousing",
+    "tier": 2,
+    "cost": 2,
+    "requires": [
+      "logistics1"
+    ],
+    "effects": {
+      "storage": 250
+    },
+    "effect": "+250 base station storage",
+    "desc": "Teach the station crews to stack properly and buy another rack."
+  },
+  {
+    "id": "astrogation3",
+    "name": "Deep Space Charts",
+    "tier": 2,
+    "cost": 3,
+    "requires": [
+      "astrogation2"
+    ],
+    "effect": "Unlocks Tau Ceti",
+    "desc": "Metal-poor space is easy to get lost in. Bring good charts."
+  },
+  {
+    "id": "command2",
+    "name": "Trade Mastery",
+    "tier": 2,
+    "cost": 2,
+    "requires": [
+      "command1"
+    ],
+    "effects": {
+      "contract_slots": 1,
+      "order_slots": 2,
+      "trade": 0.1
+    },
+    "effect": "+1 contract slot, +10% sales",
+    "desc": "Know what every port pays, and never take a bad deal."
+  },
+  {
+    "id": "mining3",
+    "name": "Plasma Cutting",
+    "tier": 3,
+    "cost": 3,
+    "requires": [
+      "mining2"
+    ],
+    "effects": {
+      "mining": 0.75
+    },
+    "effect": "+75% mining speed",
+    "desc": "Ionised gas cuts through dense rock like it was butter."
+  },
+  {
+    "id": "chemistry3",
+    "name": "Fuel Chemistry",
+    "tier": 3,
+    "cost": 3,
+    "requires": [
+      "chemistry2"
+    ],
+    "effect": "Unlocks fuel cells",
+    "desc": "Platinum catalysts turn hydrogen into dense, stable power."
+  },
+  {
+    "id": "metallurgy3",
+    "name": "Exotic Alloys",
+    "tier": 3,
+    "cost": 3,
+    "requires": [
+      "metallurgy2"
+    ],
+    "effect": "Unlocks superalloys and iridium alloy",
+    "desc": "The final step from expensive metal to impossible metal."
+  },
+  {
+    "id": "pilot3",
+    "name": "Fleet Command",
+    "tier": 3,
+    "cost": 3,
+    "requires": [
+      "pilot2"
+    ],
+    "effects": {
+      "speed": 0.1
+    },
+    "effect": "Unlocks Wraith and Sovereign",
+    "desc": "You are trusted with the best hulls the stations can build."
+  },
+  {
+    "id": "astrogation4",
+    "name": "Rim Cartography",
+    "tier": 3,
+    "cost": 4,
+    "requires": [
+      "astrogation3"
+    ],
+    "effect": "Unlocks the Outer Rim",
+    "desc": "Nobody maps the rim twice. Make the first map count."
+  },
+  {
+    "id": "astrogation5",
+    "name": "Deep Void Navigation",
+    "tier": 4,
+    "cost": 5,
+    "requires": [
+      "astrogation4"
+    ],
+    "effect": "Unlocks tier-5 deep-space systems",
+    "desc": "Fold drives can cross the dark between charts, if the math holds."
+  },
+  {
+    "id": "astrogation6",
+    "name": "Dark Sector Charts",
+    "tier": 5,
+    "cost": 6,
+    "requires": [
+      "astrogation5"
+    ],
+    "effect": "Unlocks tier-6/7 deep-space systems",
+    "desc": "Map the gravity shadows where no beacon has ever burned."
+  },
+  {
+    "id": "astrogation7",
+    "name": "Event Horizon Cartography",
+    "tier": 6,
+    "cost": 8,
+    "requires": [
+      "astrogation6"
+    ],
+    "effect": "Unlocks tier-8 frontier systems",
+    "desc": "The last chart is the one you draw on the way back."
+  }
+]

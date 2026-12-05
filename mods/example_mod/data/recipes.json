@@ -1,0 +1,12 @@
+[
+  {
+    "id": "example_alloy",
+    "category": "refine",
+    "name": "Example Alloy",
+    "process": "Mod demonstration",
+    "desc": "Combines iron and coke into a sample modded alloy.",
+    "time": 10,
+    "inputs": { "iron": 1, "coke": 1 },
+    "outputs": { "example_alloy": 1 }
+  }
+]

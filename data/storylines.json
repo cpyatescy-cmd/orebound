@@ -1,0 +1,528 @@
+[
+  {
+    "id": "intro_campaign",
+    "name": "First Light",
+    "tagline": "Learn the Kestrel, meet the people who keep the frontier running, and find out what the quiet is hiding.",
+    "color": "#ffcf6b",
+    "entry_chapter": 1,
+    "chapters": [
+      {
+        "id": "intro_01",
+        "name": "The Kestrel Wakes",
+        "text": "Vesta Station wakes you with a survey tug, a mining laser and a debt. Rine Okada talks you through the controls while Toma Reyes explains what a hold is actually for. Cut twelve units of hematite and bring them home.",
+        "objective": { "type": "items", "item": "hematite", "amount": 12 },
+        "reward": { "credits": 350, "research": 1, "skill": 1 },
+        "sets_flags": ["intro_launched"],
+        "codex": "codex_intro_01",
+        "mission": {
+          "title": "Cut Your First Rock",
+          "desc": "Fly to a nearby belt and mine 12 hematite. W/S thrusts, A/D turns, E fires the mining laser, F docks. Return to a station with the ore.",
+          "tier": 0,
+          "reward": 900,
+          "rep": 2,
+          "time_limit": 999999
+        }
+      },
+      {
+        "id": "intro_02",
+        "name": "Dock and Deliver",
+        "text": "Raw ore buys fuel. Refined stock buys a future. Toma walks you through the Industry and Market tabs while Ilo logs your first clean manifest and Vey explains who actually owns the lanes.",
+        "objective": { "type": "items", "item": "steel", "amount": 2 },
+        "reward": { "credits": 450, "research": 2, "skill": 1 },
+        "sets_flags": ["intro_industry"],
+        "codex": "codex_intro_02",
+        "mission": {
+          "title": "Refine a First Batch",
+          "desc": "Dock at Vesta, open Industry, and refine 2 steel from iron and coke. Sell surplus stock on the Market tab and check the Contracts board.",
+          "tier": 0,
+          "reward": 1200,
+          "rep": 3,
+          "time_limit": 999999
+        }
+      },
+      {
+        "id": "intro_03",
+        "name": "A Signal in the Static",
+        "text": "Ilo has been listening to the same eleven-second tone for six years. A derelict on the edge of the belt is repeating it. Scan the wreck cleanly and bring the recording home before the salvage goes cold.",
+        "objective": { "type": "anomalies", "amount": 1 },
+        "reward": { "credits": 550, "research": 2, "skill": 1 },
+        "sets_flags": ["intro_signal"],
+        "codex": "codex_intro_03",
+        "mission": {
+          "title": "Scan the Derelict",
+          "desc": "Press R near an anomaly to scan it, then return to a station. The Quiet Signal is older than every faction in the frontier.",
+          "tier": 0,
+          "reward": 1400,
+          "rep": 3,
+          "time_limit": 999999
+        }
+      },
+      {
+        "id": "intro_04",
+        "name": "The Shape of the Frontier",
+        "text": "Sable takes you into the shipping lanes and explains why every hauler pays protection to somebody. Vex charts the fold routes. Mara Venn explains what the Freeholders lost. Two raiders is enough to prove you can survive the argument.",
+        "objective": { "type": "kills", "amount": 2 },
+        "reward": { "credits": 700, "research": 3, "skill": 1 },
+        "sets_flags": ["intro_combat"],
+        "codex": "codex_intro_04",
+        "mission": {
+          "title": "Clear the Approach",
+          "desc": "Destroy 2 hostiles. SPACE fires, the shield regenerates out of combat, and the Star Map shows safe jump lanes. The frontier is a market with guns.",
+          "tier": 0,
+          "reward": 1800,
+          "rep": 4,
+          "time_limit": 999999
+        }
+      },
+      {
+        "id": "intro_05",
+        "name": "Choose a Compass",
+        "text": "Ilo, Vey, Mara and Sable all want the same thing: a frontier that keeps working after you leave. They disagree about who should be holding the map. Pick the voice you trust, and the three long arcs of your career begin.",
+        "objective": { "type": "choice", "amount": 1 },
+        "reward": { "credits": 1000, "research": 3, "skill": 1 },
+        "sets_flags": [],
+        "codex": "codex_intro_05",
+        "choices": [
+          {
+            "id": "concord",
+            "name": "FLY WITH CONCORD",
+            "text": "Order is a service. Concord keeps the lanes open, the contracts honest and the archive sealed. Vey promises a steady berth and a clean transponder.",
+            "flags": ["intro_campaign_complete", "intro_path_concord"],
+            "codex": "codex_intro_end_concord",
+            "reward": { "credits": 1800, "research": 3, "skill": 1 },
+            "faction": "concord",
+            "rep": 6
+          },
+          {
+            "id": "freeholders",
+            "name": "STAND WITH THE FREEHOLDERS",
+            "text": "No guild, no cartel. Independent haulers, open ledgers and stations that answer to the people who work them. Mara promises the frontier keeps its own map.",
+            "flags": ["intro_campaign_complete", "intro_path_freeholders"],
+            "codex": "codex_intro_end_freeholders",
+            "reward": { "credits": 1600, "research": 4, "skill": 1 },
+            "faction": "freeholders",
+            "rep": 7
+          },
+          {
+            "id": "syndicate",
+            "name": "TAKE THE SYNDICATE OFFER",
+            "text": "The Cinder Syndicate pays on time and asks few questions. Sable calls it a leash with a credit line. The Broker calls it a career.",
+            "flags": ["intro_campaign_complete", "intro_path_syndicate"],
+            "codex": "codex_intro_end_syndicate",
+            "reward": { "credits": 2600, "research": 2, "skill": 1 },
+            "faction": "syndicate",
+            "rep": 5
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "quiet_signal",
+    "name": "The Quiet Signal",
+    "tagline": "A pre-collapse lattice is still broadcasting. Find out who is listening.",
+    "color": "#c79cff",
+    "unlock_flags": ["intro_campaign_complete"],
+    "unlock_text": "Complete the First Light introduction campaign.",
+    "entry_chapter": 1,
+    "signal_sites": [
+      { "id": "qs_sol_relay", "system": "sol", "x": 1880.0, "y": -960.0, "name": "Sol Relay Echo" },
+      { "id": "qs_proxima_spur", "system": "proxima", "x": -1680.0, "y": 2140.0, "name": "Proxima Spur Echo" },
+      { "id": "qs_vega_monolith", "system": "vega", "x": 2240.0, "y": 1480.0, "name": "Vega Monolith Echo" },
+      { "id": "qs_ceti_crown", "system": "tau_ceti", "x": -2420.0, "y": -1210.0, "name": "Ceti Crown Echo" },
+      { "id": "qs_rim_listener", "system": "outer_rim", "x": 1760.0, "y": 2360.0, "name": "Rim Listener Echo" }
+    ],
+    "chapters": [
+      {
+        "id": "qs_01",
+        "name": "A Tone in the Static",
+        "text": "The first data core is not silent. Under the salvage telemetry is a repeating tone, older than any chart in the archive. Bring a clean recording to a station and let the survey desk hear it.",
+        "objective": { "type": "anomalies", "amount": 1 },
+        "reward": { "credits": 350, "research": 1, "skill": 1 },
+        "sets_flags": ["quiet_signal_started"],
+        "codex": "codex_signal_01",
+        "mission": {
+          "title": "Recover a Signal Core",
+          "desc": "Scan one anomaly and bring its data core to a station. The tone only resolves after a clean scan.",
+          "tier": 0,
+          "reward": 900,
+          "rep": 3,
+          "time_limit": 999999
+        }
+      },
+      {
+        "id": "qs_02",
+        "name": "Ghost Lattice",
+        "text": "The tone repeats from five dead beacons. They are not random: each one is a relay node in a lattice that predates the factions. Triangulate two nodes and the map starts to answer back.",
+        "objective": { "type": "signal", "amount": 2 },
+        "reward": { "credits": 700, "research": 2, "skill": 1 },
+        "sets_flags": ["quiet_signal_lattice"],
+        "codex": "codex_signal_02",
+        "mission": {
+          "title": "Triangulate the Lattice",
+          "desc": "Scan two signal nodes. They appear as violet echoes on the minimap and in explored systems.",
+          "tier": 1,
+          "reward": 1600,
+          "rep": 4,
+          "time_limit": 999999
+        }
+      },
+      {
+        "id": "qs_03",
+        "name": "The Quiet Truth",
+        "text": "Four nodes agree on a coordinate beyond the Outer Rim. The factions want the archive controlled, opened or sold. Your decoder says the coordinate is real. Build the route before someone else does.",
+        "objective": { "type": "signal_total", "amount": 4 },
+        "reward": { "credits": 1200, "research": 3, "skill": 1 },
+        "sets_flags": ["quiet_signal_reach"],
+        "codex": "codex_signal_03",
+        "mission": {
+          "title": "Complete the Lattice",
+          "desc": "Scan four signal nodes in total, then return to a station with the resolved coordinate.",
+          "tier": 2,
+          "reward": 2800,
+          "rep": 6,
+          "time_limit": 999999
+        }
+      },
+      {
+        "id": "qs_04",
+        "name": "Into the Silent Reach",
+        "text": "The coordinate opens a fold lane into three systems that should not exist. The stars are old, the belts are quiet, and every station log ends mid-sentence. Jump to Silent Verge and see what is still running.",
+        "objective": { "type": "system", "id": "silent_verge" },
+        "reward": { "credits": 1800, "research": 4, "skill": 1 },
+        "sets_flags": ["quiet_signal_arrived"],
+        "codex": "codex_signal_04",
+        "mission": {
+          "title": "Cross into the Silent Reach",
+          "desc": "Jump to Silent Verge. The route is unlocked by the completed lattice.",
+          "tier": 3,
+          "reward": 4200,
+          "rep": 8,
+          "time_limit": 999999
+        }
+      },
+      {
+        "id": "qs_05",
+        "name": "The Caretaker",
+        "text": "The lattice has a keeper. It calls itself a maintenance intelligence and treats every active hull as debris. Its wardens are already moving. Break six of them before the listening post goes dark.",
+        "objective": { "type": "kills", "amount": 6 },
+        "reward": { "credits": 2600, "research": 5, "skill": 2 },
+        "sets_flags": ["quiet_signal_caretaker"],
+        "codex": "codex_signal_05",
+        "mission": {
+          "title": "Silence the Wardens",
+          "desc": "Destroy six Caretaker wardens or echo drones in the Silent Reach. They guard the signal nodes.",
+          "tier": 4,
+          "reward": 6200,
+          "rep": 10,
+          "time_limit": 999999
+        }
+      },
+      {
+        "id": "qs_06",
+        "name": "What the Signal Wants",
+        "text": "The core is open. The lattice can be silenced, broadcast to every faction, or turned into a navigation weapon. There is no clean answer, only the kind of frontier you leave behind.",
+        "objective": { "type": "choice", "amount": 1 },
+        "reward": { "credits": 4000, "research": 8, "skill": 2 },
+        "sets_flags": [],
+        "codex": "codex_signal_06",
+        "choices": [
+          {
+            "id": "silence",
+            "name": "SILENCE THE LATTICE",
+            "text": "Shut the network down for good. The Silent Reach goes dark and the caretaker sleeps.",
+            "flags": ["quiet_signal_silenced"],
+            "codex": "codex_signal_end_silence",
+            "reward": { "credits": 6000, "research": 6, "skill": 2 },
+            "faction": "concord",
+            "rep": 12
+          },
+          {
+            "id": "broadcast",
+            "name": "BROADCAST THE ARCHIVE",
+            "text": "Give the lattice to everyone. The factions lose their monopoly on the past.",
+            "flags": ["quiet_signal_broadcast"],
+            "codex": "codex_signal_end_broadcast",
+            "reward": { "credits": 4500, "research": 12, "skill": 1 },
+            "faction": "freeholders",
+            "rep": 14
+          },
+          {
+            "id": "weaponise",
+            "name": "SELL THE COORDINATES",
+            "text": "Hand the lattice to the Cinder Syndicate. The Reach becomes a toll road with guns.",
+            "flags": ["quiet_signal_sold"],
+            "codex": "codex_signal_end_weaponise",
+            "reward": { "credits": 9000, "research": 4, "skill": 1 },
+            "faction": "syndicate",
+            "rep": 12
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "cinder_war",
+    "name": "The Cinder War",
+    "tagline": "A false flag at the Proxima fold turns the frontier lanes into a war economy.",
+    "color": "#ff8a5c",
+    "unlock_flags": ["intro_campaign_complete"],
+    "unlock_text": "Complete the First Light introduction campaign.",
+    "entry_chapter": 1,
+    "war_fronts": [
+      { "system": "proxima", "base_intensity": 0.65, "controller": "contest" },
+      { "system": "vega", "base_intensity": 0.5, "controller": "syndicate" },
+      { "system": "tau_ceti", "base_intensity": 0.4, "controller": "concord" },
+      { "system": "outer_rim", "base_intensity": 0.3, "controller": "freeholders" }
+    ],
+    "chapters": [
+      {
+        "id": "cw_01",
+        "name": "The Proxima Incident",
+        "text": "A Concord food convoy died at the Proxima fold. The distress call says pirates. The wreck telemetry says Cinder drives. Recover a clean scan before the story hardens into propaganda.",
+        "objective": { "type": "anomalies", "amount": 1 },
+        "reward": { "credits": 500, "research": 1, "skill": 1 },
+        "sets_flags": ["cinder_war_open"],
+        "codex": "codex_war_01",
+        "mission": {
+          "title": "Inspect the Proxima Wreck",
+          "desc": "Scan one anomaly and bring the telemetry to a station. The war starts whether you are ready or not.",
+          "tier": 1,
+          "reward": 1400,
+          "rep": 3,
+          "system": "proxima",
+          "time_limit": 999999
+        }
+      },
+      {
+        "id": "cw_02",
+        "name": "Lanes on Fire",
+        "text": "Blockades are up and every hull plate is suddenly worth a fortune. The Syndicate calls it protection. Concord calls it an act of war. The lanes call it Tuesday. Fight four raiders and keep a corridor open.",
+        "objective": { "type": "war_kills", "amount": 4 },
+        "reward": { "credits": 900, "research": 2, "skill": 1 },
+        "sets_flags": ["cinder_war_escalated"],
+        "codex": "codex_war_02",
+        "mission": {
+          "title": "Keep the Corridor Open",
+          "desc": "Destroy four hostiles in an active war front. War fronts show on the Star Map and Story page.",
+          "tier": 2,
+          "reward": 2600,
+          "rep": 5,
+          "time_limit": 999999
+        }
+      },
+      {
+        "id": "cw_03",
+        "name": "The False Flag",
+        "text": "The black box is not a black box. It is a Syndicate range recorder with a Concord transponder overlay. Someone wanted this war. Eight more raiders buy you the proof and the breathing room to use it.",
+        "objective": { "type": "war_kills", "amount": 8 },
+        "reward": { "credits": 1600, "research": 3, "skill": 1 },
+        "sets_flags": ["cinder_false_flag"],
+        "codex": "codex_war_03",
+        "mission": {
+          "title": "Break the Raider Screen",
+          "desc": "Destroy eight hostiles in the war fronts and recover enough wreckage to prove the false flag.",
+          "tier": 3,
+          "reward": 4800,
+          "rep": 7,
+          "time_limit": 999999
+        }
+      },
+      {
+        "id": "cw_04",
+        "name": "The Fold Accord",
+        "text": "Every faction is at the table because every faction is losing. You can back Concord, hand the lanes to the Syndicate, arm the Freeholders, or force a ceasefire with the evidence in your hold.",
+        "objective": { "type": "choice", "amount": 1 },
+        "reward": { "credits": 3000, "research": 5, "skill": 2 },
+        "sets_flags": [],
+        "codex": "codex_war_04",
+        "choices": [
+          {
+            "id": "concord",
+            "name": "BACK CONCORD",
+            "text": "Restore the old compact. Patrols return, prices stabilise, and the frontier remembers who kept the lights on.",
+            "flags": ["cinder_war_concord", "cinder_aftermath_ready"],
+            "codex": "codex_war_end_concord",
+            "reward": { "credits": 7000, "research": 4, "skill": 1 },
+            "faction": "concord",
+            "rep": 16,
+            "war_resolution": "concord"
+          },
+          {
+            "id": "freeholders",
+            "name": "ARM THE FREEHOLDERS",
+            "text": "No guild, no cartel. The frontier keeps its own lanes, and every independent hauler gets a gun.",
+            "flags": ["cinder_war_freeholders", "cinder_aftermath_ready"],
+            "codex": "codex_war_end_freeholders",
+            "reward": { "credits": 5200, "research": 7, "skill": 2 },
+            "faction": "freeholders",
+            "rep": 18,
+            "war_resolution": "freeholders"
+          },
+          {
+            "id": "syndicate",
+            "name": "HAND THE LANES TO THE SYNDICATE",
+            "text": "Peace is a product. The Cinder Syndicate can supply it, for a price, with a very large fleet.",
+            "flags": ["cinder_war_syndicate", "cinder_aftermath_ready"],
+            "codex": "codex_war_end_syndicate",
+            "reward": { "credits": 10000, "research": 3, "skill": 1 },
+            "faction": "syndicate",
+            "rep": 15,
+            "war_resolution": "syndicate"
+          },
+          {
+            "id": "ceasefire",
+            "name": "FORCE A CEASEFIRE",
+            "text": "Publish the false flag. Nobody wins, nobody loses, and the lanes reopen under neutral charter.",
+            "flags": ["cinder_war_ceasefire", "cinder_aftermath_ready"],
+            "codex": "codex_war_end_ceasefire",
+            "reward": { "credits": 6500, "research": 8, "skill": 2 },
+            "faction": "",
+            "rep": 10,
+            "war_resolution": "ceasefire"
+          }
+        ]
+      },
+      {
+        "id": "cw_05",
+        "name": "Aftermath",
+        "text": "The shooting stops before the funerals. Rebuild the lanes, reopen the docks, and decide what the peace actually looks like when the warships leave.",
+        "objective": { "type": "flag", "id": "cinder_aftermath_ready" },
+        "reward": { "credits": 2200, "research": 4, "skill": 1 },
+        "sets_flags": ["cinder_epilogue"],
+        "codex": "codex_war_05",
+        "mission": {
+          "title": "Rebuild the Lanes",
+          "desc": "The accord is signed. Return to a station and file the reconstruction order.",
+          "tier": 2,
+          "reward": 3600,
+          "rep": 4,
+          "time_limit": 999999
+        }
+      }
+    ]
+  },
+  {
+    "id": "freeholder_ledger",
+    "name": "The Freeholder Ledger",
+    "tagline": "A missing auditor, a manufactured shortage, and the question of who owns a frontier.",
+    "color": "#6ee7a8",
+    "unlock_flags": ["intro_campaign_complete"],
+    "unlock_text": "Complete the First Light introduction campaign.",
+    "entry_chapter": 1,
+    "chapters": [
+      {
+        "id": "fl_01",
+        "name": "The Missing Auditor",
+        "text": "Mara Venn audited station contracts for the Freeholders. Her last message mentions a ledger, a refinery fire, and a buyer who knew the fire was coming. Recover her first fragment.",
+        "objective": { "type": "anomalies", "amount": 1 },
+        "reward": { "credits": 400, "research": 1, "skill": 1 },
+        "sets_flags": ["ledger_started"],
+        "codex": "codex_ledger_01",
+        "mission": {
+          "title": "Recover the First Ledger Fragment",
+          "desc": "Scan one anomaly and bring Mara Venn's first fragment to a station.",
+          "tier": 0,
+          "reward": 1000,
+          "rep": 3,
+          "time_limit": 999999
+        }
+      },
+      {
+        "id": "fl_02",
+        "name": "The Squeeze",
+        "text": "The ledger lists three stations that were squeezed until they sold. The same pattern is starting again: water short, medicine short, fuel short. Deliver three supplies and keep a station open.",
+        "objective": { "type": "station_supply", "amount": 3 },
+        "reward": { "credits": 800, "research": 2, "skill": 1 },
+        "sets_flags": ["ledger_squeeze"],
+        "codex": "codex_ledger_02",
+        "mission": {
+          "title": "Break the Squeeze",
+          "desc": "Deliver three units of food, water, medicine or fuel cells to station needs from the Story page.",
+          "tier": 1,
+          "reward": 2200,
+          "rep": 5,
+          "time_limit": 999999
+        }
+      },
+      {
+        "id": "fl_03",
+        "name": "The Ledger",
+        "text": "The remaining fragments are spread across wrecks the Syndicate marked as accidents. Three more scans and the ledger names the buyer, the arsonist and the station that was meant to fail.",
+        "objective": { "type": "anomalies", "amount": 3 },
+        "reward": { "credits": 1400, "research": 3, "skill": 1 },
+        "sets_flags": ["ledger_evidence"],
+        "codex": "codex_ledger_03",
+        "mission": {
+          "title": "Complete the Ledger",
+          "desc": "Scan three more anomalies. The fragments are hidden in wreck telemetry and old station manifests.",
+          "tier": 2,
+          "reward": 3800,
+          "rep": 7,
+          "time_limit": 999999
+        }
+      },
+      {
+        "id": "fl_04",
+        "name": "The Charter",
+        "text": "The stations are ready to choose. They can sign with Concord for protection, take Syndicate money for stability, or form an independent compact with your outpost as its first anchor.",
+        "objective": { "type": "choice", "amount": 1 },
+        "reward": { "credits": 2500, "research": 4, "skill": 2 },
+        "sets_flags": [],
+        "codex": "codex_ledger_04",
+        "choices": [
+          {
+            "id": "independent",
+            "name": "FOUND THE FREEWORKS",
+            "text": "An independent station compact, owned by the people who work it. Tariffs stay low and the ledger stays public.",
+            "flags": ["ledger_independent", "ledger_charter_signed"],
+            "codex": "codex_ledger_end_independent",
+            "reward": { "credits": 5000, "research": 7, "skill": 2 },
+            "faction": "freeholders",
+            "rep": 18,
+            "charter": "independent"
+          },
+          {
+            "id": "concord",
+            "name": "SIGN WITH CONCORD",
+            "text": "Safety first. Concord patrols the lanes, the stations get a garrison, and the paperwork gets a seal.",
+            "flags": ["ledger_concord", "ledger_charter_signed"],
+            "codex": "codex_ledger_end_concord",
+            "reward": { "credits": 6000, "research": 5, "skill": 1 },
+            "faction": "concord",
+            "rep": 16,
+            "charter": "concord"
+          },
+          {
+            "id": "syndicate",
+            "name": "TAKE THE SYNDICATE DEAL",
+            "text": "Debt is a kind of gravity. The stations stay open, the Syndicate gets a board seat, and the ledger disappears.",
+            "flags": ["ledger_syndicate", "ledger_charter_signed"],
+            "codex": "codex_ledger_end_syndicate",
+            "reward": { "credits": 9000, "research": 3, "skill": 1 },
+            "faction": "syndicate",
+            "rep": 14,
+            "charter": "syndicate"
+          }
+        ]
+      },
+      {
+        "id": "fl_05",
+        "name": "A Frontier That Works",
+        "text": "The charter is signed. Now it has to survive a quarter of bad weather, a price shock and the first person who decides the rules do not apply to them.",
+        "objective": { "type": "flag", "id": "ledger_charter_signed" },
+        "reward": { "credits": 1800, "research": 3, "skill": 1 },
+        "sets_flags": ["ledger_epilogue"],
+        "codex": "codex_ledger_05",
+        "mission": {
+          "title": "File the Charter",
+          "desc": "Return to a station and file the signed charter. The compact becomes part of the run.",
+          "tier": 2,
+          "reward": 3000,
+          "rep": 4,
+          "time_limit": 999999
+        }
+      }
+    ]
+  }
+]

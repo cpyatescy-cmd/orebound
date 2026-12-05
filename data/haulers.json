@@ -1,0 +1,18 @@
+{
+  "mule": {
+    "name": "Mule Freighter",
+    "cost": 4200,
+    "capacity": 40,
+    "cycle": 60.0,
+    "requires": ["logistics1"],
+    "desc": "A slow, dependable route freighter. Runs automated trade lanes and deposits the margin in your account."
+  },
+  "caravan": {
+    "name": "Caravan Heavy Freighter",
+    "cost": 9000,
+    "capacity": 90,
+    "cycle": 90.0,
+    "requires": ["logistics2"],
+    "desc": "A triple-hull bulk carrier with its own loading cranes. Bigger loads, bigger margins."
+  }
+}

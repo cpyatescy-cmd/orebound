@@ -1,0 +1,4304 @@
+extends Node2D
+## Main - builds the active star system procedurally, spawns the player, wires
+## the UI and runs the flight loop. The world is rebuilt when you jump systems.
+
+const WORLD_BOUND := 6200.0
+const STAR_CORONA_RADIUS := 520.0
+const STAR_FUEL_RADIUS := 2400.0
+const STAR_FUEL_RATE_MIN := 1.5
+const STAR_FUEL_RATE_MAX := 5.0
+const CORE_PIRATE_SPAWN_MIN := 25.0
+const CORE_PIRATE_SPAWN_MAX := 55.0
+const FRONTIER_PIRATE_SPAWN_MIN := 90.0
+const FRONTIER_PIRATE_SPAWN_MAX := 180.0
+const CORE_HOSTILE_CAP := 8
+const FRONTIER_HOSTILE_CAP := 6
+const ACCENT := Color("#4fd1ff")
+const GREEN := Color("#6ee7a8")
+const RED := Color("#ff6b6b")
+
+const LargeAsteroidScript := preload("res://scripts/world/large_asteroid.gd")
+const NpcShipScript := preload("res://scripts/world/npc_ship.gd")
+const CombatShipScript := preload("res://scripts/world/combat_ship.gd")
+const AnomalyScript := preload("res://scripts/world/anomaly.gd")
+const PiratePoiScript := preload("res://scripts/world/pirate_poi.gd")
+const SignalNodeScript := preload("res://scripts/world/signal_node.gd")
+const CargoCanisterScript := preload("res://scripts/world/cargo_canister.gd")
+const LogisticsShipScript := preload("res://scripts/world/logistics_ship.gd")
+const BeltRingScript := preload("res://scripts/world/belt_ring.gd")
+const RemoteShipScript := preload("res://scripts/world/remote_ship.gd")
+const StarMapScript := preload("res://scripts/ui/star_map.gd")
+const TouchControlsScript := preload("res://scripts/ui/touch_controls.gd")
+const ModLoaderScript := preload("res://scripts/services/mod_loader.gd")
+const ContentValidatorScript := preload("res://scripts/services/content_validator.gd")
+
+var world_root: Node2D
+var world_bound := WORLD_BOUND
+var world_scale := 1.0
+var ship: Ship
+var hud: HUD
+var station_ui: StationUI
+var _touch_layer: CanvasLayer
+var touch_controls
+var camera: Camera2D
+
+var asteroids: Array[Asteroid] = []
+var large_asteroids: Array = []
+var npcs: Array = []
+var stations: Array[Station] = []
+var anomalies: Array = []
+var cargo_drops: Array = []
+var pirate_pois: Array = []
+var signal_nodes: Array = []
+var combat_ships: Array = []
+var escorts: Array = []
+var logistics_ships: Array = []
+var asteroid_catalog: Dictionary = {}
+
+var claim_pos := Vector2(-3650, 3050)
+var claim_beacon: Cosmetics.Beacon
+var outpost_deployed := false
+var _pirate_spawn_timer := 25.0
+var _clearance_check_timer := 1.0
+
+var _hub: Station
+var _corona_tick := 0.0
+
+var _shot_mode := false
+var _selftest_checks := 0
+var _shot_dock := false
+var _shot_factory := false
+var _shot_shipyard := false
+var _shot_upgrades := false
+var _shot_fleet := false
+var _shot_menu := false
+var _shot_pause := false
+var _shot_starmap := false
+var _shot_npc_factory := false
+var _shot_market := false
+var _shot_fabricate := false
+var _shot_contracts := false
+var _shot_cargo := false
+var _shot_npc_offer := false
+var _shot_intro := false
+var _shot_story := false
+var _shot_frames := 0
+var _shot_saved := false
+var _game_started := false
+var _menu_layer: CanvasLayer
+var _menu_root: Control
+var _menu_options: VBoxContainer
+var _dev_menu: PopupMenu
+var _dev_system_menu: PopupMenu
+var _remote_ships: Dictionary = {}
+var _npc_offer_timer := 16.0
+var _net_layer: CanvasLayer
+var _net_panel: PanelContainer
+var _net_label: Label
+var _menu_name_edit: LineEdit
+var _menu_seed_edit: LineEdit
+var _menu_invite_edit: LineEdit
+var _menu_net_status: Label
+var _pause_layer: CanvasLayer
+var _pause_root: Control
+var _pause_options: VBoxContainer
+var _pause_options_open := false
+var _pause_was_paused := false
+var _pause_status: Label
+
+
+func _ready() -> void:
+	get_tree().auto_accept_quit = false
+	if not Game.is_mobile():
+		get_window().min_size = Vector2i(1280, 720)
+	Game.apply_ui_scale()
+	if Game.is_mobile():
+		Engine.max_fps = 60
+		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED)
+	if _has_flag("--selftest"):
+		_run_selftest()
+		return
+	if _has_flag("--server"):
+		var server_mode := _arg_value("--mode", Net.MODE_COOP)
+		var server_port := int(_arg_value("--port", str(Net.DEFAULT_PORT)))
+		var server_seed := int(_arg_value("--seed", "0"))
+		var server_name := _arg_value("--server-name", "Orebound Dedicated")
+		var log_file := _arg_value("--log-file", "")
+		Net.start_dedicated_server(server_name, server_mode, server_port, server_seed, log_file)
+		return
+	_shot_mode = _has_flag("--screenshot")
+	_shot_dock = _has_flag("--dock")
+	_shot_factory = _has_flag("--factory")
+	_shot_shipyard = _has_flag("--shipyard")
+	_shot_upgrades = _has_flag("--upgrades")
+	_shot_fleet = _has_flag("--fleet")
+	_shot_menu = _has_flag("--menu")
+	_shot_pause = _has_flag("--pausemenu")
+	_shot_starmap = _has_flag("--starmap")
+	_shot_npc_factory = _has_flag("--npc-factory")
+	_shot_market = _has_flag("--market")
+	_shot_fabricate = _has_flag("--fabricate")
+	_shot_contracts = _has_flag("--contracts")
+	_shot_cargo = _has_flag("--cargo")
+	_shot_npc_offer = _has_flag("--npc-offer")
+	_shot_intro = _has_flag("--intro")
+	_shot_story = _has_flag("--story")
+	if _shot_mode:
+		process_mode = Node.PROCESS_MODE_ALWAYS
+
+	_connect_network_signals()
+	Game.system_changed.connect(_on_system_changed)
+	Game.ship_changed.connect(_on_ship_changed)
+	Game.ship_lost.connect(_on_ship_lost)
+	Game.factory_raid_alert.connect(_on_factory_raid_alert)
+	Game.shipment_dispatched.connect(_on_shipment_dispatched)
+	Game.pirate_ambush.connect(_on_pirate_ambush)
+	Game.pirate_clearance_requested.connect(_on_pirate_clearance_requested)
+	Game.asteroid_respawned.connect(_on_asteroid_respawned)
+	Game.dialogue_finished.connect(_on_dialogue_finished)
+
+	if _shot_mode and _shot_menu:
+		_build_main_menu()
+	elif _shot_intro:
+		_start_game(true)
+	elif _shot_mode or _has_flag("--autostart") or Game.autostart_after_reload:
+		Game.autostart_after_reload = false
+		_start_game(false)
+	else:
+		_build_main_menu()
+	_setup_dev_menu()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		DebugLog.mark_clean_exit("window_close_request")
+		get_tree().quit()
+	elif what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		_handle_mobile_back()
+	elif what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		if Game.is_mobile() and _game_started and not _shot_mode:
+			Game.save_game()
+
+
+func _handle_mobile_back() -> void:
+	if station_ui != null and is_instance_valid(station_ui) and station_ui.is_open():
+		station_ui.close()
+		return
+	if Game.dialogue_busy():
+		Game.advance_dialogue()
+		return
+	if _pause_layer != null:
+		_close_pause_menu()
+		return
+	if _game_started:
+		_toggle_pause_menu()
+
+
+func _start_game(fresh: bool, seed_value: int = -1) -> void:
+	if _game_started:
+		return
+	if _menu_layer != null and is_instance_valid(_menu_layer):
+		_menu_layer.queue_free()
+		_menu_layer = null
+	if fresh:
+		Game.reset_run()
+		if seed_value >= 0:
+			Game.new_galaxy(seed_value)
+		elif not _shot_mode and not _has_flag("--autostart"):
+			Game.new_galaxy(randi() % 100000000)
+	_build_world()
+	_spawn_ship()
+	_build_ui()
+	_build_net_overlay()
+	_game_started = true
+	if fresh and Game.start_intro_dialogue():
+		get_tree().paused = true
+	Net.players_changed.emit(Net.players)
+	Game.check_delivery_contracts()
+	Game.bump()
+
+
+func _build_main_menu() -> void:
+	_menu_layer = CanvasLayer.new()
+	_menu_layer.layer = 100
+	add_child(_menu_layer)
+	_menu_root = Control.new()
+	_menu_root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_menu_layer.add_child(_menu_root)
+	var bg := ColorRect.new()
+	bg.color = Color(0.008, 0.018, 0.035)
+	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_menu_root.add_child(bg)
+	var starfield := Starfield.new()
+	starfield.factor = 0.5
+	starfield.star_count = 260
+	starfield.tint = Color(0.55, 0.75, 1.0)
+	starfield.seed_value = 99
+	_menu_root.add_child(starfield)
+	var panel := PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.03, 0.06, 0.11, 0.94)
+	sb.border_color = Color(0.25, 0.5, 0.7, 0.65)
+	sb.set_border_width_all(1)
+	sb.set_corner_radius_all(12)
+	sb.content_margin_left = 28
+	sb.content_margin_right = 28
+	sb.content_margin_top = 24
+	sb.content_margin_bottom = 24
+	panel.add_theme_stylebox_override("panel", sb)
+	var menu_vp := get_viewport().get_visible_rect().size
+	var menu_safe := Game.display_safe_insets(menu_vp)
+	panel.position = Vector2(
+		maxf(menu_safe.x + 16.0, (menu_vp.x - 536.0) * 0.5),
+		maxf(menu_safe.y + 16.0, 130.0))
+	panel.custom_minimum_size = Vector2(480, 0)
+	_menu_root.add_child(panel)
+	var menu_scroll := ScrollContainer.new()
+	menu_scroll.custom_minimum_size = Vector2(480, 640)
+	menu_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	menu_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	menu_scroll.follow_focus = true
+	panel.add_child(menu_scroll)
+	var v := VBoxContainer.new()
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.add_theme_constant_override("separation", 12)
+	menu_scroll.add_child(v)
+	_menu_label(v, "ORE  BOUND", 44, Color("#4fd1ff"))
+	_menu_label(v, "Industrial space sandbox  //  %s" % Game.VERSION, 14, Color("#7f90a8"))
+	v.add_child(HSeparator.new())
+	var new_btn := _menu_button(v, "NEW GAME", Color("#4fd1ff"))
+	new_btn.pressed.connect(func(): _start_game(true, _menu_seed()))
+	var continue_btn := _menu_button(v, "CONTINUE", Color("#6ee7a8") if FileAccess.file_exists(Game.save_path) else Color("#7f90a8"))
+	continue_btn.disabled = not FileAccess.file_exists(Game.save_path)
+	continue_btn.pressed.connect(func():
+		if Game.load_game():
+			_start_game(false)
+	)
+	var load_btn := _menu_button(v, "RESTORE CLONE BACKUP", Color("#ffcf6b") if Game.has_clone_backup() else Color("#7f90a8"))
+	load_btn.disabled = not Game.has_clone_backup()
+	load_btn.pressed.connect(func():
+		if Game.load_clone_backup():
+			_start_game(false)
+	)
+	var options_btn := _menu_button(v, "OPTIONS", Color("#c79cff"))
+	_menu_options = VBoxContainer.new()
+	_menu_options.visible = false
+	_menu_options.add_theme_constant_override("separation", 6)
+	v.add_child(_menu_options)
+	_refresh_menu_options()
+	options_btn.pressed.connect(func():
+		_menu_options.visible = not _menu_options.visible
+	)
+	_build_multiplayer_menu(v)
+	var quit_btn := _menu_button(v, "QUIT", Color("#ff6b6b"))
+	quit_btn.pressed.connect(func():
+		DebugLog.mark_clean_exit("menu_quit")
+		get_tree().quit()
+	)
+	var hint := _menu_label(v, "F10 opens the developer menu in debug builds. Multiplayer invite codes work over LAN or a forwarded port.", 10, Color("#7f90a8"))
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	if not DB.mods.is_empty():
+		var mod_names := PackedStringArray()
+		for mod in DB.mods:
+			mod_names.append(String(mod.get("name", mod.get("id", "mod"))))
+		var mod_label := _menu_label(v, "MODS // %s" % ", ".join(mod_names), 10, Color("#6ee7a8"))
+		mod_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+
+
+func _build_multiplayer_menu(v: VBoxContainer) -> void:
+	v.add_child(HSeparator.new())
+	_menu_label(v, "MULTIPLAYER  //  UP TO 8 PLAYERS", 12, Color("#6ee7a8"))
+	var name_row := HBoxContainer.new()
+	name_row.add_theme_constant_override("separation", 8)
+	v.add_child(name_row)
+	var name_label := _menu_label(name_row, "CALLSIGN", 10, Color("#7f90a8"))
+	name_label.custom_minimum_size = Vector2(150, 0)
+	_menu_name_edit = LineEdit.new()
+	_menu_name_edit.text = "Pilot"
+	_menu_name_edit.max_length = 20
+	_menu_name_edit.custom_minimum_size = Vector2(0, 30)
+	_menu_name_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	name_row.add_child(_menu_name_edit)
+
+	var seed_row := HBoxContainer.new()
+	seed_row.add_theme_constant_override("separation", 8)
+	v.add_child(seed_row)
+	var seed_label := _menu_label(seed_row, "GALAXY SEED", 10, Color("#7f90a8"))
+	seed_label.custom_minimum_size = Vector2(150, 0)
+	_menu_seed_edit = LineEdit.new()
+	_menu_seed_edit.placeholder_text = "random"
+	_menu_seed_edit.custom_minimum_size = Vector2(0, 30)
+	_menu_seed_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	seed_row.add_child(_menu_seed_edit)
+
+	var host_row := HBoxContainer.new()
+	host_row.add_theme_constant_override("separation", 8)
+	v.add_child(host_row)
+	var host_coop := _menu_button(host_row, "HOST CO-OP", Color("#4fd1ff"))
+	host_coop.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	host_coop.pressed.connect(func(): _host_network(Net.MODE_COOP))
+	var host_versus := _menu_button(host_row, "HOST VERSUS", Color("#ff6b6b"))
+	host_versus.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	host_versus.pressed.connect(func(): _host_network(Net.MODE_VERSUS))
+
+	var join_row := HBoxContainer.new()
+	join_row.add_theme_constant_override("separation", 8)
+	v.add_child(join_row)
+	_menu_invite_edit = LineEdit.new()
+	_menu_invite_edit.placeholder_text = "paste OB1- invite code"
+	_menu_invite_edit.custom_minimum_size = Vector2(0, 30)
+	_menu_invite_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	join_row.add_child(_menu_invite_edit)
+	var join_btn := _menu_button(join_row, "JOIN", Color("#6ee7a8"))
+	join_btn.custom_minimum_size = Vector2(90, 30)
+	join_btn.pressed.connect(_join_network)
+
+	_menu_net_status = _menu_label(v, "Create a host session to generate an invite code.", 10, Color("#7f90a8"))
+	_menu_net_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+
+
+func _menu_seed() -> int:
+	var text := _menu_seed_edit.text.strip_edges() if _menu_seed_edit != null else ""
+	if text.is_valid_int():
+		return int(text)
+	return randi() % 100000000
+
+
+func _menu_callsign() -> String:
+	if _menu_name_edit == null:
+		return "Pilot"
+	return Net.sanitize_name(_menu_name_edit.text)
+
+
+func _host_network(game_mode: String) -> void:
+	var seed_value := _menu_seed()
+	var callsign := _menu_callsign()
+	Game.new_galaxy(seed_value)
+	if not Net.host_game(game_mode, callsign):
+		if _menu_net_status != null:
+			_menu_net_status.text = Net.last_error
+		return
+	if not Net.invite_code.is_empty():
+		DisplayServer.clipboard_set(Net.invite_code)
+	if _menu_net_status != null:
+		_menu_net_status.text = "HOSTING %s  //  invite code copied to clipboard. Starting game..." % game_mode.to_upper()
+		_menu_net_status.add_theme_color_override("font_color", Color("#6ee7a8"))
+	_start_game(true, seed_value)
+	Game.toast.emit("Invite code copied to clipboard", Color("#6ee7a8"))
+
+
+func _join_network() -> void:
+	var code := _menu_invite_edit.text if _menu_invite_edit != null else ""
+	var callsign := _menu_callsign()
+	if not Net.join_game(code, callsign):
+		if _menu_net_status != null:
+			_menu_net_status.text = Net.last_error
+		return
+	if _menu_net_status != null:
+		_menu_net_status.text = "CONNECTING..."
+		_menu_net_status.add_theme_color_override("font_color", Color("#ffcf6b"))
+
+
+func _refresh_menu_options() -> void:
+	if _menu_options == null:
+		return
+	for child in _menu_options.get_children():
+		child.queue_free()
+	var music := _menu_button(_menu_options, "MUSIC: %s" % ("ON" if bool(Game.settings.get("music", true)) else "OFF"), Color("#6ee7a8"))
+	music.pressed.connect(func():
+		Game.toggle_music()
+		_refresh_menu_options()
+	)
+	var language := _menu_button(_menu_options, "LANGUAGE: %s" % Loc.language.to_upper(), Color("#c79cff"))
+	language.pressed.connect(func():
+		Loc.set_language("es" if Loc.language == "en" else "en")
+		_refresh_menu_options()
+	)
+	var fullscreen := _menu_button(_menu_options, "DISPLAY: %s" % ("FULLSCREEN" if get_window().mode == Window.MODE_FULLSCREEN else "WINDOWED"), Color("#4fd1ff"))
+	fullscreen.pressed.connect(func():
+		get_window().mode = Window.MODE_WINDOWED if get_window().mode == Window.MODE_FULLSCREEN else Window.MODE_FULLSCREEN
+		_refresh_menu_options()
+	)
+	var scale_btn := _menu_button(_menu_options, "UI SCALE: %d%%" % int(float(Game.settings.get("ui_scale", 1.0)) * 100.0), Color("#ffcf6b"))
+	scale_btn.pressed.connect(func():
+		Game.cycle_ui_scale()
+		_refresh_menu_options()
+	)
+
+
+func _menu_button(parent: Node, text: String, color: Color) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.custom_minimum_size = Vector2(0, 38)
+	b.add_theme_font_size_override("font_size", 16)
+	b.add_theme_color_override("font_color", color)
+	parent.add_child(b)
+	return b
+
+
+func _menu_label(parent: Node, text: String, size: int, color: Color) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_color", color)
+	parent.add_child(l)
+	return l
+
+
+# ---------------------------------------------------------------- pause menu
+
+func _open_pause_menu() -> void:
+	if not _game_started or _pause_layer != null:
+		return
+	_pause_was_paused = get_tree().paused
+	_pause_options_open = false
+	Game.ui_menu_open = true
+	_pause_layer = CanvasLayer.new()
+	_pause_layer.layer = 120
+	_pause_layer.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(_pause_layer)
+	_pause_root = Control.new()
+	_pause_root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_pause_root.process_mode = Node.PROCESS_MODE_ALWAYS
+	_pause_layer.add_child(_pause_root)
+	_refresh_pause_menu()
+
+
+func _toggle_pause_menu() -> void:
+	if _pause_layer != null:
+		_close_pause_menu()
+	else:
+		_open_pause_menu()
+
+
+func _refresh_pause_menu() -> void:
+	if _pause_root == null:
+		return
+	_pause_options = null
+	_pause_status = null
+	for child in _pause_root.get_children():
+		child.queue_free()
+
+	var shade := ColorRect.new()
+	shade.color = Color(0.0, 0.0, 0.0, 0.62)
+	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	shade.mouse_filter = Control.MOUSE_FILTER_STOP
+	_pause_root.add_child(shade)
+
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_pause_root.add_child(center)
+
+	var panel := PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.03, 0.06, 0.11, 0.97)
+	sb.border_color = Color(0.25, 0.5, 0.7, 0.65)
+	sb.set_border_width_all(1)
+	sb.set_corner_radius_all(12)
+	sb.content_margin_left = 28
+	sb.content_margin_right = 28
+	sb.content_margin_top = 22
+	sb.content_margin_bottom = 22
+	panel.add_theme_stylebox_override("panel", sb)
+	panel.custom_minimum_size = Vector2(470, 0)
+	center.add_child(panel)
+
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 10)
+	panel.add_child(v)
+	_menu_label(v, "MAIN MENU", 34, Color("#4fd1ff"))
+	_menu_label(v, "%s  //  %s" % [
+		String(DB.system_data(Game.current_system).get("name", Game.current_system)).to_upper(),
+		DB.ship_data(Game.current_ship).get("name", Game.current_ship),
+	], 12, Color("#7f90a8"))
+	if not Game.current_station_key.is_empty():
+		_menu_label(v, "DOCKED  //  THE STATION VIEW REMAINS PAUSED", 10, Color("#6ee7a8"))
+	elif Game.dialogue_busy():
+		_menu_label(v, "COMMS PAUSE  //  THE OPENING TRANSMISSION IS WAITING", 10, Color("#6ee7a8"))
+	else:
+		_menu_label(v, "FLIGHT CONTINUES  //  SHIP CONTROLS ARE LOCKED WHILE THIS MENU IS OPEN", 10, Color("#6ee7a8"))
+	_pause_status = _menu_label(v, "SAVE FILE  //  %s" % (
+		"LOCAL SAVE READY" if FileAccess.file_exists(Game.save_path) else "NONE YET"), 10, Color("#ffcf6b"))
+	v.add_child(HSeparator.new())
+
+	var resume := _menu_button(v, "RESUME", Color("#6ee7a8"))
+	resume.pressed.connect(_close_pause_menu)
+
+	var save := _menu_button(v, "SAVE GAME", Color("#4fd1ff"))
+	save.pressed.connect(func():
+		Game.save_game()
+		_refresh_pause_menu()
+	)
+	var load_saved := _menu_button(v, "LOAD SAVED GAME", Color("#ffcf6b") if FileAccess.file_exists(Game.save_path) else Color("#7f90a8"))
+	load_saved.disabled = not FileAccess.file_exists(Game.save_path)
+	load_saved.pressed.connect(_load_from_pause_menu.bind(false))
+
+	var backup_ready := Game.has_clone_backup()
+	var clone := _menu_button(v, "CLONE BACKUP", Color("#6ee7a8"))
+	clone.pressed.connect(func():
+		Game.clone_backup()
+		_refresh_pause_menu()
+	)
+	var restore := _menu_button(v, "RESTORE BACKUP", Color("#ffcf6b") if backup_ready else Color("#7f90a8"))
+	restore.disabled = not backup_ready
+	restore.pressed.connect(_load_from_pause_menu.bind(true))
+
+	v.add_child(HSeparator.new())
+	var options := _menu_button(v, "OPTIONS  %s" % ("-" if _pause_options_open else "+"), Color("#c79cff"))
+	options.pressed.connect(func():
+		_pause_options_open = not _pause_options_open
+		_refresh_pause_menu()
+	)
+	if _pause_options_open:
+		_build_pause_options(v)
+
+	v.add_child(HSeparator.new())
+	var quit_menu := _menu_button(v, "QUIT TO TITLE SCREEN", Color("#ff6b6b"))
+	quit_menu.pressed.connect(_quit_to_main_menu)
+	var hint := _menu_label(v, "ESC toggles this menu in flight. The station header MENU button toggles it while docked.", 10, Color("#7f90a8"))
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+
+
+func _build_pause_options(v: VBoxContainer) -> void:
+	_pause_options = VBoxContainer.new()
+	_pause_options.add_theme_constant_override("separation", 6)
+	v.add_child(_pause_options)
+	var music := _menu_button(_pause_options, "MUSIC: %s" % ("ON" if bool(Game.settings.get("music", true)) else "OFF"), Color("#6ee7a8"))
+	music.pressed.connect(func():
+		Game.toggle_music()
+		_refresh_pause_menu()
+	)
+	var language := _menu_button(_pause_options, "LANGUAGE: %s" % Loc.language.to_upper(), Color("#c79cff"))
+	language.pressed.connect(func():
+		Loc.set_language("es" if Loc.language == "en" else "en")
+		_refresh_pause_menu()
+	)
+	var fullscreen := _menu_button(_pause_options, "DISPLAY: %s" % ("FULLSCREEN" if get_window().mode == Window.MODE_FULLSCREEN else "WINDOWED"), Color("#4fd1ff"))
+	fullscreen.pressed.connect(func():
+		get_window().mode = Window.MODE_WINDOWED if get_window().mode == Window.MODE_FULLSCREEN else Window.MODE_FULLSCREEN
+		_refresh_pause_menu()
+	)
+	var scale_btn := _menu_button(_pause_options, "UI SCALE: %d%%" % int(float(Game.settings.get("ui_scale", 1.0)) * 100.0), Color("#ffcf6b"))
+	scale_btn.pressed.connect(func():
+		Game.cycle_ui_scale()
+		_refresh_pause_menu()
+	)
+
+
+func _close_pause_menu(force_unpause: bool = false) -> void:
+	if _pause_layer != null and is_instance_valid(_pause_layer):
+		_pause_layer.queue_free()
+	_pause_layer = null
+	_pause_root = null
+	_pause_options = null
+	_pause_status = null
+	_pause_options_open = false
+	Game.ui_menu_open = false
+	get_tree().paused = false if force_unpause else _pause_was_paused
+
+
+func _load_from_pause_menu(from_backup: bool) -> void:
+	var loaded := Game.load_clone_backup() if from_backup else Game.load_game()
+	if not loaded:
+		_refresh_pause_menu()
+		return
+	if station_ui != null and station_ui._open:
+		station_ui.close()
+	_close_pause_menu(true)
+	Game.bump()
+
+
+func _quit_to_main_menu() -> void:
+	get_tree().paused = false
+	Game.current_station_key = ""
+	Game.ui_menu_open = false
+	Game.ui_capture_text = false
+	get_tree().reload_current_scene()
+
+
+func _setup_dev_menu() -> void:
+	if not OS.is_debug_build() and not _has_flag("--dev"):
+		return
+	_dev_menu = PopupMenu.new()
+	add_child(_dev_menu)
+	_dev_menu.add_check_item("Invulnerable", 1)
+	_dev_menu.add_item("Add 10,000 credits", 2)
+	_dev_menu.add_separator()
+	_dev_menu.add_item("Add ore resources", 3)
+	_dev_menu.add_item("Add component resources", 4)
+	_dev_menu.add_item("Add all resources", 5)
+	_dev_menu.add_separator()
+	_dev_menu.add_item("Spawn pirate", 6)
+	_dev_menu.add_item("Spawn patrol", 7)
+	_dev_menu.add_item("Deploy outpost", 8)
+	_dev_menu.add_item("Spawn station here", 9)
+	_dev_system_menu = PopupMenu.new()
+	for i in range(DB.system_ids_sorted().size()):
+		_dev_system_menu.add_item(String(DB.system_data(String(DB.system_ids_sorted()[i])).get("name", "System")), 100 + i)
+	_dev_menu.add_submenu_node_item("Change system", _dev_system_menu)
+	_dev_menu.id_pressed.connect(_on_dev_menu)
+	_dev_system_menu.id_pressed.connect(_on_dev_system)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if _dev_menu != null and event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F10:
+		_dev_menu.set_item_checked(_dev_menu.get_item_index(1), Game.debug_invulnerable)
+		_dev_menu.position = Vector2i(get_viewport().get_mouse_position())
+		_dev_menu.popup()
+		get_viewport().set_input_as_handled()
+		return
+	if _game_started and not Game.ui_capture_text:
+		if event.is_action_pressed("save_game"):
+			Game.save_game()
+			get_viewport().set_input_as_handled()
+			return
+		if event.is_action_pressed("load_game"):
+			if Game.load_game():
+				Game.autostart_after_reload = true
+				get_tree().reload_current_scene()
+			get_viewport().set_input_as_handled()
+			return
+		if event.is_action_pressed("help"):
+			Game.toast.emit("W/S thrust  A/D turn  E mine  R scan  F dock  SPACE fire  P autopilot  ESC menu", Color("#4fd1ff"))
+			get_viewport().set_input_as_handled()
+			return
+	if _game_started and not get_tree().paused and not Game.ui_capture_text and event.is_action_pressed("pause"):
+		_toggle_pause_menu()
+		get_viewport().set_input_as_handled()
+
+
+func _on_dev_menu(id: int) -> void:
+	match id:
+		1:
+			Game.debug_invulnerable = not Game.debug_invulnerable
+			Game.toast.emit("Invulnerability %s" % ("ON" if Game.debug_invulnerable else "OFF"), Color("#c79cff"))
+		2:
+			Game.credits += 10000
+			Game.toast.emit("+10,000 credits", Color("#ffcf6b"))
+		3:
+			_debug_add_resources(["hematite", "coal", "quartz", "chalcopyrite", "bauxite", "ice", "rutile", "ilmenite"])
+		4:
+			_debug_add_resources(["steel", "circuit", "hull_plate", "thruster", "battery", "superconductor", "fuel_cell"])
+		5:
+			_debug_add_resources(DB.items.keys())
+		6:
+			_debug_spawn_combat("hostile")
+		7:
+			_debug_spawn_combat("patrol")
+		8:
+			_debug_deploy_outpost()
+		9:
+			_debug_spawn_station()
+	Game.bump()
+
+
+func _on_dev_system(id: int) -> void:
+	var ids := DB.system_ids_sorted()
+	var index := id - 100
+	if index < 0 or index >= ids.size():
+		return
+	Game.current_system = String(ids[index])
+	if not Game.discovered_systems.has(Game.current_system):
+		Game.discovered_systems.append(Game.current_system)
+	Game.system_changed.emit(Game.current_system)
+	Game.bump()
+
+
+func _debug_add_resources(ids: Array) -> void:
+	for id in ids:
+		if DB.has_item(String(id)):
+			Game.add_item_force(String(id), 100)
+	Game.toast.emit("Debug resources added", Color("#6ee7a8"))
+
+
+func _debug_spawn_combat(role: String) -> void:
+	if not is_instance_valid(ship):
+		return
+	var node: Variant = CombatShipScript.new()
+	node.configure(self, role, DB.system_faction(Game.current_system), Game.current_system, int(DB.system_data(Game.current_system).get("tier", 0)))
+	node.position = ship.global_position + Vector2(randf_range(-300, 300), randf_range(-300, 300))
+	combat_ships.append(node)
+	world_root.add_child(node)
+
+
+func _debug_deploy_outpost() -> void:
+	if not Game.mark_outpost(Game.current_system, true):
+		return
+	var count := Game.outpost_count(Game.current_system)
+	_make_station(claim_pos + Vector2(float(count - 1) * 260.0, float(count - 1) * 120.0) * world_scale,
+		"Debug Outpost %d" % count, "outpost", Game.current_system)
+	Game.toast.emit("Debug outpost deployed", Color("#6ee7a8"))
+
+
+func _debug_spawn_station() -> void:
+	var pos := ship.global_position + Vector2(300, 120) if is_instance_valid(ship) else Vector2.ZERO
+	_make_station(pos, "Debug Station", "hub", Game.current_system)
+	Game.toast.emit("Debug station spawned", Color("#4fd1ff"))
+
+
+func _has_flag(flag: String) -> bool:
+	# Works with or without the "--" separator, which some shells swallow.
+	return flag in OS.get_cmdline_args() or flag in OS.get_cmdline_user_args()
+
+
+func _arg_value(flag: String, fallback: String) -> String:
+	var args := OS.get_cmdline_args() + OS.get_cmdline_user_args()
+	for i in range(args.size()):
+		if String(args[i]) == flag and i + 1 < args.size():
+			return String(args[i + 1])
+		var arg := String(args[i])
+		if arg.begins_with(flag + "="):
+			return arg.substr(flag.length() + 1)
+	return fallback
+
+
+func _connect_network_signals() -> void:
+	Net.welcome_received.connect(_on_net_welcome)
+	Net.players_changed.connect(_on_net_players_changed)
+	Net.remote_state.connect(_on_net_remote_state)
+	Net.remote_left.connect(_on_net_remote_left)
+	Net.notice.connect(_on_net_notice)
+	Net.invite_ready.connect(_on_net_invite_ready)
+	Net.disconnected.connect(_on_net_disconnected)
+
+
+func _on_net_welcome(seed_value: int, _game_mode: String) -> void:
+	if _game_started:
+		return
+	_start_game(true, seed_value)
+
+
+func _on_net_notice(text: String) -> void:
+	if _game_started:
+		Game.toast.emit(text, Color("#6ee7a8"))
+	if _menu_net_status != null and is_instance_valid(_menu_net_status):
+		_menu_net_status.text = text
+
+
+func _on_net_invite_ready(code: String) -> void:
+	if _menu_net_status != null and is_instance_valid(_menu_net_status):
+		_menu_net_status.text = "INVITE: %s" % code
+		_menu_net_status.tooltip_text = code
+	if OS.get_environment("TERM") != "":
+		print("[NET] invite code: %s" % code)
+
+
+func _on_net_players_changed(_roster: Dictionary) -> void:
+	_refresh_net_overlay()
+	for peer_id in _remote_ships.keys():
+		if not Net.players.has(int(peer_id)):
+			_remove_remote_ship(int(peer_id))
+	for peer_id in _remote_ships.keys():
+		var node = _remote_ships[peer_id]
+		if node != null and is_instance_valid(node):
+			node.set_identity(_net_player_name(int(peer_id)), Net.mode == Net.MODE_VERSUS and int(peer_id) != 1)
+
+
+func _on_net_remote_state(peer_id: int, pos: Vector2, rot: float, system_id: String, _credits: int) -> void:
+	if int(peer_id) == 1 and Net.is_host:
+		return
+	if int(peer_id) == multiplayer.get_unique_id():
+		return
+	if system_id != Game.current_system:
+		_remove_remote_ship(peer_id)
+		return
+	var node = _remote_ships.get(peer_id)
+	if node == null or not is_instance_valid(node):
+		node = RemoteShipScript.new()
+		node.configure(_net_player_name(peer_id), Color("#4fd1ff"), Net.mode == Net.MODE_VERSUS and int(peer_id) != 1)
+		_remote_ships[peer_id] = node
+		if world_root != null:
+			world_root.add_child(node)
+	if world_root == null or node.get_parent() != world_root:
+		return
+	node.global_position = pos
+	node.rotation = rot
+
+
+func _on_net_remote_left(peer_id: int) -> void:
+	_remove_remote_ship(peer_id)
+
+
+func _on_net_disconnected() -> void:
+	for peer_id in _remote_ships.keys():
+		_remove_remote_ship(int(peer_id))
+	_refresh_net_overlay()
+
+
+func _remove_remote_ship(peer_id: int) -> void:
+	if _remote_ships.has(peer_id):
+		var node = _remote_ships[peer_id]
+		if node != null and is_instance_valid(node):
+			node.queue_free()
+		_remote_ships.erase(peer_id)
+
+
+func _net_player_name(peer_id: int) -> String:
+	var rec: Dictionary = Net.players.get(peer_id, {})
+	return String(rec.get("name", "Pilot %d" % peer_id))
+
+
+func _tick_npc_requests(delta: float) -> void:
+	if not is_instance_valid(ship):
+		return
+	_npc_offer_timer -= delta
+	if _npc_offer_timer > 0.0:
+		return
+	if not Game.npc_offer.is_empty():
+		_npc_offer_timer = 2.0
+		return
+	var npc = _nearest_npc(900.0)
+	if npc == null:
+		_npc_offer_timer = 6.0
+		return
+	if Game.generate_npc_offer(String(npc.display_name), String(npc.faction_id),
+			String(npc.role), Game.current_system):
+		_npc_offer_timer = randf_range(45.0, 85.0)
+	else:
+		_npc_offer_timer = 8.0
+
+
+func _nearest_npc(max_range: float = 900.0):
+	var best = null
+	var best_d := max_range * max_range
+	for node in npcs:
+		if not is_instance_valid(node):
+			continue
+		var d: float = node.global_position.distance_squared_to(ship.global_position)
+		if d < best_d:
+			best_d = d
+			best = node
+	return best
+
+
+func _build_net_overlay() -> void:
+	if Net.mode == "off":
+		return
+	_net_layer = CanvasLayer.new()
+	_net_layer.layer = 62
+	add_child(_net_layer)
+	var panel := PanelContainer.new()
+	panel.position = Vector2(18, 420)
+	panel.custom_minimum_size = Vector2(340, 0)
+	_net_panel = panel
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.02, 0.05, 0.09, 0.9)
+	sb.border_color = Color(0.25, 0.7, 0.6, 0.55)
+	sb.set_border_width_all(1)
+	sb.set_corner_radius_all(6)
+	sb.content_margin_left = 10
+	sb.content_margin_right = 10
+	sb.content_margin_top = 5
+	sb.content_margin_bottom = 5
+	panel.add_theme_stylebox_override("panel", sb)
+	_net_layer.add_child(panel)
+	_net_label = Label.new()
+	_net_label.add_theme_font_size_override("font_size", 10)
+	_net_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_net_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_child(_net_label)
+	_refresh_net_overlay()
+
+
+func _refresh_net_overlay() -> void:
+	if _net_label == null or not is_instance_valid(_net_label):
+		return
+	if _net_panel != null:
+		_net_panel.visible = Net.mode != "off" and Game.current_station_key.is_empty()
+	if Net.mode == "off":
+		_net_label.text = ""
+		return
+	var lines := PackedStringArray()
+	lines.append("%s  //  %d/%d ONLINE  //  SEED %d" % [
+		"CO-OP" if Net.mode == Net.MODE_COOP else "VERSUS",
+		Net.online_count(), Net.MAX_PLAYERS, Game.galaxy_seed,
+	])
+	var names := PackedStringArray()
+	for p in Net.players_snapshot():
+		names.append("%s%s" % [String(p["name"]), " *" if bool(p["host"]) else ""])
+	if not names.is_empty():
+		lines.append("  ".join(names))
+	if Net.is_host and not Net.invite_code.is_empty():
+		lines.append("INVITE %s" % Net.invite_code)
+		_net_label.tooltip_text = Net.invite_code
+	_net_label.text = "\n".join(lines)
+
+
+# ------------------------------------------------------------------ world
+
+func _clear_world() -> void:
+	asteroids.clear()
+	large_asteroids.clear()
+	npcs.clear()
+	stations.clear()
+	anomalies.clear()
+	cargo_drops.clear()
+	pirate_pois.clear()
+	signal_nodes.clear()
+	combat_ships.clear()
+	escorts.clear()
+	logistics_ships.clear()
+	asteroid_catalog.clear()
+	_hub = null
+	claim_beacon = null
+	if world_root != null:
+		remove_child(world_root)
+		world_root.queue_free()
+		world_root = null
+
+
+func _build_world() -> void:
+	_clear_world()
+	world_root = Node2D.new()
+	add_child(world_root)
+
+	var data := DB.system_data(Game.current_system)
+	if data.is_empty():
+		data = DB.system_data("sol")
+
+	world_scale = Game.system_scale()
+	world_bound = WORLD_BOUND
+	for belt_data in data.get("belts", []):
+		var center := _vec(belt_data.get("center", [0, 0])) * world_scale
+		world_bound = maxf(world_bound, center.length() + float(belt_data.get("outer", 0.0)) * world_scale)
+	for planet_def in data.get("planets", []):
+		world_bound = maxf(world_bound, _vec(planet_def.get("pos", [0, 0])).length() * world_scale
+			+ float(planet_def.get("radius", 300.0)) * 1.45)
+	for station_def in data.get("stations", []):
+		world_bound = maxf(world_bound, _vec(station_def.get("pos", [0, 0])).length() * world_scale + 300.0)
+	world_bound = maxf(world_bound, 6200.0) * 1.08
+
+	var far := Starfield.new()
+	far.factor = 0.3
+	far.star_count = 420
+	far.tint = Color(0.7, 0.8, 1.0)
+	far.seed_value = 7
+	world_root.add_child(far)
+
+	var near := Starfield.new()
+	near.factor = 0.65
+	near.star_count = 140
+	near.tint = Color(1.0, 0.96, 0.9)
+	near.seed_value = 21
+	world_root.add_child(near)
+
+	var star := Cosmetics.Star.new()
+	star.radius = float(data.get("star_radius", 340.0)) * 1.35
+	star.core = Color(String(data.get("star_color", "#fff0c0")))
+	world_root.add_child(star)
+
+	var planets: Array = data.get("planets", [])
+	if planets.is_empty() and not data.get("planet", {}).is_empty():
+		planets = [data.get("planet")]
+	for planet_data in planets:
+		var planet := Cosmetics.Planet.new()
+		planet.radius = float(planet_data.get("radius", 380.0)) * 1.45
+		planet.position = _vec(planet_data.get("pos", [1700, -1000])) * world_scale
+		planet.base = Color(String(planet_data.get("base", "#2c5478")))
+		planet.accent = Color(String(planet_data.get("accent", "#4f89b8")))
+		world_root.add_child(planet)
+
+	var station_defs: Array = data.get("stations", [])
+	if station_defs.is_empty() and not data.get("station", {}).is_empty():
+		station_defs = [data.get("station")]
+	_hub = null
+	for station_data in station_defs:
+		var station_tier := String(station_data.get("tier", "hub"))
+		var station := _make_station(_vec(station_data.get("pos", [2320, -810])) * world_scale,
+			String(station_data.get("name", "Station")), station_tier, Game.current_system)
+		station.role = String(station_data.get("role", station_tier))
+		if _hub == null and station_tier == "hub":
+			_hub = station
+	if _hub == null and not stations.is_empty():
+		_hub = stations[0]
+
+	var beacon_data: Dictionary = data.get("beacon", {})
+	claim_pos = _vec(beacon_data.get("pos", [-3650, 3050])) * world_scale
+	outpost_deployed = Game.outpost_count(Game.current_system) > 0
+
+	var belt_index := 0
+	for belt in data.get("belts", []):
+		var rng := RandomNumberGenerator.new()
+		rng.seed = hash("%s:belt:%d" % [Game.current_system, belt_index])
+		var belt_center := _vec(belt.get("center", [0, 0])) * world_scale
+		var inner := float(belt.get("inner", 1300.0)) * world_scale
+		var outer := float(belt.get("outer", 1900.0)) * world_scale
+		_spawn_belt(
+			inner,
+			outer,
+			int(belt.get("count", 20)),
+			belt.get("weights", {}),
+			rng,
+			belt_index,
+			Game.current_system,
+			belt_center
+		)
+		_add_belt_ring(belt_center, inner, outer, String(belt.get("name", "Asteroid Belt")), belt.get("weights", {}))
+		belt_index += 1
+
+	# Static ore bodies are platform sites, not ship-mineable rocks.
+	for site in data.get("large_asteroids", []):
+		var scaled_site: Dictionary = site.duplicate(true)
+		scaled_site["pos"] = _vec(site.get("pos", [0, 0])) * world_scale
+		scaled_site["radius"] = float(site.get("radius", 200.0)) * 1.4
+		var rock: Variant = LargeAsteroidScript.new()
+		rock.configure(scaled_site, Game.current_system)
+		rock.position = scaled_site["pos"]
+		large_asteroids.append(rock)
+		world_root.add_child(rock)
+
+	var outpost_total := Game.outpost_count(Game.current_system)
+	for i in range(outpost_total):
+		var offset := Vector2(float(i) * 260.0, float(i) * 120.0) * world_scale
+		_make_station(claim_pos + offset, "Frontier Outpost" if i == 0 else "Frontier Outpost %d" % (i + 1), "outpost", Game.current_system)
+	if outpost_total < Game.outpost_limit():
+		claim_beacon = Cosmetics.Beacon.new()
+		claim_beacon.position = claim_pos
+		world_root.add_child(claim_beacon)
+
+	_spawn_faction_ships()
+	_spawn_anomalies(data)
+	_spawn_signal_nodes(data)
+	_spawn_hostiles(data)
+	_spawn_clearance_sites(data)
+	_spawn_patrols(data)
+	_spawn_escorts()
+	_spawn_logistics_ships()
+
+
+func hub_station() -> Station:
+	return _hub
+
+
+func outpost_count() -> int:
+	return Game.outpost_count(Game.current_system)
+
+
+func _spawn_faction_ships() -> void:
+	if _hub == null:
+		return
+	var faction_id := DB.system_faction(Game.current_system)
+	var data := DB.faction_data(faction_id)
+	if data.is_empty():
+		return
+	var roster: Dictionary = data.get("ships", {})
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash("%s:faction:%s" % [Game.current_system, faction_id])
+	for role in roster:
+		var count := int(roster[role])
+		for i in range(count):
+			var npc: Variant = NpcShipScript.new()
+			npc.configure(self, faction_id, String(role), Game.current_system)
+			var a := rng.randf() * TAU
+			npc.position = _hub.position + Vector2(cos(a), sin(a)) * rng.randf_range(170.0, 420.0) * world_scale
+			world_root.add_child(npc)
+			npcs.append(npc)
+
+
+func anomaly_spawn_seed(system_id: String) -> int:
+	return hash("%s:anomalies:%d" % [system_id, Game.galaxy_seed])
+
+
+func _spawn_anomalies(data: Dictionary) -> void:
+	if DB.anomalies.is_empty():
+		return
+	var tier := int(data.get("tier", 0))
+	var count := clampi(2 + tier, 2, 5)
+	var rng := RandomNumberGenerator.new()
+	# Anomaly type and position are stable within a save but randomised per galaxy
+	# seed, so the unstable wreck is not always in the same place every new game.
+	rng.seed = anomaly_spawn_seed(Game.current_system)
+	for i in range(count):
+		var site_id := "site_%d" % i
+		if Game.anomaly_scanned(Game.current_system, site_id):
+			continue
+		var pool := DB.anomalies
+		var total := 0.0
+		for entry in pool:
+			total += float(entry.get("weight", 1))
+		var roll := rng.randf() * total
+		var pick: Dictionary = pool[0]
+		for entry in pool:
+			roll -= float(entry.get("weight", 1))
+			if roll <= 0.0:
+				pick = entry
+				break
+		var node: Variant = AnomalyScript.new()
+		node.configure(pick, Game.current_system, site_id)
+		var ang := rng.randf() * TAU
+		var dist := minf(rng.randf_range(2200.0, 5200.0) * world_scale, world_bound * 0.88)
+		node.position = Vector2(cos(ang), sin(ang)) * dist
+		anomalies.append(node)
+		world_root.add_child(node)
+
+
+func _spawn_signal_nodes(_data: Dictionary) -> void:
+	if world_root == null:
+		return
+	for site in Game.signal_sites_for(Game.current_system):
+		if bool(site.get("scanned", false)):
+			continue
+		var node: Variant = SignalNodeScript.new()
+		node.configure(site)
+		node.position = Vector2(float(site.get("x", 0.0)), float(site.get("y", 0.0))) * world_scale
+		signal_nodes.append(node)
+		world_root.add_child(node)
+		if Game.story_has_flag("quiet_signal_lattice") and String(site.get("system", "")) != "sol":
+			var guard: Variant = CombatShipScript.new()
+			var archetype := "warden" if String(site.get("system", "")).begins_with("silent_") else "echo_drone"
+			if randf() < 0.3:
+				archetype = "signal_wraith"
+			guard.configure(self, "hostile", DB.system_faction(Game.current_system), Game.current_system,
+				int(DB.system_data(Game.current_system).get("tier", 0)), archetype)
+			var angle := randf() * TAU
+			guard.position = node.position + Vector2(cos(angle), sin(angle)) * randf_range(240.0, 420.0)
+			combat_ships.append(guard)
+			world_root.add_child(guard)
+
+
+func _signal_node_for(node_id: String):
+	for node in signal_nodes:
+		if is_instance_valid(node) and String(node.node_id) == node_id:
+			return node
+	return null
+
+
+func nearest_signal_node(max_range: float):
+	var best = null
+	var best_d := max_range * max_range
+	for node in signal_nodes:
+		if not is_instance_valid(node):
+			continue
+		var d: float = node.global_position.distance_squared_to(ship.global_position)
+		if d < best_d:
+			best_d = d
+			best = node
+	return best
+
+
+func _spawn_hostiles(data: Dictionary) -> void:
+	var tier := int(data.get("tier", 0))
+	var risk := Game.system_risk(Game.current_system)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash("%s:hostiles" % Game.current_system)
+	var core_bonus := rng.randi_range(1, 2) if bool(data.get("core", false)) else 0
+	var war_bonus := Game.war_spawn_bonus(Game.current_system)
+	var count := clampi(1 + tier + int(risk * 6.0) + core_bonus + war_bonus, 1, CORE_HOSTILE_CAP + 3)
+	for i in range(count):
+		var npc: Variant = CombatShipScript.new()
+		var archetype := _war_archetype() if war_bonus > 0 else ""
+		if archetype.is_empty() and bool(data.get("core", false)) and i == 0 and tier >= 3 and rng.randf() < 0.4:
+			archetype = "caretaker_prime"
+		npc.configure(self, "hostile", DB.system_faction(Game.current_system), Game.current_system, tier, archetype)
+		var anchor := _hub.position if _hub != null else Vector2.ZERO
+		var ang := rng.randf() * TAU
+		npc.position = anchor + Vector2(cos(ang), sin(ang)) * rng.randf_range(900.0, 1800.0) * world_scale
+		combat_ships.append(npc)
+		world_root.add_child(npc)
+
+
+func _hostile_count() -> int:
+	var count := 0
+	for node in combat_ships:
+		if is_instance_valid(node) and String(node.role) == "hostile" and float(node.hp) > 0.0:
+			count += 1
+	return count
+
+
+func _tick_pirate_spawns(delta: float) -> void:
+	_pirate_spawn_timer -= delta
+	if _pirate_spawn_timer > 0.0:
+		return
+	var data := DB.system_data(Game.current_system)
+	var core := bool(data.get("core", false))
+	var cap := CORE_HOSTILE_CAP if core else FRONTIER_HOSTILE_CAP
+	var war := Game.war_active(Game.current_system)
+	if war:
+		cap += 4
+	if _hostile_count() < cap:
+		var count := 1
+		if core and randf() < 0.4:
+			count = 2
+		if war and randf() < 0.45:
+			count += 1
+		_spawn_ambient_pirates(count)
+	if war:
+		_pirate_spawn_timer = randf_range(18.0, 34.0)
+	else:
+		_pirate_spawn_timer = randf_range(CORE_PIRATE_SPAWN_MIN, CORE_PIRATE_SPAWN_MAX) if core \
+			else randf_range(FRONTIER_PIRATE_SPAWN_MIN, FRONTIER_PIRATE_SPAWN_MAX)
+
+
+func _spawn_ambient_pirates(count: int) -> void:
+	var data := DB.system_data(Game.current_system)
+	var tier := int(data.get("tier", 0))
+	var anchor := ship.global_position if is_instance_valid(ship) else Vector2.ZERO
+	var archetype := _war_archetype()
+	for i in range(maxi(1, count)):
+		var node: Variant = CombatShipScript.new()
+		node.configure(self, "hostile", DB.system_faction(Game.current_system), Game.current_system, tier, archetype)
+		var angle := randf() * TAU
+		var pos := anchor + Vector2(cos(angle), sin(angle)) * randf_range(1000.0, 1600.0)
+		if pos.length() < STAR_CORONA_RADIUS + 120.0:
+			pos = pos.normalized() * (STAR_CORONA_RADIUS + 120.0)
+		node.position = pos
+		combat_ships.append(node)
+		world_root.add_child(node)
+
+
+func _war_archetype() -> String:
+	if not Game.war_active(Game.current_system):
+		return ""
+	match DB.system_faction(Game.current_system):
+		"syndicate":
+			return ["cinder_corvette", "saboteur_drone", "echo_drone"][randi() % 3]
+		"concord":
+			return ["sentinel_patrol", "cinder_corvette"][randi() % 2]
+	return ["cinder_corvette", "echo_drone", "saboteur_drone"][randi() % 3]
+
+
+func _spawn_clearance_sites(_data: Dictionary = {}) -> void:
+	if world_root == null:
+		return
+	for cid in Game.active_contracts:
+		var id := String(cid)
+		var c := DB.contract_by_id(id)
+		if String(c.get("type", "")) != "bounty":
+			continue
+		var site := Game.ensure_clearance_site(id, Game.current_system)
+		if String(site.get("system_id", "")) != Game.current_system:
+			continue
+		if _pirate_poi_for(id) != null:
+			continue
+		var poi: Variant = PiratePoiScript.new()
+		poi.configure(id, String(c.get("title", "Pirate Clearance")), 360.0)
+		poi.position = Vector2(float(site.get("x", 0.0)), float(site.get("y", 0.0)))
+		pirate_pois.append(poi)
+		world_root.add_child(poi)
+		if not bool(site.get("spawned", false)):
+			_spawn_clearance_pack(poi, c)
+			Game.mark_clearance_spawned(id)
+
+
+func _spawn_clearance_pack(poi, contract: Dictionary) -> void:
+	if poi == null or not is_instance_valid(poi):
+		return
+	var cid := String(contract.get("id", poi.contract_id))
+	var amount := maxi(2, int(contract.get("amount", 1)) + 1)
+	var count := clampi(amount, 2, 6)
+	var tier := int(DB.system_data(Game.current_system).get("tier", 0))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash("clearance_pack:%s:%d" % [cid, Game.galaxy_seed])
+	for i in range(count):
+		var node: Variant = CombatShipScript.new()
+		node.configure(self, "hostile", DB.system_faction(Game.current_system), Game.current_system, tier)
+		var angle := rng.randf() * TAU
+		node.position = poi.position + Vector2(cos(angle), sin(angle)) * rng.randf_range(180.0, 520.0)
+		node.set_meta("clearance_id", cid)
+		combat_ships.append(node)
+		world_root.add_child(node)
+
+
+func _pirate_poi_for(contract_id: String):
+	for poi in pirate_pois:
+		if is_instance_valid(poi) and String(poi.contract_id) == contract_id:
+			return poi
+	return null
+
+
+func _on_pirate_clearance_requested(contract_id: String, system_id: String, _amount: int) -> void:
+	var site := Game.ensure_clearance_site(contract_id, system_id)
+	if String(site.get("system_id", "")) != Game.current_system:
+		return
+	_spawn_clearance_sites()
+	var c := DB.contract_by_id(contract_id)
+	Game.toast.emit("PIRATE CLEARANCE MARKED  //  %s" % String(c.get("title", contract_id)), Color("#ff6b6b"))
+
+
+func _tick_clearance_sites(delta: float) -> void:
+	_clearance_check_timer -= delta
+	if _clearance_check_timer > 0.0:
+		return
+	_clearance_check_timer = 1.0
+	for i in range(pirate_pois.size() - 1, -1, -1):
+		var poi = pirate_pois[i]
+		if not is_instance_valid(poi):
+			pirate_pois.remove_at(i)
+			continue
+		if String(poi.contract_id) not in Game.active_contracts:
+			pirate_pois.remove_at(i)
+			poi.queue_free()
+
+
+func _spawn_patrols(data: Dictionary) -> void:
+	if _hub == null:
+		return
+	var faction_id := DB.system_faction(Game.current_system)
+	if faction_id.is_empty():
+		return
+	var tier := int(data.get("tier", 0))
+	var count := clampi(1 + tier / 2, 1, 2)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash("%s:patrols" % Game.current_system)
+	for i in range(count):
+		var node: Variant = CombatShipScript.new()
+		node.configure(self, "patrol", faction_id, Game.current_system, tier)
+		var ang := rng.randf() * TAU
+		node.position = _hub.position + Vector2(cos(ang), sin(ang)) * rng.randf_range(430.0, 620.0) * world_scale
+		combat_ships.append(node)
+		world_root.add_child(node)
+
+
+func _spawn_escorts() -> void:
+	for i in range(Game.escorts.size()):
+		var rec: Dictionary = Game.escorts[i]
+		var node: Variant = CombatShipScript.new()
+		node.configure(self, "escort", "", Game.current_system, 0)
+		node.display_name = String(rec.get("name", "Escort"))
+		node.damage = float(rec.get("damage", node.damage))
+		var anchor := _hub.position if _hub != null else Vector2.ZERO
+		node.position = anchor + Vector2(-220.0 - float(i) * 44.0, 90.0 + float(i) * 40.0) * world_scale
+		escorts.append(node)
+		combat_ships.append(node)
+		world_root.add_child(node)
+
+
+func remove_combat_ship(node) -> void:
+	combat_ships.erase(node)
+	var removed_escort := false
+	if node in escorts:
+		escorts.erase(node)
+		for i in range(Game.escorts.size() - 1, -1, -1):
+			if String(Game.escorts[i].get("name", "")) == String(node.display_name):
+				Game.escorts.remove_at(i)
+				removed_escort = true
+				break
+	if removed_escort:
+		Game.bump()
+
+
+func _spawn_logistics_ships() -> void:
+	if _hub == null:
+		return
+	var count := 0
+	for rec in Game.haulers:
+		if count >= 4:
+			break
+		if String(rec.get("system_id", "")) != Game.current_system:
+			continue
+		var rng := RandomNumberGenerator.new()
+		rng.seed = hash("hauler:%s:%s" % [Game.current_system, rec.get("id", count)])
+		var angle := rng.randf() * TAU
+		var point := _hub.position + Vector2(cos(angle), sin(angle)) * rng.randf_range(900.0, 2600.0) * world_scale
+		var node: Variant = LogisticsShipScript.new()
+		node.configure(self, _hub.position + Vector2(-160.0, 90.0), point,
+			String(rec.get("manifest", DB.hauler_data(String(rec.get("hauler", ""))).get("name", "Freighter"))), Color("#6ee7a8"), true)
+		node.add_to_group("player_logistics")
+		logistics_ships.append(node)
+		world_root.add_child(node)
+		count += 1
+	# Platforms and factories also generate a little visible traffic.
+	var sites: Dictionary = Game.platform_state.get(Game.current_system, {})
+	for id in sites:
+		if count >= 4:
+			break
+		var st: Dictionary = sites[id]
+		if not bool(st.get("deployed", false)):
+			continue
+		var rock = null
+		for candidate in large_asteroids:
+			if is_instance_valid(candidate) and candidate.site_id == String(id):
+				rock = candidate
+				break
+		if rock == null:
+			continue
+		var node2: Variant = LogisticsShipScript.new()
+		node2.configure(self, _hub.position + Vector2(140.0, -80.0), rock.global_position,
+			"ORE BARGE", Color("#4fd1ff"), true)
+		node2.add_to_group("player_logistics")
+		logistics_ships.append(node2)
+		world_root.add_child(node2)
+		count += 1
+
+
+func _on_factory_raid_alert(system_id: String, count: int) -> void:
+	if system_id != Game.current_system or _hub == null:
+		return
+	var tier := int(DB.system_data(system_id).get("tier", 0))
+	for i in range(clampi(count, 1, 4)):
+		var node: Variant = CombatShipScript.new()
+		node.configure(self, "hostile", DB.system_faction(system_id), system_id, tier)
+		var angle := randf() * TAU
+		node.position = _hub.position + Vector2(cos(angle), sin(angle)) * randf_range(520.0, 780.0)
+		combat_ships.append(node)
+		world_root.add_child(node)
+	if hud != null:
+		hud.set_warning("FACTORY RAID  //  BASE DEFENSES ENGAGED")
+
+
+func _on_pirate_ambush(system_id: String, count: int) -> void:
+	if system_id != Game.current_system or _hub == null:
+		return
+	var tier := int(DB.system_data(system_id).get("tier", 0))
+	for i in range(clampi(count, 1, 5)):
+		var node: Variant = CombatShipScript.new()
+		node.configure(self, "hostile", DB.system_faction(system_id), system_id, tier)
+		var angle := randf() * TAU
+		node.position = _hub.position + Vector2(cos(angle), sin(angle)) * randf_range(620.0, 940.0)
+		combat_ships.append(node)
+		world_root.add_child(node)
+	if hud != null:
+		hud.set_warning("BLOCKADE AMBUSH  //  HOSTILES INBOUND")
+
+
+func _on_shipment_dispatched(system_id: String, item_id: String, amount: int, destination: String) -> void:
+	if system_id != Game.current_system or _hub == null:
+		return
+	var angle := hash("%s:%s:%d" % [destination, item_id, amount]) % 628 / 100.0
+	var target := _hub.position + Vector2(cos(angle), sin(angle)) * 5200.0
+	var label := "%s x%d -> %s" % [DB.item_name(item_id), amount, String(DB.system_data(destination).get("name", destination))]
+	var node: Variant = LogisticsShipScript.new()
+	node.configure(self, _hub.position + Vector2(120.0, -40.0), target, label, Color("#ffcf6b"), false)
+	node.add_to_group("player_logistics")
+	logistics_ships.append(node)
+	world_root.add_child(node)
+
+
+func nearest_hostile(max_range: float = 999999.0):
+	var best = null
+	var best_d := max_range * max_range
+	for node in get_tree().get_nodes_in_group("hostiles"):
+		if not is_instance_valid(node) or node.hp <= 0.0:
+			continue
+		var d: float = node.global_position.distance_squared_to(ship.global_position)
+		if d < best_d:
+			best_d = d
+			best = node
+	return best
+
+
+func nearest_anomaly(max_range: float = 999999.0):
+	var best = null
+	var best_d := max_range * max_range
+	for node in anomalies:
+		if not is_instance_valid(node):
+			continue
+		var d: float = node.global_position.distance_squared_to(ship.global_position)
+		if d < best_d:
+			best_d = d
+			best = node
+	return best
+
+
+func drop_cargo(item_id: String, amount: int) -> bool:
+	if not is_instance_valid(ship):
+		return false
+	var record := Game.jettison_item(item_id, amount)
+	if record.is_empty():
+		Game.toast.emit("No cargo to drop", Color("#ff6b6b"))
+		return false
+	var canister: Variant = CargoCanisterScript.new()
+	canister.configure(String(record["item"]), int(record["amount"]), Net.players.get(Net.local_peer_id(), {}).get("name", "Pilot"))
+	canister.position = ship.global_position - Vector2.RIGHT.rotated(ship.rotation) * 90.0
+	canister.drift = -Vector2.RIGHT.rotated(ship.rotation) * 14.0
+	cargo_drops.append(canister)
+	if world_root != null:
+		world_root.add_child(canister)
+	Game.toast.emit("Jettisoned %d %s" % [int(record["amount"]), DB.item_name(String(record["item"]))], Color("#ffcf6b"))
+	return true
+
+
+func nearest_cargo_drop(max_range: float = 160.0):
+	var best = null
+	var best_d := max_range * max_range
+	for node in cargo_drops:
+		if not is_instance_valid(node):
+			continue
+		var d: float = node.global_position.distance_squared_to(ship.global_position)
+		if d < best_d:
+			best_d = d
+			best = node
+	return best
+
+
+func _collect_cargo_drop(drop) -> void:
+	if drop == null or not is_instance_valid(drop):
+		return
+	var accepted := Game.add_item(String(drop.item_id), int(drop.amount))
+	if accepted <= 0:
+		Game.toast.emit("Cargo hold is full", Color("#ff6b6b"))
+		return
+	drop.amount = int(drop.amount) - accepted
+	Game.toast.emit("Recovered %d %s" % [accepted, DB.item_name(String(drop.item_id))], Color("#6ee7a8"))
+	if int(drop.amount) <= 0:
+		cargo_drops.erase(drop)
+		drop.queue_free()
+	else:
+		drop.queue_redraw()
+
+
+func _vec(v) -> Vector2:
+	var arr: Array = v
+	if arr.size() < 2:
+		return Vector2.ZERO
+	return Vector2(float(arr[0]), float(arr[1]))
+
+
+func _make_station(pos: Vector2, station_name: String, tier: String, system_id: String) -> Station:
+	var s := Station.new()
+	s.station_name = station_name
+	s.tier = tier
+	s.system_id = system_id
+	s.position = pos
+	stations.append(s)
+	world_root.add_child(s)
+	return s
+
+
+func _spawn_belt(inner: float, outer: float, count: int, weights: Dictionary,
+		rng: RandomNumberGenerator, belt_index: int, system_id: String,
+		center: Vector2 = Vector2.ZERO) -> void:
+	for i in range(count):
+		var id := absi(hash("%s:%d:%d" % [system_id, belt_index, i])) & 0x7fffffff
+		var pos: Vector2
+		var attempts := 0
+		while true:
+			var ang := rng.randf() * TAU
+			var dist := rng.randf_range(inner, outer)
+			pos = center + Vector2(cos(ang), sin(ang)) * dist
+			attempts += 1
+			var clear := true
+			for station in stations:
+				if is_instance_valid(station) and pos.distance_to(station.position) < 520.0 * world_scale:
+					clear = false
+					break
+			# keep rocks a sensible distance from every station
+			if clear or attempts > 12:
+				break
+		var ore := _pick_ore(weights, rng)
+		var entry := {
+			"id": id,
+			"system_id": system_id,
+			"pos": pos,
+			"ore": ore,
+			"richness": rng.randf_range(28.0, 62.0) * 1.35,
+			"radius": rng.randf_range(25.0, 62.0) * 1.35,
+			"seed": hash("%d:%s" % [id, ore]),
+		}
+		asteroid_catalog[id] = entry
+		if Game.is_asteroid_depleted(system_id, id):
+			continue
+		_add_asteroid_from_catalog(entry)
+
+
+func _add_asteroid_from_catalog(entry: Dictionary) -> Asteroid:
+	var a := Asteroid.new()
+	a.configure(
+		String(entry.get("ore", "hematite")),
+		float(entry.get("richness", 40.0)),
+		float(entry.get("radius", 30.0)),
+		int(entry.get("seed", 0)),
+		int(entry.get("id", -1))
+	)
+	a.position = entry.get("pos", Vector2.ZERO)
+	a.depleted.connect(_on_asteroid_depleted)
+	asteroids.append(a)
+	world_root.add_child(a)
+	return a
+
+
+func resource_ship_count() -> int:
+	# Total active traffic pressure in the system: the player, remote players,
+	# and every faction ship. Busier systems recover depleted belt rocks faster.
+	var count := 0
+	if is_instance_valid(ship):
+		count += 1
+	for npc in npcs:
+		if is_instance_valid(npc):
+			count += 1
+	for peer_id in _remote_ships.keys():
+		if is_instance_valid(_remote_ships[peer_id]):
+			count += 1
+	return maxi(1, count)
+
+
+func _on_asteroid_respawned(system_id: String, asteroid_id: int) -> void:
+	if system_id != Game.current_system:
+		return
+	var entry: Dictionary = asteroid_catalog.get(asteroid_id, {})
+	if entry.is_empty():
+		return
+	for a in asteroids:
+		if is_instance_valid(a) and a.asteroid_id == asteroid_id:
+			return
+	_add_asteroid_from_catalog(entry)
+
+
+func _add_belt_ring(center: Vector2, inner: float, outer: float, belt_name: String, weights: Dictionary) -> void:
+	var tint := Color(0.45, 0.6, 0.75)
+	var total := 0.0
+	var acc := Color(0, 0, 0, 0)
+	for key in weights.keys():
+		var w := float(weights[key])
+		acc += DB.item_color(String(key)) * w
+		total += w
+	if total > 0.0:
+		tint = Color(acc.r / total, acc.g / total, acc.b / total).lightened(0.15)
+	var ring: Variant = BeltRingScript.new()
+	ring.configure(inner, outer, belt_name, tint)
+	ring.position = center
+	world_root.add_child(ring)
+
+
+func _pick_ore(weights: Dictionary, rng: RandomNumberGenerator) -> String:
+	var total := 0.0
+	for k in weights:
+		total += float(weights[k])
+	var roll := rng.randf() * total
+	for k in weights:
+		roll -= float(weights[k])
+		if roll <= 0.0:
+			return String(k)
+	var keys := weights.keys()
+	return String(keys[0]) if not keys.is_empty() else "hematite"
+
+
+func _on_asteroid_depleted(a: Asteroid) -> void:
+	asteroids.erase(a)
+	if a != null and a.asteroid_id != -1:
+		Game.mark_asteroid_depleted(Game.current_system, a.asteroid_id, resource_ship_count())
+
+
+# ------------------------------------------------------------------ ship
+
+func _spawn_ship() -> void:
+	ship = Ship.new()
+	ship.configure(Game.current_ship)
+	add_child(ship)
+	_place_ship_near_station()
+
+	camera = Camera2D.new()
+	camera.ignore_rotation = true
+	camera.position_smoothing_enabled = true
+	camera.position_smoothing_speed = 5.0
+	camera.zoom = Vector2(0.62, 0.62)
+	ship.add_child(camera)
+	camera.make_current()
+
+
+func _place_ship_near_station() -> void:
+	if not is_instance_valid(ship):
+		return
+	var pos := Vector2(-400.0, 0.0) * world_scale
+	if _hub != null:
+		pos = _hub.position + Vector2(-340, 60) * world_scale
+	ship.global_position = pos
+	ship.velocity = Vector2.ZERO
+
+
+func _on_system_changed(_system_id: String) -> void:
+	if not _game_started:
+		return
+	Game.clear_npc_offer()
+	Game.fuel_regen_rate = 0.0
+	Game.clear_combat()
+	_pirate_spawn_timer = 20.0
+	_clearance_check_timer = 1.0
+	_npc_offer_timer = 8.0
+	for peer_id in _remote_ships.keys():
+		_remove_remote_ship(int(peer_id))
+	_build_world()
+	if not is_instance_valid(ship):
+		_spawn_ship()
+	else:
+		_place_ship_near_station()
+	if hud != null and _hub != null:
+		hud.flash_system()
+	Game.check_delivery_contracts()
+	Game.bump()
+
+
+func _on_ship_changed(_ship_id: String) -> void:
+	if not _game_started:
+		return
+	if is_instance_valid(ship):
+		ship.queue_free()
+	ship = null
+	_spawn_ship()
+
+
+func _on_ship_lost() -> void:
+	if not _game_started:
+		return
+	if is_instance_valid(ship):
+		ship.velocity = Vector2.ZERO
+		_place_ship_near_station()
+
+
+# ------------------------------------------------------------------ ui
+
+func _build_ui() -> void:
+	hud = HUD.new()
+	hud.main = self
+	add_child(hud)
+
+	_touch_layer = CanvasLayer.new()
+	_touch_layer.layer = 20
+	add_child(_touch_layer)
+	touch_controls = TouchControlsScript.new()
+	touch_controls.main = self
+	touch_controls.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_touch_layer.add_child(touch_controls)
+
+	station_ui = StationUI.new()
+	station_ui.main = self
+	add_child(station_ui)
+
+
+# ------------------------------------------------------------------ loop
+
+func _process(delta: float) -> void:
+	# Drop freed visual logistics nodes so the arrays do not grow forever.
+	logistics_ships = logistics_ships.filter(func(n): return is_instance_valid(n))
+	combat_ships = combat_ships.filter(func(n): return is_instance_valid(n))
+	cargo_drops = cargo_drops.filter(func(n): return is_instance_valid(n))
+	if _shot_mode:
+		_shot_tick()
+	if get_tree().paused:
+		return
+	if not is_instance_valid(ship):
+		return
+	Game.playtime += delta
+	Game.set_system_ship_count(Game.current_system, resource_ship_count())
+	Game.contract_tick()
+	_tick_npc_requests(delta)
+	_tick_pirate_spawns(delta)
+	_tick_clearance_sites(delta)
+
+	# camera pulls back as speed rises
+	var speed := ship.velocity.length()
+	var target := lerpf(0.68, 0.46, clampf(speed / 900.0, 0.0, 1.0))
+	camera.zoom = camera.zoom.lerp(Vector2(target, target), clampf(delta * 2.0, 0.0, 1.0))
+	_keep_in_bounds()
+	_apply_star_corona(delta)
+	_apply_star_fuel_regeneration(delta)
+	_update_combat_warning()
+	_apply_base_defense(delta)
+
+	ship.mining_target = _nearest_asteroid()
+	if Game.ui_menu_open:
+		hud.set_prompt("")
+	elif not Game.ui_capture_text:
+		if Input.is_action_just_pressed("scan"):
+			_scan_nearby()
+		_update_prompt()
+	else:
+		hud.set_prompt("CHAT INPUT  //  ENTER TO SEND  //  ESC TO CANCEL")
+
+
+func _keep_in_bounds() -> void:
+	var d := ship.global_position.length()
+	if d > world_bound:
+		ship.global_position = ship.global_position.normalized() * world_bound
+		ship.velocity *= 0.4
+
+
+func _apply_star_corona(delta: float) -> void:
+	var d := ship.global_position.length()
+	if d < STAR_CORONA_RADIUS:
+		var out := ship.global_position.normalized()
+		if out == Vector2.ZERO:
+			out = Vector2.RIGHT
+		ship.velocity += out * (STAR_CORONA_RADIUS - d) * 25.0 * delta
+		_corona_tick += delta
+		if _corona_tick >= 0.5:
+			Game.damage_hull(6.0 * _corona_tick)
+			_corona_tick = 0.0
+		if hud != null:
+			hud.set_warning("STAR CORONA  -  HULL TEMPERATURE CRITICAL")
+	else:
+		_corona_tick = 0.0
+		if hud != null:
+			hud.set_warning("")
+
+
+func _apply_star_fuel_regeneration(delta: float) -> void:
+	if not is_instance_valid(ship):
+		Game.fuel_regen_rate = 0.0
+		return
+	var rate := star_fuel_regen_rate(ship.global_position.length())
+	if rate > 0.0 and Game.fuel < Game.fuel_max:
+		Game.add_fuel(rate * delta)
+	else:
+		rate = 0.0
+	Game.fuel_regen_rate = rate
+
+
+func star_fuel_regen_rate(distance: float) -> float:
+	if distance <= STAR_CORONA_RADIUS or distance >= STAR_FUEL_RADIUS:
+		return 0.0
+	var closeness := clampf(1.0 - (distance - STAR_CORONA_RADIUS) / (STAR_FUEL_RADIUS - STAR_CORONA_RADIUS), 0.0, 1.0)
+	return lerpf(STAR_FUEL_RATE_MIN, STAR_FUEL_RATE_MAX, closeness)
+
+
+func _update_combat_warning() -> void:
+	if hud == null:
+		return
+	if ship.global_position.length() < 520.0:
+		return
+	if Game.in_combat:
+		hud.set_warning("COMBAT ACTIVE  //  DOCKING LOCKED  //  %ds" % int(ceil(Game.combat_timer)))
+		return
+	var hostile = nearest_hostile(760.0)
+	if hostile != null:
+		hud.set_warning("HOSTILE CONTACT  //  SPACE TO FIRE")
+	else:
+		hud.set_warning("")
+
+
+func _apply_base_defense(delta: float) -> void:
+	var defense := Game.base_defense(Game.current_system)
+	if defense <= 0.0:
+		return
+	for hostile in get_tree().get_nodes_in_group("hostiles"):
+		if not is_instance_valid(hostile):
+			continue
+		for station in stations:
+			if not is_instance_valid(station):
+				continue
+			if hostile.global_position.distance_to(station.global_position) <= 620.0:
+				hostile.take_damage(defense * delta * 0.55)
+				break
+
+
+func _nearest_asteroid() -> Asteroid:
+	var best: Asteroid = null
+	var best_d := INF
+	for a in asteroids:
+		if not is_instance_valid(a):
+			continue
+		var d := ship.global_position.distance_squared_to(a.global_position)
+		if d < best_d:
+			best_d = d
+			best = a
+	return best
+
+
+func _nearest_station() -> Station:
+	var best: Station = null
+	var best_d := INF
+	for s in stations:
+		if not is_instance_valid(s):
+			continue
+		var d := ship.global_position.distance_squared_to(s.global_position)
+		if d < best_d:
+			best_d = d
+			best = s
+	return best
+
+
+func _nearest_large_asteroid():
+	var best = null
+	var best_d := INF
+	for rock in large_asteroids:
+		if not is_instance_valid(rock):
+			continue
+		var d := ship.global_position.distance_squared_to(rock.global_position)
+		if d < best_d:
+			best_d = d
+			best = rock
+	return best
+
+
+func _scan_nearby() -> void:
+	var scan_reach := Ship.SCAN_RANGE + Game.scan_range_bonus()
+	var signal_node = nearest_signal_node(scan_reach)
+	if signal_node != null and is_instance_valid(signal_node):
+		_scan_signal_node(signal_node)
+		return
+	var drop = nearest_cargo_drop(160.0)
+	if drop != null and is_instance_valid(drop):
+		_collect_cargo_drop(drop)
+		return
+	var site = nearest_anomaly(scan_reach + 10.0)
+	if site != null and is_instance_valid(site):
+		_resolve_anomaly(site)
+		return
+	var t: Asteroid = ship.mining_target
+	if t == null or not is_instance_valid(t):
+		_scan_large_asteroid()
+		return
+	var d := ship.global_position.distance_to(t.global_position)
+	if d > scan_reach:
+		_scan_large_asteroid()
+		return
+	var text := "SCAN  %s  |  hardness %.2f  |  richness %d" % [
+		DB.item_name(t.ore_id).to_upper(), t.hardness, int(ceil(t.richness))
+	]
+	if not DB.item_volatile(t.ore_id).is_empty():
+		var blast := t.burst_damage_at(ship.global_position.distance_to(t.global_position))
+		text += "  |  VOLATILE  ~%d HULL AT THIS RANGE" % int(ceil(blast))
+	Game.toast.emit(text, ACCENT)
+
+
+func _scan_signal_node(node) -> void:
+	if node == null or not is_instance_valid(node):
+		return
+	Game.scan_signal_node(String(node.node_id))
+	signal_nodes.erase(node)
+	node.mark_resolved()
+	if is_instance_valid(Audio):
+		Audio.play("scan")
+
+
+func _resolve_anomaly(site) -> void:
+	if site == null or not is_instance_valid(site):
+		return
+	if Game.anomaly_scanned(Game.current_system, site.site_id):
+		anomalies.erase(site)
+		site.queue_free()
+		return
+	Game.scan_anomaly(Game.current_system, site.site_id, site.anomaly_id)
+	anomalies.erase(site)
+	site.mark_resolved()
+	if is_instance_valid(Audio):
+		Audio.play("scan")
+
+
+func resolve_anomaly_site(site_id: String) -> void:
+	for node in anomalies:
+		if is_instance_valid(node) and String(node.site_id) == site_id:
+			anomalies.erase(node)
+			node.mark_resolved()
+			break
+
+
+func _scan_large_asteroid() -> void:
+	var site = _nearest_large_asteroid()
+	if site == null or not is_instance_valid(site):
+		Game.toast.emit("SCAN: no asteroid in range", ACCENT)
+		return
+	var d: float = ship.global_position.distance_to(site.global_position)
+	if d > site.radius + Ship.SCAN_RANGE + Game.scan_range_bonus():
+		Game.toast.emit("SCAN: no asteroid in range", ACCENT)
+		return
+	Game.toast.emit("SCAN  %s  |  STATIC ORE BODY  |  %s %d units  |  %s" % [
+		site.display_name.to_upper(),
+		DB.item_name(site.ore_id).to_upper(),
+		Game.platform_reserve(Game.current_system, site.site_id),
+		"PLATFORM ONLINE" if Game.platform_deployed(Game.current_system, site.site_id) else "PLATFORM SITE",
+	], ACCENT)
+
+
+func _update_prompt() -> void:
+	if Game.ui_capture_text:
+		hud.set_prompt("CHAT INPUT  //  ENTER TO SEND  //  ESC TO CANCEL")
+		return
+	var station := _nearest_station()
+	if station != null and ship.global_position.distance_to(station.global_position) <= station.docking_radius:
+		if not Game.can_dock():
+			hud.set_prompt("DOCKING DENIED  //  COMBAT ACTIVE  -  %ds" % int(ceil(Game.combat_timer)))
+			if Input.is_action_just_pressed("dock"):
+				Game.toast.emit("Docking locked until combat clears", Color("#ff6b6b"))
+			return
+		hud.set_prompt("PRESS   F   TO DOCK  -  " + station.station_name.to_upper())
+		if Input.is_action_just_pressed("dock"):
+			_dock(station)
+		return
+
+	var signal_node = nearest_signal_node(Ship.SCAN_RANGE + Game.scan_range_bonus())
+	if signal_node != null and is_instance_valid(signal_node):
+		hud.set_prompt("R   SCAN SIGNAL ECHO   -   %s" % signal_node.display_name.to_upper())
+		return
+
+	var anomaly = nearest_anomaly(Ship.SCAN_RANGE + Game.scan_range_bonus())
+	if anomaly != null and is_instance_valid(anomaly):
+		hud.set_prompt("R   SALVAGE FROM SHIP   -   %s" % anomaly.display_name.to_upper())
+		return
+
+	var cargo_drop = nearest_cargo_drop(160.0)
+	if cargo_drop != null and is_instance_valid(cargo_drop):
+		hud.set_prompt("R   RECOVER CARGO   -   %s x%d" % [
+			DB.item_name(String(cargo_drop.item_id)).to_upper(), int(cargo_drop.amount),
+		])
+		return
+
+	var site = _nearest_large_asteroid()
+	if site != null and is_instance_valid(site):
+		var site_d: float = ship.global_position.distance_to(site.global_position)
+		if site_d <= site.radius + 250.0:
+			if Game.platform_deployed(Game.current_system, site.site_id):
+				hud.set_prompt("%s  //  PLATFORM ONLINE  //  %d ORE LEFT  //  %d SHIPPED" % [
+					site.display_name.to_upper(),
+					Game.platform_reserve(Game.current_system, site.site_id),
+					Game.platform_delivered(Game.current_system, site.site_id),
+				])
+				return
+			var txt: String = "PRESS   B   TO ANCHOR MINING PLATFORM  -  " + site.display_name.to_upper()
+			if Game.item_count("mining_platform") <= 0:
+				txt += "    (NO PLATFORM ABOARD)"
+			var claim_reason := Game.platform_claim_reason(Game.current_system, site.site_id)
+			if not claim_reason.is_empty():
+				txt = "CLAIM THIS ASTEROID FIRST  -  %s" % site.display_name.to_upper()
+			hud.set_prompt(txt)
+			if Input.is_action_just_pressed("deploy"):
+				_try_deploy_platform(site)
+			return
+
+	if Game.outpost_count(Game.current_system) < Game.outpost_limit() and Game.can_own_system(Game.current_system) and ship.global_position.distance_to(claim_pos) <= 430.0 * world_scale:
+		var txt := "PRESS   B   TO DEPLOY OUTPOST  (%d / %d)" % [Game.outpost_count(Game.current_system), Game.outpost_limit()]
+		if Game.item_count("outpost_kit") <= 0:
+			txt += "    (NO KIT ABOARD)"
+		hud.set_prompt(txt)
+		if Input.is_action_just_pressed("deploy"):
+			_try_deploy()
+		return
+
+	var target: Asteroid = ship.mining_target
+	if target != null and is_instance_valid(target):
+		var reach := Ship.MINING_RANGE + target.radius * target.scale.x
+		if ship.global_position.distance_to(target.global_position) <= reach:
+			hud.set_prompt("HOLD   E   TO MINE   -   %s   [%d]   (R: SCAN)" % [
+				DB.item_name(target.ore_id).to_upper(),
+				int(ceil(target.richness)),
+			])
+			return
+
+	hud.set_prompt("")
+
+
+func _dock(station: Station) -> void:
+	if not Game.can_dock() and not _shot_mode:
+		Game.toast.emit("Docking locked until combat clears", Color("#ff6b6b"))
+		return
+	Game.clear_combat()
+	ship.velocity = Vector2.ZERO
+	Game.clear_npc_offer()
+	Game.fuel_regen_rate = 0.0
+	get_tree().paused = true
+	station_ui.open(station)
+	Game.check_delivery_contracts()
+	if _net_panel != null:
+		_net_panel.visible = false
+	if not _shot_mode:
+		Game.on_docked(Game.current_system)
+
+
+func on_station_closed() -> void:
+	get_tree().paused = false
+	_refresh_net_overlay()
+
+
+func _on_dialogue_finished(source: String) -> void:
+	if source == "intro" and Game.current_station_key.is_empty():
+		get_tree().paused = false
+
+
+# ------------------------------------------------------------------ screenshot
+
+func _shot_tick() -> void:
+	_shot_frames += 1
+	if _shot_starmap and _shot_frames == 38 and not Game.generated_systems.is_empty():
+		var preview_system := String(Game.generated_systems.keys()[0])
+		if preview_system not in Game.discovered_systems:
+			Game.discovered_systems.append(preview_system)
+		var preview_sites: Array = DB.system_data(preview_system).get("large_asteroids", [])
+		if not preview_sites.is_empty():
+			var preview_site: Dictionary = preview_sites[0]
+			Game.credits = maxi(Game.credits, 100000)
+			Game.register_platform_site(preview_system, preview_site)
+			Game.claim_asteroid(preview_system, String(preview_site.get("id", "")))
+		Game.mark_outpost(preview_system, true)
+		Game.starmap_pins = [{"pos": [0.35, -0.42], "label": "NAV 1"}]
+		if station_ui != null:
+			station_ui._starmap_selected = preview_system
+	if _shot_dock and _shot_frames == 38 and not _shot_npc_factory:
+		# Give the preview an active timed build so the progress UI is visible.
+		Game.add_item_force("coal", 12)
+		if _shot_cargo:
+			Game.add_item_force("hematite", 18)
+			Game.add_item_force("steel", 8)
+			Game.add_item_force("circuit", 3)
+			Game.add_item_force("thruster", 2)
+		if _shot_market:
+			Game.force_event("military_buildup", "sol", 540.0)
+		if _shot_fleet:
+			Game.credits = maxi(Game.credits, 8000)
+			Game.hire_officer("o_rine")
+		Game.start_craft("coke", 3)
+		if _shot_factory:
+			_seed_preview_factory()
+	if _shot_dock and _shot_frames == 45 and not get_tree().paused:
+		if _shot_factory and station_ui != null:
+			station_ui._tab_index = 2
+		elif _shot_market and station_ui != null:
+			station_ui._tab_index = 3
+		elif _shot_fabricate and station_ui != null:
+			station_ui._tab_index = 1
+		elif _shot_contracts and station_ui != null:
+			station_ui._tab_index = 4
+		elif _shot_cargo and station_ui != null:
+			station_ui._tab_index = 9
+		elif _shot_shipyard and station_ui != null:
+			station_ui._tab_index = 10
+		elif _shot_upgrades and station_ui != null:
+			station_ui._tab_index = 12
+		elif _shot_fleet and station_ui != null:
+			station_ui._tab_index = 13
+		_dock(_hub)
+		if _shot_starmap and station_ui != null:
+			station_ui._select_page_by_title(Loc.t("tab.starmap", "Star Map"))
+		if _shot_npc_factory and station_ui != null:
+			station_ui._select_page_by_title(Loc.t("tab.factory", "Factory Floor"))
+		if _shot_story and station_ui != null:
+			station_ui._select_page_by_title(Loc.t("tab.story", "Story"))
+	if _shot_pause and _shot_frames == 55 and not get_tree().paused:
+		Game.add_item_force("hematite", 18)
+		Game.credits = maxi(Game.credits, 12500)
+		_open_pause_menu()
+	if _shot_npc_offer and _shot_frames == 40:
+		Game.npc_offer = {
+			"kind": "trade", "trade": "buy", "item": "hematite", "amount": 8,
+			"price": 9, "total": 72, "faction": "concord", "system": "sol",
+			"from_name": "Concord Trader",
+			"text": "Concord Trader wants to buy 8 Hematite at 9 cr each (72 cr total).",
+		}
+		Game.npc_offer_remaining = 38.0
+	if _shot_frames >= 110 and not _shot_saved:
+		_shot_saved = true
+		_capture()
+
+
+func _seed_preview_factory() -> void:
+	Game.debug_player_station = true
+	var st := Game.factory_for("sol")
+	st["cells"] = {
+		"1,3": "delivery_point",
+		"2,3": "ore_input",
+		"3,3": "conveyor",
+		"4,3": "refinery",
+		"5,3": "conveyor",
+		"6,3": "fabricator",
+		"7,3": "conveyor",
+		"8,3": "market_output",
+		"2,5": "generator",
+		"5,5": "turret",
+		"7,5": "shield",
+		"9,5": "storage",
+	}
+	st["buffers"] = {
+		"1,3": { "in": {}, "out": {} },
+		"2,3": { "in": {}, "out": { "hematite": 6, "coal": 4 } },
+		"4,3": { "in": { "hematite": 8, "coal": 6 }, "out": { "coke": 3, "iron": 4 } },
+		"6,3": { "in": { "iron": 4, "coke": 2 }, "out": { "steel": 2 } },
+		"8,3": { "in": {}, "out": {} },
+		"2,5": { "in": {}, "out": {} },
+		"5,5": { "in": {}, "out": {} },
+		"7,5": { "in": {}, "out": {} },
+		"9,5": { "in": {}, "out": {} },
+	}
+	st["belts"] = {
+		"3,3": { "items": { "hematite": 2, "coal": 1 }, "dir": 0 },
+		"5,3": { "items": { "iron": 2, "coke": 1 }, "dir": 0 },
+		"7,3": { "items": { "steel": 2 }, "dir": 0 },
+	}
+	st["recipes"] = { "6,3": "steel" }
+	st["progress"] = { "4,3": 1.5, "6,3": 2.0 }
+	st["jobs"] = { "4,3": "iron", "6,3": "steel" }
+	st["damaged"] = {}
+	st["cols"] = 16
+	st["rows"] = 9
+	st["raid_timer"] = 96.0
+	st["raid_wave"] = 0
+	st["raids_repelled"] = 2
+	st["last_raid"] = "Repelled a raid (defense 28 vs threat 24)"
+	st["ops"] = 24
+	st["sold"] = 1840
+	st["shipped"] = 36
+	var store := Game._storage_for("sol")
+	store["hematite"] = int(store.get("hematite", 0)) + 80
+	store["coal"] = int(store.get("coal", 0)) + 40
+	if _hub != null:
+		for i in range(2):
+			var ls: Variant = LogisticsShipScript.new()
+			var offset := Vector2(cos(2.1 + float(i) * 2.0), sin(2.1 + float(i) * 2.0))
+			ls.configure(self, _hub.position + Vector2(-120.0, 70.0), _hub.position + offset * 700.0,
+				"ORE BARGE" if i == 0 else "STEEL RUN", Color("#6ee7a8") if i == 0 else Color("#ffcf6b"), true)
+			logistics_ships.append(ls)
+			world_root.add_child(ls)
+
+
+func _capture() -> void:
+	await RenderingServer.frame_post_draw
+	var img := get_viewport().get_texture().get_image()
+	var target := "res://_shot.png"
+	if _shot_menu:
+		target = "res://_shot_menu.png"
+	elif _shot_npc_factory and _shot_dock:
+		target = "res://_shot_npc_factory.png"
+	elif _shot_market and _shot_dock:
+		target = "res://_shot_market.png"
+	elif _shot_fabricate and _shot_dock:
+		target = "res://_shot_fabricate.png"
+	elif _shot_contracts and _shot_dock:
+		target = "res://_shot_contracts.png"
+	elif _shot_cargo and _shot_dock:
+		target = "res://_shot_cargo.png"
+	elif _shot_npc_offer:
+		target = "res://_shot_npc_offer.png"
+	elif _shot_intro:
+		target = "res://_shot_intro.png"
+	elif _shot_story and _shot_dock:
+		target = "res://_shot_story.png"
+	elif _shot_factory and _shot_dock:
+		target = "res://_shot_factory.png"
+	elif _shot_shipyard and _shot_dock:
+		target = "res://_shot_shipyard.png"
+	elif _shot_upgrades and _shot_dock:
+		target = "res://_shot_upgrades.png"
+	elif _shot_fleet and _shot_dock:
+		target = "res://_shot_fleet.png"
+	elif _shot_dock:
+		target = "res://_shot_station.png"
+	var path := ProjectSettings.globalize_path(target)
+	img.save_png(path)
+	print("[shot] saved ", path)
+	DebugLog.mark_clean_exit("screenshot_capture")
+	get_tree().quit()
+
+
+func _try_deploy() -> void:
+	var reason := Game.outpost_deploy_reason(Game.current_system)
+	if not reason.is_empty():
+		Game.toast.emit(reason, RED)
+		return
+	if ship.global_position.distance_to(claim_pos) > 430.0 * world_scale:
+		Game.toast.emit("Fly closer to the survey beacon", RED)
+		return
+
+	Game.remove_item("outpost_kit", 1)
+	if not Game.mark_outpost(Game.current_system):
+		return
+	var count := Game.outpost_count(Game.current_system)
+	var offset := Vector2(float(count - 1) * 260.0, float(count - 1) * 120.0) * world_scale
+	_make_station(claim_pos + offset, "Frontier Outpost" if count == 1 else "Frontier Outpost %d" % count, "outpost", Game.current_system)
+	outpost_deployed = true
+	if count >= Game.outpost_limit() and claim_beacon != null:
+		claim_beacon.queue_free()
+		claim_beacon = null
+	Game.bump()
+	Game.toast.emit("Outpost established. Refinery and storage online.", GREEN)
+
+
+func _try_deploy_platform(site) -> void:
+	if site == null or not is_instance_valid(site):
+		return
+	if Game.platform_deployed(Game.current_system, site.site_id):
+		return
+	if Game.item_count("mining_platform") <= 0:
+		Game.toast.emit("No mining platform aboard", RED)
+		return
+	if ship.global_position.distance_to(site.global_position) > site.radius + 250.0:
+		Game.toast.emit("Fly closer to the asteroid", RED)
+		return
+	if not Game.deploy_platform(Game.current_system, site.site_id):
+		return
+	Game.remove_item("mining_platform", 1)
+	Game.toast.emit("Platform anchored. Delivery route set to %s." % Game.factory_station_name(), GREEN)
+	Game.bump()
+
+
+# ------------------------------------------------------------------ test
+
+func _run_selftest() -> void:
+	var failures := 0
+	_selftest_checks = 0
+	Game.use_test_save_paths()
+	Game.debug_unlock_progression = true
+	print("=== OREBOUND SELFTEST ===")
+
+	failures += _expect(DB.items.size() >= 46, "items loaded (%d)" % DB.items.size())
+	failures += _expect(DB.recipes.size() >= 24, "recipes loaded (%d)" % DB.recipes.size())
+	failures += _expect(DB.objectives.size() >= 9, "objectives loaded (%d)" % DB.objectives.size())
+	failures += _expect(DB.systems.size() >= 5 and DB.core_system_ids().size() == 5, "systems loaded (%d total, %d core)" % [DB.systems.size(), DB.core_system_ids().size()])
+	failures += _expect(DB.ships.size() == 5, "ships loaded (%d)" % DB.ships.size())
+	failures += _expect(DB.skills.size() >= 20, "skills loaded (%d)" % DB.skills.size())
+	failures += _expect(DB.contracts.size() >= 12, "contracts loaded (%d)" % DB.contracts.size())
+	failures += _expect((DB.npc_requests.get("trades", []) as Array).size() >= 2
+		and (DB.npc_requests.get("contracts", []) as Array).size() >= 2,
+		"NPC request templates loaded")
+	failures += _expect(DB.factions.size() >= 3, "factions loaded (%d)" % DB.factions.size())
+	failures += _expect(DB.events.size() >= 8, "system events loaded (%d)" % DB.events.size())
+	failures += _expect(DB.modules.size() >= 8, "ship modules loaded (%d)" % DB.modules.size())
+	failures += _expect(DB.blueprints.size() >= 6, "blueprints loaded (%d)" % DB.blueprints.size())
+	failures += _expect(DB.haulers.size() >= 2, "logistics haulers loaded (%d)" % DB.haulers.size())
+	failures += _expect(DB.officers.size() >= 4, "officers loaded (%d)" % DB.officers.size())
+	failures += _expect(DB.anomalies.size() >= 4, "anomalies loaded (%d)" % DB.anomalies.size())
+	failures += _expect(DB.campaign.size() >= 6, "campaign steps loaded (%d)" % DB.campaign.size())
+	failures += _expect(DB.contraband.size() >= 2, "contraband types loaded (%d)" % DB.contraband.size())
+	failures += _expect(DB.factory_modules.size() >= 10, "factory modules loaded (%d)" % DB.factory_modules.size())
+	failures += _expect(DB.salvage.size() >= 3, "bounty salvage tiers loaded")
+	failures += _expect(DB.hull_upgrades.size() >= 10, "hull upgrade lines loaded (%d)" % DB.hull_upgrades.size())
+	failures += _expect(DB.content_valid() and DB.content_hash.length() == 64,
+		"content registry validates and hashes")
+	failures += _expect(DebugLog.log_path.ends_with("orebound_debug.log"),
+		"debug log path is configured")
+	DebugLog.log_debug("selftest debug marker")
+	DebugLog.heartbeat()
+	var debug_snapshot := DebugLog.snapshot()
+	failures += _expect(debug_snapshot.has("system") and debug_snapshot.has("credits")
+		and debug_snapshot.has("cargo_units"), "debug snapshot includes run state")
+	failures += _expect(FileAccess.file_exists(DebugLog.log_path)
+		and FileAccess.file_exists(DebugLog.session_path),
+		"debug log and crash heartbeat files are written")
+	failures += _expect(bool(DB.system_data("sol").get("core", false)), "core systems are data-driven")
+	failures += _expect(is_equal_approx(float(DB.skill_by_id("mining1").get("effects", {}).get("mining", 0.0)), 0.25),
+		"skills expose data-driven effects")
+	var content_validator := ContentValidatorScript.new()
+	var bad_content := {
+		"items": { "test_ore": { "name": "Test Ore", "cat": "ore" } },
+		"recipes": [{
+			"id": "bad_recipe", "category": "refine",
+			"inputs": { "missing_ore": 1 }, "outputs": { "test_ore": 1 },
+		}],
+	}
+	var bad_warnings := content_validator.validate(bad_content)
+	failures += _expect(not bad_warnings.is_empty() and String(bad_warnings[0]).contains("missing"),
+		"content validator catches broken references")
+	var hash_a := content_validator.content_hash({ "items": { "a": { "cat": "ore" } } })
+	var hash_b := content_validator.content_hash({ "items": { "a": { "cat": "refined" } } })
+	failures += _expect(hash_a != hash_b and hash_a.length() == 64, "content hash changes with data")
+	failures += _expect(Game.VERSION == "0.1alpha"
+		and String(ProjectSettings.get_setting("application/config/version", "")) == "0.1alpha",
+		"game version marker is 0.1alpha")
+
+	Game.reset_run()
+	failures += _expect(Game.credits == 250, "starting credits 250")
+	failures += _expect(Game.skill_points == 1, "starting skill point")
+	failures += _expect(Game.current_system == "sol", "starts in Sol")
+	failures += _expect(Game.current_ship == "kestrel", "starts in Kestrel")
+	failures += _expect(is_equal_approx(Game.hull, 100.0), "starting hull 100")
+
+	# campaign-gated progression
+	Game.debug_unlock_progression = false
+	Game.reset_run()
+	Game.skill_points = 5
+	Game.research_points = 5
+	Game.credits = 5000
+	failures += _expect(not Game.skills_unlocked(), "skills locked before First Light")
+	failures += _expect(not Game.research_unlocked(), "research locked before Foundations")
+	failures += _expect(not Game.can_learn_skill("mining1"), "skill learning blocked before First Light")
+	failures += _expect(not Game.learn_skill("mining1"), "learn_skill rejects locked progression")
+	failures += _expect(not Game.can_research("bp_stainless"), "blueprint research blocked before Foundations")
+	failures += _expect(not Game.fund_research(), "research funding blocked before Foundations")
+	Game.campaign_completed.append("ch_first_light")
+	Game.campaign_index = 1
+	failures += _expect(Game.skills_unlocked() and Game.can_learn_skill("mining1"),
+		"skills unlock after First Light")
+	failures += _expect(not Game.research_unlocked(), "research stays locked after First Light")
+	Game.campaign_completed.append("ch_foundations")
+	Game.campaign_index = 2
+	failures += _expect(Game.research_unlocked() and Game.can_research("bp_stainless"),
+		"research unlocks after Foundations")
+	Game.debug_unlock_progression = true
+	Game.reset_run()
+
+	# asteroid mining + depletion
+	var rock := Asteroid.new()
+	rock.configure("hematite", 10.0, 20.0, 1234, 77)
+	add_child(rock)
+	failures += _expect(rock.mine(4) == 4, "asteroid yields requested units")
+	failures += _expect(is_equal_approx(rock.richness, 6.0), "asteroid richness drops")
+	failures += _expect(rock.scale.x < 1.0, "asteroid shrinks as it is depleted")
+	failures += _expect(rock.mine(99) == 6, "asteroid clamps at remaining richness")
+	failures += _expect(rock.richness <= 0.01, "asteroid is exhausted")
+	rock.queue_free()
+	failures += _expect(Game.respawn_delay_for_ships(5) < Game.respawn_delay_for_ships(1),
+		"resource respawn scales with ship count")
+	failures += _expect(is_equal_approx(Game.respawn_delay_for_ships(1), Game.ASTEROID_RESPAWN_BASE),
+		"single-ship respawn uses the base delay")
+	Game.mark_asteroid_depleted("sol", 9001, 1)
+	failures += _expect(Game.is_asteroid_depleted("sol", 9001), "depleted asteroid is tracked")
+	var respawn_delay := Game.asteroid_respawn_delay("sol", 9001)
+	failures += _expect(respawn_delay > 0.0, "depleted asteroid gets a respawn timer")
+	Game.tick_asteroid_respawn(respawn_delay + 0.1)
+	failures += _expect(not Game.is_asteroid_depleted("sol", 9001), "asteroid respawns after its timer")
+	Game.mark_asteroid_depleted("sol", 9002, 1)
+	var solo_respawn := Game.asteroid_respawn_delay("sol", 9002)
+	Game.set_system_ship_count("sol", 5)
+	var busy_respawn := Game.asteroid_respawn_delay("sol", 9002)
+	failures += _expect(busy_respawn < solo_respawn, "live traffic accelerates asteroid respawn")
+
+	# NPC mining must not trigger player-only volatile bursts
+	var npc_rock := Asteroid.new()
+	npc_rock.configure("methane_ice", 100.0, 20.0, 42, 78)
+	add_child(npc_rock)
+	Game.hull = Game.hull_max
+	for i in range(40):
+		npc_rock.mine(1, false)
+	failures += _expect(is_equal_approx(Game.hull, Game.hull_max),
+		"NPC mining does not damage the player hull")
+	npc_rock.queue_free()
+
+	Game.items.clear()
+	Game.cargo_capacity = 10
+	var added := Game.add_item("hematite", 25)
+	failures += _expect(added == 10, "cargo clamps at capacity (got %d)" % added)
+	Game.cargo_capacity = 60
+	Game.items.clear()
+
+	Game.add_item_force("coal", 4)
+	failures += _expect(Game.craft("coke"), "craft coke starts a timed job")
+	failures += _expect(Game.crafting_busy(), "crafting job is active")
+	failures += _expect(Game.item_count("coke") == 0, "output waits for the timer")
+	failures += _expect(Game.crafting_busy() and not Game.craft("coke"), "second job is rejected while busy")
+	Game.finish_crafting()
+	failures += _expect(not Game.crafting_busy(), "job clears on completion")
+	failures += _expect(Game.item_count("coke") == 1, "coke count is 1")
+	failures += _expect(Game.item_count("coal") == 2, "coal was consumed")
+
+	Game.add_item_force("hematite", 4)
+	failures += _expect(Game.craft("iron"), "craft iron")
+	Game.finish_crafting()
+	failures += _expect(Game.item_count("iron") == 2, "iron count is 2")
+
+	Game.add_item_force("iron", 2)
+	Game.add_item_force("coke", 1)
+	failures += _expect(Game.craft("steel"), "craft steel")
+	Game.finish_crafting()
+	failures += _expect(Game.item_count("steel") == 2, "steel count is 2")
+
+	Game.add_item_force("quartz", 3)
+	Game.add_item_force("soda_ash", 1)
+	Game.add_item_force("limestone", 1)
+	failures += _expect(Game.craft("glass"), "craft glass")
+	Game.finish_crafting()
+	failures += _expect(Game.item_count("glass") == 2, "glass count is 2")
+
+	# recipe times scale with difficulty, batches with quantity
+	failures += _expect(Game.recipe_time(DB.recipe_by_id("titanium")) >
+		Game.recipe_time(DB.recipe_by_id("coke")), "harder recipes take longer")
+	failures += _expect(is_equal_approx(
+		Game.recipe_time(DB.recipe_by_id("coke"), 3),
+		Game.recipe_time(DB.recipe_by_id("coke")) * 3.0,
+	), "batch time scales with run count")
+
+	var expected_sell := Game.sell_price("steel", 1)
+	var before := Game.credits
+	var earned := Game.sell("steel", 1)
+	failures += _expect(earned == expected_sell, "sell price matches local modifier")
+	failures += _expect(Game.credits == before + earned, "credits increased on sale")
+
+	var expected_buy := Game.buy_price("coal", 5)
+	var before_buy := Game.credits
+	failures += _expect(Game.buy("coal", 5), "buy coal")
+	failures += _expect(Game.credits == before_buy - expected_buy, "credits decreased on purchase")
+
+	Game.mined_total = 30
+	Game.bump()
+	failures += _expect("first_haul" in Game.completed, "first_haul objective fires")
+
+	# component recipe chain (hull plates must be visibly craftable)
+	Game.reset_run()
+	var hull_recipe := DB.recipe_for_output("hull_plate")
+	failures += _expect(String(hull_recipe.get("id", "")) == "hull_plate",
+		"hull plate has a fabrication recipe")
+	Game.add_item_force("steel", 4)
+	Game.add_item_force("aluminium", 2)
+	Game.add_item_force("ceramic_insulator", 1)
+	failures += _expect(Game.can_craft(hull_recipe), "hull plate can be crafted from its inputs")
+	failures += _expect(Game.craft("hull_plate"), "craft hull plate")
+	Game.finish_crafting()
+	failures += _expect(Game.item_count("hull_plate") == 1, "hull plate produced")
+
+	# tiered refining -> component chains and their skill/research locks
+	Game.reset_run()
+	Game.skill_points = 20
+	Game.cargo_capacity = 200
+	Game.add_item_force("copper", 2)
+	failures += _expect(Game.craft("copper_wire"), "craft tier 0 copper wire")
+	Game.finish_crafting()
+	failures += _expect(Game.item_count("copper_wire") == 2, "copper wire produced")
+	var plate_recipe := DB.recipe_by_id("steel_plate")
+	failures += _expect(not Game.recipe_unlocked(plate_recipe), "tier 1 plate locked before metallurgy")
+	Game.add_item_force("steel", 2)
+	failures += _expect(not Game.can_craft(plate_recipe), "locked plate cannot be crafted")
+	failures += _expect(Game.learn_skill("chemistry1"), "learn process chemistry")
+	failures += _expect(Game.learn_skill("metallurgy1"), "learn alloy theory")
+	failures += _expect(Game.recipe_unlocked(plate_recipe), "tier 1 plate unlocked by metallurgy")
+	failures += _expect(Game.craft("steel_plate"), "craft rolled steel plate")
+	Game.finish_crafting()
+	failures += _expect(Game.item_count("steel_plate") == 1, "rolled steel plate produced")
+	var sensor_recipe := DB.recipe_by_id("sensor_array")
+	Game.add_item_force("circuit", 1)
+	Game.add_item_force("optical_lens", 1)
+	failures += _expect(Game.recipe_unlocked(sensor_recipe), "tier 1 sensor array unlocked by chemistry")
+	failures += _expect(Game.craft("sensor_array"), "craft sensor array")
+	Game.finish_crafting()
+	failures += _expect(Game.item_count("sensor_array") == 1, "sensor array produced")
+	var titanium_recipe := DB.recipe_by_id("titanium_sheet")
+	failures += _expect(not Game.recipe_unlocked(titanium_recipe), "tier 2 sheet locked before metallurgy 2")
+	failures += _expect(Game.learn_skill("metallurgy2"), "learn cryogenic metallurgy")
+	failures += _expect(Game.recipe_unlocked(titanium_recipe), "tier 2 sheet unlocked")
+	var drone_recipe := DB.recipe_by_id("mining_drone")
+	failures += _expect(not Game.recipe_unlocked(drone_recipe), "tier 2 drone locked before fabrication")
+	failures += _expect(Game.learn_skill("fabrication1"), "learn precision fabrication")
+	failures += _expect(Game.recipe_unlocked(drone_recipe), "tier 2 drone unlocked")
+	var reactor_recipe := DB.recipe_by_id("reactor_core")
+	failures += _expect(not Game.recipe_unlocked(reactor_recipe), "tier 3 reactor locked before fuel chemistry")
+	var superalloy_recipe := DB.recipe_by_id("superalloy_billet")
+	failures += _expect(not Game.recipe_unlocked(superalloy_recipe), "tier 3 superalloy locked before metallurgy 3")
+	failures += _expect(Game.learn_skill("metallurgy3"), "learn exotic alloys")
+	failures += _expect(Game.recipe_unlocked(superalloy_recipe), "tier 3 superalloy unlocked")
+	failures += _expect(DB.item_tier("copper_wire") == 0 and DB.item_tier("superalloy_billet") == 3,
+		"items carry tier metadata")
+	failures += _expect(DB.item_value("advanced_circuit") > DB.item_value("circuit"),
+		"tiered components increase in value")
+	var superalloy_bp := DB.blueprint_by_id("bp_superalloy")
+	failures += _expect("bp_advanced_circuit" in superalloy_bp.get("requires", []),
+		"superalloy research follows advanced-circuit research")
+	var automation_bp := DB.blueprint_by_id("bp_automation")
+	failures += _expect("bp_advanced_circuit" in automation_bp.get("requires", []),
+		"automation research follows advanced-circuit research")
+	var gated_recipe := { "id": "blueprint_gate_test", "requires_blueprint": "bp_superalloy" }
+	failures += _expect(not Game.recipe_unlocked(gated_recipe), "blueprint-gated recipe stays locked")
+	Game.researched_blueprints.append("bp_superalloy")
+	failures += _expect(Game.recipe_unlocked(gated_recipe), "researched blueprint satisfies recipe gate")
+	Game.researched_blueprints.erase("bp_superalloy")
+
+	# player-driven economy / faction traffic / system events
+	Game.reset_run()
+	failures += _expect(DB.system_faction("sol") == "concord", "Sol is Concord territory")
+	Game.add_item_force("hematite", 40)
+	var ore_price_before := Game.sell_price("hematite", 1, "sol")
+	Game.sell("hematite", 40)
+	failures += _expect(Game.sell_price("hematite", 1, "sol") < ore_price_before,
+		"player selling depresses the local price")
+	failures += _expect(Game.faction_rep("concord") > 0, "trading earns faction reputation")
+
+	Game.reset_run()
+	Game.credits = 10000
+	Game.cargo_capacity = 500
+	var coal_buy_before := Game.buy_price("coal", 1, "sol")
+	Game.buy("coal", 20)
+	failures += _expect(Game.market_pressure_for("sol", "coal") > 0.0,
+		"player buying lifts demand pressure")
+	failures += _expect(Game.buy_price("coal", 1, "sol") >= coal_buy_before,
+		"buying does not lower the local price")
+
+	Game.reset_run()
+	Game.clear_events()
+	var shortest_event := 9999.0
+	for event in DB.events:
+		var duration: Array = event.get("duration", [0, 0])
+		shortest_event = minf(shortest_event, float(duration[0]))
+	failures += _expect(shortest_event >= 240.0, "timed events last long enough to act on")
+	var normal_ore := Game.sell_price("hematite", 1, "sol")
+	failures += _expect(Game.force_event("ore_glut", "sol", 60.0), "force a system event")
+	failures += _expect(Game.sell_price("hematite", 1, "sol") < normal_ore,
+		"ore glut depresses ore prices")
+	failures += _expect(Game.event_summary("sol").contains("Ore Glut"), "event summary names the event")
+	failures += _expect(Game.event_ticker_text("sol").to_lower().contains("ore glut") and Game.event_ticker_text("sol").contains("Ore"), "event ticker includes name and effect")
+	failures += _expect(Game.event_effect_summary(Game.active_events[0]).contains("%"), "event effect summary has modifiers")
+	Game._event_timer = 999.0
+	Game.tick_events(61.0)
+	failures += _expect(Game.active_events.is_empty(), "events expire on their timer")
+
+	Game.reset_run()
+	var npc_price_before := Game.sell_price("hematite", 1, "sol")
+	Game.npc_trade("sol", "hematite", 60, "concord", true)
+	failures += _expect(Game.market_pressure_for("sol", "hematite") < 0.0,
+		"NPC supply adds market pressure")
+	failures += _expect(Game.sell_price("hematite", 1, "sol") <= npc_price_before,
+		"NPC supply does not raise the local price")
+	failures += _expect(not Game.economy_feed.is_empty(), "economy feed records NPC trade")
+	Game.npc_fabricate("sol", "coke", "concord")
+	failures += _expect(Game.economy_feed.size() >= 2, "NPC fabrication is recorded")
+	failures += _expect(Game.faction_funds("concord") > 0, "faction wealth tracks NPC activity")
+
+	# skills unlock recipes and cargo
+	Game.reset_run()
+	Game.skill_points = 6
+	failures += _expect(Game.learn_skill("chemistry1"), "learn chemistry1")
+	failures += _expect(Game.recipe_unlocked(DB.recipe_by_id("electrolysis")), "electrolysis unlocked by skill")
+	failures += _expect(not Game.learn_skill("chemistry1"), "skill cannot be learned twice")
+	failures += _expect(Game.learn_skill("logistics1"), "learn logistics1")
+	failures += _expect(Game.cargo_capacity == 100, "logistics1 adds 40 cargo (got %d)" % Game.cargo_capacity)
+	failures += _expect(Game.learn_skill("pilot1"), "learn pilot1")
+
+	# station storage
+	Game.add_item_force("iron", 10)
+	var dep := Game.deposit_item("iron", 4)
+	failures += _expect(dep == 4, "deposit into station storage")
+	failures += _expect(Game.storage_count("iron") == 4, "storage holds deposited iron")
+	failures += _expect(Game.item_count("iron") == 6, "cargo loses deposited iron")
+	var withdrew := Game.withdraw_item("iron", 5)
+	failures += _expect(withdrew == 4, "withdraw from station storage")
+	failures += _expect(Game.item_count("iron") == 10, "cargo regains withdrawn iron")
+	failures += _expect(Game.storage_count("iron") == 0, "storage empty after withdrawal")
+	Game.skill_points += 2
+	failures += _expect(Game.learn_skill("logistics2"), "learn station warehousing")
+	failures += _expect(Game.storage_capacity("sol") >= 600, "logistics2 grows storage capacity")
+
+	# cargo manifest, jettison and player transfers
+	Game.reset_run()
+	Game.add_item_force("hematite", 12)
+	Game.add_item_force("coal", 3)
+	var cargo := Game.cargo_manifest()
+	var manifest_ok := false
+	for entry in cargo:
+		if String(entry.get("id", "")) == "hematite" and int(entry.get("count", 0)) == 12:
+			manifest_ok = true
+	failures += _expect(manifest_ok, "cargo manifest exposes the player's own hold")
+	failures += _expect(Game.cargo_total_units() == 15 and Game.cargo_total_value() == 90,
+		"cargo manifest totals units and value")
+	var jettisoned := Game.jettison_item("hematite", 5)
+	failures += _expect(int(jettisoned.get("amount", 0)) == 5 and Game.item_count("hematite") == 7,
+		"jettison removes cargo for a world drop")
+	failures += _expect(not Game.cargo_transfer_reason(2, "coal", 1).is_empty(),
+		"cargo transfer requires an active multiplayer session")
+	failures += _expect(not Game.send_cargo_to_player(2, "coal", 1),
+		"offline cargo transfer is rejected")
+	failures += _expect(Net.local_peer_id() == 1 and not Net.transfer_cargo(2, "coal", 1),
+		"offline network cargo transfer is rejected")
+	var canister: Variant = CargoCanisterScript.new()
+	canister.configure("hematite", 5, "Pilot")
+	add_child(canister)
+	failures += _expect(canister.item_id == "hematite" and canister.amount == 5,
+		"cargo canister carries jettisoned cargo")
+	canister.queue_free()
+
+	# NPC ship trade and contract requests
+	Game.reset_run()
+	Game.credits = 500
+	Game.cargo_capacity = 100
+	var trade_offer := Game._build_npc_trade_offer("Test Trader", "trader", "sol")
+	failures += _expect(not trade_offer.is_empty() and trade_offer.has("item"),
+		"NPC trade request builds")
+	var contract_offer := Game._build_npc_contract_offer("Test Broker", "trader", "sol")
+	failures += _expect(not contract_offer.is_empty() and contract_offer.has("contract"),
+		"NPC contract request builds")
+	Game.add_item_force("hematite", 3)
+	Game.npc_offer = {
+		"kind": "trade", "trade": "buy", "item": "hematite", "amount": 2,
+		"price": 10, "total": 20, "faction": "concord", "system": "sol",
+		"from_name": "Test Trader", "text": "",
+	}
+	var credits_before := Game.credits
+	failures += _expect(Game.accept_npc_offer() and Game.credits == credits_before + 20
+		and Game.item_count("hematite") == 1, "accept an NPC buy request")
+	Game.npc_offer = {
+		"kind": "contract",
+		"contract": {
+			"id": "", "type": "extraction", "tier": 0, "title": "NPC Test", "item": "hematite",
+			"amount": 5, "reward": 100, "rep": 1, "time_limit": 300, "requires": [],
+			"desc": "", "dynamic": true, "npc_offer": true,
+		},
+		"item": "hematite", "amount": 5, "total": 100, "text": "",
+	}
+	failures += _expect(Game.accept_npc_offer() and Game.active_contracts.size() == 1,
+		"accept an NPC contract request")
+	failures += _expect(Game.npc_offer.is_empty(), "accepted NPC request clears the hail")
+	Game.npc_offer = { "kind": "trade", "trade": "buy", "item": "coal", "amount": 1,
+		"price": 1, "total": 1, "faction": "concord", "system": "sol", "from_name": "Test Trader" }
+	Game.decline_npc_offer()
+	failures += _expect(Game.npc_offer.is_empty(), "declining an NPC request clears the hail")
+
+	# hull upgrades and progression gates
+	Game.reset_run()
+	Game.skill_points = 20
+	Game.credits = 200000
+	var cargo_before := Game.cargo_capacity
+	failures += _expect(Game.buy_upgrade("cargo") and Game.cargo_capacity == cargo_before + 25,
+		"core cargo upgrade applies")
+	var plating_lock := Game.upgrade_lock_reason("hull_plating")
+	failures += _expect(not plating_lock.is_empty() and not Game.buy_upgrade("hull_plating"),
+		"tier 1 hull plating is skill locked")
+	failures += _expect(Game.learn_skill("chemistry1") and Game.learn_skill("metallurgy1"),
+		"learn metallurgy for hull plating")
+	failures += _expect(Game.upgrade_lock_reason("hull_plating").is_empty(),
+		"hull plating unlocks with metallurgy")
+	var hull_before := Game.hull_max
+	failures += _expect(Game.buy_upgrade("hull_plating") and Game.hull_max > hull_before,
+		"hull plating increases maximum hull")
+	failures += _expect(not Game.upgrade_lock_reason("shield_capacitor").is_empty(),
+		"shield capacitor locked before chemistry or research")
+	Game.researched_blueprints.append("bp_shield2")
+	failures += _expect(Game.upgrade_lock_reason("shield_capacitor").is_empty(),
+		"shield research unlocks the capacitor")
+	var shield_before := Game.shield_max
+	failures += _expect(Game.buy_upgrade("shield_capacitor") and Game.shield_max > shield_before,
+		"shield capacitor increases maximum shield")
+
+	# ships
+	Game.reset_run()
+	Game.skill_points = 10
+	Game.credits = 50000
+	Game.current_station_key = "sol:Vesta Station"
+	failures += _expect(Game.learn_skill("pilot1"), "pilot certification for shipyard")
+	failures += _expect(Game.can_buy_ship("prospector"), "prospector available after pilot1")
+	failures += _expect(Game.buy_ship("prospector"), "buy prospector")
+	failures += _expect(Game.current_ship == "prospector", "prospector is active")
+	failures += _expect(Game.cargo_capacity == 110, "ship cargo stat applied (got %d)" % Game.cargo_capacity)
+	failures += _expect(String(DB.ship_data(Game.current_ship).get("shape", "")) == "drill", "drill silhouette selected")
+	failures += _expect(Game.ships_in_current_station().has("prospector")
+		and Game.ships_in_current_station().has("kestrel"),
+		"current ship and local stored hull are listed")
+	failures += _expect(Game.ship_stored_at("sol:Vesta Station", "kestrel"),
+		"old hull is stored at the purchase station")
+	Game.current_station_key = "proxima:Proxima Commons"
+	failures += _expect(not Game.ships_in_current_station().has("kestrel")
+		and not Game.can_select_ship("kestrel"),
+		"hulls stored elsewhere are hidden")
+	Game.current_station_key = "sol:Vesta Station"
+	failures += _expect(Game.can_select_ship("kestrel") and Game.select_ship("kestrel"),
+		"stored hull can be selected at its station")
+	failures += _expect(Game.current_ship == "kestrel"
+		and Game.ship_stored_at("sol:Vesta Station", "prospector"),
+		"selecting swaps the stored and active hull")
+	Game.current_station_key = ""
+
+	# batch crafting / recipe tracking
+	Game.reset_run()
+	Game.add_item_force("coal", 9)
+	var batch := Game.craft_max("coke")
+	failures += _expect(batch == 4, "craft max builds until inputs run out (got %d)" % batch)
+	failures += _expect(Game.crafting_busy(), "batch build runs on a timer")
+	Game.finish_crafting()
+	failures += _expect(Game.item_count("coke") == 4, "craft max output count")
+	failures += _expect(Game.item_count("coal") == 1, "craft max consumes inputs")
+	failures += _expect(Game.max_craftable("coke") == 0, "max craftable is zero when short")
+	failures += _expect(Game.tracked_recipe.is_empty(), "tracking starts empty")
+	Game.set_tracked_recipe("steel")
+	failures += _expect(Game.tracked_recipe == "steel", "recipe tracking set")
+	failures += _expect(not Game.tracked_recipe_data().is_empty(), "tracked recipe resolves")
+	Game.set_tracked_recipe("steel")
+	failures += _expect(Game.tracked_recipe.is_empty(), "tracking toggles off")
+
+	# station storage counts as build stock
+	Game.reset_run()
+	Game.add_item_force("coal", 4)
+	Game.deposit_item("coal", 4)
+	failures += _expect(Game.item_count("coal") == 0, "storage craft starts with empty cargo")
+	failures += _expect(Game.crafting_item_count("coal") == 4, "craft stock includes station storage")
+	failures += _expect(Game.max_craftable("coke") == 2, "max craftable includes station storage")
+	var storage_batch := Game.craft_max("coke")
+	failures += _expect(storage_batch == 2, "craft max pulls from station storage")
+	Game.finish_crafting()
+	failures += _expect(Game.storage_count("coal") == 0, "storage inputs are consumed")
+	failures += _expect(Game.item_count("coke") == 2, "storage batch output lands in cargo")
+
+	# station recipe ordering
+	Game.reset_run()
+	Game.add_item_force("coal", 2)
+	var sorted_recipes := Game.recipes_sorted_for_station("refine")
+	failures += _expect(
+		not sorted_recipes.is_empty() and String(sorted_recipes[0].get("id", "")) == "coke",
+		"ready station recipe sorts first"
+	)
+
+	# modular loadouts / factory research
+	Game.reset_run()
+	Game.credits = 50000
+	var base_cargo := Game.cargo_capacity
+	failures += _expect(Game.acquire_module("cargo_pod"), "buy a cargo module")
+	failures += _expect(Game.cargo_capacity == base_cargo + 35, "module raises cargo capacity")
+	failures += _expect(Game.unequip_module("cargo_pod"), "remove a fitted module")
+	failures += _expect(Game.stored_module_count("cargo_pod") == 1, "removed module is stored")
+	failures += _expect(Game.equip_stored_module("cargo_pod"), "refit a stored module")
+	failures += _expect(Game.cargo_capacity == base_cargo + 35, "refit restores the stat bonus")
+	failures += _expect(Game.acquire_module("pulse_laser"), "buy a weapon module")
+	failures += _expect(Game.weapon_damage() > 5.0, "weapon module raises damage")
+	failures += _expect(Game.acquire_module("shield_mk1"), "buy a shield module")
+	failures += _expect(Game.shield_max > 30.0, "shield module raises shield capacity")
+
+	# factory floor: power, conveyors, processing, defense, storage
+	Game.reset_run()
+	Game.credits = 100000
+	Game.add_item_force("steel", 200)
+	Game.add_item_force("circuit", 200)
+	Game.add_item_force("glass", 100)
+	failures += _expect(not Game.factory_has_delivery_point("sol"), "new factory has no delivery point")
+	failures += _expect(Game.place_factory_module("sol", 5, 5, "delivery_point"), "place the free delivery point")
+	failures += _expect(Game.factory_has_delivery_point("sol"), "delivery point unlocks the floor")
+	failures += _expect(Game.place_factory_module("sol", 0, 0, "generator"), "place a factory generator")
+	failures += _expect(Game.place_factory_module("sol", 1, 0, "refinery"), "place a factory refinery")
+	failures += _expect(Game.place_factory_module("sol", 1, 1, "ore_input"), "place an ore input port")
+	failures += _expect(Game.place_factory_module("sol", 2, 0, "conveyor"), "place a conveyor")
+	failures += _expect(Game.place_factory_module("sol", 3, 0, "market_output"), "place a market export port")
+	var power := Game.factory_power_stats("sol")
+	failures += _expect(float(power["produced"]) == 30.0, "factory generator produces power")
+	failures += _expect(float(power["used"]) == 8.0, "factory modules draw power")
+	failures += _expect(float(power["factor"]) == 1.0, "factory power factor is full")
+	var store := Game._storage_for("sol")
+	store["coal"] = 40
+	store["hematite"] = 40
+	for i in range(80):
+		Game.tick_factory(1.0)
+	var fsummary := Game.factory_summary("sol")
+	failures += _expect(int(fsummary["ops"]) > 0, "factory processes ore into goods")
+	failures += _expect(int(fsummary["buffer"].get("coke", 0)) > 0
+		or int(fsummary["buffer"].get("iron", 0)) > 0
+		or int(fsummary["sold"]) > 0
+		or int(fsummary["shipped"]) > 0, "factory network moves output along belts")
+	failures += _expect(String(fsummary["status"]) == "RUNNING", "factory reports running status")
+	failures += _expect(Game.storage_count("coal", "sol") < 40, "input port pulls ore from station storage")
+
+	failures += _expect(Game.place_factory_module("sol", 5, 0, "turret"), "place a defense turret")
+	failures += _expect(Game.place_factory_module("sol", 6, 0, "shield"), "place a defense shield")
+	failures += _expect(Game.base_defense("sol") > 0.0, "factory defenses add base defense")
+	failures += _expect(Game.place_factory_module("sol", 7, 0, "storage"), "place a factory storage rack")
+	failures += _expect(Game.factory_storage_bonus("sol") == 120, "factory storage adds capacity")
+	var remove_credits := Game.credits
+	failures += _expect(Game.remove_factory_module("sol", 0, 0), "dismantle a factory module")
+	failures += _expect(Game.factory_module_at("sol", 0, 0).is_empty(), "dismantled cell is clear")
+	failures += _expect(Game.credits > remove_credits, "dismantling refunds credits")
+
+	Game.reset_run()
+	Game.credits = 100000
+	Game.add_item_force("steel", 200)
+	Game.add_item_force("circuit", 200)
+	Game.place_factory_module("sol", 0, 0, "refinery")
+	Game.place_factory_module("sol", 1, 0, "ore_input")
+	Game.place_factory_module("sol", 2, 0, "market_output")
+	Game._storage_for("sol")["coal"] = 20
+	for i in range(30):
+		Game.tick_factory(1.0)
+	failures += _expect(int(Game.factory_summary("sol")["ops"]) == 0, "factory halts without power")
+	failures += _expect(String(Game.factory_summary("sol")["status"]) == "POWER SHORTAGE",
+		"factory reports a power shortage")
+	failures += _expect(Game.factory_buffer_total("sol") == 0, "unpowered input ports do not pull ore")
+
+	# physical belts, per-building buffers and machine recipe selection
+	Game.reset_run()
+	Game.credits = 100000
+	Game.add_item_force("steel", 200)
+	Game.add_item_force("circuit", 200)
+	Game.place_factory_module("sol", 0, 0, "generator")
+	Game.place_factory_module("sol", 0, 1, "ore_input")
+	Game.place_factory_module("sol", 1, 1, "conveyor")
+	Game.place_factory_module("sol", 2, 1, "refinery")
+	Game.place_factory_module("sol", 3, 1, "market_output")
+	Game._storage_for("sol")["coal"] = 10
+	Game.tick_factory(1.0)
+	failures += _expect(Game.factory_buffer_total("sol") > 0, "input port fills the physical pipeline")
+	Game.tick_factory(1.0)
+	failures += _expect(_factory_input_count("sol", "2,1") > 0 or _factory_belt_count("sol", "1,1") > 0,
+		"belt cargo reaches the adjacent refinery buffer")
+	failures += _expect(Game.set_factory_recipe("sol", 2, 1, "coke"), "set a processor recipe manually")
+	failures += _expect(Game.factory_recipe_at("sol", 2, 1) == "coke", "processor recipe is stored")
+	failures += _expect(not Game.set_factory_recipe("sol", 2, 1, "hull_plate"), "wrong-category recipe is rejected")
+	for i in range(12):
+		Game.tick_factory(1.0)
+	failures += _expect(_factory_output_count("sol", "2,1") > 0 or int(Game.factory_summary("sol")["ops"]) > 0,
+		"configured refinery produces output")
+
+	# factory raids damage production, defense repels them, repairs restore modules
+	Game.reset_run()
+	Game.credits = 100000
+	Game.add_item_force("steel", 200)
+	Game.add_item_force("circuit", 200)
+	Game.place_factory_module("sol", 0, 0, "generator")
+	Game.place_factory_module("sol", 1, 0, "refinery")
+	Game.place_factory_module("sol", 2, 0, "ore_input")
+	Game.place_factory_module("sol", 3, 0, "market_output")
+	var raid_state := Game.factory_for("sol")
+	raid_state["raid_timer"] = 0.01
+	raid_state["raid_wave"] = 6
+	Game.tick_factory(1.0)
+	failures += _expect(Game.factory_damaged_count("sol") > 0, "factory raid damages modules")
+	failures += _expect(String(Game.factory_summary("sol")["status"]) == "RAID DAMAGE", "raid damage shows in status")
+	failures += _expect(Game.repair_factory_damage("sol"), "repair factory damage")
+	failures += _expect(Game.factory_damaged_count("sol") == 0, "repairs clear damaged modules")
+
+	Game.reset_run()
+	Game.credits = 100000
+	Game.add_item_force("steel", 200)
+	Game.add_item_force("circuit", 200)
+	Game.add_item_force("glass", 200)
+	Game.place_factory_module("sol", 0, 0, "generator")
+	Game.place_factory_module("sol", 1, 0, "refinery")
+	Game.place_factory_module("sol", 2, 0, "ore_input")
+	Game.place_factory_module("sol", 3, 0, "market_output")
+	Game.place_factory_module("sol", 0, 3, "shield")
+	Game.place_factory_module("sol", 1, 3, "shield")
+	Game.place_factory_module("sol", 2, 3, "shield")
+	raid_state = Game.factory_for("sol")
+	raid_state["raid_timer"] = 0.01
+	raid_state["raid_wave"] = 0
+	Game.tick_factory(1.0)
+	failures += _expect(Game.factory_damaged_count("sol") == 0, "powered defenses prevent raid damage")
+	failures += _expect(int(Game.factory_summary("sol")["raids_repelled"]) > 0, "raid repulse is recorded")
+
+	# factory expansion
+	Game.reset_run()
+	Game.credits = 200000
+	Game.add_item_force("steel", 200)
+	Game.add_item_force("glass", 200)
+	failures += _expect(Game.factory_cols("sol") == 16 and Game.factory_rows("sol") == 9, "factory starts at default size")
+	failures += _expect(Game.expand_factory("sol"), "expand the factory floor")
+	failures += _expect(Game.factory_cols("sol") == 20 and Game.factory_rows("sol") == 11, "expansion grows the grid")
+	failures += _expect(Game.place_factory_module("sol", 18, 10, "conveyor"), "expanded cells are placeable")
+	Game.expand_factory("sol")
+	Game.expand_factory("sol")
+	Game.expand_factory("sol")
+	failures += _expect(Game.factory_cols("sol") == 28 and Game.factory_rows("sol") == 16, "expansion caps at maximum size")
+	failures += _expect(not Game.expand_factory("sol"), "factory cannot expand beyond maximum")
+
+	# upkeep, blockades and shortage contracts
+	Game.reset_run()
+	Game.credits = 20000
+	Game.skill_points = 3
+	failures += _expect(Game.learn_skill("command1"), "learn command for upkeep test")
+	failures += _expect(Game.hire_officer("o_rine"), "hire officer for upkeep")
+	failures += _expect(Game.crew_upkeep() > 0, "crew upkeep is computed")
+	var upkeep_before := Game.credits
+	Game.tick_upkeep(61.0)
+	failures += _expect(Game.credits == upkeep_before - Game.crew_upkeep(), "upkeep is deducted")
+	Game.credits = 0
+	Game.tick_upkeep(61.0)
+	failures += _expect(Game.unpaid_wages > 0, "unpaid upkeep is tracked")
+	failures += _expect(Game.upkeep_penalty() < 1.0, "unpaid upkeep cuts factory efficiency")
+
+	Game.reset_run()
+	failures += _expect(Game.force_event("blockade_runners", "sol", 60.0), "force a blockade event")
+	failures += _expect(Game.blockade_level("sol") >= 1.0, "blockade level is reported")
+	failures += _expect(Game.jump_risk("sol") > 0.0, "blockade creates jump risk")
+
+	Game.reset_run()
+	Game.record_market_action("sol", "food", 120, true, "player")
+	Game.tick_shortages(200.0)
+	var shortage_id := ""
+	for c in Game.dynamic_contracts:
+		if bool(c.get("dynamic", false)) and String(c.get("title", "")).begins_with("Shortage:"):
+			shortage_id = String(c.get("id", ""))
+			break
+	failures += _expect(not shortage_id.is_empty(), "shortage contract is generated")
+	failures += _expect(not DB.contract_by_id(shortage_id).is_empty(),
+		"shortage contract appears on the board")
+	failures += _expect(not shortage_id.is_empty()
+		and Game.can_accept_contract(DB.contract_by_id(shortage_id)),
+		"shortage contract can be accepted")
+
+	# roadmap: splitters, health, repair crews, hauler manifests, outposts, stock, fittings
+	Game.reset_run()
+	Game.credits = 100000
+	Game.add_item_force("steel", 200)
+	Game.add_item_force("circuit", 200)
+	Game.add_item_force("glass", 200)
+	Game.add_item_force("hull_plate", 20)
+	failures += _expect(Game.place_factory_module("sol", 0, 0, "splitter"), "place a belt splitter")
+	failures += _expect(DB.factory_module_data("splitter").get("split", false), "splitter data is loaded")
+	failures += _expect(Game.place_factory_module("sol", 1, 0, "repair_crew"), "place a repair crew")
+	Game.place_factory_module("sol", 2, 0, "generator")
+	var health_state := Game.factory_for("sol")
+	health_state["health"]["0,0"] = 0.4
+	failures += _expect(Game.factory_cell_health("sol", "0,0") < 1.0, "module health is tracked")
+	Game.tick_factory(30.0)
+	failures += _expect(Game.factory_cell_health("sol", "0,0") > 0.4, "repair crew restores module health")
+
+	Game.reset_run()
+	Game.credits = 20000
+	Game.add_item_force("steel", 200)
+	Game.add_item_force("circuit", 200)
+	Game.add_item_force("hull_plate", 20)
+	Game.mark_outpost("sol", true)
+	var outpost_storage := Game.storage_capacity("sol")
+	failures += _expect(Game.outpost_level("sol") == 1, "outpost starts at tier 1")
+	failures += _expect(Game.upgrade_outpost("sol"), "upgrade the outpost")
+	failures += _expect(Game.outpost_level("sol") == 2, "outpost tier increases")
+	failures += _expect(Game.storage_capacity("sol") > outpost_storage, "outpost tier adds storage")
+	Game.mark_outpost("sol", true)
+	failures += _expect(Game.outpost_count("sol") == 1, "one player factory per system is enforced")
+	Game.place_factory_module("sol", 3, 3, "auto_refinery")
+	failures += _expect(Game.craft_speed_multiplier("sol") > 1.0, "grid-placed station upgrade affects crafting")
+	Game.place_factory_module("sol", 4, 3, "storage_bay")
+	failures += _expect(Game.storage_capacity("sol") > outpost_storage, "grid-placed storage upgrade affects capacity")
+
+	Game.reset_run()
+	Game.skill_points = 3
+	Game.learn_skill("logistics1")
+	Game.credits = 20000
+	failures += _expect(Game.buy_hauler("mule"), "buy hauler for manifest test")
+	var manifest_record: Dictionary = Game.haulers[0]
+	failures += _expect(manifest_record.has("from") and manifest_record.has("to"), "hauler has an assigned route")
+	Game.tick_haulers(61.0)
+	failures += _expect(not String(Game.haulers[0].get("manifest", "")).is_empty(), "hauler records a cargo manifest")
+
+	Game.reset_run()
+	Game.credits = 20000
+	Game.add_item_force("food", 10)
+	var food_stock_before := Game.market_stock_for("sol", "food")
+	Game.sell("food", 5)
+	failures += _expect(Game.market_stock_for("sol", "food") > food_stock_before, "selling adds exchange stock")
+	var coal_stock_before := Game.market_stock_for("sol", "coal")
+	Game.buy("coal", 2)
+	failures += _expect(Game.market_stock_for("sol", "coal") < coal_stock_before, "buying consumes exchange stock")
+	Game.current_station_key = "sol:Hub"
+	Game.sell("food", 5)
+	var hub_after := Game.market_stock_for("sol", "food")
+	Game.current_station_key = "sol:Outpost"
+	failures += _expect(Game.market_stock_for("sol", "food") != hub_after, "exchange stock is per station")
+	Game.current_station_key = ""
+
+	Game.reset_run()
+	Game.credits = 20000
+	Game.learn_skill("pilot1")
+	failures += _expect(Game.acquire_module("scanner_array"), "fit a deep scanner")
+	failures += _expect(Game.scan_range_bonus() > 0.0, "scanner extends scan range")
+	failures += _expect(not Game.autopilot_available(), "autopilot module is not fitted by default")
+
+	Game.reset_run()
+	var scale_before := float(Game.settings.get("ui_scale", 1.0))
+	Game.cycle_ui_scale()
+	failures += _expect(float(Game.settings.get("ui_scale", 1.0)) != scale_before, "UI scale setting changes")
+	Game.toggle_high_contrast()
+	failures += _expect(bool(Game.settings.get("high_contrast", false)), "high contrast setting toggles")
+	Game.ui_layout["tab"] = 3
+	failures += _expect(int(Game.ui_layout.get("tab", -1)) == 3, "UI layout tab is tracked")
+
+	Game.reset_run()
+	Game.credits = 50000
+	Game.research_points = 4
+	failures += _expect(Game.can_research("bp_stainless"), "blueprint is available with points")
+	failures += _expect(Game.research_blueprint("bp_stainless"), "research stainless process")
+	failures += _expect(Game.blueprint_researched("bp_stainless"), "blueprint is recorded")
+	failures += _expect(Game.recipe_unlocked(DB.recipe_by_id("stainless_steel")),
+		"blueprint unlocks the skill-gated recipe")
+	Game.research_points = 6
+	failures += _expect(Game.can_research("bp_battery"), "prerequisite blueprint unlocks the next tier")
+	Game.credits = 2000
+	var points_before := Game.research_points
+	failures += _expect(Game.fund_research(), "fund a research point")
+	failures += _expect(Game.research_points == points_before + 1, "funding adds a research point")
+
+	# fleet, officers, logistics haulers
+	Game.reset_run()
+	Game.credits = 50000
+	Game.current_station_key = "sol:Vesta Station"
+	var local_officers := Game.available_officers()
+	failures += _expect(local_officers.size() > 0
+		and local_officers.size() <= Game.OFFICER_ROTATION_SIZE,
+		"station officer roster rotates")
+	failures += _expect(Game.available_officers() == local_officers,
+		"officer roster is stable inside one rotation")
+	var roster_officer := String(local_officers[0])
+	failures += _expect(Game.hire_officer(roster_officer), "hire an officer from the station roster")
+	failures += _expect(Game.has_officer(roster_officer)
+		and not Game.available_officers().has(roster_officer),
+		"hired officer leaves the available roster")
+	failures += _expect(Game.fire_officer(roster_officer) and not Game.has_officer(roster_officer),
+		"dismiss a hired officer")
+	Game.current_station_key = ""
+	Game.reset_run()
+	Game.credits = 50000
+	Game.skill_points = 3
+	failures += _expect(Game.learn_skill("command1"), "learn flight command")
+	var mining_before := Game.mining_multiplier()
+	failures += _expect(Game.hire_officer("o_rine"), "hire a mining officer")
+	failures += _expect(Game.mining_multiplier() > mining_before, "officer bonus applies to mining")
+	failures += _expect(Game.commission_escort(), "commission an escort")
+	failures += _expect(Game.escorts.size() == 1, "escort joins the wing")
+	failures += _expect(Game.learn_skill("logistics1"), "learn cargo logistics for haulers")
+	failures += _expect(Game.buy_hauler("mule"), "buy a logistics hauler")
+	var hauler_credits := Game.credits
+	Game.tick_haulers(61.0)
+	failures += _expect(Game.credits > hauler_credits, "hauler run pays out")
+	failures += _expect(int(Game.haulers[0].get("earned", 0)) > 0, "hauler tracks lifetime earnings")
+
+	# exploration / salvage
+	Game.reset_run()
+	var salvage := Game.scan_anomaly("sol", "selftest_wreck", "derelict_freighter")
+	failures += _expect(not salvage.is_empty(), "scan an anomaly")
+	failures += _expect(Game.anomaly_scanned("sol", "selftest_wreck"), "anomaly is marked resolved")
+	failures += _expect(Game.anomalies_scanned_count() == 1, "anomaly counter increments")
+	failures += _expect(Game.scan_anomaly("sol", "selftest_wreck", "derelict_freighter").is_empty(),
+		"anomaly cannot be salvaged twice")
+	failures += _expect(int(salvage.get("credits", 0)) > 0 or not salvage.get("loot", []).is_empty(),
+		"anomaly yields salvage")
+	var minimap := Minimap.new()
+	add_child(minimap)
+	failures += _expect(minimap.anomaly_visible_at(50.0), "close anomalies appear on the minimap")
+	failures += _expect(not minimap.anomaly_visible_at(minimap.anomaly_reveal_range() + 100.0),
+		"distant anomalies stay off the minimap")
+	failures += _expect(minimap.anomaly_reveal_range() >= Ship.SCAN_RANGE,
+		"minimap reveals anomalies at scanner range")
+	minimap.queue_free()
+	var anomaly_seed_base := Game.galaxy_seed
+	Game.galaxy_seed = 111
+	var anomaly_seed_a := anomaly_spawn_seed("sol")
+	Game.galaxy_seed = 222
+	var anomaly_seed_b := anomaly_spawn_seed("sol")
+	Game.galaxy_seed = anomaly_seed_base
+	failures += _expect(anomaly_seed_a != anomaly_seed_b, "anomaly spawns vary by galaxy seed")
+
+	# combat / piracy / bounty contracts
+	Game.reset_run()
+	failures += _expect(DB.salvage_size_for_hp(60.0) == "small"
+		and DB.salvage_size_for_hp(140.0) == "medium"
+		and DB.salvage_size_for_hp(220.0) == "medium"
+		and DB.salvage_size_for_hp(300.0) == "large", "bounty salvage scales with ship size")
+	failures += _expect(int(DB.salvage_tier("large").get("rolls", 0)) >
+		int(DB.salvage_tier("small").get("rolls", 0)), "larger wrecks roll more salvage")
+	Game.cargo_capacity = 400
+	Game.register_kill("sol", "", 220.0)
+	var bounty_salvage := 0
+	for id in Game.items:
+		bounty_salvage += Game.item_count(String(id))
+	failures += _expect(bounty_salvage > 0, "bounty kill drops resources")
+	Game.reset_run()
+	failures += _expect(is_equal_approx(Game.shield, Game.shield_max), "shield starts full")
+	Game.damage_player(10.0)
+	failures += _expect(Game.shield < Game.shield_max, "damage drains the shield first")
+	failures += _expect(is_equal_approx(Game.hull, Game.hull_max), "shield absorbs before hull")
+	Game.damage_player(9999.0)
+	failures += _expect(Game.hull < Game.hull_max, "overwhelming damage reaches the hull")
+
+	# combat lock: weapon fire holds the state for ten seconds and blocks docking
+	Game.reset_run()
+	failures += _expect(Game.can_dock() and not Game.in_combat, "docking is available out of combat")
+	Game.enter_combat("test fire")
+	failures += _expect(Game.in_combat and not Game.can_dock()
+		and is_equal_approx(Game.combat_timer, Game.COMBAT_HOLD_SECONDS),
+		"weapon fire locks docking for ten seconds")
+	Game._tick_combat(9.0)
+	failures += _expect(Game.in_combat and not Game.can_dock(),
+		"combat persists nine seconds after the last shot")
+	Game._tick_combat(1.5)
+	failures += _expect(not Game.in_combat and Game.can_dock(),
+		"combat clears ten seconds after the last shot")
+	Game.enter_combat("first shot")
+	Game._tick_combat(6.0)
+	Game.enter_combat("next shot")
+	failures += _expect(is_equal_approx(Game.combat_timer, Game.COMBAT_HOLD_SECONDS),
+		"weapon fire refreshes the combat timer")
+	Game.clear_combat()
+	failures += _expect(Game.can_dock(), "combat clears when the ship docks")
+	Game.reset_run()
+	Game.damage_player(5.0)
+	failures += _expect(Game.in_combat, "incoming fire enters combat")
+
+	Game.reset_run()
+	failures += _expect(Game.accept_contract("c_bounty_pirates"), "accept a bounty contract")
+	for i in range(3):
+		Game.register_kill("sol", "")
+	failures += _expect(Game.kills == 3, "kill counter tracks raiders")
+	failures += _expect(Game.can_turn_in_contract(DB.contract_by_id("c_bounty_pirates")), "bounty is ready")
+	failures += _expect(Game.turn_in_contract("c_bounty_pirates"), "turn in the bounty")
+
+	# price history / trade planner
+	Game.reset_run()
+	Game.record_price_snapshot()
+	failures += _expect(Game.price_history_for("sol", "food").size() >= 1, "price history records snapshots")
+	Game.record_price_snapshot()
+	failures += _expect(Game.price_history_for("sol", "food").size() >= 2, "price history accumulates")
+	failures += _expect(Game.price_trend("sol", "food") in ["UP", "DOWN", "FLAT"], "price trend resolves")
+	Game.discovered_systems.append("proxima")
+	Game.record_price_snapshot()
+	var routes := Game.best_trade_routes(4)
+	failures += _expect(not routes.is_empty(), "trade planner finds a live route")
+	failures += _expect(not routes.is_empty() and int(routes[0]["margin"]) > 0, "trade route has positive margin")
+
+	# smuggling / black market
+	Game.reset_run()
+	Game.credits = 20000
+	failures += _expect(Game.buy_contraband("narcotics", 2), "buy contraband on the black market")
+	failures += _expect(Game.item_count("narcotics") == 2, "contraband enters the hold")
+	failures += _expect(Game.heat_for("sol") > 0.0, "contraband raises system heat")
+	failures += _expect(Game.enforcement_chance("sol") > 0.0, "customs risk is computed")
+	var bm_sell := Game.black_market_sell_price("narcotics")
+	var bm_before := Game.credits
+	failures += _expect(Game.sell_contraband("narcotics", 2) == bm_sell * 2, "black market sale prices contraband")
+	failures += _expect(Game.credits >= bm_before + bm_sell * 2, "black market sale pays credits")
+	failures += _expect(Game.enforcement_scan("sol") == false, "customs ignores a clean hold")
+
+	# narrative campaign
+	Game.reset_run()
+	failures += _expect(String(Game.campaign_current().get("id", "")) == "ch_first_light", "campaign starts at first light")
+	Game.mined_total = 25
+	Game.bump()
+	failures += _expect(Game.campaign_index == 1, "campaign advances when the goal is met")
+	failures += _expect("ch_first_light" in Game.campaign_completed, "campaign step is recorded")
+
+	# First Light: the introduction campaign teaches the first loop
+	Game.reset_run()
+	var intro_mission := String(Game.story_overview()[0].get("mission_id", ""))
+	failures += _expect(Game.accept_contract(intro_mission), "First Light operation accepts")
+	Game.add_item_force("hematite", 12)
+	failures += _expect(Game.can_turn_in_contract(DB.contract_by_id(intro_mission)),
+		"First Light mining objective tracks the intro loop")
+	failures += _expect(Game.turn_in_contract(intro_mission), "First Light chapter turns in")
+	failures += _expect(Game.story_has_flag("intro_launched"), "First Light sets its character/control flag")
+
+	# storylines: First Light introduction, then the three long arcs
+	Game.reset_run()
+	failures += _expect(DB.storylines.size() == 4, "four storylines load")
+	failures += _expect(not DB.enemy_data("cinder_corvette").is_empty(), "story enemy archetypes load")
+	var story_rows := Game.story_overview()
+	failures += _expect(story_rows.size() == 4 and String(story_rows[0].get("id", "")) == "intro_campaign",
+		"story overview exposes the introduction campaign first")
+	failures += _expect(not bool(story_rows[0].get("locked", true))
+		and bool(story_rows[1].get("locked", false))
+		and bool(story_rows[2].get("locked", false))
+		and bool(story_rows[3].get("locked", false)),
+		"the three long arcs are locked behind First Light")
+	Game.story_state.progress["intro_campaign"] = 4
+	failures += _expect(Game.story_choose("intro_campaign", "concord"), "First Light closing choice applies")
+	failures += _expect(Game.story_has_flag("intro_campaign_complete"), "First Light sets the completion flag")
+	Game._story.ensure_chapter_missions()
+	failures += _expect(not bool(Game.story_overview()[1].get("locked", true))
+		and not bool(Game.story_overview()[2].get("locked", true))
+		and not bool(Game.story_overview()[3].get("locked", true)),
+		"First Light unlocks all three long arcs")
+	var qs_mission := String(Game.story_overview()[1].get("mission_id", ""))
+	failures += _expect(not DB.contract_by_id(qs_mission).is_empty(), "quiet signal posts its first operation")
+	failures += _expect(Game.accept_contract(qs_mission), "story operation accepts outside contract slots")
+	Game.scan_anomaly("sol", "story_test_site", "ghost_beacon")
+	var story_contract := DB.contract_by_id(qs_mission)
+	failures += _expect(bool(Game.contract_progress(story_contract).get("done", false)),
+		"story operation tracks its objective")
+	failures += _expect(Game.turn_in_contract(qs_mission), "story operation turns in")
+	failures += _expect(int(Game.story_overview()[1].get("index", 0)) == 1,
+		"story chapter advances on turn-in")
+	failures += _expect(Game.story_has_flag("quiet_signal_started"), "story chapter sets flags")
+	failures += _expect(Game.story_codex_entries().size() >= 1, "story chapter unlocks codex")
+	var silent_gate := Game.jump_gate("silent_verge")
+	failures += _expect(String(silent_gate.get("kind", "")) == "story", "silent reach is story-gated")
+	Game.story_set_flag("quiet_signal_reach")
+	failures += _expect(Game.jump_gate("silent_verge").is_empty(), "story flag unlocks silent reach")
+	var scanned_before := Game.signal_scanned_count()
+	var pending_before := Game.pending_signal_count("sol")
+	var signal_result := Game.scan_signal_node("qs_sol_relay")
+	failures += _expect(not signal_result.is_empty() and Game.signal_scanned_count() == scanned_before + 1,
+		"signal node scan records lattice progress")
+	failures += _expect(Game.pending_signal_count("sol") == pending_before - 1,
+		"scanned signal nodes leave the star map")
+	failures += _expect(Game.signal_sites_for("sol").size() >= 1, "signal sites bind to their system")
+	var signal_test: Variant = SignalNodeScript.new()
+	signal_test.configure({ "id": "qs_test", "system": "sol", "x": 1.0, "y": 1.0, "name": "Test Echo" })
+	add_child(signal_test)
+	failures += _expect(signal_test.is_in_group("signal_nodes"), "signal node marker instantiates")
+	signal_test.queue_free()
+
+	Game.reset_run()
+	Game.story_set_flag("cinder_war_open")
+	Game.story_state.war["proxima"]["intensity"] = 0.5
+	Game.story_state.war["proxima"]["target_intensity"] = 0.5
+	failures += _expect(Game.war_active("proxima"), "cinder war activates a front")
+	failures += _expect(Game.system_risk("proxima") > float(DB.system_data("proxima").get("risk", 0.0)),
+		"war fronts raise system risk")
+	var war_kills_before := Game.war_kills()
+	Game.register_kill("proxima")
+	failures += _expect(Game.war_kills() == war_kills_before + 1, "war kills track on the frontline")
+	failures += _expect(Game.war_price_modifier("proxima", "steel") > 0.0, "war raises component prices")
+	var war_enemy := DB.enemy_data("cinder_corvette")
+	failures += _expect(not war_enemy.is_empty() and float(war_enemy.get("shield", 0.0)) > 0.0,
+		"war enemy archetype carries a shield")
+
+	Game.reset_run()
+	var need_before := float(Game.station_state("proxima").get("needs", {}).get("medicine", 0.0))
+	Game.add_item_force("medicine", 4)
+	var delivered := Game.deliver_station_supply("proxima", "medicine", 2)
+	var need_after := float(Game.station_state("proxima").get("needs", {}).get("medicine", 0.0))
+	failures += _expect(delivered and need_after < need_before, "station supply delivery lowers a need")
+	failures += _expect(Game.station_supply_count() == 2, "station supply counter tracks ledger progress")
+	failures += _expect(Game.station_need_modifier("proxima", "medicine") > 0.0, "station needs raise local prices")
+	Game.story_state.stations["proxima"]["charter"] = "independent"
+	failures += _expect(Game.station_charter_modifier("proxima", "food") < 0.0,
+		"station charters change trade rules")
+
+	Game.story_state.progress["quiet_signal"] = 5
+	Game.story_set_flag("intro_campaign_complete")
+	failures += _expect(Game.story_choose("quiet_signal", "broadcast"), "story decision applies")
+	failures += _expect(Game.story_has_flag("quiet_signal_broadcast"), "story decision sets ending flag")
+	failures += _expect(bool(Game.story_overview()[1].get("completed", false)), "story decision completes the arc")
+
+	Game.reset_run()
+	Game.story_set_flag("quiet_signal_started")
+	Game.story_state.progress["quiet_signal"] = 2
+	Game.story_state.seen_dialogue.append("dialogue_persist_test")
+	var saved_story := Game.to_dict()
+	Game.story_state = {}
+	Game.from_dict(saved_story)
+	failures += _expect(Game.story_has_flag("quiet_signal_started")
+		and int(Game.story_overview()[1].get("index", 0)) == 2,
+		"story state survives save/load")
+	failures += _expect("dialogue_persist_test" in Game.story_state.seen_dialogue,
+		"dialogue history survives save/load")
+
+	Game.current_station_key = "sol:Vesta Station"
+	Game.reset_run()
+	failures += _expect(Game.current_station_key.is_empty(), "reset clears stale station context")
+	Game.story_state.progress["quiet_signal"] = 3
+	Game.reset_run()
+	var reset_story: Dictionary = Game.story_overview()[0]
+	failures += _expect(int(reset_story.get("index", -1)) == 0
+		and String(reset_story.get("mission_id", "")) == "story_intro_campaign_1",
+		"reset restores the first introduction operation")
+
+	Game.reset_run()
+	Game.story_state.progress["cinder_war"] = 4
+	Game.story_set_flag("intro_campaign_complete")
+	Game.story_set_flag("quiet_signal_started")
+	Game.story_set_flag("cinder_war_open")
+	Game.story_set_flag("cinder_war_escalated")
+	Game.story_set_flag("cinder_false_flag")
+	Game.story_set_flag("cinder_aftermath_ready")
+	Game._story.ensure_chapter_missions()
+	var cinder_row: Dictionary = {}
+	for row in Game.story_overview():
+		if String(row.get("id", "")) == "cinder_war":
+			cinder_row = row
+			break
+	failures += _expect(bool(cinder_row.get("can_accept", false)),
+		"epilogue story mission remains acceptable after its flag is set")
+	var cinder_mission := String(cinder_row.get("mission_id", ""))
+	failures += _expect(Game.accept_contract(cinder_mission)
+		and Game.turn_in_contract(cinder_mission)
+		and Game.story_has_flag("cinder_epilogue"),
+		"epilogue story mission can be accepted and completed")
+
+	# character dialogue, intro sequence, docked prompts and mission callbacks
+	Game.reset_run()
+	failures += _expect(DB.characters.size() >= 8, "character roster loads")
+	failures += _expect(not DB.dialogue_section("intro").is_empty(), "intro dialogue is authored")
+	var dialogue_hud: Variant = HUD.new()
+	add_child(dialogue_hud)
+	Game.queue_dialogue([{
+		"id": "dialogue_ui_test", "speaker": "ilo", "speaker_name": "Archivist Ilo",
+		"speaker_role": "Survey Desk", "text": "Comms panel test.", "dialogue_source": "intro",
+		"speaker_portrait": "res://assets/portraits/ilo.svg",
+		"scene": "res://assets/scenes/vesta_station.svg",
+	}], "intro")
+	failures += _expect(dialogue_hud._dialogue_panel.visible, "comms panel renders character dialogue")
+	failures += _expect(dialogue_hud._dialogue_portrait.visible and dialogue_hud._dialogue_scene.visible,
+		"comms panel renders portrait and scene art")
+	Game.clear_dialogue()
+	dialogue_hud.queue_free()
+	Game.reset_run()
+	failures += _expect(Game.start_intro_dialogue() and Game.dialogue_busy()
+		and not String(Game.dialogue_active.get("speaker_name", "")).is_empty(),
+		"intro sequence queues character transmissions")
+	var intro_line := String(Game.dialogue_active.get("id", ""))
+	failures += _expect(intro_line in Game.story_state.seen_dialogue, "intro dialogue is marked seen")
+	Game.clear_dialogue()
+	failures += _expect(not Game.dialogue_busy(), "dialogue can be skipped")
+	Game.reset_run()
+	var intro_brief := String(Game.story_overview()[0].get("mission_id", ""))
+	var intro_accept := Game.accept_contract(intro_brief)
+	failures += _expect(intro_accept and Game.dialogue_busy()
+		and Game.dialogue_source == "mission",
+		"story mission queues a character briefing")
+	Game.clear_dialogue()
+	Game.story_state.last_docked_prompt = -1000.0
+	Game.on_docked("sol")
+	failures += _expect(Game.dialogue_busy()
+		and String(Game.dialogue_active.get("dialogue_source", "")) == "docked",
+		"docked prompt reaches the comms panel")
+	var first_dock_line := String(Game.dialogue_active.get("id", ""))
+	Game.clear_dialogue()
+	Game.story_state.last_docked_prompt = -1000.0
+	Game.on_docked("sol")
+	failures += _expect(Game.dialogue_busy()
+		and String(Game.dialogue_active.get("id", "")) != first_dock_line,
+		"docked prompts advance without skipping lines")
+	Game.clear_dialogue()
+	Game.story_state.last_docked_prompt = Game.playtime
+	Game.on_docked("sol")
+	failures += _expect(not Game.dialogue_busy(), "docked prompts respect their cooldown")
+	Game.queue_objective_dialogue("first_haul")
+	failures += _expect(Game.dialogue_busy()
+		and String(Game.dialogue_active.get("speaker_name", "")) == "Rine Okada",
+		"objective completion queues character text")
+	Game.clear_dialogue()
+	Game.queue_campaign_dialogue("ch_first_light")
+	failures += _expect(Game.dialogue_busy() and Game.dialogue_source == "campaign",
+		"campaign completion queues character text")
+	Game.clear_dialogue()
+	Game.on_contract_completed({ "type": "delivery" })
+	failures += _expect(Game.dialogue_busy(), "contract completion queues character text")
+	Game.clear_dialogue()
+	Game.story_state.progress["quiet_signal"] = 5
+	Game.story_set_flag("intro_campaign_complete")
+	Game.story_choose("quiet_signal", "broadcast")
+	failures += _expect(Game.dialogue_busy()
+		and String(Game.dialogue_active.get("dialogue_source", "")) == "ending",
+		"story ending queues character text")
+	Game.clear_dialogue()
+
+	# localisation and controller bindings
+	failures += _expect(Loc.t("tab.refine", "Refine") == "Refine", "localisation resolves English")
+	Loc.set_language("es")
+	failures += _expect(Loc.t("tab.refine", "Refine") == "Refinar", "localisation switches language")
+	failures += _expect(Loc.localize("FACTORY FLOOR") == "PLANTA INDUSTRIAL", "text localisation covers factory UI")
+	Loc.set_language("en")
+	failures += _expect(InputMap.action_get_events("fire").size() >= 2, "fire action has keyboard and gamepad bindings")
+	failures += _expect(InputMap.has_action("tab_left") and InputMap.has_action("tab_right"), "gamepad tab actions exist")
+	failures += _expect(InputMap.has_action("factory_rotate"), "gamepad factory rotate action exists")
+	failures += _expect(InputMap.has_action("pause")
+		and InputMap.action_get_events("pause").size() >= 2,
+		"pause action has keyboard and gamepad bindings")
+	failures += _expect(String(ProjectSettings.get_setting("display/window/stretch/aspect", "")) == "keep_height",
+		"mobile-safe stretch uses keep_height for wide phone screens")
+	failures += _expect(int(ProjectSettings.get_setting("display/window/handheld/orientation", -1)) == 4,
+		"handheld orientation is sensor landscape")
+	var touch_test = TouchControlsScript.new()
+	add_child(touch_test)
+	failures += _expect(not touch_test.enabled and touch_test._buttons.size() >= 6,
+		"touch overlay builds its action cluster and stays off on desktop")
+	touch_test.queue_free()
+	var touch_mode_before := Game.touch_controls_mode()
+	Game.cycle_touch_controls()
+	var touch_mode_on := Game.touch_controls_mode()
+	Game.cycle_touch_controls()
+	var touch_mode_off := Game.touch_controls_mode()
+	Game.cycle_touch_controls()
+	failures += _expect(touch_mode_before == "auto" and touch_mode_on == "on"
+		and touch_mode_off == "off" and Game.touch_controls_mode() == "auto",
+		"touch controls setting cycles auto/on/off")
+	failures += _expect(InputMap.has_action("save_game") and InputMap.has_action("load_game")
+		and InputMap.has_action("help"), "documented hotkeys are bound")
+	failures += _expect(Game.rebind_action("autopilot", KEY_Z), "rebind an action")
+	failures += _expect(int(Game.key_bindings.get("autopilot", 0)) == KEY_Z, "rebound key is stored")
+
+	# large static asteroids / remote mining platforms
+	Game.reset_run()
+	failures += _expect(DB.system_data("sol").get("large_asteroids", []).size() >= 2, "Sol has large static asteroids")
+	Game.register_platform_site("sol", {
+		"id": "selftest_site", "name": "Selftest Site", "ore": "hematite",
+		"secondary": "coal", "reserve": 96, "yield": 4, "cycle": 1.0,
+		"secondary_chance": 0.0,
+	})
+	failures += _expect(not Game.platform_deployed("sol", "selftest_site"), "platform starts offline")
+	failures += _expect(Game.deploy_platform("sol", "selftest_site"), "deploy mining platform")
+	failures += _expect(Game.platform_deployed("sol", "selftest_site"), "platform is online")
+	Game.tick_platforms(1.0)
+	failures += _expect(Game.platform_delivered("sol", "selftest_site") == 4, "platform ships one cycle of ore")
+	failures += _expect(Game.platform_reserve("sol", "selftest_site") == 92, "platform reserve falls with output")
+	failures += _expect(Game.storage_count("hematite", "sol") == 4, "platform delivers to station storage")
+	for i in range(30):
+		Game.tick_platforms(1.0)
+	failures += _expect(Game.platform_reserve("sol", "selftest_site") == 0, "platform exhausts its reserve")
+	failures += _expect(Game.platform_delivered("sol", "selftest_site") == 96, "platform delivery total accumulates")
+	failures += _expect(Game.platform_summary("sol")["online"] == 1, "platform summary counts online rigs")
+
+	# contract danger rating uses player readiness and contract gates
+	Game.reset_run()
+	Game.credits = 10000
+	Game.skill_points = 5
+	var starter_danger := Game.contract_danger(DB.contract_by_id("c_hermatite"))
+	failures += _expect(int(starter_danger.get("rating", 0)) >= 1
+		and int(starter_danger.get("rating", 0)) <= 5
+		and not String(starter_danger.get("label", "")).is_empty(),
+		"contracts expose a danger rating")
+	var rim_danger := Game.contract_danger(DB.contract_by_id("c_luxury_rim"))
+	failures += _expect(int(rim_danger.get("rating", 0)) >= int(starter_danger.get("rating", 0)),
+		"remote high-tier contracts rate more dangerous")
+	var bounty_contract := DB.contract_by_id("c_bounty_raiders")
+	var locked_danger := Game.contract_danger(bounty_contract)
+	failures += _expect("command1" in locked_danger.get("missing", []),
+		"danger rating reports missing contract requirements")
+	var locked_readiness := float(locked_danger.get("readiness", 0.0))
+	var locked_rating := int(locked_danger.get("rating", 0))
+	failures += _expect(Game.learn_skill("command1"), "learn contract skill for danger test")
+	failures += _expect(Game.acquire_module("pulse_laser"), "fit weapon module for danger test")
+	var improved_danger := Game.contract_danger(bounty_contract)
+	failures += _expect(float(improved_danger.get("readiness", 0.0)) > locked_readiness
+		and int(improved_danger.get("rating", 0)) < locked_rating,
+		"skills and equipment lower contract danger")
+
+	# pirate clearance POIs and core-system spawn pressure
+	failures += _expect(CORE_PIRATE_SPAWN_MAX < FRONTIER_PIRATE_SPAWN_MIN,
+		"core systems use a faster pirate spawn cadence")
+	var clearance_events: Array = []
+	var clearance_cb := func(cid: String, _system: String, _amount: int): clearance_events.append(cid)
+	Game.pirate_clearance_requested.connect(clearance_cb)
+	Game.reset_run()
+	failures += _expect(Game.accept_contract("c_bounty_pirates"), "accept a pirate clearance mission")
+	failures += _expect("c_bounty_pirates" in clearance_events, "clearance mission requests a pirate POI")
+	Game.pirate_clearance_requested.disconnect(clearance_cb)
+	var clear_site := Game.ensure_clearance_site("c_bounty_pirates", "sol")
+	var clear_site_again := Game.ensure_clearance_site("c_bounty_pirates", "sol")
+	var clear_pos := Vector2(float(clear_site.get("x", 0.0)), float(clear_site.get("y", 0.0)))
+	failures += _expect(clear_pos.length() >= 2400.0 and clear_pos.length() <= 3800.0
+		and is_equal_approx(clear_pos.x, float(clear_site_again.get("x", 0.0)))
+		and is_equal_approx(clear_pos.y, float(clear_site_again.get("y", 0.0))),
+		"clearance POI is generated deterministically in-system")
+	Game.mark_clearance_spawned("c_bounty_pirates")
+	failures += _expect(bool(Game.clearance_site("c_bounty_pirates").get("spawned", false)),
+		"clearance POI records that its pirate pack spawned")
+	Game.clear_clearance_site("c_bounty_pirates")
+	failures += _expect(Game.clearance_site("c_bounty_pirates").is_empty(),
+		"clearance POI clears with its contract")
+	var poi_test: Variant = PiratePoiScript.new()
+	poi_test.configure("clearance_test", "Clearance Test", 360.0)
+	add_child(poi_test)
+	failures += _expect(poi_test.is_in_group("pirate_pois") and poi_test.contract_id == "clearance_test",
+		"clearance POI marker instantiates")
+	poi_test.queue_free()
+	Game.reset_run()
+
+	# contracts: manual turn-in, deadlines and quick-turn bonuses
+	Game.reset_run()
+	failures += _expect(Game.accept_contract("c_hermatite"), "accept extraction contract")
+	Game.add_item_force("hematite", 40)
+	failures += _expect(not ("c_hermatite" in Game.completed_contracts), "contract waits for manual turn-in")
+	failures += _expect(Game.can_turn_in_contract(DB.contract_by_id("c_hermatite")), "extraction contract is ready")
+	Game.completed.append("market_presence")
+	Game.completed.append("first_contract")
+	var contract_credits := Game.credits
+	var quick_bonus := Game.contract_quick_bonus("c_hermatite")
+	failures += _expect(quick_bonus > 0, "quick-turn bonus was rolled")
+	failures += _expect(Game.turn_in_contract("c_hermatite"), "turn in extraction contract")
+	failures += _expect("c_hermatite" in Game.completed_contracts, "extraction contract completes on turn-in")
+	failures += _expect(Game.item_count("hematite") == 0, "extraction contract consumes cargo")
+	failures += _expect(Game.credits == contract_credits + 420 + quick_bonus, "turn-in pays reward plus quick bonus")
+	failures += _expect(Game.reputation == 3, "contract pays reputation")
+	failures += _expect(Game.faction_rep("concord") > 0, "contract build faction standing")
+
+	Game.reset_run()
+	failures += _expect(Game.accept_contract("c_hermatite"), "accept extraction contract for storage turn-in")
+	Game.add_item_force("hematite", 40)
+	Game.deposit_item("hematite", 40)
+	failures += _expect(Game.can_turn_in_contract(DB.contract_by_id("c_hermatite")),
+		"extraction contract accepts station storage")
+	failures += _expect(Game.turn_in_contract("c_hermatite"),
+		"turn in extraction contract from station storage")
+	failures += _expect(Game.storage_count("hematite", "sol") == 0,
+		"extraction contract consumes station storage")
+
+	Game.reset_run()
+	failures += _expect(Game.accept_contract("c_ice"), "accept extraction contract for cargo turn-in")
+	Game.add_item_force("ice", 30)
+	failures += _expect(Game.can_turn_in_contract(DB.contract_by_id("c_ice")),
+		"extraction contract accepts ship cargo")
+	failures += _expect(Game.turn_in_contract("c_ice"), "turn in extraction contract from ship cargo")
+	failures += _expect(Game.item_count("ice") == 0, "extraction contract consumes ship cargo")
+	Game.reset_run()
+
+	Game.reset_run()
+	failures += _expect(Game.accept_contract("c_food_sol"), "accept delivery contract")
+	Game.add_item_force("food", 12)
+	failures += _expect(Game.can_turn_in_contract(DB.contract_by_id("c_food_sol")), "delivery contract ready in system")
+	failures += _expect(Game.turn_in_contract("c_food_sol"), "turn in delivery contract")
+	failures += _expect("c_food_sol" in Game.completed_contracts, "delivery contract completes on turn-in")
+	failures += _expect(Game.item_count("food") == 0, "delivery consumes goods")
+
+	# processing contracts only count output produced after acceptance and consume it
+	Game.reset_run()
+	Game.crafted_by_item["steel"] = 20
+	Game.add_item_force("steel", 20)
+	failures += _expect(Game.accept_contract("c_steel"), "accept processing contract")
+	failures += _expect(not Game.can_turn_in_contract(DB.contract_by_id("c_steel")),
+		"processing contract ignores prior lifetime output")
+	Game.crafted_by_item["steel"] = 28
+	Game.add_item_force("steel", 8)
+	failures += _expect(Game.can_turn_in_contract(DB.contract_by_id("c_steel")),
+		"processing contract counts new production")
+	failures += _expect(Game.turn_in_contract("c_steel"), "turn in processing contract")
+	failures += _expect(Game.item_count("steel") == 20, "processing contract consumes delivered output")
+
+	# shortage contracts cannot be supplied from the same local market
+	Game.reset_run()
+	Game.credits = 100000
+	Game.active_contracts.clear()
+	Game.tick_shortages(1000.0)
+	var shortage: Dictionary = {}
+	for c in Game.dynamic_contracts:
+		if bool(c.get("shortage", false)):
+			shortage = c
+			break
+	failures += _expect(not shortage.is_empty(), "shortage contract is generated for the test")
+	if not shortage.is_empty():
+		var shortage_contract_id := String(shortage.get("id", ""))
+		var shortage_item := String(shortage.get("item", ""))
+		var shortage_amount := int(shortage.get("amount", 1))
+		failures += _expect(Game.accept_contract(shortage_contract_id), "accept shortage contract")
+		Game.market_stock_add("sol", shortage_item, shortage_amount + 10)
+		Game.buy(shortage_item, shortage_amount)
+		Game.add_item_force(shortage_item, shortage_amount)
+		failures += _expect(not Game.can_turn_in_contract(DB.contract_by_id(shortage_contract_id)),
+			"shortage contract blocks locally sourced goods")
+	failures += _expect(DB.item_value("resonance_crystal") <= 300, "rare ore value is bounded")
+
+	Game.reset_run()
+	failures += _expect(Game.accept_contract("c_ice"), "accept timed contract")
+	Game.contract_meta["c_ice"]["deadline"] = Game.playtime - 1.0
+	Game.contract_tick()
+	failures += _expect("c_ice" not in Game.active_contracts, "expired contract leaves the board")
+	failures += _expect("c_ice" in Game.failed_contracts, "expired contract is marked failed")
+	failures += _expect(Game.faction_rep("concord") < 0, "expired contract hurts faction standing")
+	failures += _expect(not Game.can_accept_contract(DB.contract_by_id("c_ice")), "failed contract cannot be reaccepted")
+
+	# systems / travel
+	Game.reset_run()
+	Game.skill_points = 6
+	failures += _expect(Game.learn_skill("astrogation1"), "learn jump navigation I")
+	failures += _expect(Game.can_jump("proxima"), "Proxima unlocked")
+	failures += _expect(not Game.can_jump("vega"), "Vega still locked")
+	failures += _expect(String(Game.jump_gate("vega").get("kind", "")) == "skill", "jump gate reports the missing skill")
+	failures += _expect(Game.jump_reason("vega").contains("TECH REQUIRED"), "jump gate reason names the tech requirement")
+	Game.completed.append("charted")  # isolate the jump cost from the objective reward
+	var jump_credits := Game.credits
+	failures += _expect(Game.jump_to("proxima"), "jump to Proxima")
+	failures += _expect(Game.current_system == "proxima", "current system changes")
+	failures += _expect("proxima" in Game.discovered_systems, "system discovered")
+	failures += _expect(Game.credits == jump_credits - 35, "jump costs credits")
+	Game.completed.erase("charted")
+	Game.bump()
+	failures += _expect("charted" in Game.completed, "second-system objective fires")
+	failures += _expect(Game.sell_price("food", 1, "sol") > Game.sell_price("food", 1, "proxima"), "food arbitrage exists")
+
+	# volatile ore / hull
+	failures += _expect(not DB.item_volatile("methane_ice").is_empty(), "methane ice is volatile")
+	var volatile_rock := Asteroid.new()
+	volatile_rock.configure("methane_ice", 100.0, 40.0, 12, 99)
+	add_child(volatile_rock)
+	var close_burst := volatile_rock.burst_damage_at(volatile_rock.radius)
+	var mid_burst := volatile_rock.burst_damage_at(volatile_rock.radius + 120.0)
+	var far_burst := volatile_rock.burst_damage_at(volatile_rock.radius + 360.0)
+	failures += _expect(close_burst > mid_burst and mid_burst > far_burst,
+		"volatile damage falls off with distance")
+	failures += _expect(is_equal_approx(close_burst, 18.0), "point-blank volatile damage is full")
+	failures += _expect(far_burst >= 4.5 and far_burst < 18.0, "distant volatile damage is reduced")
+	volatile_rock.queue_free()
+	Game.reset_run()
+	Game.damage_hull(20.0)
+	failures += _expect(is_equal_approx(Game.hull, 80.0), "hull damage applies")
+	Game.damage_hull(999.0)
+	failures += _expect(Game.hull > 0.0, "hull breach does not end the run")
+	failures += _expect(Game.items.is_empty(), "hull breach loses cargo")
+
+	Game.reset_run()
+	var base_burn := Game.fuel_multiplier()
+	Game.skills = ["pilot1", "pilot2"]
+	Game.recalculate_stats(true)
+	failures += _expect(Game.fuel_multiplier() < base_burn, "pilot training improves fuel efficiency")
+	Game.fuel = Game.fuel_max - 5.0
+	Game.add_fuel(2.0)
+	failures += _expect(is_equal_approx(Game.fuel, Game.fuel_max - 3.0), "refuel adds fuel")
+	Game.add_fuel(999.0)
+	failures += _expect(is_equal_approx(Game.fuel, Game.fuel_max), "refuel clamps at capacity")
+	Game.fuel = 0.0
+	failures += _expect(Game.emergency_ion_active()
+		and is_equal_approx(Game.emergency_ion_speed_fraction(), 0.10),
+		"empty fuel activates the 10% emergency ion drive")
+	failures += _expect(star_fuel_regen_rate(800.0) > star_fuel_regen_rate(2000.0)
+		and star_fuel_regen_rate(3000.0) == 0.0,
+		"star fuel regeneration scales with proximity")
+
+	# save / load roundtrip with the expanded schema
+	Game.reset_run()
+	Game.credits = 4321
+	Game.current_system = "vega"
+	Game.discovered_systems.append("vega")
+	Game.skill_points = 7
+	Game.reputation = 11
+	Game.learn_skill("mining1")
+	Game.mark_asteroid_depleted("sol", 123)
+	Game.mark_outpost("sol", true)
+	Game.add_item_force("copper", 6)
+	Game.deposit_item("copper", 3)
+	Game.set_tracked_recipe("steel")
+	Game.accept_contract("c_ice")
+	Game.register_platform_site("sol", {
+		"id": "saved_site", "name": "Saved Site", "ore": "quartz",
+		"secondary": "", "reserve": 40, "yield": 2, "cycle": 3.0,
+	})
+	Game.deploy_platform("sol", "saved_site")
+	Game.tick_platforms(3.0)
+	Game.faction_reputation["concord"] = 17
+	Game.npc_trade("sol", "hematite", 20, "concord", true)
+	Game.force_event("ore_glut", "sol", 60.0)
+	Game.record_market_action("sol", "food", 120, true, "player")
+	Game.tick_shortages(200.0)
+	Game.faction_reputation["concord"] = 17
+	Game.upkeep_timer = 12.0
+	Game.unpaid_wages = 2
+	Game.acquire_module("cargo_pod")
+	Game.factory_state["vega"] = {
+		"cells": { "0,0": "generator", "1,0": "refinery", "2,0": "conveyor" },
+		"buffers": {
+			"0,0": { "in": {}, "out": {} },
+			"1,0": { "in": {}, "out": { "iron": 3 } },
+		},
+		"belts": { "2,0": { "items": { "coke": 1 }, "dir": 0 } },
+		"progress": {}, "jobs": {}, "recipes": {}, "ops": 2,
+		"sold": 0, "shipped": 0, "port_clock": 0.0, "pull_cursor": 0,
+		"cols": 20, "rows": 11, "damaged": { "0,0": true }, "health": { "0,0": 0.4, "1,0": 1.0, "2,0": 1.0 }, "raid_timer": 180.0,
+		"raid_wave": 2, "raids_repelled": 1, "last_raid": "test", "status": "RAID DAMAGE",
+	}
+	Game.researched_blueprints.append("bp_stainless")
+	Game.hire_officer("o_rine")
+	Game.escorts.append({ "name": "Test", "damage": 5.0 })
+	Game.haulers.append({ "id": "h1", "hauler": "mule", "system_id": "vega", "timer": 1.0, "earned": 12 })
+	Game.anomalies_scanned.append("sol:saved_anomaly")
+	Game.campaign_index = 4
+	Game.campaign_completed.append("ch_first_light")
+	Game.record_price_snapshot()
+	Game.contraband_heat["vega"] = 12.0
+	Game.kills = 4
+	Game.shield = 20.0
+	Game.owned_ships = ["kestrel", "prospector"]
+	Game.current_ship = "prospector"
+	Game.ship_storage = { "sol:Vesta Station": ["kestrel"] }
+	failures += _expect(Game.save_game(), "save game")
+	var saved_credits := Game.credits
+	Game.reset_run()
+	failures += _expect(Game.credits == 250, "reset restores starting state")
+	failures += _expect(Game.load_game(), "load game")
+	failures += _expect(Game.credits == saved_credits, "save/load roundtrip credits")
+	failures += _expect(Game.current_system == "vega", "save/load roundtrip system")
+	failures += _expect(Game.has_skill("mining1"), "save/load roundtrip skills")
+	failures += _expect(Game.storage_count("copper", "vega") == 3, "save/load roundtrip storage")
+	failures += _expect(Game.current_ship == "prospector"
+		and Game.ship_stored_at("sol:Vesta Station", "kestrel"),
+		"save/load roundtrip ship storage")
+	failures += _expect(Game.is_asteroid_depleted("sol", 123), "save/load roundtrip depletion")
+	failures += _expect(Game.asteroid_respawn_delay("sol", 123) > 0.0, "save/load roundtrip respawn timer")
+	failures += _expect(Game.tracked_recipe == "steel", "save/load roundtrip tracked recipe")
+	failures += _expect(Game.contract_time_left("c_ice") > 0.0, "save/load roundtrip contract timer")
+	failures += _expect(Game.platform_deployed("sol", "saved_site"), "save/load roundtrip platform state")
+	failures += _expect(Game.platform_delivered("sol", "saved_site") == 2, "save/load roundtrip platform production")
+	failures += _expect(Game.faction_rep("concord") == 17, "save/load roundtrip faction reputation")
+	failures += _expect(not Game.active_events.is_empty(), "save/load roundtrip system events")
+	failures += _expect(not Game.economy_feed.is_empty(), "save/load roundtrip economy feed")
+	failures += _expect(Game.module_equipped_count("cargo_pod") == 1, "save/load roundtrip loadout")
+	failures += _expect(Game.factory_module_at("vega", 0, 0) == "generator", "save/load roundtrip factory grid")
+	failures += _expect(int(Game.factory_buffer_items("vega").get("iron", 0)) == 3, "save/load roundtrip factory buffer")
+	failures += _expect(int(Game.factory_summary("vega")["ops"]) == 2, "save/load roundtrip factory operations")
+	failures += _expect(Game.factory_cols("vega") == 20, "save/load roundtrip factory expansion")
+	failures += _expect(Game.factory_damaged_count("vega") == 1, "save/load roundtrip factory damage")
+	failures += _expect("bp_stainless" in Game.researched_blueprints, "save/load roundtrip research")
+	failures += _expect(Game.has_officer("o_rine"), "save/load roundtrip officers")
+	failures += _expect(Game.escorts.size() == 1, "save/load roundtrip escorts")
+	failures += _expect(Game.haulers.size() == 1, "save/load roundtrip haulers")
+	failures += _expect(Game.anomaly_scanned("sol", "saved_anomaly"), "save/load roundtrip anomalies")
+	failures += _expect(Game.campaign_index == 4, "save/load roundtrip campaign")
+	failures += _expect(Game.heat_for("vega") > 0.0, "save/load roundtrip contraband heat")
+	failures += _expect(Game.kills == 4, "save/load roundtrip kills")
+	failures += _expect(Game.shield < Game.shield_max, "save/load roundtrip shield")
+	failures += _expect(Game.unpaid_wages == 2, "save/load roundtrip unpaid wages")
+	failures += _expect(not Game.dynamic_contracts.is_empty(), "save/load roundtrip shortage contracts")
+	failures += _expect(int(Game.to_dict().get("version", 0)) >= 2, "save schema is versioned")
+	Game.reset_run()
+	Game.credits = 7777
+	failures += _expect(Game.clone_backup(), "clone backup is written")
+	failures += _expect(Game.has_clone_backup(), "clone backup exists")
+	Game.credits = 1
+	failures += _expect(Game.load_clone_backup(), "clone backup loads")
+	failures += _expect(Game.credits == 7777, "clone backup restores credits")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Game.backup_path))
+
+	Game.starmap_pins = [{"pos": [0.15, -0.2], "label": "NAV 1"}]
+	Game.starmap_filters["claims"] = false
+	var map_save := Game.to_dict()
+	Game.reset_run()
+	Game.from_dict(map_save)
+	failures += _expect(Game.starmap_pins.size() == 1, "save/load roundtrip star-map pins")
+	failures += _expect(not bool(Game.starmap_filters.get("claims", true)), "save/load roundtrip map legend filters")
+	failures += _expect(Game.market_snapshot().get("systems", []).size() >= 5, "market API snapshot covers systems")
+	failures += _expect(Game.available_trade_items().size() > 5, "trade planner exposes multiple items")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Game.save_path))
+
+	# station UI keeps the selected tab through a state-driven rebuild
+	var fake_station := Station.new()
+	fake_station.station_name = "Selftest Station"
+	add_child(fake_station)
+	var test_ui := StationUI.new()
+	add_child(test_ui)
+	test_ui.open(fake_station)
+	test_ui._select_page(5)
+	test_ui._rebuild()
+	failures += _expect(test_ui._tab_index == 5, "station page survives rebuild")
+	failures += _expect(test_ui._page_controls.size() >= 12, "station exposes category pages")
+	failures += _expect(test_ui._contract_tab_buttons.size() == 5,
+		"contract board splits into five type tabs")
+	failures += _expect(test_ui._page_titles.has(Loc.t("tab.story", "Story")),
+		"story page is exposed")
+	failures += _expect(test_ui._page_titles.has(Loc.t("tab.cargo", "Cargo")),
+		"cargo manifest page is exposed")
+	failures += _expect(test_ui._page_titles.has(Loc.t("tab.upgrades", "Upgrades")),
+		"hull upgrades page is exposed")
+	var outfitting_index := test_ui._page_titles.find(Loc.t("tab.outfitting", "Outfitting"))
+	var shipyard_index := test_ui._page_titles.find(Loc.t("tab.shipyard", "Shipyard"))
+	failures += _expect(outfitting_index > shipyard_index
+		and String(test_ui._page_categories[outfitting_index]) == "SHIPYARD",
+		"outfitting is grouped as a shipyard sub-tab")
+	test_ui._set_contract_type("bounty")
+	failures += _expect(test_ui._contract_type == "bounty"
+		and String(Game.ui_layout.get("contract_type", "")) == "bounty",
+		"contract sub-tab selection persists")
+	test_ui._set_contract_type("extraction")
+	failures += _expect(test_ui._order_option != null and test_ui._order_amount_spin != null,
+		"market page builds limit-order controls")
+	test_ui._set_recipe_search("refine", "steel")
+	var search_visible := 0
+	for entry in test_ui._recipe_rows.get("refine", []):
+		var control: Control = entry.get("control")
+		if control != null and is_instance_valid(control) and control.visible:
+			search_visible += 1
+	var search_total: int = test_ui._recipe_rows.get("refine", []).size()
+	failures += _expect(search_visible > 0 and search_visible < search_total,
+		"industry recipe search filters rows")
+	test_ui._set_recipe_search("refine", "no_such_recipe")
+	var empty_visible := 0
+	for entry in test_ui._recipe_rows.get("refine", []):
+		var control: Control = entry.get("control")
+		if control != null and is_instance_valid(control) and control.visible:
+			empty_visible += 1
+	var empty_label: Label = test_ui._recipe_empty.get("refine")
+	failures += _expect(empty_visible == 0 and empty_label != null and empty_label.visible,
+		"industry recipe search shows a no-match state")
+	var search_focus := LineEdit.new()
+	test_ui._root.add_child(search_focus)
+	search_focus.grab_focus()
+	var tab_before := test_ui._tab_index
+	var key_event := InputEventKey.new()
+	key_event.physical_keycode = KEY_E
+	key_event.pressed = true
+	test_ui._input(key_event)
+	failures += _expect(test_ui._tab_index == tab_before, "search focus blocks station tab shortcuts")
+	search_focus.queue_free()
+	test_ui._set_recipe_search("refine", "")
+	var original_rect: Rect2 = test_ui._win_rect
+	test_ui._win_rect = Rect2(1500.0, 850.0, 1188.0, 792.0)
+	test_ui._on_window_changed()
+	var ui_viewport := test_ui._viewport_size()
+	failures += _expect(test_ui._win_rect.position.x + test_ui._win_rect.size.x <= ui_viewport.x
+		and test_ui._win_rect.position.y + test_ui._win_rect.size.y <= ui_viewport.y,
+		"station UI reflows inside the viewport after a window change")
+	failures += _expect(test_ui._win_rect.position.x + test_ui._win_rect.size.x
+		<= ui_viewport.x - StationUI.MISSION_LOG_RESERVE + 0.5,
+		"station window keeps clear of the mission log")
+	var common_page_width := 0.0
+	var pages_match := true
+	for scroll in test_ui._page_controls:
+		if scroll == null or not is_instance_valid(scroll):
+			continue
+		if common_page_width <= 0.0:
+			common_page_width = scroll.custom_minimum_size.x
+		elif not is_equal_approx(common_page_width, scroll.custom_minimum_size.x):
+			pages_match = false
+	failures += _expect(pages_match and common_page_width > 0.0,
+		"every station page uses one fixed content width")
+	test_ui._rebuild()
+	failures += _expect(test_ui._window.get_combined_minimum_size().x
+		<= test_ui._win_rect.size.x + 0.5,
+		"station content cannot widen past the fixed page column")
+	var pages_fit := true
+	for i in range(test_ui._page_controls.size()):
+		if String(test_ui._page_titles[i]) == Loc.t("tab.factory", "Factory Floor"):
+			continue
+		var scroll: Control = test_ui._page_controls[i]
+		if scroll == null or not is_instance_valid(scroll) or scroll.get_child_count() == 0:
+			continue
+		var page_content: Control = scroll.get_child(0)
+		if page_content.get_combined_minimum_size().x > test_ui._content_width + 1.0:
+			pages_fit = false
+			print("  page overflow: %s width %.0f / %.0f" % [
+				String(test_ui._page_titles[i]),
+				page_content.get_combined_minimum_size().x, test_ui._content_width,
+			])
+	failures += _expect(pages_fit, "every station page fits the content column")
+	test_ui._win_rect = original_rect
+	Game.debug_unlock_progression = false
+	Game.reset_run()
+	test_ui._rebuild()
+	failures += _expect(test_ui._page_controls.size() >= 12,
+		"station rebuilds with locked skill/research panels")
+	Game.debug_unlock_progression = true
+	Game.reset_run()
+	failures += _expect(test_ui._select_page_by_title(Loc.t("tab.factory", "Factory Floor")),
+		"factory floor is visible at a communal hub")
+	failures += _expect(test_ui._is_factory_readonly(), "communal factory floor is view only")
+	test_ui._select_page_by_title(Loc.t("tab.refine", "Refine"))
+	var after_factory_vp := test_ui._viewport_size()
+	var after_factory_width := test_ui._available_window_width(after_factory_vp)
+	failures += _expect(test_ui._window.size.x <= after_factory_width + 0.5
+		and test_ui._window.position.x + test_ui._window.size.x
+			<= after_factory_vp.x - StationUI.MISSION_LOG_RESERVE + 0.5,
+		"leaving factory immediately restores the station window width")
+	var outpost_station := Station.new()
+	outpost_station.station_name = "Selftest Outpost"
+	outpost_station.tier = "outpost"
+	add_child(outpost_station)
+	var outpost_ui := StationUI.new()
+	add_child(outpost_ui)
+	outpost_ui.open(outpost_station)
+	failures += _expect(outpost_ui._select_page_by_title(Loc.t("tab.factory", "Factory Floor")),
+		"factory floor is visible at a player outpost")
+	failures += _expect(not outpost_ui._is_factory_readonly(), "outpost factory floor is editable")
+	outpost_ui._open = false
+	outpost_ui.queue_free()
+	outpost_station.queue_free()
+	test_ui._open = false
+	# in-game menu owns save/load and options
+	_game_started = true
+	_open_pause_menu()
+	failures += _expect(_pause_layer != null and _pause_root != null, "main menu opens")
+	failures += _expect(not get_tree().paused and Game.ui_menu_open,
+		"main menu does not stop the game")
+	var pause_buttons: Array = []
+	for node in _pause_root.find_children("*", "Button", true, false):
+		pause_buttons.append(String((node as Button).text))
+	failures += _expect("SAVE GAME" in pause_buttons and "LOAD SAVED GAME" in pause_buttons,
+		"main menu exposes save and load")
+	failures += _expect("QUIT TO TITLE SCREEN" in pause_buttons, "main menu can return to the title screen")
+	_close_pause_menu(true)
+	failures += _expect(not get_tree().paused and not Game.ui_menu_open,
+		"closing the menu releases ship controls")
+	_game_started = false
+	test_ui.queue_free()
+	fake_station.queue_free()
+
+	# galaxy generation, deep-space ownership, claims, factory API and networking
+	Game.clear_events()
+	failures += _expect(Game.event_ticker_text("sol").contains("SYSTEM NEWS"),
+		"news ticker keeps a quiet feed when no events are active")
+	Game.new_galaxy(24680)
+	var seed_a: Array = Game.generated_systems.keys()
+	var seed_a_name := String(DB.system_data(String(seed_a[0])).get("name", ""))
+	var seed_a_json := JSON.stringify(Game.generated_systems)
+	Game.new_galaxy(24680)
+	var seed_b: Array = Game.generated_systems.keys()
+	failures += _expect(seed_a == seed_b, "seed-based galaxy generation is deterministic")
+	failures += _expect(JSON.stringify(Game.generated_systems) == seed_a_json,
+		"same seed reproduces every system field")
+	failures += _expect(String(DB.system_data(String(seed_b[0])).get("name", "")) == seed_a_name,
+		"same seed produces the same system names")
+	Game.new_galaxy(24681)
+	failures += _expect(Game.generated_systems.keys() != seed_a, "a new seed changes the frontier")
+	failures += _expect(Game.generated_systems.size() >= 8, "deep-space frontier generates systems")
+	var frontier_id := String(Game.generated_systems.keys()[0])
+	failures += _expect(not Game.station_state(frontier_id).is_empty(),
+		"new galaxies initialize story station state")
+	var frontier := DB.system_data(frontier_id)
+	failures += _expect(bool(frontier.get("claimable", false)), "generated systems allow ownership")
+	failures += _expect(float(frontier.get("risk", 0.0)) > 0.1, "generated systems are higher risk")
+	failures += _expect(float(Game.system_scale()) > 2.0, "system world scale is increased")
+	failures += _expect(DB.system_data("sol").get("planets", []).size() >= 2, "core systems have multiple planets")
+	failures += _expect(DB.system_data("sol").get("stations", []).size() >= 2,
+		"core systems have static mining/commerce stations")
+	Game.reset_run()
+	Game.current_system = "sol"
+	_build_world()
+	failures += _expect(stations.size() >= 3, "core systems spawn multiple static stations")
+	_clear_world()
+	var preview_layout := Game.hub_factory_preview("sol")
+	failures += _expect(not preview_layout.get("cells", {}).is_empty()
+		and String(preview_layout.get("name", "")).contains("NPC"), "hub factory preview has an example layout")
+	var generated_id := String(Game.generated_systems.keys()[0])
+	failures += _expect(DB.system_data(generated_id).get("stations", []).is_empty(),
+		"unexplored systems do not get static commerce stations")
+	failures += _expect(not Game.can_own_system("sol"), "Sol has no player ownership")
+	failures += _expect(Game.outpost_deploy_reason("sol").contains("communal"), "Sol blocks player factories")
+	failures += _expect(Game.outpost_limit() == 1, "one player factory per system")
+
+	Game.reset_run()
+	Game.credits = 100000
+	Game.current_system = frontier_id
+	Game.discovered_systems.append(frontier_id)
+	var frontier_site: Dictionary = frontier.get("large_asteroids", [])[0]
+	var frontier_site_id := String(frontier_site.get("id", ""))
+	Game.register_platform_site(frontier_id, frontier_site)
+	failures += _expect(not Game.platform_claim_reason(frontier_id, frontier_site_id).is_empty(),
+		"frontier platforms require an asteroid claim")
+	failures += _expect(Game.claim_asteroid(frontier_id, frontier_site_id), "buy an asteroid claim")
+	failures += _expect(Game.is_asteroid_claimed(frontier_id, frontier_site_id), "claim is recorded")
+	failures += _expect(Game.deploy_platform(frontier_id, frontier_site_id), "claimed asteroid accepts a platform")
+	Game.add_item_force("outpost_kit", 1)
+	failures += _expect(Game.outpost_deploy_reason(frontier_id).is_empty(), "frontier system can host a factory")
+	failures += _expect(Game.mark_outpost(frontier_id), "establish a frontier factory")
+	failures += _expect(not Game.mark_outpost(frontier_id), "second frontier factory is blocked")
+
+	Game.new_galaxy(24680)
+	Game.reset_run()
+	Game.credits = 100000
+	Game.add_item_force("steel", 200)
+	Game.add_item_force("circuit", 200)
+	Game.place_factory_module("sol", 5, 5, "delivery_point")
+	Game.place_factory_module("sol", 0, 0, "generator")
+	Game.place_factory_module("sol", 1, 0, "refinery")
+	Game.place_factory_module("sol", 1, 1, "ore_input")
+	Game._storage_for("sol")["coal"] = 30
+	Game._storage_for("sol")["hematite"] = 30
+	for i in range(40):
+		Game.tick_factory(1.0)
+	var api_prod := Game.factory_production_stats("sol")
+	failures += _expect(not api_prod.get("recipes", []).is_empty(), "factory API reports recipe production")
+	failures += _expect(not api_prod.get("items", []).is_empty(), "factory API reports item output")
+	var api_snap := Game.factory_snapshot()
+	failures += _expect(int(api_snap.get("galaxy_seed", 0)) == 24680, "factory API carries the galaxy seed")
+	failures += _expect(not api_snap.get("systems", []).is_empty(), "factory API lists production systems")
+
+	Game.new_galaxy(13579)
+	var saved_frontier := String(Game.generated_systems.keys()[0])
+	Game.reset_run()
+	Game.current_system = saved_frontier
+	Game.discovered_systems.append(saved_frontier)
+	Game.credits = 4321
+	var galaxy_save := Game.to_dict()
+	Game.reset_run()
+	Game.from_dict(galaxy_save)
+	failures += _expect(Game.current_system == saved_frontier, "save/load roundtrip deep-space system")
+	failures += _expect(Game.galaxy_seed == 13579, "save/load roundtrip galaxy seed")
+	failures += _expect(Game.generated_systems.has(saved_frontier), "save/load roundtrip generated frontier")
+
+	var invite := Net.make_invite_code("192.168.1.44", 8790, "abc123")
+	var parsed := Net.parse_invite_code(invite)
+	failures += _expect(String(parsed.get("ip", "")) == "192.168.1.44", "invite code carries the host address")
+	failures += _expect(int(parsed.get("port", 0)) == 8790, "invite code carries the port")
+	failures += _expect(String(parsed.get("token", "")) == "abc123", "invite code carries the session token")
+	failures += _expect(Net.MAX_PLAYERS == 8, "network scales to eight players")
+	failures += _expect(Net.sanitize_name("  a_very_long_pilot_callsign  ").length() <= 20, "network sanitises names")
+	failures += _expect(Net.content_matches(DB.content_hash), "network accepts matching content")
+	failures += _expect(not Net.content_matches("deadbeef"), "network rejects mismatched content")
+	Net.mode = Net.MODE_COOP
+	Net.players = {1: {"name": "Host", "system": "sol", "credits": 250, "score": 0, "host": true, "ready": true}}
+	Net.started_at = Time.get_ticks_msec()
+	var admin_status := Net.run_command("status")
+	failures += _expect(admin_status.contains("mode=coop") and admin_status.contains("online=1"),
+		"headless admin console reports status")
+	failures += _expect(Net.run_command("help").contains("kick") and Net.run_command("help").contains("status"),
+		"headless admin console exposes commands")
+	failures += _expect(Net.run_command("players").contains("Host"), "headless admin console lists players")
+	failures += _expect(Net.run_command("content").contains("hash:"), "headless admin console reports content hash")
+	var net_snap := Net.server_snapshot()
+	failures += _expect(int(net_snap.get("max_players", 0)) == 8, "server API reports eight-player capacity")
+	failures += _expect(MarketAPI._web_index().contains("factory.html"), "local API serves the auto-refresh web pages")
+	Net.mode = "off"
+	Net.players.clear()
+
+	var map_view: Variant = StarMapScript.new()
+	map_view.systems = [{"id": "sol", "name": "Sol Belt", "pos": [0.0, 0.0], "tier": 0,
+		"risk": 0.0, "discovered": true, "current": true, "claimable": false, "color": "#4fd1ff"}]
+	map_view.custom_minimum_size = Vector2(400, 300)
+	add_child(map_view)
+	failures += _expect(is_instance_valid(map_view), "star map canvas instantiates")
+	map_view.queue_free()
+
+	# economy sanity: every transformation must add value
+	var negative_recipes := 0
+	for recipe in DB.recipes:
+		var in_value := 0
+		var out_value := 0
+		for id in recipe.get("inputs", {}):
+			in_value += DB.item_value(String(id)) * int(recipe["inputs"][id])
+		for id in recipe.get("outputs", {}):
+			out_value += DB.item_value(String(id)) * int(recipe["outputs"][id])
+		if out_value <= in_value:
+			negative_recipes += 1
+	failures += _expect(negative_recipes == 0, "every recipe adds material value")
+
+	Game.reset_run()
+	Game.credits = 1000
+	Game.add_item_force("hematite", 60)
+	var buy_credits := Game.credits
+	failures += _expect(not Game.buy("coal", 1), "buy rejects when cargo is full")
+	failures += _expect(Game.item_count("coal") == 0 and Game.credits == buy_credits,
+		"failed buy grants no free cargo")
+
+	# limit-order exchange, broker fees and hull insurance
+	Game.reset_run()
+	Game.current_station_key = ""
+	failures += _expect(Game.order_slots() >= 6, "exchange offers order slots")
+	failures += _expect(Game.order_fee(100, 2) >= 4, "exchange charges a broker fee")
+	Game.credits = 5000
+	Game.cargo_capacity = 200
+	var order_credits := Game.credits
+	var coal_ask := Game.buy_price("coal", 1, "sol")
+	failures += _expect(Game.place_trade_order("coal", "buy", coal_ask, 10), "place a limit buy order")
+	var buy_fee := Game.order_fee(coal_ask, 10)
+	failures += _expect(Game.credits == order_credits - coal_ask * 10 - buy_fee, "limit buy holds escrow and fee")
+	failures += _expect(Game.order_book("coal").bids.size() == 1, "order book shows the bid")
+	var buy_order_id := int(Game.trade_orders[0]["id"])
+	failures += _expect(Game.cancel_trade_order(buy_order_id), "cancel a limit buy")
+	failures += _expect(Game.credits == order_credits - buy_fee, "cancel refunds buy escrow")
+
+	Game.add_item_force("coal", 10)
+	var sell_credits := Game.credits
+	var coal_bid := Game.sell_price("coal", 1, "sol")
+	failures += _expect(Game.place_trade_order("coal", "sell", coal_bid, 5), "place a limit sell order")
+	failures += _expect(Game.item_count("coal") == 5, "limit sell escrows cargo")
+	var sell_order_id := int(Game.trade_orders[0]["id"])
+	failures += _expect(Game.cancel_trade_order(sell_order_id), "cancel a limit sell")
+	failures += _expect(Game.item_count("coal") == 10, "cancel returns sell escrow")
+
+	Game.reset_run()
+	Game.current_station_key = ""
+	Game.credits = 5000
+	Game.cargo_capacity = 200
+	var fill_ask := Game.buy_price("coal", 1, "sol")
+	Game.place_trade_order("coal", "buy", fill_ask, 2)
+	Game._order_timer = 0.0
+	Game.tick_trade_orders(Game.ORDER_TICK)
+	Game.tick_trade_orders(Game.ORDER_TICK)
+	failures += _expect(Game.item_count("coal") >= 2, "marketable limit buy fills")
+	failures += _expect(Game.trade_orders.is_empty(), "filled buy order clears")
+
+	Game.reset_run()
+	Game.current_station_key = ""
+	Game.credits = 5000
+	Game.cargo_capacity = 200
+	Game.market_stock["sol"] = {"coal": 0}
+	var empty_ask := Game.buy_price("coal", 1, "sol")
+	Game.place_trade_order("coal", "buy", empty_ask, 2)
+	Game._order_timer = 0.0
+	Game.tick_trade_orders(Game.ORDER_TICK)
+	failures += _expect(Game.item_count("coal") == 0, "limit buy respects exchange stock")
+
+	Game.reset_run()
+	Game.current_station_key = ""
+	Game.credits = 1000
+	Game.cargo_capacity = 200
+	Game.add_item_force("coal", 2)
+	var sell_fill_bid := Game.sell_price("coal", 1, "sol")
+	Game.place_trade_order("coal", "sell", sell_fill_bid, 2)
+	var sell_wallet := Game.credits
+	Game._order_timer = 0.0
+	Game.tick_trade_orders(Game.ORDER_TICK)
+	Game.tick_trade_orders(Game.ORDER_TICK)
+	failures += _expect(Game.item_count("coal") == 0 and Game.credits > sell_wallet, "marketable limit sell fills")
+	failures += _expect(Game.trade_orders.is_empty(), "filled sell order clears")
+
+	Game.reset_run()
+	Game.owned_ships = ["kestrel", "prospector"]
+	Game.current_ship = "prospector"
+	Game.recalculate_stats(true)
+	Game.credits = 5000
+	var insured_credits := Game.credits
+	var premium := Game.insurance_premium("prospector")
+	var payout := Game.insurance_payout("prospector")
+	failures += _expect(Game.buy_insurance("prospector"), "buy hull insurance")
+	failures += _expect(Game.credits == insured_credits - premium, "insurance premium is deducted")
+	failures += _expect(Game.has_insurance("prospector"), "insurance policy is active")
+	Game.damage_hull(9999.0)
+	failures += _expect(Game.current_ship == "kestrel", "destroyed insured hull is replaced")
+	failures += _expect(not Game.has_insurance("prospector"), "insurance policy is consumed")
+	failures += _expect(Game.credits == insured_credits - premium + payout, "insurance pays the policy")
+	failures += _expect(Game.insurance_payout("prospector") < int(DB.ship_data("prospector").get("cost", 0)),
+		"insurance payout is below replacement cost")
+
+	Game.reset_run()
+	Game.credits = 5000
+	Game.current_station_key = ""
+	Game.place_trade_order("coal", "buy", 10, 5)
+	Game.owned_ships = ["kestrel", "prospector"]
+	Game.current_ship = "prospector"
+	Game.buy_insurance()
+	var saved_orders := Game.trade_orders.size()
+	var saved_policy := Game.has_insurance("prospector")
+	var exchange_save := Game.to_dict()
+	Game.reset_run()
+	Game.from_dict(exchange_save)
+	failures += _expect(Game.trade_orders.size() == saved_orders, "save/load roundtrip trade orders")
+	failures += _expect(Game.has_insurance("prospector") == saved_policy, "save/load roundtrip insurance")
+
+	failures += _expect(Net.sanitize_chat("  hello\nworld\t ") == "hello world", "chat sanitises input")
+	failures += _expect(Net.sanitize_chat("x".repeat(400)).length() <= Net.CHAT_MAX_LEN, "chat caps message length")
+	Net.players = {
+		1: {"name": "Host", "system": "sol", "credits": 250, "score": 0, "host": true, "ready": true},
+		2: {"name": "Rival", "system": "sol", "credits": 250, "score": 9, "host": false, "ready": true},
+		3: {"name": "Scout", "system": "sol", "credits": 250, "score": 3, "host": false, "ready": true},
+	}
+	Net.scores = {"1": 0, "2": 9, "3": 3}
+	var board := Net.leaderboard(3)
+	failures += _expect(String(board[0]["name"]) == "Rival" and int(board[0]["score"]) == 9,
+		"leaderboard sorts scores")
+	Net.players.clear()
+	Net.scores.clear()
+
+	# data-mod loader merge semantics and server file logging
+	var mod_loader: Variant = ModLoaderScript.new()
+	var base_mod := {
+		"items": { "a": { "value": 1 } },
+		"recipes": [{ "id": "x", "value": 1 }],
+	}
+	var incoming_mod := {
+		"items": { "a": { "value": 2 }, "b": { "value": 3 } },
+		"recipes": [{ "id": "x", "value": 9 }, { "id": "y", "value": 4 }],
+	}
+	var merged_mod: Dictionary = mod_loader._merge_value(base_mod, incoming_mod)
+	failures += _expect(int(merged_mod["items"]["a"]["value"]) == 2
+		and int(merged_mod["items"]["b"]["value"]) == 3, "mod items merge by key")
+	failures += _expect(int(merged_mod["recipes"][0]["value"]) == 9
+		and String(merged_mod["recipes"][1]["id"]) == "y", "mod arrays merge by id and append")
+	failures += _expect(DB.mods is Array and DB.mod_by_id("orebound_example").is_empty(),
+		"disabled example mod is not loaded")
+	ServerLog.start("user://logs/selftest_server.log")
+	ServerLog.info("selftest logging")
+	var log_written := FileAccess.file_exists("user://logs/selftest_server.log")
+	ServerLog.close()
+	failures += _expect(log_written, "dedicated server log file is written")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://logs/selftest_server.log"))
+
+	# campaign industry goal uses the grid factory
+	Game.reset_run()
+	Game.credits = 100000
+	Game.add_item_force("steel", 50)
+	Game.add_item_force("circuit", 10)
+	Game.place_factory_module("sol", 0, 0, "delivery_point")
+	Game.place_factory_module("sol", 1, 0, "generator")
+	Game.place_factory_module("sol", 2, 0, "refinery")
+	Game.place_factory_module("sol", 3, 0, "ore_input")
+	Game.campaign_index = 5
+	failures += _expect(Game.factory_module_total_all() == 4, "factory module total counts grid modules")
+	failures += _expect(Game.campaign_goal_met(), "industry campaign goal accepts factory modules")
+
+	# platforms feed the delivery point when a factory is present
+	Game.reset_run()
+	Game.place_factory_module("sol", 0, 0, "delivery_point")
+	Game.register_platform_site("sol", {
+		"id": "delivery_test", "name": "Delivery Test", "ore": "hematite",
+		"secondary": "", "reserve": 20, "yield": 4, "cycle": 1.0,
+	})
+	Game.deploy_platform("sol", "delivery_test")
+	Game.tick_platforms(1.0)
+	var delivery_buf := Game.factory_building_buffer("sol", "0,0")
+	var delivery_total := 0
+	for count in delivery_buf.get("out", {}).values():
+		delivery_total += int(count)
+	failures += _expect(delivery_total > 0, "platform output enters the factory delivery point")
+	failures += _expect(not InputMap.has_action("board"), "first-person boarding input removed")
+
+	print("=== %d FAILURE(S) ===" % failures)
+	print("RESULT: " + ("PASS" if failures == 0 else "FAIL"))
+	print("CHECKS: %d  FAILURES: %d" % [_selftest_checks, failures])
+	Game.use_default_save_paths()
+	DebugLog.mark_clean_exit("selftest")
+	get_tree().quit(0 if failures == 0 else 1)
+
+
+func _factory_output_count(system_id: String, key: String) -> int:
+	var buf := Game.factory_building_buffer(system_id, key)
+	var total := 0
+	for id in buf.get("out", {}):
+		total += int(buf["out"][id])
+	return total
+
+
+func _factory_input_count(system_id: String, key: String) -> int:
+	var buf := Game.factory_building_buffer(system_id, key)
+	var total := 0
+	for id in buf.get("in", {}):
+		total += int(buf["in"][id])
+	return total
+
+
+func _factory_belt_count(system_id: String, key: String) -> int:
+	var belt := Game.factory_belt_state(system_id, key)
+	var total := 0
+	for id in belt.get("items", {}):
+		total += int(belt["items"][id])
+	return total
+
+
+func _expect(cond: bool, label: String) -> int:
+	_selftest_checks += 1
+	if cond:
+		print("  ok    " + label)
+		return 0
+	printerr("  FAIL  " + label)
+	return 1

@@ -1,0 +1,65 @@
+[
+  {
+    "id": "first_haul",
+    "text": "Mine 25 units of ore",
+    "hint": "Fly out to the inner belt and hold E near an asteroid.",
+    "goal": { "type": "mined", "amount": 25 },
+    "reward": 50
+  },
+  {
+    "id": "iron_will",
+    "text": "Refine 4 Iron",
+    "hint": "Dock at Vesta Station and open the Refine tab.",
+    "goal": { "type": "item", "id": "iron", "amount": 4 },
+    "reward": 100
+  },
+  {
+    "id": "steel_yourself",
+    "text": "Smelt 2 Steel",
+    "hint": "Iron plus coke in the Refine tab.",
+    "goal": { "type": "item", "id": "steel", "amount": 2 },
+    "reward": 200
+  },
+  {
+    "id": "market_presence",
+    "text": "Earn 400 credits from sales",
+    "hint": "Sell refined goods at the station Market.",
+    "goal": { "type": "credits_earned", "amount": 400 },
+    "reward": 100
+  },
+  {
+    "id": "flat_pack",
+    "text": "Fabricate an Outpost Kit",
+    "hint": "The Fabricate tab needs hull plates, circuits and thrusters.",
+    "goal": { "type": "item", "id": "outpost_kit", "amount": 1 },
+    "reward": 300
+  },
+  {
+    "id": "frontier",
+    "text": "Deploy your first outpost",
+    "hint": "Fly to the survey beacon and press B with a kit aboard.",
+    "goal": { "type": "outposts", "amount": 1 },
+    "reward": 500
+  },
+  {
+    "id": "licensed",
+    "text": "Learn Flight Certification",
+    "hint": "Open the Skills tab at a station and spend a skill point.",
+    "goal": { "type": "skills", "amount": 1 },
+    "reward": 150
+  },
+  {
+    "id": "first_contract",
+    "text": "Complete a station contract",
+    "hint": "The Contracts tab pays credits, reputation and skill points.",
+    "goal": { "type": "contracts", "amount": 1 },
+    "reward": 250
+  },
+  {
+    "id": "charted",
+    "text": "Discover a second star system",
+    "hint": "Learn Jump Navigation I, then use the Star Map tab at a station.",
+    "goal": { "type": "systems", "amount": 2 },
+    "reward": 600
+  }
+]

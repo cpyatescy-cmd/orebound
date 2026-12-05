@@ -1,0 +1,109 @@
+[
+  {
+    "id": "bp_stainless",
+    "name": "Stainless Process",
+    "cost": 700,
+    "research": 4,
+    "requires": [],
+    "unlocks_recipe": "stainless_steel",
+    "desc": "Chromium passivation data and a certified alloy schedule. Unlocks stainless steel production without the metallurgy skill gate."
+  },
+  {
+    "id": "bp_battery",
+    "name": "Lithium-Cobalt Cells",
+    "cost": 1100,
+    "research": 5,
+    "requires": [
+      "bp_stainless"
+    ],
+    "unlocks_recipe": "battery",
+    "desc": "Cathode formulation and thermal-runaway safeguards for high-density battery cells."
+  },
+  {
+    "id": "bp_advanced_circuit",
+    "name": "Cryo-Lithography",
+    "cost": 1800,
+    "research": 8,
+    "requires": [
+      "bp_battery"
+    ],
+    "unlocks_recipe": "advanced_circuit",
+    "desc": "Superconducting trace deposition at cryogenic temperatures. Unlocks advanced circuits."
+  },
+  {
+    "id": "bp_ion_drive",
+    "name": "Ion Drive Integration",
+    "cost": 3200,
+    "research": 14,
+    "requires": [
+      "bp_superalloy"
+    ],
+    "unlocks_recipe": "ion_drive",
+    "desc": "Field geometry and fuel-cell coupling for a production ion drive."
+  },
+  {
+    "id": "bp_shield2",
+    "name": "Lattice Deflectors",
+    "cost": 1600,
+    "research": 7,
+    "requires": [
+      "bp_stainless"
+    ],
+    "unlocks_module": "shield_mk2",
+    "desc": "Superconducting shield lattice. Unlocks the Mk II deflector module."
+  },
+  {
+    "id": "bp_sovereign",
+    "name": "Sovereign Hull Program",
+    "cost": 4800,
+    "research": 18,
+    "requires": [
+      "bp_ion_drive"
+    ],
+    "unlocks_ship": "sovereign",
+    "desc": "Capital-ship frame certification built on the superalloy remelting program. Unlocks the Sovereign flagship at the shipyard."
+  },
+  {
+    "id": "bp_salvage",
+    "name": "Derelict Salvage Protocols",
+    "cost": 900,
+    "research": 3,
+    "requires": [],
+    "unlocks_module": "salvage_rig",
+    "desc": "Cutting sequences and hazard maps for stripping wrecks safely. Unlocks the salvage rig."
+  },
+  {
+    "id": "bp_superalloy",
+    "name": "Superalloy Remelting",
+    "cost": 2600,
+    "research": 12,
+    "requires": [
+      "bp_advanced_circuit"
+    ],
+    "unlocks_recipe": "superalloy_billet",
+    "desc": "Vacuum-arc schedules and iridium handling procedures. Unlocks superalloy billets without the metallurgy skill gate."
+  },
+  {
+    "id": "bp_automation",
+    "name": "Autonomous Mining Systems",
+    "cost": 3000,
+    "research": 13,
+    "requires": [
+      "bp_advanced_circuit"
+    ],
+    "unlocks_recipe": "automated_miner",
+    "desc": "Drone formation, sensor fusion and self-loading hopper schedules. Unlocks automated miners without the mining skill gate."
+  },
+  {
+    "id": "bp_station_core",
+    "name": "Station Core Integration",
+    "cost": 4200,
+    "research": 17,
+    "requires": [
+      "bp_automation",
+      "bp_superalloy"
+    ],
+    "unlocks_recipe": "station_core",
+    "desc": "Reactor, shield and habitat spine integration for permanent stations. Unlocks station cores without the fabrication skill gate."
+  }
+]

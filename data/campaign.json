@@ -1,0 +1,114 @@
+[
+  {
+    "id": "ch_first_light",
+    "name": "First Light",
+    "text": "The Kestrel is running on fumes and borrowed credit. Cut enough ore to prove the claim is real.",
+    "goal": {
+      "type": "mined",
+      "amount": 25
+    },
+    "reward": {
+      "credits": 150,
+      "research": 1,
+      "skill": 1
+    }
+  },
+  {
+    "id": "ch_foundations",
+    "name": "Foundations",
+    "text": "A fixed station is a liability. A station you built is an anchor. Plant the first outpost beyond the beacon.",
+    "goal": {
+      "type": "outposts",
+      "amount": 1
+    },
+    "reward": {
+      "credits": 400,
+      "research": 1,
+      "skill": 1
+    }
+  },
+  {
+    "id": "ch_working_hands",
+    "name": "Working Hands",
+    "text": "Word travels. The factions are starting to put your name on contract boards. Finish three jobs and they will keep coming.",
+    "goal": {
+      "type": "contracts",
+      "amount": 3
+    },
+    "reward": {
+      "credits": 700,
+      "research": 1,
+      "skill": 1
+    }
+  },
+  {
+    "id": "ch_further_out",
+    "name": "Further Out",
+    "text": "The charts are only guesses past the first fold. Survey three systems and bring the data home.",
+    "goal": {
+      "type": "systems",
+      "amount": 3
+    },
+    "reward": {
+      "credits": 900,
+      "research": 2,
+      "skill": 1
+    }
+  },
+  {
+    "id": "ch_teeth",
+    "name": "Teeth",
+    "text": "Raiders have been picking off your freighters. Fit a weapon and answer in kind. Ten kills will buy quiet.",
+    "goal": {
+      "type": "kills",
+      "amount": 10
+    },
+    "reward": {
+      "credits": 1500,
+      "research": 2,
+      "skill": 1
+    }
+  },
+  {
+    "id": "ch_industry",
+    "name": "Industry",
+    "text": "A factory floor is more than a bay. Bolt four production modules onto your outpost floor and turn ore into a supply chain.",
+    "goal": {
+      "type": "modules",
+      "amount": 4
+    },
+    "reward": {
+      "credits": 2200,
+      "research": 3,
+      "skill": 1
+    }
+  },
+  {
+    "id": "ch_quiet_truth",
+    "name": "The Quiet Truth",
+    "text": "The derelict beacons are not random. Something old is still talking out there. Recover five anomaly data cores.",
+    "goal": {
+      "type": "anomalies",
+      "amount": 5
+    },
+    "reward": {
+      "credits": 3200,
+      "research": 5,
+      "skill": 1
+    }
+  },
+  {
+    "id": "ch_rimward",
+    "name": "Rimward",
+    "text": "The last chart points past the rim. Take the fold, see what is listening, and come back with a story.",
+    "goal": {
+      "type": "system",
+      "id": "outer_rim"
+    },
+    "reward": {
+      "credits": 6000,
+      "research": 8,
+      "skill": 2
+    }
+  }
+]

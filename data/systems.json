@@ -1,0 +1,1014 @@
+{
+  "sol": {
+    "name": "Sol Belt",
+    "tier": 0,
+    "core": true,
+    "faction": "concord",
+    "description": "Home system. Abundant iron and silicon, established communal refinery.",
+    "star_color": "#fff0c0",
+    "star_radius": 340,
+    "beacon": {
+      "pos": [
+        -3650,
+        3050
+      ]
+    },
+    "large_asteroids": [
+      {
+        "id": "vesta_deep",
+        "name": "Vesta Deep",
+        "pos": [
+          2800,
+          -560
+        ],
+        "radius": 205,
+        "ore": "hematite",
+        "secondary": "coal",
+        "reserve": 3200,
+        "yield": 5,
+        "cycle": 7,
+        "secondary_chance": 0.35
+      },
+      {
+        "id": "kestrel_shelf",
+        "name": "Kestrel Shelf",
+        "pos": [
+          -2450,
+          1450
+        ],
+        "radius": 180,
+        "ore": "quartz",
+        "secondary": "hematite",
+        "reserve": 2400,
+        "yield": 4,
+        "cycle": 8,
+        "secondary_chance": 0.3
+      }
+    ],
+    "belts": [
+      {
+        "name": "Sol Inner Belt",
+        "inner": 1300,
+        "outer": 1900,
+        "count": 30,
+        "weights": {
+          "hematite": 30,
+          "coal": 16,
+          "quartz": 13,
+          "chalcopyrite": 14,
+          "limestone": 10,
+          "bauxite": 8,
+          "ice": 9
+        }
+      },
+      {
+        "name": "Sol Outer Belt",
+        "inner": 3350,
+        "outer": 4250,
+        "count": 26,
+        "weights": {
+          "hematite": 12,
+          "rutile": 16,
+          "chromite": 14,
+          "pentlandite": 14,
+          "bauxite": 10,
+          "quartz": 8,
+          "ice": 14,
+          "rare_earth": 6,
+          "chalcopyrite": 6
+        }
+      }
+    ],
+    "prices": {
+      "food": 1.35,
+      "medicine": 1.3,
+      "machine_tools": 1.2,
+      "luxury_goods": 1.1
+    },
+    "jump_cost": 0,
+    "unlocked_by": "",
+    "claimable": false,
+    "risk": 0,
+    "galaxy_pos": [
+      0,
+      0
+    ],
+    "planets": [
+      {
+        "name": "Sol Belt Prime",
+        "pos": [
+          1700,
+          -1000
+        ],
+        "radius": 380,
+        "base": "#2c5478",
+        "accent": "#4f89b8"
+      },
+      {
+        "name": "Ceres Foundry Moon",
+        "pos": [
+          -2200,
+          2300
+        ],
+        "radius": 230,
+        "base": "#4a4f5a",
+        "accent": "#8d99a8"
+      },
+      {
+        "name": "Jupiter Reach",
+        "pos": [
+          3900,
+          2100
+        ],
+        "radius": 520,
+        "base": "#6b5a42",
+        "accent": "#c8a97a"
+      }
+    ],
+    "stations": [
+      {
+        "tier": "hub",
+        "role": "hub",
+        "pos": [
+          2320,
+          -810
+        ],
+        "name": "Vesta Station"
+      },
+      {
+        "name": "Ceres Ore Exchange",
+        "pos": [
+          -2700,
+          2650
+        ],
+        "tier": "commerce",
+        "role": "commerce"
+      },
+      {
+        "name": "Kestrel Mining Station",
+        "pos": [
+          -2300,
+          1850
+        ],
+        "tier": "mining",
+        "role": "mining"
+      }
+    ]
+  },
+  "proxima": {
+    "name": "Proxima Centauri",
+    "tier": 1,
+    "core": true,
+    "faction": "freeholders",
+    "description": "Red dwarf frontier. Cobalt and lithium deposits; cheap food from the agricultural colonies.",
+    "star_color": "#ff9c70",
+    "star_radius": 280,
+    "beacon": {
+      "pos": [
+        3100,
+        -2900
+      ]
+    },
+    "large_asteroids": [
+      {
+        "id": "cobalt_spur",
+        "name": "Cobalt Spur",
+        "pos": [
+          2350,
+          -1850
+        ],
+        "radius": 195,
+        "ore": "cobalt",
+        "secondary": "lithium",
+        "reserve": 2800,
+        "yield": 4,
+        "cycle": 8,
+        "secondary_chance": 0.4
+      }
+    ],
+    "belts": [
+      {
+        "name": "Proxima Inner Belt",
+        "inner": 1250,
+        "outer": 1950,
+        "count": 28,
+        "weights": {
+          "coal": 14,
+          "cobalt": 20,
+          "lithium": 18,
+          "ice": 18,
+          "hematite": 12,
+          "chalcopyrite": 10,
+          "quartz": 8
+        }
+      },
+      {
+        "name": "Proxima Outer Belt",
+        "inner": 3200,
+        "outer": 4100,
+        "count": 24,
+        "weights": {
+          "cobalt": 18,
+          "lithium": 16,
+          "methane_ice": 16,
+          "rutile": 12,
+          "pentlandite": 12,
+          "ice": 14,
+          "rare_earth": 6,
+          "quartz": 6
+        }
+      }
+    ],
+    "prices": {
+      "food": 0.55,
+      "medicine": 1.6,
+      "machine_tools": 1.25,
+      "luxury_goods": 1.15,
+      "lithium": 0.8,
+      "cobalt": 0.85
+    },
+    "jump_cost": 35,
+    "unlocked_by": "astrogation1",
+    "claimable": true,
+    "risk": 0.05,
+    "galaxy_pos": [
+      -1.05,
+      0.5
+    ],
+    "planets": [
+      {
+        "name": "Proxima Centauri Prime",
+        "pos": [
+          -1600,
+          1300
+        ],
+        "radius": 350,
+        "base": "#6b3b33",
+        "accent": "#a35d4a"
+      },
+      {
+        "name": "Proxima Ice Moon",
+        "pos": [
+          -2100,
+          -2300
+        ],
+        "radius": 250,
+        "base": "#3c4f66",
+        "accent": "#79a8c8"
+      },
+      {
+        "name": "Centauri Gas Giant",
+        "pos": [
+          3900,
+          -1400
+        ],
+        "radius": 500,
+        "base": "#6b4a3a",
+        "accent": "#b87a4a"
+      }
+    ],
+    "stations": [
+      {
+        "tier": "hub",
+        "role": "hub",
+        "pos": [
+          -2200,
+          1750
+        ],
+        "name": "Proxima Commons"
+      },
+      {
+        "name": "Cobalt Spur Mining Station",
+        "pos": [
+          2600,
+          -1550
+        ],
+        "tier": "mining",
+        "role": "mining"
+      },
+      {
+        "name": "Proxima Trade Post",
+        "pos": [
+          -3200,
+          -900
+        ],
+        "tier": "commerce",
+        "role": "commerce"
+      }
+    ]
+  },
+  "vega": {
+    "name": "Vega Reach",
+    "tier": 2,
+    "core": true,
+    "faction": "syndicate",
+    "description": "Bright blue giant. Titanium and chrome beds; machine tools are cheap, luxuries are dear.",
+    "star_color": "#bcd8ff",
+    "star_radius": 430,
+    "beacon": {
+      "pos": [
+        -3300,
+        -2800
+      ]
+    },
+    "large_asteroids": [
+      {
+        "id": "chrome_monolith",
+        "name": "Chrome Monolith",
+        "pos": [
+          -2250,
+          1650
+        ],
+        "radius": 220,
+        "ore": "chromite",
+        "secondary": "rutile",
+        "reserve": 3400,
+        "yield": 5,
+        "cycle": 8,
+        "secondary_chance": 0.35
+      }
+    ],
+    "belts": [
+      {
+        "name": "Vega Titanium Belt",
+        "inner": 1400,
+        "outer": 2100,
+        "count": 30,
+        "weights": {
+          "ilmenite": 18,
+          "rutile": 20,
+          "chromite": 18,
+          "quartz": 14,
+          "hematite": 12,
+          "bauxite": 10,
+          "ice": 8
+        }
+      },
+      {
+        "name": "Vega Deep Belt",
+        "inner": 3500,
+        "outer": 4400,
+        "count": 26,
+        "weights": {
+          "rutile": 20,
+          "chromite": 18,
+          "rare_earth": 14,
+          "platinum": 12,
+          "bauxite": 10,
+          "pentlandite": 10,
+          "ice": 10,
+          "methane_ice": 6
+        }
+      }
+    ],
+    "prices": {
+      "machine_tools": 0.6,
+      "food": 1.25,
+      "medicine": 1.2,
+      "luxury_goods": 1.75,
+      "titanium": 0.75,
+      "chromite": 0.8
+    },
+    "jump_cost": 60,
+    "unlocked_by": "astrogation2",
+    "claimable": true,
+    "risk": 0.09,
+    "galaxy_pos": [
+      1.1,
+      -0.35
+    ],
+    "planets": [
+      {
+        "name": "Vega Reach Prime",
+        "pos": [
+          2100,
+          1500
+        ],
+        "radius": 420,
+        "base": "#354a7d",
+        "accent": "#6d8fc9"
+      },
+      {
+        "name": "Vega Forge Moon",
+        "pos": [
+          3400,
+          2600
+        ],
+        "radius": 260,
+        "base": "#3b4666",
+        "accent": "#7c8fc4"
+      },
+      {
+        "name": "Vega Outer Giant",
+        "pos": [
+          -2700,
+          -2300
+        ],
+        "radius": 540,
+        "base": "#4a3f62",
+        "accent": "#8a72b8"
+      }
+    ],
+    "stations": [
+      {
+        "tier": "hub",
+        "role": "hub",
+        "pos": [
+          2700,
+          1850
+        ],
+        "name": "Vega Foundry"
+      },
+      {
+        "name": "Chrome Belt Mining Station",
+        "pos": [
+          -1900,
+          2050
+        ],
+        "tier": "mining",
+        "role": "mining"
+      },
+      {
+        "name": "Vega Commerce Annex",
+        "pos": [
+          3450,
+          2250
+        ],
+        "tier": "commerce",
+        "role": "commerce"
+      }
+    ]
+  },
+  "tau_ceti": {
+    "name": "Tau Ceti",
+    "tier": 3,
+    "core": true,
+    "faction": "concord",
+    "description": "Quiet, metal-poor system with exotic platinum-group seams. Medicine is scarce here.",
+    "star_color": "#ffe0a0",
+    "star_radius": 310,
+    "beacon": {
+      "pos": [
+        3400,
+        2900
+      ]
+    },
+    "large_asteroids": [
+      {
+        "id": "iridium_crown",
+        "name": "Iridium Crown",
+        "pos": [
+          2500,
+          -1600
+        ],
+        "radius": 200,
+        "ore": "iridium",
+        "secondary": "platinum",
+        "reserve": 2600,
+        "yield": 3,
+        "cycle": 9,
+        "secondary_chance": 0.3
+      }
+    ],
+    "belts": [
+      {
+        "name": "Tau Ceti Platinum Belt",
+        "inner": 1300,
+        "outer": 2000,
+        "count": 28,
+        "weights": {
+          "platinum": 16,
+          "iridium": 16,
+          "cobalt": 16,
+          "chalcopyrite": 14,
+          "ice": 14,
+          "quartz": 12,
+          "limestone": 12
+        }
+      },
+      {
+        "name": "Tau Ceti Exotic Belt",
+        "inner": 3300,
+        "outer": 4200,
+        "count": 26,
+        "weights": {
+          "iridium": 22,
+          "platinum": 20,
+          "rare_earth": 14,
+          "pentlandite": 12,
+          "methane_ice": 12,
+          "rutile": 10,
+          "ice": 10
+        }
+      }
+    ],
+    "prices": {
+      "medicine": 0.5,
+      "food": 1.8,
+      "machine_tools": 1.35,
+      "luxury_goods": 1.6,
+      "iridium": 0.7,
+      "platinum": 0.75
+    },
+    "jump_cost": 90,
+    "unlocked_by": "astrogation3",
+    "claimable": true,
+    "risk": 0.12,
+    "galaxy_pos": [
+      0.4,
+      1.15
+    ],
+    "planets": [
+      {
+        "name": "Tau Ceti Prime",
+        "pos": [
+          -1900,
+          -1400
+        ],
+        "radius": 390,
+        "base": "#3f5d52",
+        "accent": "#79a08a"
+      },
+      {
+        "name": "Ceti Dry Moon",
+        "pos": [
+          -3300,
+          2100
+        ],
+        "radius": 190,
+        "base": "#5a5142",
+        "accent": "#a08f74"
+      },
+      {
+        "name": "Ceti Ice Giant",
+        "pos": [
+          3050,
+          -2450
+        ],
+        "radius": 480,
+        "base": "#3d5a66",
+        "accent": "#79b8c8"
+      }
+    ],
+    "stations": [
+      {
+        "tier": "hub",
+        "role": "hub",
+        "pos": [
+          -2500,
+          -1800
+        ],
+        "name": "Ceti Relay"
+      },
+      {
+        "name": "Iridium Crown Mining Station",
+        "pos": [
+          2050,
+          -2000
+        ],
+        "tier": "mining",
+        "role": "mining"
+      },
+      {
+        "name": "Ceti Commerce Ring",
+        "pos": [
+          3000,
+          1800
+        ],
+        "tier": "commerce",
+        "role": "commerce"
+      }
+    ]
+  },
+  "outer_rim": {
+    "name": "Outer Rim",
+    "tier": 4,
+    "core": true,
+    "faction": "freeholders",
+    "description": "Uncharted volatile fields. Rich methane ice and diamonds, but the rocks are unstable.",
+    "star_color": "#d8b4ff",
+    "star_radius": 360,
+    "beacon": {
+      "pos": [
+        -3600,
+        3200
+      ]
+    },
+    "large_asteroids": [
+      {
+        "id": "clathrate_giant",
+        "name": "Clathrate Giant",
+        "pos": [
+          -2450,
+          -1650
+        ],
+        "radius": 235,
+        "ore": "methane_ice",
+        "secondary": "rare_earth",
+        "reserve": 4000,
+        "yield": 6,
+        "cycle": 8,
+        "secondary_chance": 0.35
+      }
+    ],
+    "belts": [
+      {
+        "name": "Rim Volatile Belt",
+        "inner": 1300,
+        "outer": 2050,
+        "count": 32,
+        "weights": {
+          "methane_ice": 26,
+          "ice": 18,
+          "coal": 14,
+          "hematite": 10,
+          "lithium": 10,
+          "quartz": 8,
+          "rare_earth": 8,
+          "cobalt": 6
+        }
+      },
+      {
+        "name": "Rim Deep Belt",
+        "inner": 3400,
+        "outer": 4300,
+        "count": 30,
+        "weights": {
+          "methane_ice": 24,
+          "rare_earth": 18,
+          "iridium": 14,
+          "platinum": 12,
+          "ice": 12,
+          "rutile": 10,
+          "pentlandite": 6,
+          "chromite": 4
+        }
+      }
+    ],
+    "prices": {
+      "industrial_diamonds": 0.45,
+      "luxury_goods": 2.2,
+      "food": 1.9,
+      "medicine": 1.7,
+      "machine_tools": 1.5,
+      "methane": 0.6
+    },
+    "jump_cost": 130,
+    "unlocked_by": "astrogation4",
+    "claimable": true,
+    "risk": 0.18,
+    "galaxy_pos": [
+      1.55,
+      0.85
+    ],
+    "planets": [
+      {
+        "name": "Outer Rim Prime",
+        "pos": [
+          1800,
+          -1700
+        ],
+        "radius": 360,
+        "base": "#4b3a67",
+        "accent": "#8065a8"
+      },
+      {
+        "name": "Rim Volatile Moon",
+        "pos": [
+          3000,
+          2200
+        ],
+        "radius": 210,
+        "base": "#4b3a67",
+        "accent": "#9a7ac8"
+      },
+      {
+        "name": "Rim Dark Giant",
+        "pos": [
+          -3100,
+          -2200
+        ],
+        "radius": 560,
+        "base": "#2f3d4f",
+        "accent": "#5f7fa8"
+      }
+    ],
+    "stations": [
+      {
+        "tier": "hub",
+        "role": "hub",
+        "pos": [
+          2400,
+          -2050
+        ],
+        "name": "Rim Listening Post"
+      },
+      {
+        "name": "Clathrate Mining Station",
+        "pos": [
+          -2000,
+          -2000
+        ],
+        "tier": "mining",
+        "role": "mining"
+      },
+      {
+        "name": "Rim Free Port",
+        "pos": [
+          3250,
+          -900
+        ],
+        "tier": "commerce",
+        "role": "commerce"
+      }
+    ]
+  },
+  "silent_verge": {
+    "name": "Silent Verge",
+    "tier": 5,
+    "core": false,
+    "faction": "freeholders",
+    "description": "First system beyond the Quiet Signal coordinate. Old belts, dead relays and a listening post that still answers a name nobody remembers.",
+    "star_color": "#c8b4ff",
+    "star_radius": 260,
+    "beacon": {
+      "pos": [1800, -1400]
+    },
+    "large_asteroids": [
+      {
+        "id": "verge_lattice",
+        "name": "Verge Lattice",
+        "pos": [2050, 900],
+        "radius": 190,
+        "ore": "rare_earth",
+        "secondary": "quartz",
+        "reserve": 2600,
+        "yield": 5,
+        "cycle": 8,
+        "secondary_chance": 0.35
+      }
+    ],
+    "belts": [
+      {
+        "name": "Verge Inner Belt",
+        "inner": 1200,
+        "outer": 1700,
+        "count": 24,
+        "weights": {
+          "hematite": 12,
+          "quartz": 14,
+          "chromite": 10,
+          "rare_earth": 8,
+          "ice": 10
+        }
+      },
+      {
+        "name": "Verge Outer Belt",
+        "inner": 3000,
+        "outer": 3800,
+        "count": 20,
+        "weights": {
+          "iridium": 6,
+          "platinum": 5,
+          "rare_earth": 10,
+          "rutile": 9,
+          "pentlandite": 8
+        }
+      }
+    ],
+    "prices": {
+      "food": 1.8,
+      "medicine": 1.9,
+      "machine_tools": 1.4,
+      "luxury_goods": 1.6
+    },
+    "jump_cost": 650,
+    "unlocked_by": "",
+    "unlocked_by_story": "quiet_signal_reach",
+    "claimable": true,
+    "risk": 0.24,
+    "galaxy_pos": [1.75, -1.15],
+    "planets": [
+      {
+        "name": "Verge Prime",
+        "pos": [1700, 1100],
+        "radius": 330,
+        "base": "#3f3a67",
+        "accent": "#8f7fc8"
+      },
+      {
+        "name": "Verge Dry Moon",
+        "pos": [-2300, -1500],
+        "radius": 180,
+        "base": "#5a4a42",
+        "accent": "#a88f72"
+      }
+    ],
+    "stations": [
+      {
+        "tier": "hub",
+        "role": "hub",
+        "pos": [2200, -1500],
+        "name": "Verge Listening Post"
+      },
+      {
+        "name": "Lattice Mining Station",
+        "pos": [-1900, 1700],
+        "tier": "mining",
+        "role": "mining"
+      }
+    ]
+  },
+  "silent_nave": {
+    "name": "Silent Nave",
+    "tier": 6,
+    "core": false,
+    "faction": "freeholders",
+    "description": "A hollow between two dead stars. The lattice runs through the belt like a spine, and the wardens wake when a hull crosses it.",
+    "star_color": "#9cffd8",
+    "star_radius": 300,
+    "beacon": {
+      "pos": [-2100, 1600]
+    },
+    "large_asteroids": [
+      {
+        "id": "nave_crown",
+        "name": "Nave Crown",
+        "pos": [-1600, -2100],
+        "radius": 220,
+        "ore": "iridium",
+        "secondary": "platinum",
+        "reserve": 3000,
+        "yield": 4,
+        "cycle": 9,
+        "secondary_chance": 0.4
+      }
+    ],
+    "belts": [
+      {
+        "name": "Nave Spine",
+        "inner": 1300,
+        "outer": 1900,
+        "count": 28,
+        "weights": {
+          "iridium": 9,
+          "platinum": 7,
+          "rare_earth": 12,
+          "methane_ice": 10,
+          "cobalt": 8
+        }
+      },
+      {
+        "name": "Nave Dark Belt",
+        "inner": 3200,
+        "outer": 4100,
+        "count": 18,
+        "weights": {
+          "iridium": 8,
+          "platinum": 8,
+          "ilmenite": 9,
+          "lithium": 7,
+          "ice": 6
+        }
+      }
+    ],
+    "prices": {
+      "food": 2.0,
+      "medicine": 2.1,
+      "machine_tools": 1.5,
+      "luxury_goods": 1.8
+    },
+    "jump_cost": 800,
+    "unlocked_by": "",
+    "unlocked_by_story": "quiet_signal_reach",
+    "claimable": true,
+    "risk": 0.3,
+    "galaxy_pos": [2.15, -0.75],
+    "planets": [
+      {
+        "name": "Nave Prime",
+        "pos": [-1500, 2300],
+        "radius": 360,
+        "base": "#2c4a52",
+        "accent": "#5f9ca8"
+      },
+      {
+        "name": "Nave Ice Giant",
+        "pos": [2600, 1700],
+        "radius": 540,
+        "base": "#2f3d5f",
+        "accent": "#6f8fc8"
+      }
+    ],
+    "stations": [
+      {
+        "tier": "hub",
+        "role": "hub",
+        "pos": [-2400, 1900],
+        "name": "Nave Relay Station"
+      },
+      {
+        "name": "Spine Mining Station",
+        "pos": [2100, -1800],
+        "tier": "mining",
+        "role": "mining"
+      }
+    ]
+  },
+  "silent_core": {
+    "name": "Silent Core",
+    "tier": 7,
+    "core": false,
+    "faction": "freeholders",
+    "description": "The lattice heart. No living traffic, no auctions, no rescue beacon. The Caretaker's wardens orbit the old core like a slow, patient clock.",
+    "star_color": "#ffb4d8",
+    "star_radius": 320,
+    "beacon": {
+      "pos": [1500, 2500]
+    },
+    "large_asteroids": [
+      {
+        "id": "core_shell",
+        "name": "Core Shell",
+        "pos": [-2400, -1300],
+        "radius": 240,
+        "ore": "platinum",
+        "secondary": "iridium",
+        "reserve": 3400,
+        "yield": 4,
+        "cycle": 10,
+        "secondary_chance": 0.45
+      }
+    ],
+    "belts": [
+      {
+        "name": "Core Halo",
+        "inner": 1400,
+        "outer": 2100,
+        "count": 30,
+        "weights": {
+          "iridium": 10,
+          "platinum": 9,
+          "rare_earth": 12,
+          "resonance_crystal": 2,
+          "methane_ice": 8
+        }
+      },
+      {
+        "name": "Core Outer Halo",
+        "inner": 3400,
+        "outer": 4300,
+        "count": 16,
+        "weights": {
+          "platinum": 9,
+          "iridium": 9,
+          "resonance_crystal": 2,
+          "cobalt": 6,
+          "lithium": 6
+        }
+      }
+    ],
+    "prices": {
+      "food": 2.2,
+      "medicine": 2.3,
+      "machine_tools": 1.7,
+      "luxury_goods": 2.0
+    },
+    "jump_cost": 1000,
+    "unlocked_by": "",
+    "unlocked_by_story": "quiet_signal_reach",
+    "claimable": true,
+    "risk": 0.38,
+    "galaxy_pos": [2.55, -0.45],
+    "planets": [
+      {
+        "name": "Core Prime",
+        "pos": [2100, -2200],
+        "radius": 380,
+        "base": "#4b3a67",
+        "accent": "#9a7ac8"
+      },
+      {
+        "name": "Core Dark Moon",
+        "pos": [-2800, 1600],
+        "radius": 200,
+        "base": "#2f3d4f",
+        "accent": "#5f7fa8"
+      }
+    ],
+    "stations": [
+      {
+        "tier": "hub",
+        "role": "hub",
+        "pos": [1900, 2400],
+        "name": "Core Listening Post"
+      },
+      {
+        "name": "Halo Mining Station",
+        "pos": [-2100, -1900],
+        "tier": "mining",
+        "role": "mining"
+      }
+    ]
+  }
+}

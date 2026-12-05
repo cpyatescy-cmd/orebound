@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Orebound Factory & Outpost API</title>
+<style>
+  :root { --bg:#070d16; --panel:#0c1724; --line:#1d3448; --text:#dbe7f3; --muted:#7f90a8; --accent:#4fd1ff; --gold:#ffcf6b; --green:#6ee7a8; --red:#ff6b6b; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; background: radial-gradient(circle at 70% 0%, #10243a, var(--bg) 55%); color: var(--text); }
+  header { padding: 26px 32px 16px; border-bottom: 1px solid var(--line); display:flex; align-items:baseline; gap:18px; flex-wrap:wrap; }
+  h1 { margin:0; font-size: 27px; letter-spacing: .16em; color: var(--accent); font-weight: 600; }
+  .sub { color: var(--muted); font-size: 12px; }
+  a { color: var(--gold); text-decoration:none; }
+  main { padding: 20px 32px 48px; }
+  .bar { display:flex; gap:12px; align-items:center; flex-wrap:wrap; margin-bottom:16px; }
+  button, select { background:#0a1520; color:var(--text); border:1px solid var(--line); padding:8px 12px; border-radius:6px; font:inherit; }
+  button { cursor:pointer; color:var(--accent); }
+  .status { color:var(--muted); font-size:12px; }
+  .grid { display:grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap:16px; }
+  .card { background: rgba(10,21,32,.82); border:1px solid var(--line); border-radius:8px; padding:14px 16px; }
+  .card h2 { margin:0 0 4px; font-size:16px; color:var(--accent); letter-spacing:.08em; }
+  .meta { color:var(--muted); font-size:11px; margin-bottom:10px; }
+  .kv { display:flex; justify-content:space-between; border-bottom:1px solid rgba(29,52,72,.45); padding:5px 0; font-size:12px; }
+  .kv:last-child { border-bottom:0; }
+  .label { color:var(--muted); }
+  .good { color:var(--green); } .warn { color:var(--gold); } .bad { color:var(--red); }
+  .pill { display:inline-block; font-size:10px; border:1px solid var(--line); border-radius:999px; padding:1px 7px; margin-left:6px; color:var(--muted); }
+  .mono { color:var(--text); }
+  table { width:100%; border-collapse:collapse; margin-top:8px; }
+  th, td { text-align:right; font-size:11px; padding:5px 6px; border-bottom:1px solid rgba(29,52,72,.45); }
+  th:first-child, td:first-child { text-align:left; }
+  th { color:var(--muted); font-weight:500; text-transform:uppercase; letter-spacing:.06em; }
+  .empty { color:var(--muted); font-size:12px; font-style:italic; }
+  .foot { color:var(--muted); font-size:11px; margin-top:18px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>ORE BOUND</h1>
+  <div class="sub">FACTORY / OUTPOST / PRODUCTION API // localhost:8787</div>
+  <div class="sub"><a href="market.html">live markets →</a></div>
+</header>
+<main>
+  <div class="bar">
+    <label class="status" for="system">SYSTEM</label>
+    <select id="system"><option value="">ALL SYSTEMS</option></select>
+    <button id="refresh">REFRESH</button>
+    <span class="status" id="status">connecting…</span>
+  </div>
+  <div class="grid" id="cards"></div>
+  <div class="foot">Raw JSON: <code>/api/factories</code>, <code>/api/outposts</code>, <code>/api/production</code>, <code>/api/server</code>, <code>/api/players</code>. Auto-refreshes every 3 seconds.</div>
+</main>
+<script>
+const $ = (s) => document.querySelector(s);
+let cache = null;
+let server = null;
+async function load() {
+  try {
+    const [f, s] = await Promise.all([
+      fetch('http://127.0.0.1:8787/api/factories', {cache:'no-store'}),
+      fetch('http://127.0.0.1:8787/api/server', {cache:'no-store'}).catch(() => null),
+    ]);
+    if (!f.ok) throw new Error(f.status);
+    cache = await f.json();
+    server = s && s.ok ? await s.json() : null;
+    const sel = $('#system');
+    const current = sel.value;
+    sel.innerHTML = '<option value="">ALL SYSTEMS</option>' + cache.systems.map(s => `<option value="${s.id}">${s.name}</option>`).join('');
+    sel.value = current;
+    render();
+    $('#status').textContent = 'updated ' + cache.generated_at + '  //  seed ' + cache.galaxy_seed;
+  } catch (e) {
+    $('#status').textContent = 'API offline — start the game or dedicated server (port 8787)';
+  }
+}
+function val(v) { return v === true ? '<span class="good">yes</span>' : v === false ? '<span class="bad">no</span>' : v; }
+function card(sys) {
+  const f = sys.factory;
+  const statusClass = f.status === 'RUNNING' ? 'good' : (f.status === 'IDLE' ? 'warn' : 'bad');
+  const prodRows = sys.production.items.length
+    ? sys.production.items.map(i => `<tr><td>${i.name}</td><td>${i.per_min.toFixed(2)}</td></tr>`).join('')
+    : '<tr><td colspan="2" class="empty">no active processors</td></tr>';
+  const modRows = sys.modules.slice(0, 14).map(m => `<tr><td>${m.name}<div class="meta">${m.category}${m.recipe_name ? ' // ' + m.recipe_name : ''}</div></td><td>${Math.round(m.health*100)}%</td></tr>`).join('');
+  const platformRows = sys.platforms.length
+    ? sys.platforms.map(p => `<div class="kv"><span class="label">${p.name}${p.claimed ? '<span class="pill">CLAIMED</span>' : ''}</span><span>${p.deployed ? '<span class="good">ONLINE</span>' : 'IDLE'} // ${p.reserve} left</span></div>`).join('')
+    : '<div class="empty">no platform sites registered</div>';
+  return `<div class="card">
+    <h2>${sys.name}<span class="pill">TIER ${sys.tier}</span>${sys.generated ? '<span class="pill">DEEP SPACE</span>' : ''}</h2>
+    <div class="meta">${sys.id} // risk ${Math.round(sys.risk*100)}% // claimable ${val(sys.claimable)} // seed ${cache.galaxy_seed}</div>
+    <div class="kv"><span class="label">Factory status</span><span class="${statusClass}">${f.status}</span></div>
+    <div class="kv"><span class="label">Outpost</span><span>${sys.outposts} / ${sys.outpost_limit} (tier ${sys.outpost_level})</span></div>
+    <div class="kv"><span class="label">Power</span><span>${f.power_produced.toFixed(0)} produced / ${f.power_used.toFixed(0)} used (x${f.power_factor.toFixed(2)})</span></div>
+    <div class="kv"><span class="label">Ops / health</span><span>${f.ops} total // ${f.ops_per_min}/min // ${f.health.toFixed(0)}%</span></div>
+    <div class="kv"><span class="label">Sold / shipped</span><span>${f.sold.toLocaleString()} cr // ${f.shipped} units</span></div>
+    <div class="kv"><span class="label">Claims</span><span>${sys.claims}</span></div>
+    <div class="kv"><span class="label">Production</span><span></span></div>
+    <table><thead><tr><th>Item</th><th>Per min</th></tr></thead><tbody>${prodRows}</tbody></table>
+    <div class="kv"><span class="label">Modules (${sys.modules.length})</span><span></span></div>
+    <table><thead><tr><th>Module</th><th>Health</th></tr></thead><tbody>${modRows || '<tr><td colspan="2" class="empty">factory floor empty</td></tr>'}</tbody></table>
+    <div class="kv"><span class="label">Mining platforms</span><span></span></div>
+    ${platformRows}
+  </div>`;
+}
+function render() {
+  if (!cache) return;
+  const wanted = $('#system').value;
+  const systems = cache.systems.filter(s => !wanted || s.id === wanted);
+  const serverCard = server ? `<div class="card">
+    <h2>SERVER<span class="pill">${(server.mode || 'off').toUpperCase()}</span></h2>
+    <div class="meta">${server.dedicated ? 'dedicated' : (server.hosting ? 'host' : 'local')} // port ${server.port} // seed ${server.galaxy_seed}</div>
+    <div class="kv"><span class="label">Players</span><span>${server.online} / ${server.max_players}</span></div>
+    <div class="kv"><span class="label">Uptime</span><span>${server.uptime_seconds}s</span></div>
+    ${server.players.map(p => `<div class="kv"><span class="label">#${p.peer_id} ${p.name}${p.host ? '<span class="pill">HOST</span>' : ''}</span><span>${p.system} // ${p.credits} cr // ${p.score} pts</span></div>`).join('') || '<div class="empty">no connected players</div>'}
+  </div>` : '';
+  $('#cards').innerHTML = serverCard + (systems.map(card).join('') || '<div class="empty">no factory, outpost or claim data yet</div>');
+}
+$('#system').addEventListener('change', render);
+$('#refresh').addEventListener('click', load);
+load();
+setInterval(load, 3000);
+</script>
+</body>
+</html>

@@ -1,0 +1,722 @@
+{
+  "hematite": {
+    "name": "Hematite",
+    "cat": "ore",
+    "volume": 1,
+    "value": 6,
+    "color": "#b5543a",
+    "desc": "Iron oxide (Fe2O3). The primary ore of iron; smelted with carbon to release metallic iron.",
+    "tier": 0
+  },
+  "chalcopyrite": {
+    "name": "Chalcopyrite",
+    "cat": "ore",
+    "volume": 1,
+    "value": 9,
+    "color": "#c8823a",
+    "desc": "Copper iron sulfide (CuFeS2). The world's main copper ore, roasted and smelted into blister copper.",
+    "tier": 0
+  },
+  "bauxite": {
+    "name": "Bauxite",
+    "cat": "ore",
+    "volume": 1,
+    "value": 7,
+    "color": "#c07a5c",
+    "desc": "Aluminium hydroxide ore. Refined via the Bayer process, then reduced electrolytically.",
+    "tier": 0
+  },
+  "rutile": {
+    "name": "Rutile",
+    "cat": "ore",
+    "volume": 1,
+    "value": 14,
+    "color": "#6e5a7a",
+    "desc": "Titanium dioxide (TiO2). Converted to TiCl4 and reduced by magnesium in the Kroll process.",
+    "tier": 1
+  },
+  "quartz": {
+    "name": "Quartz",
+    "cat": "ore",
+    "volume": 1,
+    "value": 5,
+    "color": "#cfe3ef",
+    "desc": "Silicon dioxide (SiO2). Reduced with carbon to metallurgical silicon, or melted into glass.",
+    "tier": 0
+  },
+  "ice": {
+    "name": "Water Ice",
+    "cat": "ore",
+    "volume": 1,
+    "value": 3,
+    "color": "#9fd8ff",
+    "desc": "Frozen volatiles. Melted for water; electrolysis splits it into hydrogen and oxygen. Trapped gas can vent violently.",
+    "volatile": true,
+    "burst_chance": 0.08,
+    "burst_damage": 7,
+    "burst_radius": 220,
+    "burst_item": "oxygen",
+    "burst_amount": 2,
+    "tier": 0
+  },
+  "coal": {
+    "name": "Coal",
+    "cat": "ore",
+    "volume": 1,
+    "value": 6,
+    "color": "#3a3a44",
+    "desc": "Carbon-rich rock. Baked into coke, the reducing agent behind most metal smelting.",
+    "volatile": true,
+    "burst_chance": 0.07,
+    "burst_damage": 8,
+    "burst_radius": 200,
+    "burst_item": "hydrogen",
+    "burst_amount": 1,
+    "tier": 0
+  },
+  "chromite": {
+    "name": "Chromite",
+    "cat": "ore",
+    "volume": 1,
+    "value": 12,
+    "color": "#4f5a3a",
+    "desc": "Chromium iron oxide (FeCr2O4). Alloyed into steel to give stainless its corrosion resistance.",
+    "tier": 1
+  },
+  "pentlandite": {
+    "name": "Pentlandite",
+    "cat": "ore",
+    "volume": 1,
+    "value": 13,
+    "color": "#8a8f6a",
+    "desc": "Iron nickel sulfide ((Fe,Ni)9S8). The main ore of nickel; stabilises austenitic stainless steel.",
+    "tier": 1
+  },
+  "limestone": {
+    "name": "Limestone",
+    "cat": "ore",
+    "volume": 1,
+    "value": 4,
+    "color": "#d9d2b0",
+    "desc": "Calcium carbonate (CaCO3). A flux in smelting and a stabiliser in glass.",
+    "tier": 0
+  },
+  "rare_earth": {
+    "name": "Rare-Earth Ore",
+    "cat": "ore",
+    "volume": 1,
+    "value": 45,
+    "color": "#a86fe0",
+    "desc": "Bastnasite-type monazite sands. Rich in lanthanides used in magnets and phosphors.",
+    "tier": 1
+  },
+  "coke": {
+    "name": "Coke",
+    "cat": "refined",
+    "volume": 1,
+    "value": 14,
+    "color": "#5a5a66",
+    "desc": "Porous carbon from baked coal. Burns to CO, which strips oxygen from metal oxides.",
+    "tier": 0
+  },
+  "iron": {
+    "name": "Iron",
+    "cat": "refined",
+    "volume": 1,
+    "value": 24,
+    "color": "#b8bcc4",
+    "desc": "Smelted iron (Fe). Soft and workable; the base metal for steel.",
+    "tier": 0
+  },
+  "copper": {
+    "name": "Copper",
+    "cat": "refined",
+    "volume": 1,
+    "value": 32,
+    "color": "#e08a4a",
+    "desc": "Blister copper (Cu). Excellent conductor, used in every circuit you build.",
+    "tier": 0
+  },
+  "alumina": {
+    "name": "Alumina",
+    "cat": "refined",
+    "volume": 1,
+    "value": 26,
+    "color": "#e2e6ea",
+    "desc": "Aluminium oxide (Al2O3) extracted from bauxite. Dissolved in cryolite for electrolysis.",
+    "tier": 0
+  },
+  "aluminium": {
+    "name": "Aluminium",
+    "cat": "refined",
+    "volume": 1,
+    "value": 40,
+    "color": "#cfd8e0",
+    "desc": "Light, corrosion-resistant metal (Al), reduced from alumina using carbon anodes.",
+    "tier": 0
+  },
+  "titanium": {
+    "name": "Titanium",
+    "cat": "refined",
+    "volume": 1,
+    "value": 95,
+    "color": "#9aa7b5",
+    "desc": "Titanium sponge (Ti). High strength-to-weight ratio; expensive and slow to produce.",
+    "tier": 1
+  },
+  "silicon": {
+    "name": "Silicon",
+    "cat": "refined",
+    "volume": 1,
+    "value": 55,
+    "color": "#7d8b99",
+    "desc": "Metallurgical-grade silicon (Si). The feedstock for every semiconductor wafer.",
+    "tier": 1
+  },
+  "steel": {
+    "name": "Steel",
+    "cat": "refined",
+    "volume": 1,
+    "value": 78,
+    "color": "#8fa0b3",
+    "desc": "Iron with a controlled carbon content. Strong, cheap, and endlessly useful.",
+    "tier": 0
+  },
+  "stainless_steel": {
+    "name": "Stainless Steel",
+    "cat": "refined",
+    "volume": 1,
+    "value": 215,
+    "color": "#b6c7d6",
+    "desc": "Steel alloyed with chromium (>10.5%) and nickel. A passive oxide layer resists corrosion.",
+    "tier": 1
+  },
+  "glass": {
+    "name": "Glass",
+    "cat": "refined",
+    "volume": 1,
+    "value": 24,
+    "color": "#a9e2ef",
+    "desc": "Amorphous silica from quartz, soda ash and limestone. Optically clear.",
+    "tier": 0
+  },
+  "water": {
+    "name": "Water",
+    "cat": "refined",
+    "volume": 1,
+    "value": 8,
+    "color": "#6fb6e8",
+    "desc": "Liquid H2O. Life support, coolant, and feedstock for electrolysis.",
+    "tier": 0
+  },
+  "hydrogen": {
+    "name": "Hydrogen",
+    "cat": "refined",
+    "volume": 1,
+    "value": 16,
+    "color": "#cfe9ff",
+    "desc": "H2 gas. Rocket propellant and the reducing agent in future fuel synthesis.",
+    "tier": 0
+  },
+  "oxygen": {
+    "name": "Oxygen",
+    "cat": "refined",
+    "volume": 1,
+    "value": 6,
+    "color": "#9be7c8",
+    "desc": "O2 gas. Breathing air, oxidiser, and steelmaking reagent.",
+    "tier": 0
+  },
+  "silicon_wafer": {
+    "name": "Silicon Wafer",
+    "cat": "component",
+    "volume": 1,
+    "value": 160,
+    "color": "#b8d8f0",
+    "desc": "Ultra-pure monocrystalline silicon, sliced from a Czochralski-grown boule.",
+    "tier": 1
+  },
+  "circuit": {
+    "name": "Circuit Board",
+    "cat": "component",
+    "volume": 2,
+    "value": 520,
+    "color": "#4fd1ff",
+    "desc": "Etched copper traces on an insulating substrate with silicon logic. The brain of any machine.",
+    "tier": 1
+  },
+  "hull_plate": {
+    "name": "Hull Plate",
+    "cat": "component",
+    "volume": 4,
+    "value": 480,
+    "color": "#7f94a8",
+    "desc": "Layered steel and aluminium composite panelling for pressurised structures.",
+    "tier": 1
+  },
+  "thruster": {
+    "name": "Ion Thruster",
+    "cat": "component",
+    "volume": 6,
+    "value": 1300,
+    "color": "#ffcf6b",
+    "desc": "Stainless chamber, titanium grid and control electronics. High efficiency, low thrust.",
+    "tier": 1
+  },
+  "mining_laser_mk2": {
+    "name": "Mining Laser Mk II",
+    "cat": "component",
+    "volume": 5,
+    "value": 1700,
+    "color": "#ff8a5c",
+    "desc": "Titanium focusing array with an adaptive circuit. Cuts ore 25% faster.",
+    "tier": 2
+  },
+  "outpost_kit": {
+    "name": "Outpost Kit",
+    "cat": "component",
+    "volume": 20,
+    "value": 9200,
+    "color": "#6ee7a8",
+    "desc": "A flat-packed habitat, refinery and docking ring. Everything needed to found a new factory station.",
+    "tier": 1
+  },
+  "mining_platform": {
+    "name": "Mining Platform",
+    "cat": "component",
+    "volume": 16,
+    "value": 4600,
+    "color": "#5ce0c0",
+    "desc": "A flat-packed heavy extraction rig. Anchors onto a large static asteroid and feeds ore to your factory station.",
+    "tier": 2
+  },
+  "soda_ash": {
+    "name": "Soda Ash",
+    "cat": "chemical",
+    "volume": 1,
+    "value": 8,
+    "color": "#e8e2d0",
+    "desc": "Sodium carbonate (Na2CO3). Fluxes silica in glassmaking.",
+    "tier": 0
+  },
+  "sodium_hydroxide": {
+    "name": "Sodium Hydroxide",
+    "cat": "chemical",
+    "volume": 1,
+    "value": 14,
+    "color": "#f0f0c0",
+    "desc": "NaOH. Dissolves aluminium oxide out of bauxite in the Bayer process.",
+    "tier": 0
+  },
+  "chlorine": {
+    "name": "Chlorine",
+    "cat": "chemical",
+    "volume": 1,
+    "value": 18,
+    "color": "#c8f070",
+    "desc": "Cl2 gas. Converts titanium dioxide into volatile TiCl4 for the Kroll process.",
+    "tier": 1
+  },
+  "ilmenite": {
+    "name": "Ilmenite",
+    "cat": "ore",
+    "volume": 1,
+    "value": 12,
+    "color": "#5a5966",
+    "desc": "Iron titanium oxide (FeTiO3). A cheaper, lower-grade titanium feedstock than rutile.",
+    "tier": 1
+  },
+  "cobalt": {
+    "name": "Cobalt Ore",
+    "cat": "ore",
+    "volume": 1,
+    "value": 15,
+    "color": "#4f76c8",
+    "desc": "Cobaltite / erythrite. The active cathode material in high-density batteries.",
+    "tier": 1
+  },
+  "lithium": {
+    "name": "Lithium Brine",
+    "cat": "ore",
+    "volume": 1,
+    "value": 14,
+    "color": "#d8e0a0",
+    "desc": "Lithium-bearing salt concentrate. Lightest of all metals, and the heart of a battery.",
+    "tier": 1
+  },
+  "platinum": {
+    "name": "Platinum Ore",
+    "cat": "ore",
+    "volume": 1,
+    "value": 38,
+    "color": "#c9cdd4",
+    "desc": "Native platinum-group grains. An unbeatable catalyst for fuel cells.",
+    "tier": 3
+  },
+  "iridium": {
+    "name": "Iridium Ore",
+    "cat": "ore",
+    "volume": 1,
+    "value": 55,
+    "color": "#8e7fc4",
+    "desc": "One of the rarest metals in the crust. Dense, corrosion-proof, and nearly impossible to machine.",
+    "tier": 3
+  },
+  "methane_ice": {
+    "name": "Methane Clathrate",
+    "cat": "ore",
+    "volume": 1,
+    "value": 20,
+    "color": "#7fd8c8",
+    "desc": "Methane trapped in an ice lattice. Untouched it is valuable; struck hard, it can detonate.",
+    "volatile": true,
+    "burst_chance": 0.22,
+    "burst_damage": 18,
+    "burst_radius": 360,
+    "burst_item": "methane",
+    "burst_amount": 3,
+    "tier": 1
+  },
+  "methane": {
+    "name": "Methane",
+    "cat": "refined",
+    "volume": 1,
+    "value": 24,
+    "color": "#9fe8d4",
+    "desc": "CH4 gas. A clean propellant and feedstock for fuel synthesis.",
+    "tier": 1
+  },
+  "iridium_alloy": {
+    "name": "Iridium Alloy",
+    "cat": "refined",
+    "volume": 1,
+    "value": 420,
+    "color": "#a99bd8",
+    "desc": "Platinum-iridium alloy. Holds an edge and a seal at temperatures that ruin ordinary steel.",
+    "tier": 3
+  },
+  "battery": {
+    "name": "Battery Cell",
+    "cat": "component",
+    "volume": 2,
+    "value": 240,
+    "color": "#d8e06b",
+    "desc": "Lithium-cobalt chemistry in a shielded case. Dense power for tools and stations.",
+    "tier": 2
+  },
+  "superconductor": {
+    "name": "Superconductor",
+    "cat": "component",
+    "volume": 2,
+    "value": 420,
+    "color": "#7fc4ff",
+    "desc": "Iridium-doped copper that carries current with zero resistance once chilled.",
+    "tier": 2
+  },
+  "fuel_cell": {
+    "name": "Fuel Cell",
+    "cat": "component",
+    "volume": 3,
+    "value": 220,
+    "color": "#8fe0a8",
+    "desc": "Platinum-catalysed hydrogen cell. Quiet, efficient, and expensive.",
+    "tier": 3
+  },
+  "advanced_circuit": {
+    "name": "Advanced Circuit",
+    "cat": "component",
+    "volume": 2,
+    "value": 1900,
+    "color": "#9fe8ff",
+    "desc": "Superconducting traces bonded to a standard logic board. Far less waste heat.",
+    "tier": 3
+  },
+  "ion_drive": {
+    "name": "Ion Drive Mk II",
+    "cat": "component",
+    "volume": 6,
+    "value": 5200,
+    "color": "#c79cff",
+    "desc": "A fuel cell and superconductor grid pushing a thruster well past its stock performance.",
+    "tier": 3
+  },
+  "food": {
+    "name": "Food Rations",
+    "cat": "commodity",
+    "volume": 1,
+    "value": 28,
+    "color": "#e0b06b",
+    "desc": "Sealed, shelf-stable rations. Cannot be mined; every system pays a different price.",
+    "tier": 0
+  },
+  "medicine": {
+    "name": "Medical Supplies",
+    "cat": "commodity",
+    "volume": 1,
+    "value": 65,
+    "color": "#e88a8a",
+    "desc": "Trauma kits and broad-spectrum drugs. Always in demand on the frontier.",
+    "tier": 1
+  },
+  "machine_tools": {
+    "name": "Machine Tools",
+    "cat": "commodity",
+    "volume": 2,
+    "value": 140,
+    "color": "#aab6c4",
+    "desc": "Precision lathes and jigs. Industrial systems make them; mining systems need them.",
+    "tier": 1
+  },
+  "luxury_goods": {
+    "name": "Luxury Goods",
+    "cat": "commodity",
+    "volume": 2,
+    "value": 320,
+    "color": "#d79ce0",
+    "desc": "Art, fine mechanics and impossible fruit. The rim pays a fortune for a little comfort.",
+    "tier": 2
+  },
+  "industrial_diamonds": {
+    "name": "Industrial Diamonds",
+    "cat": "commodity",
+    "volume": 1,
+    "value": 500,
+    "color": "#c8f0f0",
+    "desc": "Synthetic grit for cutting and drilling. Cheap at the rim, dear everywhere else.",
+    "tier": 3
+  },
+  "narcotics": {
+    "name": "Unlicensed Narcotics",
+    "cat": "contraband",
+    "volume": 1,
+    "value": 170,
+    "color": "#c79cff",
+    "desc": "Stimulant ampoules and neural bliss. Banned in every settled system, profitable in all of them.",
+    "tier": 2
+  },
+  "arms_cache": {
+    "name": "Arms Cache",
+    "cat": "contraband",
+    "volume": 2,
+    "value": 310,
+    "color": "#ff8a5c",
+    "desc": "Military-grade rifles and sealed munitions. The Concord treats possession as an act of piracy.",
+    "tier": 2
+  },
+  "copper_wire": {
+    "name": "Copper Wire",
+    "cat": "refined",
+    "tier": 0,
+    "volume": 1,
+    "value": 40,
+    "color": "#e8a05c",
+    "desc": "Drawn copper conductor. The flexible backbone of every circuit, coil and magnet winding."
+  },
+  "ceramic_insulator": {
+    "name": "Ceramic Insulator",
+    "cat": "refined",
+    "tier": 0,
+    "volume": 1,
+    "value": 32,
+    "color": "#e8dfc4",
+    "desc": "Sintered alumina with a limestone flux. Withstands heat and voltage that would ruin polymer insulation."
+  },
+  "carbon_composite": {
+    "name": "Carbon Composite",
+    "cat": "refined",
+    "tier": 1,
+    "volume": 1,
+    "value": 30,
+    "color": "#4a4e58",
+    "desc": "Coke-derived carbon deposited into a methane matrix. Light, stiff and heat-resistant."
+  },
+  "steel_plate": {
+    "name": "Rolled Steel Plate",
+    "cat": "refined",
+    "tier": 1,
+    "volume": 2,
+    "value": 180,
+    "color": "#95a7ba",
+    "desc": "Steel rolled to a pressure-vessel gauge. The structural base for hulls, frames and heavy rigs."
+  },
+  "aluminium_sheet": {
+    "name": "Aluminium Sheet",
+    "cat": "refined",
+    "tier": 1,
+    "volume": 1,
+    "value": 48,
+    "color": "#d4dde5",
+    "desc": "Cold-rolled aluminium sheet. Light and corrosion-resistant, but weak under sustained heat."
+  },
+  "magnet_core": {
+    "name": "Magnet Core",
+    "cat": "refined",
+    "tier": 1,
+    "volume": 1,
+    "value": 115,
+    "color": "#8f9ac8",
+    "desc": "Sintered iron and rare-earth powder, aligned and cured into a dense permanent magnet."
+  },
+  "optical_lens": {
+    "name": "Optical Lens",
+    "cat": "refined",
+    "tier": 1,
+    "volume": 1,
+    "value": 125,
+    "color": "#b8ecf7",
+    "desc": "Ground and polished glass doped with rare-earth phosphors. Focuses mining beams and sensor arrays."
+  },
+  "titanium_sheet": {
+    "name": "Titanium Sheet",
+    "cat": "refined",
+    "tier": 2,
+    "volume": 2,
+    "value": 175,
+    "color": "#aeb9c7",
+    "desc": "Vacuum-rolled titanium over an aluminium backing. Strong, light and stubbornly heat-resistant."
+  },
+  "electrolyte": {
+    "name": "Battery Electrolyte",
+    "cat": "refined",
+    "tier": 2,
+    "volume": 1,
+    "value": 28,
+    "color": "#d8e08a",
+    "desc": "Lithium salt and chlorine processed into a stable conductive electrolyte for high-density cells."
+  },
+  "photonic_wafer": {
+    "name": "Photonic Wafer",
+    "cat": "refined",
+    "tier": 2,
+    "volume": 1,
+    "value": 280,
+    "color": "#9fe8ff",
+    "desc": "A silicon wafer doped with rare-earth phosphors and bonded to optical glass. Logic and light on one substrate."
+  },
+  "superalloy_billet": {
+    "name": "Superalloy Billet",
+    "cat": "refined",
+    "tier": 3,
+    "volume": 2,
+    "value": 780,
+    "color": "#c4b8ff",
+    "desc": "Stainless steel, titanium sheet and iridium vacuum-arc remelted into a heat-proof structural billet."
+  },
+  "sensor_array": {
+    "name": "Sensor Array",
+    "cat": "component",
+    "tier": 1,
+    "volume": 3,
+    "value": 950,
+    "color": "#7fd8ff",
+    "desc": "A phased optical and magnetic sensor package. Feeds targeting, survey and automated mining systems."
+  },
+  "cargo_pod": {
+    "name": "Cargo Pod",
+    "cat": "component",
+    "tier": 1,
+    "volume": 8,
+    "value": 2300,
+    "color": "#9fe0b8",
+    "desc": "A pressurised hull pod with an independent hatch, restraint grid and cargo telemetry."
+  },
+  "mining_drone": {
+    "name": "Mining Drone",
+    "cat": "component",
+    "tier": 2,
+    "volume": 6,
+    "value": 4100,
+    "color": "#ffb86b",
+    "desc": "A thruster frame, sensor array and cutting head. Flies a fixed pattern and fills a hopper without a pilot."
+  },
+  "shield_emitter": {
+    "name": "Shield Emitter",
+    "cat": "component",
+    "tier": 2,
+    "volume": 4,
+    "value": 2400,
+    "color": "#8fc8ff",
+    "desc": "A superconducting lattice and magnet core that project a stable deflection field."
+  },
+  "reactor_core": {
+    "name": "Reactor Core",
+    "cat": "component",
+    "tier": 3,
+    "volume": 8,
+    "value": 4200,
+    "color": "#b8ff8f",
+    "desc": "A sealed fuel-cell stack, superconducting bus and advanced controller. The heart of a station power plant."
+  },
+  "automated_miner": {
+    "name": "Automated Miner",
+    "cat": "component",
+    "tier": 3,
+    "volume": 10,
+    "value": 8600,
+    "color": "#ff9a5c",
+    "desc": "A mining drone, laser head, sensor array and battery pack integrated into a self-loading extraction rig."
+  },
+  "jump_core": {
+    "name": "Jump Core",
+    "cat": "component",
+    "tier": 3,
+    "volume": 10,
+    "value": 9600,
+    "color": "#c79cff",
+    "desc": "A reactor-fed superconducting fold core. The expensive, fragile heart of a long-range navigation drive."
+  },
+  "station_core": {
+    "name": "Station Core",
+    "cat": "component",
+    "tier": 3,
+    "volume": 18,
+    "value": 16200,
+    "color": "#d8c8ff",
+    "desc": "A complete command, power and shield spine for a permanent habitat. Too large to install on a ship."
+  },
+  "signal_fragment": {
+    "name": "Signal Fragment",
+    "cat": "component",
+    "tier": 2,
+    "volume": 1,
+    "value": 1250,
+    "color": "#c79cff",
+    "desc": "A fractured lattice memory core. The tone is still audible through a clean scanner."
+  },
+  "convoy_black_box": {
+    "name": "Convoy Black Box",
+    "cat": "component",
+    "tier": 2,
+    "volume": 1,
+    "value": 1800,
+    "color": "#ff8a5c",
+    "desc": "A hardened range recorder recovered from the Proxima wreck. Its transponder overlay is a forgery."
+  },
+  "ledger_fragment": {
+    "name": "Ledger Fragment",
+    "cat": "component",
+    "tier": 1,
+    "volume": 1,
+    "value": 850,
+    "color": "#6ee7a8",
+    "desc": "A sealed station ledger page. Three names are redacted and one column is labelled accelerated distress."
+  },
+  "resonance_crystal": {
+    "name": "Resonance Crystal",
+    "cat": "ore",
+    "tier": 3,
+    "volume": 1,
+    "value": 180,
+    "color": "#9c7cff",
+    "desc": "A xenolith shard that holds a stable lattice phase. It hums when the signal is close."
+  },
+  "truce_letter": {
+    "name": "Fold Accord",
+    "cat": "component",
+    "tier": 1,
+    "volume": 1,
+    "value": 600,
+    "color": "#ffcf6b",
+    "desc": "A signed ceasefire instrument. Every faction wants a copy and nobody wants the original to travel."
+  }
+}
