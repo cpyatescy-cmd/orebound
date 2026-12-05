@@ -113,6 +113,7 @@ var _pause_status: Label
 
 func _ready() -> void:
 	get_tree().auto_accept_quit = false
+	Game.force_mobile = _has_flag("--mobile")
 	if not Game.is_mobile():
 		get_window().min_size = Vector2i(1280, 720)
 	Game.apply_ui_scale()
@@ -253,13 +254,15 @@ func _build_main_menu() -> void:
 	panel.add_theme_stylebox_override("panel", sb)
 	var menu_vp := get_viewport().get_visible_rect().size
 	var menu_safe := Game.display_safe_insets(menu_vp)
+	var menu_h := clampf(menu_vp.y - menu_safe.y - menu_safe.w - 48.0, 360.0, 640.0)
+	var menu_y := menu_safe.y + maxf(12.0, (menu_vp.y - menu_h - 48.0 - menu_safe.y - menu_safe.w) * 0.5)
 	panel.position = Vector2(
 		maxf(menu_safe.x + 16.0, (menu_vp.x - 536.0) * 0.5),
-		maxf(menu_safe.y + 16.0, 130.0))
+		menu_y)
 	panel.custom_minimum_size = Vector2(480, 0)
 	_menu_root.add_child(panel)
 	var menu_scroll := ScrollContainer.new()
-	menu_scroll.custom_minimum_size = Vector2(480, 640)
+	menu_scroll.custom_minimum_size = Vector2(480, menu_h)
 	menu_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	menu_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	menu_scroll.follow_focus = true
@@ -1628,6 +1631,7 @@ func _make_patch_specs(weights: Dictionary, rng: RandomNumberGenerator) -> Array
 		working.erase(pick)
 	var total := rng.randf_range(28.0, 62.0) * 1.35
 	total *= 1.0 + 0.28 * float(count - 1)
+	total *= DB.balance_mult("mining", "patch_richness", 1.0)
 	var raw: Array = []
 	var raw_sum := 0.0
 	for i in range(count):
@@ -2512,7 +2516,8 @@ func _run_selftest() -> void:
 		"game version marker is 0.1alpha")
 
 	Game.reset_run()
-	failures += _expect(Game.credits == 250, "starting credits 250")
+	var start_credits := int(DB.balance.get("economy", {}).get("starting_credits", 250))
+	failures += _expect(Game.credits == start_credits, "starting credits %d" % start_credits)
 	failures += _expect(Game.skill_points == 1, "starting skill point")
 	failures += _expect(Game.current_system == "sol", "starts in Sol")
 	failures += _expect(Game.current_ship == "kestrel", "starts in Kestrel")
@@ -3608,7 +3613,37 @@ func _run_selftest() -> void:
 	add_child(touch_test)
 	failures += _expect(not touch_test.enabled and touch_test._buttons.size() >= 6,
 		"touch overlay builds its action cluster and stays off on desktop")
+	touch_test._visible_now = true
+	var touch_press := InputEventScreenTouch.new()
+	touch_press.index = 7
+	touch_press.pressed = true
+	touch_test._on_button_zone_input(touch_press, "fire", false)
+	failures += _expect(Input.is_action_pressed("fire"), "touch action zone presses FIRE")
+	touch_press.pressed = false
+	touch_test._on_button_zone_input(touch_press, "fire", false)
+	failures += _expect(not Input.is_action_pressed("fire"), "touch action zone releases FIRE")
+	var stick_press := InputEventScreenTouch.new()
+	stick_press.index = 8
+	stick_press.pressed = true
+	stick_press.position = touch_test._stick_center + Vector2(70, -70)
+	touch_test._on_stick_zone_input(stick_press)
+	failures += _expect(Input.is_action_pressed("thrust") and Input.is_action_pressed("turn_right"),
+		"touch joystick zone presses thrust and turn")
+	stick_press.pressed = false
+	touch_test._on_stick_zone_input(stick_press)
+	failures += _expect(not Input.is_action_pressed("thrust") and not Input.is_action_pressed("turn_right"),
+		"touch joystick zone releases on touch-up")
+	touch_test._visible_now = false
 	touch_test.queue_free()
+	Game.force_mobile = true
+	Game.apply_ui_scale()
+	var requested_scale := float(Game.settings.get("ui_scale", 1.0))
+	var mobile_scale := clampf(requested_scale, 0.85, 1.15)
+	var expected_design := Vector2i(roundi(1280.0 / mobile_scale), roundi(720.0 / mobile_scale))
+	failures += _expect(get_window().content_scale_size == expected_design,
+		"mobile UI uses a 1280x720 design surface")
+	Game.force_mobile = false
+	Game.apply_ui_scale()
 	var touch_mode_before := Game.touch_controls_mode()
 	Game.cycle_touch_controls()
 	var touch_mode_on := Game.touch_controls_mode()
@@ -3714,7 +3749,9 @@ func _run_selftest() -> void:
 	failures += _expect(Game.turn_in_contract("c_hermatite"), "turn in extraction contract")
 	failures += _expect("c_hermatite" in Game.completed_contracts, "extraction contract completes on turn-in")
 	failures += _expect(Game.item_count("hematite") == 0, "extraction contract consumes cargo")
-	failures += _expect(Game.credits == contract_credits + 420 + quick_bonus, "turn-in pays reward plus quick bonus")
+	var contract_reward := int(DB.contract_by_id("c_hermatite").get("reward", 0))
+	failures += _expect(Game.credits == contract_credits + contract_reward + quick_bonus,
+		"turn-in pays reward plus quick bonus")
 	failures += _expect(Game.reputation == 3, "contract pays reputation")
 	failures += _expect(Game.faction_rep("concord") > 0, "contract build faction standing")
 
@@ -3914,7 +3951,8 @@ func _run_selftest() -> void:
 	failures += _expect(Game.save_game(), "save game")
 	var saved_credits := Game.credits
 	Game.reset_run()
-	failures += _expect(Game.credits == 250, "reset restores starting state")
+	failures += _expect(Game.credits == int(DB.balance.get("economy", {}).get("starting_credits", 250)),
+		"reset restores starting state")
 	failures += _expect(Game.load_game(), "load game")
 	failures += _expect(Game.credits == saved_credits, "save/load roundtrip credits")
 	failures += _expect(Game.current_system == "vega", "save/load roundtrip system")

@@ -160,7 +160,7 @@ func contract_time_limit(c: Dictionary) -> float:
 	var limit := float(c.get("time_limit", 0.0))
 	if limit <= 0.0:
 		limit = Game.DEFAULT_CONTRACT_TIME + 180.0 * float(c.get("tier", 0))
-	return maxf(Game.MIN_CONTRACT_TIME, limit)
+	return maxf(Game.MIN_CONTRACT_TIME, limit * DB.balance_mult("economy", "contract_time"))
 
 
 func contract_meta_for(id: String) -> Dictionary:

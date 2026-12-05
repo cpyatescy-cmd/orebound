@@ -178,14 +178,14 @@ func _input(event: InputEvent) -> void:
 		if _dragging:
 			var delta: Vector2 = mouse - _drag_mouse
 			var pos: Vector2 = _drag_origin + delta
-			pos.x = clampf(pos.x, 6.0, maxf(6.0, vp.x - MISSION_LOG_RESERVE - MIN_WINDOW.x - 6.0))
+			pos.x = clampf(pos.x, 6.0, maxf(6.0, vp.x - _log_reserve() - MIN_WINDOW.x - 6.0))
 			pos.y = clampf(pos.y, 6.0, vp.y - _win_rect.size.y - 6.0)
 			_win_rect.position = pos
 			_apply_window_rect()
 		elif _resizing:
 			var delta: Vector2 = mouse - _drag_mouse
 			var max_size := Vector2(
-				vp.x - _win_rect.position.x - MISSION_LOG_RESERVE - 6.0,
+				vp.x - _win_rect.position.x - _log_reserve() - 6.0,
 				vp.y - _win_rect.position.y - 6.0
 			)
 			var sz: Vector2 = _drag_size + delta
@@ -253,7 +253,13 @@ func _available_window_width(vp: Vector2) -> float:
 	# Pages share one width and always stop short of the mission-log reserve
 	# and the device's reported safe area (notch / rounded corners).
 	var safe := Game.display_safe_insets(vp)
-	return maxf(0.0, vp.x - _win_rect.position.x - MISSION_LOG_RESERVE - 6.0 - safe.z)
+	return maxf(0.0, vp.x - _win_rect.position.x - _log_reserve() - 6.0 - safe.z)
+
+
+func _log_reserve() -> float:
+	# Mobile/tablet stations use the full width; the mission log is hidden
+	# while docked so the station has the whole safe area.
+	return 0.0 if Game.is_mobile() else MISSION_LOG_RESERVE
 
 
 func _window_min_size() -> Vector2:
@@ -290,7 +296,7 @@ func _on_window_changed() -> void:
 	var old_max_y := old_vp.y - _win_rect.position.y - 6.0
 	var fill_y := _win_rect.size.y >= old_max_y - 8.0
 	_win_rect.position.x = clampf(_win_rect.position.x, 6.0 + safe.x,
-		maxf(6.0 + safe.x, vp.x - MIN_WINDOW.x - MISSION_LOG_RESERVE - 6.0 - safe.z))
+		maxf(6.0 + safe.x, vp.x - MIN_WINDOW.x - _log_reserve() - 6.0 - safe.z))
 	_win_rect.position.y = clampf(_win_rect.position.y, 6.0 + safe.y,
 		maxf(6.0 + safe.y, vp.y - MIN_WINDOW.y - 6.0 - safe.w))
 	# Width is derived from the reserved mission-log gutter, never from page content.
@@ -402,7 +408,7 @@ func _rebuild() -> void:
 
 	var vp := _viewport_size()
 	_win_rect.position.x = clampf(_win_rect.position.x, 6.0,
-		maxf(6.0, vp.x - MIN_WINDOW.x - MISSION_LOG_RESERVE - 6.0))
+		maxf(6.0, vp.x - MIN_WINDOW.x - _log_reserve() - 6.0))
 	_win_rect.position.y = clampf(_win_rect.position.y, 6.0, vp.y - MIN_WINDOW.y - 6.0)
 	_win_rect.size.x = _available_window_width(vp)
 	_win_rect.size.y = clampf(_win_rect.size.y, MIN_WINDOW.y, vp.y - _win_rect.position.y - 6.0)
@@ -742,7 +748,7 @@ func _set_factory_mode(enabled: bool) -> void:
 	else:
 		var vp := _viewport_size()
 		_win_rect.position.x = clampf(_win_rect.position.x, 6.0,
-			maxf(6.0, vp.x - MIN_WINDOW.x - MISSION_LOG_RESERVE - 6.0))
+			maxf(6.0, vp.x - MIN_WINDOW.x - _log_reserve() - 6.0))
 		_win_rect.position.y = clampf(_win_rect.position.y, 6.0,
 			maxf(6.0, vp.y - MIN_WINDOW.y - 6.0))
 		_win_rect.size.x = _available_window_width(vp)

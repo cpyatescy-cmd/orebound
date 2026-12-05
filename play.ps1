@@ -160,6 +160,7 @@ for ($i = 0; $i -lt $args.Count; $i++) {
         "starmap"    { $user += "--starmap" }
         "autostart"  { $user += "--autostart" }
         "touch"      { $user += "--touch" }
+        "mobile"     { $user += "--mobile" }
         "mining"     { $user += "--mining" }
         "dev"        { $user += "--dev" }
         "menu"       { $user += "--menu" }

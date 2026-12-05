@@ -18,7 +18,8 @@ func damage_player(amount: float) -> void:
 
 func register_kill(system_id: String, faction_id: String = "", hp_max: float = 60.0) -> void:
 	Game.kills += 1
-	var bounty := 140 + int(DB.system_data(system_id).get("tier", 0)) * 60
+	var bounty := (140 + int(DB.system_data(system_id).get("tier", 0)) * 60) * DB.balance_mult("economy", "bounty")
+	bounty = int(round(bounty))
 	Game.bounty_credits += bounty
 	Game.credits += bounty
 	Game.credits_earned += bounty
@@ -51,6 +52,7 @@ func _roll_salvage(size_id: String) -> Dictionary:
 		var low := int(amounts[0])
 		var high := int(amounts[1])
 		var amount := randi_range(mini(low, high), maxi(low, high))
+		amount = int(round(float(amount) * DB.balance_mult("economy", "salvage")))
 		if amount > 0:
 			out[item_id] = int(out.get(item_id, 0)) + amount
 	return out

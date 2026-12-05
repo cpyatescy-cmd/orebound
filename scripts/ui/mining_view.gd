@@ -93,6 +93,7 @@ func _update_mining(delta: float) -> void:
 	if remaining <= 0.0:
 		return
 	var rate := EXTRACT_RATE * Game.mining_multiplier() / maxf(0.5, asteroid.hardness)
+	rate *= DB.balance_mult("mining", "extract_rate", 1.0)
 	if main != null and is_instance_valid(main.ship):
 		rate *= maxf(0.5, float(main.ship.mining_rate) / 9.0)
 	_extract_acc += rate * delta
@@ -111,7 +112,8 @@ func _update_mining(delta: float) -> void:
 				Game.record_mined(ore, added)
 				_extract_acc -= float(got)
 	if not DB.item_volatile(ore).is_empty():
-		_heat = minf(BURST_LIMIT, _heat + delta * (0.30 + rate * 0.018))
+		_heat = minf(BURST_LIMIT, _heat + delta * (0.30 + rate * 0.018)
+			* DB.balance_mult("mining", "volatile_heat", 1.0))
 		if _heat >= BURST_LIMIT:
 			_trigger_burst(ore)
 	else:

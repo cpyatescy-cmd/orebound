@@ -47,7 +47,7 @@ const ASTEROID_RESPAWN_MIN := 30.0
 const ASTEROID_RESPAWN_MAX := 240.0
 const COMBAT_HOLD_SECONDS := 10.0
 
-var credits: int = 250
+var credits: int = 300
 var items: Dictionary = {}                      # item_id -> count
 var fuel: float = 100.0
 var fuel_max: float = 120.0
@@ -193,6 +193,7 @@ var ui_menu_open := false
 var debug_player_station := false
 var debug_invulnerable := false
 var debug_unlock_progression := false
+var force_mobile := false
 var current_station_key := ""
 var settings: Dictionary = { "ui_scale": 1.0, "high_contrast": false, "captions": true, "music": true, "touch_controls": "auto" }
 var key_bindings: Dictionary = {}
@@ -1488,7 +1489,8 @@ func upgrade_cost(key: String) -> int:
 	var level := upgrade_level(key)
 	var base := float(data.get("base_cost", 220.0))
 	var growth := float(data.get("cost_growth", 1.55))
-	return int(round(base * pow(level + 1, growth)))
+	var cost := base * pow(level + 1, growth)
+	return int(round(cost * DB.balance_mult("progression", "upgrade_cost")))
 
 
 func upgrade_lock_reason(key: String) -> String:
@@ -4820,12 +4822,27 @@ func cycle_ui_scale() -> void:
 
 func apply_ui_scale() -> void:
 	var requested := float(settings.get("ui_scale", 1.0))
+	if is_mobile():
+		# Use a 1280x720 logical surface for handhelds. This is the mobile
+		# baseline recommended by the Godot guidelines and makes 10-13px UI
+		# text physically readable on 1080p+ phones and tablets. The existing
+		# UI scale cycles the logical surface for accessibility.
+		var mobile_scale := clampf(requested, 0.85, 1.15)
+		var design := Vector2(1280.0 / mobile_scale, 720.0 / mobile_scale)
+		get_window().content_scale_size = Vector2i(roundi(design.x), roundi(design.y))
+		get_window().content_scale_factor = 1.0
+		return
+	get_window().content_scale_size = Vector2i(1600, 900)
 	var win := get_window().size
 	var room := minf(float(win.x) / 1600.0, float(win.y) / 900.0)
 	get_window().content_scale_factor = clampf(requested, 0.85, maxf(0.85, room))
 
 
 func is_mobile() -> bool:
+	return force_mobile or is_real_mobile()
+
+
+func is_real_mobile() -> bool:
 	return OS.has_feature("mobile") or OS.has_feature("android") or OS.has_feature("ios")
 
 
@@ -4861,7 +4878,7 @@ func display_safe_insets(viewport_size: Vector2) -> Vector4:
 	## Left, top, right and bottom insets in the game's logical coordinates.
 	## Android/iOS notches and rounded corners are reported in physical pixels by
 	## DisplayServer; scale them into the current 2D viewport.
-	if not is_mobile():
+	if not is_real_mobile():
 		return Vector4.ZERO
 	var screen := DisplayServer.screen_get_size()
 	if screen.x <= 0 or screen.y <= 0:
@@ -4926,7 +4943,7 @@ func apply_key_bindings() -> void:
 
 
 func reset_run() -> void:
-	credits = 250
+	credits = int(DB.balance.get("economy", {}).get("starting_credits", 250))
 	items = {}
 	fuel = 100.0
 	fuel_regen_rate = 0.0

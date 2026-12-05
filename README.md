@@ -111,22 +111,28 @@ be repaired at a station.
 
 ### Mobile (Android & iOS)
 
-Orebound is landscape-first on phones and tablets. The project uses the GL
-Compatibility renderer, a 1600×900 design surface, `canvas_items` stretching and
-`keep_height` scaling, so wider phones reveal more of the sector instead of
-adding side bars. The HUD, station window and touch overlay respect
-`DisplayServer.get_display_safe_area()` for notches, punch-holes and rounded
-corners.
+Orebound is landscape-first on phones and tablets. Desktop uses a 1600×900
+design surface; handhelds switch to a **1280×720 logical surface**, the mobile
+baseline recommended by the Godot guidelines, so text and touch targets are
+substantially larger on 1080p+ phones and tablets. The project keeps the GL
+Compatibility renderer and `canvas_items` keep-height stretching, so wider
+phones reveal more of the sector instead of adding side bars. The HUD, station
+window and touch overlay respect `DisplayServer.get_display_safe_area()` for
+notches, punch-holes and rounded corners.
 
-- **Touch controls**: left thumb stick = turn + thrust/brake; right thumb = FIRE,
-  MINE, SCAN, DOCK, AUTO; top-centre = pause. Press MINE near a rock to open the
-  Mining View, then tap a patch to aim and fire; use the on-screen SCAN/LEAVE
-  buttons. The overlay is automatic on
+- **Touch controls**: a left thumb stick for turn + thrust/brake and large
+  right-thumb buttons for FIRE, MINE, SCAN, DOCK and AUTO, plus pause. The
+  overlay is built from dedicated touch-zone Controls (rather than a single
+  full-screen input listener), so a joystick drag and a held FIRE button work at
+  the same time. Press MINE near a rock to open the Mining View, then tap a patch
+  to aim and fire; use the on-screen SCAN/LEAVE buttons. The overlay is automatic
+  on
   Android/iOS and can be forced with `.\play.ps1 --autostart -Touch` or the
   Station → Skills → Accessibility **TOUCH CONTROLS** setting.
-- **Mobile layout**: the minimap moves under the status panel so the right thumb
-  cluster owns the bottom-right corner; toast, ticker, prompt, dialogue and
-  station panels stay inside the safe area.
+- **Mobile layout**: the minimap sits beside the status panel, clear of the
+  thumb stick; when docked the station uses the full safe-area width and the
+  persistent mission log is hidden. Toast, ticker, prompt, dialogue and station
+  panels stay inside the safe area.
 - **Lifecycle**: Android back closes the station, advances dialogue, closes the
   pause menu or opens the pause menu; Android/iOS pause or focus loss triggers an
   autosave. Mobile builds cap at 60 FPS to reduce heat and battery drain.
@@ -139,6 +145,14 @@ corners.
   macOS. The current release artifacts live in `builds/release/`:
   Windows `.exe`, Linux `.x86_64`, Android `.apk`, and an iOS Xcode project
   `.zip` that needs Xcode signing on macOS to produce the final `.ipa`.
+
+### 0.1alpha balance pass
+
+The first alpha balance pass is data-driven through `data/balance.json`:
+starting credits, contract reward/time, ship/module/upgrade/factory costs,
+upkeep, bounty/salvage, enemy HP/damage, asteroid patch richness and volatile
+heat. The rationale and self-critique are in
+[docs/rebalance_0.1alpha.md](docs/rebalance_0.1alpha.md).
 
 ### Station tabs
 
@@ -919,6 +933,7 @@ data/
   recipes.json             46 tiered real-process refining and fabrication recipes
                            with build times and skill/research gates
   market.json              Base buy prices and fuel price
+  balance.json             Global economy/progression/combat/mining multipliers
   hull_upgrades.json       12 tiered hull upgrade lines with effects, caps and gates
   npc_requests.json        8 trade/contract request templates for faction-ship hails
   objectives.json          Goal chain with credit/skill rewards
@@ -1072,7 +1087,7 @@ construction, and save/load round-tripping with the versioned schema:
 .\play.ps1 -Headless -Test
 ```
 
-The current suite is **656 checks, 0 failures**.
+The current suite is **661 checks, 0 failures**.
 
 You can also regenerate the preview images:
 

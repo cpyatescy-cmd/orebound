@@ -13,7 +13,7 @@ extends Control
 ## - The overlay is hidden while docked, paused, in a menu or in dialogue.
 
 const DEADZONE := 0.18
-const BASE_STICK_RADIUS := 92.0
+const BASE_STICK_RADIUS := 112.0
 
 var main
 var enabled := false
@@ -26,6 +26,8 @@ var _stick_index := -1
 var _touches: Dictionary = {}
 var _pressed: Dictionary = {}
 var _buttons: Array = []
+var _stick_zone: Control
+var _button_zones: Dictionary = {}
 var _last_viewport := Vector2.ZERO
 var _last_mode := ""
 var _font: Font
@@ -40,6 +42,7 @@ func _ready() -> void:
 	enabled = _detect_touch()
 	_last_mode = String(Game.settings.get("touch_controls", "auto"))
 	_layout(_viewport_size())
+	_build_zones()
 	visible = false
 
 
@@ -92,48 +95,120 @@ func _layout(vp: Vector2) -> void:
 	var top := safe.y
 	var right := safe.z
 	var bottom := safe.w
-	_scale = clampf(minf(vp.x / 1600.0, vp.y / 900.0), 0.78, 1.25)
+	_scale = clampf(minf(vp.x / 1280.0, vp.y / 720.0), 0.85, 1.35)
 	_stick_radius = BASE_STICK_RADIUS * _scale
-	_stick_center = Vector2(74.0 * _scale + left, vp.y - 96.0 * _scale - bottom)
+	_stick_center = Vector2(84.0 * _scale + left, vp.y - 104.0 * _scale - bottom)
 	var bx := vp.x - 92.0 * _scale - right
-	var by := vp.y - 108.0 * _scale - bottom
+	var by := vp.y - 110.0 * _scale - bottom
 	var s := _scale
 	_buttons = [
-		{ "action": "fire", "label": "FIRE", "pos": Vector2(bx, by), "radius": 56.0 * s, "color": Color("#ff8a5c"), "one_shot": false },
-		{ "action": "mine", "label": "MINE", "pos": Vector2(bx - 122.0 * s, by - 8.0 * s), "radius": 44.0 * s, "color": Color("#ffcf6b"), "one_shot": false },
-		{ "action": "scan", "label": "SCAN", "pos": Vector2(bx - 8.0 * s, by - 122.0 * s), "radius": 42.0 * s, "color": Color("#4fd1ff"), "one_shot": true },
-		{ "action": "dock", "label": "DOCK", "pos": Vector2(bx - 132.0 * s, by - 132.0 * s), "radius": 40.0 * s, "color": Color("#6ee7a8"), "one_shot": true },
-		{ "action": "autopilot", "label": "AUTO", "pos": Vector2(bx - 4.0 * s, by - 226.0 * s), "radius": 36.0 * s, "color": Color("#c79cff"), "one_shot": true },
-		{ "action": "pause", "label": "II", "pos": Vector2(vp.x * 0.5, 104.0 * s + top), "radius": 28.0 * s, "color": Color("#7f90a8"), "one_shot": true },
+		{ "action": "fire", "label": "FIRE", "pos": Vector2(bx, by), "radius": 64.0 * s, "color": Color("#ff8a5c"), "one_shot": false },
+		{ "action": "mine", "label": "MINE", "pos": Vector2(bx - 138.0 * s, by - 6.0 * s), "radius": 54.0 * s, "color": Color("#ffcf6b"), "one_shot": false },
+		{ "action": "scan", "label": "SCAN", "pos": Vector2(bx - 6.0 * s, by - 138.0 * s), "radius": 48.0 * s, "color": Color("#4fd1ff"), "one_shot": true },
+		{ "action": "dock", "label": "DOCK", "pos": Vector2(bx - 148.0 * s, by - 148.0 * s), "radius": 46.0 * s, "color": Color("#6ee7a8"), "one_shot": true },
+		{ "action": "autopilot", "label": "AUTO", "pos": Vector2(bx - 4.0 * s, by - 248.0 * s), "radius": 40.0 * s, "color": Color("#c79cff"), "one_shot": true },
+		{ "action": "pause", "label": "II", "pos": Vector2(vp.x * 0.5, 34.0 * s + top), "radius": 30.0 * s, "color": Color("#7f90a8"), "one_shot": true },
 	]
+	_position_zones()
 	queue_redraw()
+
+
+func _build_zones() -> void:
+	if _stick_zone == null:
+		_stick_zone = Control.new()
+		_stick_zone.mouse_filter = Control.MOUSE_FILTER_STOP
+		_stick_zone.focus_mode = Control.FOCUS_NONE
+		_stick_zone.gui_input.connect(_on_stick_zone_input)
+		add_child(_stick_zone)
+	for action in _button_zones.keys():
+		_button_zones[action].queue_free()
+	_button_zones.clear()
+	for button in _buttons:
+		var action := String(button["action"])
+		var zone := Control.new()
+		zone.mouse_filter = Control.MOUSE_FILTER_STOP
+		zone.focus_mode = Control.FOCUS_NONE
+		zone.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		zone.gui_input.connect(_on_button_zone_input.bind(action, bool(button.get("one_shot", false))))
+		add_child(zone)
+		_button_zones[action] = zone
+	_position_zones()
+
+
+func _position_zones() -> void:
+	if _stick_zone == null:
+		return
+	var hit := _stick_radius * 1.55
+	_stick_zone.position = _stick_center - Vector2(hit, hit)
+	_stick_zone.size = Vector2(hit * 2.0, hit * 2.0)
+	for button in _buttons:
+		var action := String(button["action"])
+		var zone: Control = _button_zones.get(action, null)
+		if zone == null:
+			continue
+		var radius := float(button["radius"]) * 1.28
+		zone.position = Vector2(button["pos"]) - Vector2(radius, radius)
+		zone.size = Vector2(radius * 2.0, radius * 2.0)
+
+
+func _on_stick_zone_input(event: InputEvent) -> void:
+	if not _visible_now:
+		return
+	if event is InputEventScreenTouch:
+		if event.pressed and _stick_index < 0:
+			_stick_index = event.index
+			_update_stick(event.position)
+			accept_event()
+		elif not event.pressed and event.index == _stick_index:
+			_release_stick()
+			accept_event()
+	elif event is InputEventScreenDrag and event.index == _stick_index:
+		_update_stick(event.position)
+		accept_event()
+	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		if event.pressed and _stick_index < 0:
+			_stick_index = -2
+			_update_stick(event.position)
+			accept_event()
+		elif not event.pressed and _stick_index == -2:
+			_release_stick()
+			accept_event()
+	elif event is InputEventMouseMotion and _stick_index == -2:
+		_update_stick(event.position)
+		accept_event()
+
+
+func _on_button_zone_input(event: InputEvent, action: String, one_shot: bool) -> void:
+	if not _visible_now:
+		return
+	if event is InputEventScreenTouch:
+		if event.pressed:
+			if not _pressed.has(action):
+				Input.vibrate_handheld(18)
+				_press(action, 1.0, one_shot)
+			_touches[event.index] = { "kind": "action", "action": action }
+			accept_event()
+		elif _touches.has(event.index):
+			_release_touch(event.index)
+			accept_event()
+	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		if event.pressed and not _pressed.has(action):
+			_press(action, 1.0, one_shot)
+		elif not event.pressed:
+			_release(action)
+		accept_event()
 
 
 func _input(event: InputEvent) -> void:
 	if not _visible_now:
 		return
-	if event is InputEventScreenTouch:
-		if event.pressed:
-			var action := _action_at(event.position)
-			if not action.is_empty():
-				_touches[event.index] = { "kind": "action", "action": action }
-				_press(action, 1.0, _is_one_shot(action))
-				get_viewport().set_input_as_handled()
-				return
-			if event.position.x < _viewport_size().x * 0.5 and _stick_index < 0:
-				_stick_index = event.index
-				_touches[event.index] = { "kind": "stick" }
-				_update_stick(event.position)
-				get_viewport().set_input_as_handled()
-		else:
-			if _touches.has(event.index):
-				_release_touch(event.index)
-				get_viewport().set_input_as_handled()
-	elif event is InputEventScreenDrag:
-		var touch: Dictionary = _touches.get(event.index, {})
-		if String(touch.get("kind", "")) == "stick":
-			_update_stick(event.position)
-			get_viewport().set_input_as_handled()
+	# Drag capture for a finger that leaves the (generous) joystick zone.
+	if event is InputEventScreenDrag and event.index == _stick_index:
+		_update_stick(event.position)
+		get_viewport().set_input_as_handled()
+	elif event is InputEventMouseMotion and _stick_index == -2:
+		_update_stick(event.position)
+		get_viewport().set_input_as_handled()
 
 
 func _action_at(pos: Vector2) -> String:
@@ -195,6 +270,15 @@ func _release(action: String) -> void:
 		_pressed[action] = count
 
 
+func _release_stick() -> void:
+	_stick_index = -1
+	_stick_vector = Vector2.ZERO
+	_release("turn_left")
+	_release("turn_right")
+	_release("thrust")
+	_release("brake")
+
+
 func _release_touch(index: int) -> void:
 	var touch: Dictionary = _touches.get(index, {})
 	_touches.erase(index)
@@ -216,7 +300,6 @@ func _release_all() -> void:
 	_touches.clear()
 	_stick_index = -1
 	_stick_vector = Vector2.ZERO
-
 
 func _draw() -> void:
 	if not _visible_now:

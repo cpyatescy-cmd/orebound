@@ -10,18 +10,22 @@ and also the only renderer supported by the iOS Simulator.
 ## What the mobile build changes
 
 - **Landscape, sensor orientation** (`display/window/handheld/orientation=4`).
-- **1600×900 design surface** with `canvas_items` stretch and `keep_height`
-  aspect. Phones with 18:9–21:9 screens get extra horizontal world instead of
-  black bars.
+- **1280×720 logical surface on phones/tablets** with `canvas_items` stretch and
+  `keep_height` aspect. This is the Godot-recommended mobile baseline and makes
+  the 10–13px UI readable on 1080p+ devices. Desktop keeps its 1600×900 design
+  surface.
 - **Safe-area insets** from `DisplayServer.get_display_safe_area()` are applied
   to the HUD, station windows and touch controls, so notches, punch-holes and
   rounded corners do not cover buttons or text.
-- **Touch controls** translate multi-touch into the existing InputMap actions:
+- **Touch controls** use dedicated touch-zone Controls around a large left stick
+  and right-thumb buttons, so dragging the stick and holding FIRE work at the
+  same time:
   - left thumb: turn (horizontal) and thrust/brake (vertical)
   - right thumb: FIRE, MINE, SCAN, DOCK, AUTO
   - top centre: pause / back
-- **Mobile layout** moves the minimap under the status panel so the right thumb
-  cluster has a clear corner. Modal panels stay inside the safe area.
+- **Mobile layout** places the minimap beside the status panel, clear of the
+  thumb stick. When docked the station uses the full safe-area width and the
+  persistent mission log is hidden. Modal panels stay inside the safe area.
 - **Autosave** on Android/iOS pause or focus loss.
 - **Android back button** closes the station, advances dialogue, closes the
   pause menu or opens the pause menu, in that order.

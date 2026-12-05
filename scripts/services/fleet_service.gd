@@ -192,7 +192,7 @@ func crew_upkeep() -> int:
 		for site_id in sites.keys():
 			if bool(sites[site_id].get("deployed", false)):
 				total += 10
-	return total
+	return int(round(float(total) * DB.balance_mult("economy", "upkeep", 1.0)))
 
 
 func upkeep_penalty() -> float:

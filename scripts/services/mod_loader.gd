@@ -27,6 +27,7 @@ const DATA_FILES := {
 	"locale": "locale.json",
 	"factory_modules": "factory_modules.json",
 	"market": "market.json",
+	"balance": "balance.json",
 }
 
 var mods: Array = []

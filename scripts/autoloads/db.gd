@@ -35,6 +35,7 @@ var characters: Dictionary = {}
 var story_dialogue: Dictionary = {}
 var buy_prices: Dictionary = {}
 var fuel_price: int = 2
+var balance: Dictionary = {}
 var mods: Array = []
 var mod_warnings: Array = []
 var content_warnings: Array = []
@@ -86,6 +87,7 @@ func _ready() -> void:
 		"characters": _load_json("res://data/characters.json", {}),
 		"story_dialogue": _load_json("res://data/story_dialogue.json", {}),
 		"market": _load_json("res://data/market.json", {}),
+		"balance": _load_json("res://data/balance.json", {}),
 	}
 	var mod_result: Dictionary = _mod_loader.apply(base)
 	base = mod_result.get("data", base)
@@ -124,6 +126,7 @@ func _ready() -> void:
 	characters = base.get("characters", {})
 	story_dialogue = base.get("story_dialogue", {})
 	var market: Dictionary = base.get("market", {})
+	balance = base.get("balance", {})
 
 	for entry in market.get("buy", []):
 		buy_prices[String(entry["id"])] = int(entry["price"])
@@ -223,6 +226,13 @@ func item_value(id: String) -> int:
 	return int(items.get(id, {}).get("value", 0))
 
 
+func balance_mult(section: String, key: String, fallback: float = 1.0) -> float:
+	var sec = balance.get(section, {})
+	if not (sec is Dictionary):
+		return fallback
+	return float((sec as Dictionary).get(key, fallback))
+
+
 func item_tier(id: String) -> int:
 	return int(items.get(id, {}).get("tier", 0))
 
@@ -284,7 +294,12 @@ func max_skill_tier() -> int:
 
 
 func contract_by_id(id: String) -> Dictionary:
-	return _contract_index.get(id, {})
+	var out: Dictionary = _contract_index.get(id, {})
+	if out.is_empty():
+		return out
+	out = out.duplicate(true)
+	out["reward"] = int(round(float(out.get("reward", 0)) * balance_mult("economy", "contract_reward")))
+	return out
 
 
 # ---------------------------------------------------------------- factions / events
@@ -365,7 +380,12 @@ func unregister_generated_systems() -> void:
 
 
 func ship_data(id: String) -> Dictionary:
-	return ships.get(id, {})
+	var out: Dictionary = ships.get(id, {})
+	if out.is_empty():
+		return out
+	out = out.duplicate(true)
+	out["cost"] = int(round(float(out.get("cost", 0)) * balance_mult("progression", "ship_cost")))
+	return out
 
 
 func ship_ids() -> Array:
@@ -399,7 +419,12 @@ func buyable_ids() -> Array:
 # ---------------------------------------------------------------- modules / research
 
 func module_data(id: String) -> Dictionary:
-	return modules.get(id, {})
+	var out: Dictionary = modules.get(id, {})
+	if out.is_empty():
+		return out
+	out = out.duplicate(true)
+	out["cost"] = int(round(float(out.get("cost", 0)) * balance_mult("progression", "module_cost")))
+	return out
 
 
 func module_ids() -> Array:
@@ -439,7 +464,12 @@ func _npc_request_count() -> int:
 
 
 func hauler_data(id: String) -> Dictionary:
-	return haulers.get(id, {})
+	var out: Dictionary = haulers.get(id, {})
+	if out.is_empty():
+		return out
+	out = out.duplicate(true)
+	out["cost"] = int(round(float(out.get("cost", 0)) * balance_mult("progression", "hauler_cost", 1.0)))
+	return out
 
 
 func hauler_ids() -> Array:
@@ -474,7 +504,12 @@ func salvage_size_for_hp(hp_max: float) -> String:
 
 
 func factory_module_data(id: String) -> Dictionary:
-	return factory_modules.get(id, {})
+	var out: Dictionary = factory_modules.get(id, {})
+	if out.is_empty():
+		return out
+	out = out.duplicate(true)
+	out["cost"] = int(round(float(out.get("cost", 0)) * balance_mult("progression", "factory_module_cost")))
+	return out
 
 
 func factory_module_ids() -> Array:

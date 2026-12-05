@@ -1,0 +1,26 @@
+{
+  "version": "0.1alpha-r2",
+  "economy": {
+    "starting_credits": 300,
+    "contract_reward": 1.12,
+    "contract_time": 1.12,
+    "upkeep": 1.10,
+    "bounty": 1.12,
+    "salvage": 1.06
+  },
+  "progression": {
+    "ship_cost": 1.15,
+    "module_cost": 1.12,
+    "upgrade_cost": 1.18,
+    "factory_module_cost": 1.10
+  },
+  "combat": {
+    "enemy_hp": 1.06,
+    "enemy_damage": 1.06
+  },
+  "mining": {
+    "patch_richness": 0.92,
+    "extract_rate": 1.00,
+    "volatile_heat": 0.95
+  }
+}

@@ -74,6 +74,8 @@ func configure(p_main, p_role: String, p_faction: String, p_system: String, tier
 		special = String(enemy.get("special", ""))
 		var fire_range: Array = enemy.get("fire_timer", [0.8, 1.6])
 		fire_timer = randf_range(float(fire_range[0]), float(fire_range[1]))
+	hp_max *= DB.balance_mult("combat", "enemy_hp")
+	damage *= DB.balance_mult("combat", "enemy_damage")
 	hp = hp_max
 
 

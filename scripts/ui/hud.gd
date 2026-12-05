@@ -994,10 +994,11 @@ func _update_log_panel_position() -> void:
 	# On phones the thumb cluster owns the bottom-right corner, so move the
 	# minimap under the status panel instead of hiding it.
 	if Game.touch_controls_visible():
-		var status_h: float = _status_panel.size.y if _status_panel != null else 180.0
-		var map_y: float = top + maxf(180.0, status_h) + 8.0
-		_minimap.position = Vector2(left, map_y)
-		_speed.position = Vector2(left, map_y + 204.0)
+		var status_w: float = _status_panel.size.x if _status_panel != null else 340.0
+		var map_x := left + maxf(360.0, status_w + 12.0)
+		var map_y := top + 56.0
+		_minimap.position = Vector2(map_x, map_y)
+		_speed.position = Vector2(map_x, map_y + 204.0)
 	else:
 		_minimap.position = Vector2(vp.x - 298.0 - safe.z, vp.y - 316.0 - safe.w)
 		_speed.position = Vector2(vp.x - 298.0 - safe.z, vp.y - 30.0 - safe.w)
@@ -1008,6 +1009,11 @@ func _update_docked_state() -> void:
 	if docked == _docked_state:
 		return
 	_docked_state = docked
+	# Phones/tablets give the station the full safe-area width and hide the
+	# persistent mission log while docked. The station's own tabs carry the
+	# objectives/contracts/story information.
+	if _objectives_panel != null and is_instance_valid(_objectives_panel):
+		_objectives_panel.visible = not (docked and Game.is_mobile())
 	if docked:
 		_pre_dock_mode = _log_mode if _log_mode != "docked" else "objectives"
 		_log_mode = "docked"
