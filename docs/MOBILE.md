@@ -2,6 +2,8 @@
 
 ![Mobile touch layout](preview_mobile.png)
 
+![Mobile station layout](preview_mobile_station.png)
+
 Orebound now ships as a landscape mobile game with a touch-first control layer,
 safe-area-aware HUD layout and Android/iOS export presets. The game renderer is
 **GL Compatibility**, which is the safest choice for the widest range of phones
@@ -31,11 +33,19 @@ and also the only renderer supported by the iOS Simulator.
   - holding the stick or a button while the app loses focus is released through
     `NOTIFICATION_PAUSED`, preventing stuck movement or FIRE after a phone call
     or app switch
-- **Mobile layout** places the minimap beside the status panel, clear of the
-  movement stick. When docked the station uses the full safe-area width and the
-  persistent mission log is hidden. The news ticker is hidden while touch
-  controls are visible, and AUTO sits clear of the mission-log gutter. Modal
-  panels stay inside the safe area.
+- **Mobile layout** uses a compact top-left flight card (ship, credits, hull,
+  shield, cargo, fuel), a collapsible mission log in the top-right, and the
+  minimap below that log header. The keyboard prompt, help panel and news ticker
+  are hidden while touch controls are visible; AUTO sits clear of the
+  mission-log gutter. Toasts are bottom snackbars while docked and mid-lower
+  banners in flight. When docked the station uses the full safe-area width and
+  the persistent mission log is hidden. Modal panels stay inside the safe area.
+- **Station UI on small screens** is a full-safe-area window with larger titles,
+  credits and 44px navigation/action buttons. Page subtitles and desktop-only
+  footer instructions are hidden. Recipe cards promote the output to a bright
+  `OUTPUT → …` line and hide CRAFT INPUTS links; market rows simplify price text;
+  contract cards drop the long description. Dialogue adds a dim backdrop and
+  hides the flight chrome.
 - **Autosave** on Android/iOS pause or focus loss.
 - **Android back button** closes the station, advances dialogue, closes the
   pause menu or opens the pause menu, in that order.
@@ -90,6 +100,20 @@ called handlers directly and could pass even when device input was broken.
 very small hands than a floating stick. The action cluster is still dense on a
 5-inch phone. The next mobile pass should add adjustable button scale/opacity and
 an optional floating-stick mode after real-device feedback.
+
+## Small-screen layout review
+
+The 0.3alpha pass follows the same hierarchy used by map and trading apps on
+phones: persistent information stays in the top corners, primary actions stay
+under the thumbs, and the map is a corner widget rather than a play-field
+overlay. The mission log is collapsed by default and expands on tap; dialogue is
+a modal with a dimmed background. In the station, the desktop window becomes a
+full-safe-area page, navigation and action buttons are at least 44px tall, and
+the output of each recipe is the brightest line in its card.
+
+**Self-critique:** the station still uses a 16-page vertical rail on phones. It
+scrolls and is finger-sized now, but a bottom category bar plus a page segmented
+control would be the next step. The fixed stick base is also still a compromise.
 
 ## Android
 
@@ -218,10 +242,10 @@ package (the `.ipa` itself must be built on macOS with Xcode).
 
 Release artifacts are collected in `builds/release/`:
 
-- `Orebound-0.2alpha-windows.exe`
-- `Orebound-0.2alpha-linux.x86_64`
-- `Orebound-0.2alpha-android.apk`
-- `Orebound-0.2alpha-ios-xcode.zip` (open the `.xcodeproj`, set Team/provisioning, archive)
+- `Orebound-0.3alpha-windows.exe`
+- `Orebound-0.3alpha-linux.x86_64`
+- `Orebound-0.3alpha-android.apk`
+- `Orebound-0.3alpha-ios-xcode.zip` (open the `.xcodeproj`, set Team/provisioning, archive)
 - `SHA256SUMS.txt`
 
 Run `.\build_mobile.ps1 -Target android` on a configured Android SDK/JDK machine,

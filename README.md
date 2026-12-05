@@ -1,4 +1,4 @@
-# OREBOUND — 0.2alpha
+# OREBOUND — 0.3alpha
 
 A top-down 2D space mining and factory game, built in **Godot 4 + GDScript**.
 
@@ -131,11 +131,14 @@ notches, punch-holes and rounded corners.
   SCAN/LEAVE buttons. The overlay is automatic on Android/iOS and can be forced
   with `.\play.ps1 --autostart -Touch` or the Station → Skills → Accessibility
   **TOUCH CONTROLS** setting.
-- **Mobile layout**: the minimap sits beside the status panel, clear of the
-  movement stick; when docked the station uses the full safe-area width and the
-  persistent mission log is hidden. Toast, prompt, dialogue and station panels
-  stay inside the safe area; the news ticker is hidden while touch controls are
-  visible.
+- **Mobile layout**: phones get a compact flight card (ship, credits and four
+  bars), a collapsible mission log in the top-right, and the minimap below it in
+  the same corner. The stick and action cluster own the bottom corners; the
+  keyboard prompt, help panel and news ticker are hidden while touch controls are
+  active. Toasts become bottom snackbars when docked and mid-lower banners in
+  flight, so they no longer cover the top status or station header. When docked
+  the station uses the full safe-area width and the persistent mission log is
+  hidden.
 - **Lifecycle**: Android back closes the station, advances dialogue, closes the
   pause menu or opens the pause menu; Android/iOS pause or focus loss triggers an
   autosave. Mobile builds cap at 60 FPS to reduce heat and battery drain.
@@ -148,6 +151,39 @@ notches, punch-holes and rounded corners.
   macOS. The current release artifacts live in `builds/release/`:
   Windows `.exe`, Linux `.x86_64`, Android `.apk`, and an iOS Xcode project
   `.zip` that needs Xcode signing on macOS to produce the final `.ipa`.
+
+### 0.3alpha mobile UI pass
+
+The 0.3alpha release is a small-screen readability pass. The first mobile
+screenshots showed too much chrome: a full-width status card, a permanent
+mission log, a minimap floating in the play area, toasts over the station header
+and a station window designed for a desktop mouse.
+
+- **Flight HUD** — the status card is now compact (ship, credits, hull, shield,
+  cargo, fuel; property/heat/event prose removed). The mission log collapses to
+  its header and expands on demand. The minimap moved to the top-right corner,
+  below the collapsed log, clear of the flight path and thumb controls.
+- **Popups** — toasts are bottom snackbars when docked and mid-lower banners in
+  flight; the NPC hail sits in the lower-middle of the screen with larger
+  ACCEPT/DECLINE buttons. Dialogue hides the flight chrome and adds a dim
+  backdrop, so transmissions read as a modal instead of covering the top info.
+- **Station UI** — the station is a full-safe-area window on phones/tablets with
+  a larger title, credits and 44px navigation/action buttons. Page subtitles and
+  desktop-only footer instructions are hidden. Recipe cards promote the produced
+  item to a bright `OUTPUT → …` line, hide the CRAFT INPUTS link clutter, and use
+  larger BUILD/ALL/TRACK controls. Market rows simplify price text and enlarge
+  BUY buttons; contract cards drop the long description on small screens.
+- **Review against mobile patterns** — persistent information is reduced to the
+  top corners, primary actions live in the bottom corners, the map sits in a
+  corner rather than the play field, and modal content dims the background. This
+  follows the same hierarchy used by map/trading apps: compact status, one
+  collapsible secondary panel, large thumb-reachable actions.
+
+**Self-critique:** the station still uses a 16-page vertical rail on phones; it
+scrolls and the buttons are now finger-sized, but a bottom category bar plus a
+page segmented control would be the next step. The fixed analog stick base is
+also still less adaptable than a floating stick. No economy, combat or
+progression balance changed in 0.3alpha.
 
 ### 0.2alpha touch controls
 
@@ -228,7 +264,7 @@ missing skill. Credit-gated buttons show a “need X more credits” tooltip. Th
 any resource/consumable discovered or traded in known systems and charts its local price. The
 station header **MENU** button toggles the in-game menu while docked.
 
-The bottom **system news ticker** now scrolls continuously, keeps its position when event countdowns update, and shows a quiet “system news / no active events” feed instead of disappearing. On touch layouts it is hidden because the thumb controls own the bottom edge; the status panel and mission log still carry event and objective state. The right-side **MISSION LOG** stays above the station window; while docked it switches to a combined panel showing current objectives, active contracts, the current campaign step and the three story arcs. The HUD carries a **PROPERTY** line with outpost slots, asteroid claims, online platforms and shipped ore, and player-owned outposts use gold markers on the minimap and star map.
+The bottom **system news ticker** now scrolls continuously, keeps its position when event countdowns update, and shows a quiet “system news / no active events” feed instead of disappearing. On touch layouts it is hidden because the thumb controls own the bottom edge; the status panel and mission log still carry event and objective state. On desktop the right-side **MISSION LOG** stays above the station window; on phones it collapses to a header and is hidden while docked. While docked it switches to a combined panel showing current objectives, active contracts, the current campaign step and the three story arcs. The HUD carries a **PROPERTY** line with outpost slots, asteroid claims, online platforms and shipped ore, and player-owned outposts use gold markers on the minimap and star map.
 
 The game opens on a main menu with **New Game**, **Continue**, **Load Saved Game**, **Options** (language, music, display mode, UI scale), a callsign/seed field, **HOST CO-OP**, **HOST VERSUS**, **JOIN** by invite code and **Quit**. In flight, **Esc** toggles an in-game menu with **Save Game**, **Load Saved Game**, **Clone Backup**, **Restore Backup**, options and **Quit to Title Screen**; the same menu is available from the station header while docked. Opening it in flight does not pause the simulation - the menu says so and ship controls stay locked until it closes; opening it while docked keeps the station paused. A local HTTP API runs at `http://127.0.0.1:8787`; open `web/market.html` for live prices and `web/factory.html` for factory/outpost production and server data. Debug builds expose an **F10** developer context menu for invulnerability, funds, resources, system changes, ships, outposts and stations.
 
@@ -314,12 +350,12 @@ the application window is resized or moved to a different monitor, so the panel 
 stay inside the visible viewport. Behind it, an animated
 **station vista** renders a planet, orbital ring, solar wings, docking trusses and drifting traffic
 with the station's accent colour. The active tab is preserved when a button press rebuilds the UI.
-The flight HUD's mission log is always visible: in flight it uses **OBJECTIVES**, **CONTRACTS** and
-**CAMPAIGN** tabs, and while docked it becomes a combined panel showing all three current sections.
-Its personal-info line carries reputation, skill points, active/total contract slots and completed/
-failed counts, so the contract board itself can stay focused on jobs. Completed objectives
-linger for five seconds before leaving the list. Notification toasts appear in a top bar above the
-station window.
+The flight HUD's mission log is always visible on desktop; on phones it collapses to a header and
+expands on tap. In flight it uses **OBJECTIVES**, **CONTRACTS** and **CAMPAIGN** tabs, and while
+docked it becomes a combined panel showing all three current sections. Its personal-info line
+carries reputation, skill points, active/total contract slots and completed/failed counts, so the
+contract board itself can stay focused on jobs. Completed objectives linger for five seconds before
+leaving the list. Notification toasts appear as a bottom snackbar on phones and a top bar on desktop.
 
 Gamepad users can switch station tabs with LB/RB, navigate buttons with the D-pad, close with
 B, focus the 2D factory grid with the **Focus Grid** button, move the factory cursor with the

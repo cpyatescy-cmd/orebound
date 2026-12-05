@@ -72,6 +72,8 @@ var _log_layer: CanvasLayer
 var _log_root: Control
 var _log_title: Label
 var _objectives_scroll: ScrollContainer
+var _log_toggle: Button
+var _log_expanded := true
 var _docked_state := false
 var _pre_dock_mode := "objectives"
 
@@ -82,6 +84,7 @@ var _toast_queue: Array = []
 var _toast_busy := false
 var _toast_tween: Tween
 var _toast_y := TOAST_HOME_Y
+var _toast_width := 800.0
 var _status_panel: Control
 var _help_panel: Control
 var _last_layout_viewport := Vector2.ZERO
@@ -100,6 +103,7 @@ var _offer_title: Label
 var _offer_text: Label
 var _offer_time: Label
 var _dialogue_layer: CanvasLayer
+var _dialogue_dim: ColorRect
 var _dialogue_panel: PanelContainer
 var _dialogue_speaker: Label
 var _dialogue_role: Label
@@ -139,6 +143,8 @@ func _ready() -> void:
 	_build_chat()
 	_build_npc_offer()
 	_build_dialogue()
+	_log_expanded = not Game.is_mobile()
+	_apply_log_visibility()
 
 	Game.changed.connect(_refresh)
 	Game.toast.connect(_on_toast)
@@ -154,43 +160,51 @@ func _ready() -> void:
 # ------------------------------------------------------------------ build
 
 func _build_status_panel() -> void:
-	var v := _panel(_root, Vector2(18, 18), Vector2(340, 0))
+	var mobile := Game.is_mobile()
+	var v := _panel(_root, Vector2(18, 18), Vector2(300 if mobile else 340, 0))
 	_status_panel = v.get_parent() as Control
 
-	var title := _label(v, "ORE  BOUND", 22, ACCENT)
+	var title := _label(v, "ORE  BOUND", 20 if mobile else 22, ACCENT)
 	title.add_theme_constant_override("outline_size", 0)
+	title.visible = not mobile
 
-	_system_label = _label(v, "SOL BELT", 11, MUTED)
-	_ship_label = _label(v, "KESTREL-7 SURVEYOR", 13, TEXT)
+	_system_label = _label(v, "SOL BELT", 10 if mobile else 11, MUTED)
+	_ship_label = _label(v, "KESTREL-7 SURVEYOR", 12 if mobile else 13, TEXT)
 
-	_credits = _label(v, "0 cr", 20, GOLD)
+	_credits = _label(v, "0 cr", 18 if mobile else 20, GOLD)
 	v.add_child(_spacer(4))
 
-	_hull_label = _label(v, "HULL  0 / 0", 12, MUTED)
+	_hull_label = _label(v, "HULL  0 / 0", 11 if mobile else 12, MUTED)
 	_hull_bar = _bar(v, Color("#ff6b6b"))
 	_hull_fill = _hull_bar.get_theme_stylebox("fill")
 
-	_shield_label = _label(v, "SHIELD  0 / 0", 12, MUTED)
+	_shield_label = _label(v, "SHIELD  0 / 0", 11 if mobile else 12, MUTED)
 	_shield_bar = _bar(v, Color("#4fd1ff"))
 	_shield_fill = _shield_bar.get_theme_stylebox("fill")
 
-	_cargo_label = _label(v, "CARGO  0 / 0", 12, MUTED)
+	_cargo_label = _label(v, "CARGO  0 / 0", 11 if mobile else 12, MUTED)
 	_cargo_bar = _bar(v, Color("#4fd1ff"))
 	_cargo_fill = _cargo_bar.get_theme_stylebox("fill")
 
-	_fuel_label = _label(v, "FUEL  0 / 0", 12, MUTED)
+	_fuel_label = _label(v, "FUEL  0 / 0", 11 if mobile else 12, MUTED)
 	_fuel_bar = _bar(v, Color("#6ee7a8"))
 	_fuel_fill = _fuel_bar.get_theme_stylebox("fill")
 	_fuel_status_label = _label(v, "", 10, GREEN)
 	_combat_status_label = _label(v, "", 10, RED)
 	_combat_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_combat_status_label.custom_minimum_size = Vector2(300, 0)
+	_combat_status_label.custom_minimum_size = Vector2(270 if mobile else 300, 0)
 
 	_platform_label = _label(v, "PROPERTY  //  NO CLAIMS  //  NO OUTPOST", 11, MUTED)
 	_heat_label = _label(v, "HEAT  0  //  KILLS  0  //  ESCORTS  0", 10, MUTED)
 	_event_label = _label(v, "NO ACTIVE SYSTEM EVENTS", 10, MUTED)
 	_event_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_event_label.custom_minimum_size = Vector2(300, 0)
+	_event_label.custom_minimum_size = Vector2(270 if mobile else 300, 0)
+	# Phones get the compact flight card: hull/shield/cargo/fuel plus the
+	# contextual combat line. Property, heat and event prose live in the station
+	# and the mission log instead of taking over the top-left corner.
+	_platform_label.visible = not mobile
+	_heat_label.visible = not mobile
+	_event_label.visible = not mobile
 
 	_track_box = VBoxContainer.new()
 	_track_box.add_theme_constant_override("separation", 3)
@@ -202,11 +216,12 @@ func _build_status_panel() -> void:
 	_track_name = _label(_track_box, "", 14, TEXT)
 	_track_detail = _label(_track_box, "", 11, MUTED)
 	_track_detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_track_detail.custom_minimum_size = Vector2(300, 0)
+	_track_detail.custom_minimum_size = Vector2(270 if mobile else 300, 0)
 	_track_status = _label(_track_box, "", 11, GREEN)
 
 
 func _build_objectives_panel() -> void:
+	var mobile := Game.is_mobile()
 	var v := _panel(_log_root, Vector2(1224, 18), Vector2(358, 0))
 	_objectives_panel = v.get_parent() as Control
 
@@ -215,6 +230,7 @@ func _build_objectives_panel() -> void:
 	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(head)
 	_log_title = _label(head, "MISSION LOG", 13, ACCENT)
+	_log_title.visible = not mobile
 
 	var space := Control.new()
 	space.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -224,6 +240,17 @@ func _build_objectives_panel() -> void:
 	_objectives_tab = _tab_button(head, "OBJECTIVES", "objectives")
 	_contracts_tab = _tab_button(head, "CONTRACTS", "contracts")
 	_campaign_tab = _tab_button(head, "STORY", "story")
+
+	_log_toggle = Button.new()
+	_log_toggle.flat = true
+	_log_toggle.focus_mode = Control.FOCUS_NONE
+	_log_toggle.add_theme_font_size_override("font_size", 16)
+	_log_toggle.add_theme_color_override("font_color", ACCENT)
+	_log_toggle.custom_minimum_size = Vector2(34, 34)
+	_log_toggle.tooltip_text = "Expand or collapse the mission log"
+	_log_toggle.pressed.connect(_toggle_log)
+	_log_toggle.visible = mobile
+	head.add_child(_log_toggle)
 
 	_contract_label = _label(v, "REP 0   SKILLS 0   PTS 0", 11, MUTED)
 	_contract_summary_label = _label(v, "CONTRACTS 0/0   COMPLETED 0   FAILED 0", 10, GOLD)
@@ -244,6 +271,33 @@ func _build_objectives_panel() -> void:
 	_objectives_box.add_theme_constant_override("separation", 7)
 	scroll.add_child(_objectives_box)
 	_style_log_tabs()
+
+
+func _toggle_log() -> void:
+	_log_expanded = not _log_expanded
+	_apply_log_visibility()
+
+
+func _apply_log_visibility() -> void:
+	var mobile := Game.is_mobile()
+	var body := _log_expanded or not mobile
+	if _contract_label != null:
+		_contract_label.visible = body
+	if _contract_summary_label != null:
+		_contract_summary_label.visible = body
+	if _objectives_scroll != null:
+		_objectives_scroll.visible = body
+		_objectives_scroll.custom_minimum_size = Vector2(330, 320 if mobile else 236)
+	if _objectives_panel != null:
+		# While expanded on a phone the log sits over the action cluster; block
+		# touches from falling through to the buttons underneath it.
+		_objectives_panel.mouse_filter = Control.MOUSE_FILTER_STOP \
+			if mobile and _log_expanded else Control.MOUSE_FILTER_IGNORE
+	if _log_toggle != null:
+		_log_toggle.text = "▾" if _log_expanded else "▸"
+		_log_toggle.visible = mobile
+	_last_log_viewport = Vector2.ZERO
+	_update_log_panel_position()
 
 
 func _build_bottom_bar() -> void:
@@ -385,6 +439,7 @@ func _build_chat() -> void:
 
 
 func _build_npc_offer() -> void:
+	var mobile := Game.is_mobile()
 	_offer_layer = CanvasLayer.new()
 	_offer_layer.layer = 48
 	add_child(_offer_layer)
@@ -397,32 +452,32 @@ func _build_npc_offer() -> void:
 	sb.border_color = Color(0.72, 0.56, 0.28, 0.85)
 	sb.set_border_width_all(1)
 	sb.set_corner_radius_all(7)
-	sb.content_margin_left = 14
-	sb.content_margin_right = 14
-	sb.content_margin_top = 9
-	sb.content_margin_bottom = 9
+	sb.content_margin_left = 16 if mobile else 14
+	sb.content_margin_right = 16 if mobile else 14
+	sb.content_margin_top = 12 if mobile else 9
+	sb.content_margin_bottom = 12 if mobile else 9
 	_offer_panel.add_theme_stylebox_override("panel", sb)
 	_offer_layer.add_child(_offer_panel)
 
 	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 5)
+	v.add_theme_constant_override("separation", 8 if mobile else 5)
 	_offer_panel.add_child(v)
-	_offer_title = _label(v, "NPC HAIL", 11, GOLD)
-	_offer_text = _label(v, "", 12, TEXT)
+	_offer_title = _label(v, "NPC HAIL", 13 if mobile else 11, GOLD)
+	_offer_text = _label(v, "", 14 if mobile else 12, TEXT)
 	_offer_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_offer_text.custom_minimum_size = Vector2(780, 0)
 
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 8)
+	row.add_theme_constant_override("separation", 10)
 	v.add_child(row)
-	_offer_time = _label(row, "EXPIRES", 10, MUTED)
+	_offer_time = _label(row, "EXPIRES", 12 if mobile else 10, MUTED)
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(spacer)
 	var accept := Button.new()
 	accept.text = "ACCEPT"
-	accept.custom_minimum_size = Vector2(120, 30)
-	accept.add_theme_font_size_override("font_size", 12)
+	accept.custom_minimum_size = Vector2(150 if mobile else 120, 44 if mobile else 30)
+	accept.add_theme_font_size_override("font_size", 15 if mobile else 12)
 	accept.add_theme_color_override("font_color", GREEN)
 	accept.pressed.connect(func():
 		Game.accept_npc_offer()
@@ -431,8 +486,8 @@ func _build_npc_offer() -> void:
 	row.add_child(accept)
 	var decline := Button.new()
 	decline.text = "DECLINE"
-	decline.custom_minimum_size = Vector2(110, 30)
-	decline.add_theme_font_size_override("font_size", 12)
+	decline.custom_minimum_size = Vector2(140 if mobile else 110, 44 if mobile else 30)
+	decline.add_theme_font_size_override("font_size", 15 if mobile else 12)
 	decline.add_theme_color_override("font_color", MUTED)
 	decline.pressed.connect(func():
 		Game.decline_npc_offer()
@@ -449,6 +504,13 @@ func _build_dialogue() -> void:
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_dialogue_layer.add_child(root)
+
+	_dialogue_dim = ColorRect.new()
+	_dialogue_dim.color = Color(0.0, 0.0, 0.0, 0.55)
+	_dialogue_dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_dialogue_dim.mouse_filter = Control.MOUSE_FILTER_STOP
+	_dialogue_dim.visible = false
+	root.add_child(_dialogue_dim)
 
 	_dialogue_panel = PanelContainer.new()
 	_dialogue_panel.position = Vector2(248, 430)
@@ -585,7 +647,24 @@ func _on_dialogue_finished(_source: String) -> void:
 func _refresh_dialogue_visibility() -> void:
 	if _dialogue_panel == null:
 		return
-	_dialogue_panel.visible = _root.visible and not Game.dialogue_active.is_empty()
+	var active := _root.visible and not Game.dialogue_active.is_empty()
+	_dialogue_panel.visible = active
+	if _dialogue_dim != null:
+		_dialogue_dim.visible = active
+	# Treat a transmission as a modal: clear the top status, mission log and
+	# minimap so the portrait panel never fights the flight chrome for space.
+	if _status_panel != null:
+		_status_panel.visible = not active
+	if _objectives_panel != null:
+		_objectives_panel.visible = not active and not (_docked_state and Game.is_mobile())
+	if _minimap != null:
+		_minimap.visible = not active and not (Game.is_mobile() and _log_expanded)
+	if _speed != null:
+		_speed.visible = not active and not (Game.is_mobile() and _log_expanded)
+	if _prompt != null:
+		_prompt.visible = not active and not Game.touch_controls_visible()
+	if _warning != null:
+		_warning.visible = not active
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -778,6 +857,11 @@ func _process(delta: float) -> void:
 		_last_log_viewport = Vector2.ZERO
 	_update_docked_state()
 	_update_log_panel_position()
+	var desired_toast_y := _toast_home_y()
+	if not is_equal_approx(desired_toast_y, _toast_y):
+		_toast_y = desired_toast_y
+		if not _toast_busy and _toast_panel != null:
+			_toast_panel.position = Vector2(_toast_home_x(), _toast_y)
 	_update_npc_offer_panel()
 	_update_fuel_status()
 	_update_combat_status()
@@ -965,6 +1049,9 @@ func _update_log_panel_position() -> void:
 		return
 	_last_log_viewport = vp
 	var safe := Game.display_safe_insets(vp)
+	var mobile := Game.is_mobile()
+	var touch := Game.touch_controls_visible()
+	var dialogue := Game.dialogue_busy()
 	var left := 18.0 + safe.x
 	var top := 18.0 + safe.y
 	var right := 18.0 + safe.z
@@ -977,33 +1064,77 @@ func _update_log_panel_position() -> void:
 		_status_panel.position = Vector2(left, top)
 	_objectives_panel.position = Vector2(maxf(left, vp.x - width - right), top)
 	if _help_panel != null and is_instance_valid(_help_panel):
-		_help_panel.visible = not Game.touch_controls_visible()
+		_help_panel.visible = not touch and not dialogue
 		_help_panel.position = Vector2(left, vp.y - 156.0 - bottom)
 	if _prompt != null and is_instance_valid(_prompt):
-		_prompt.position = Vector2((vp.x - 840.0) * 0.5, vp.y - 212.0 - bottom)
+		var prompt_w := 600.0 if touch else 840.0
+		_prompt.size.x = prompt_w
+		_prompt.position = Vector2((vp.x - prompt_w) * 0.5, vp.y - 212.0 - bottom)
+		_prompt.visible = not touch and not dialogue
 	if _warning != null and is_instance_valid(_warning):
-		_warning.position = Vector2((vp.x - 840.0) * 0.5, vp.y - 180.0 - bottom)
+		var warn_w := 600.0 if touch else 840.0
+		_warning.size.x = warn_w
+		_warning.position = Vector2((vp.x - warn_w) * 0.5, vp.y - (330.0 if touch else 180.0) - bottom)
+		_warning.visible = not dialogue
 	if _ticker_panel != null and is_instance_valid(_ticker_panel):
 		_ticker_panel.position = Vector2((vp.x - 900.0) * 0.5, vp.y - 46.0 - bottom)
 	if _toast_panel != null and is_instance_valid(_toast_panel):
-		_toast_panel.position.x = (vp.x - 800.0) * 0.5
+		_toast_width = 600.0 if mobile else 800.0
+		_toast_panel.custom_minimum_size = Vector2(_toast_width, 44)
+		_toast_panel.size.x = _toast_width
+		_toast_panel.position.x = (vp.x - _toast_width) * 0.5
+		if _toast != null:
+			_toast.add_theme_font_size_override("font_size", 16 if mobile else 18)
+		if not _toast_busy:
+			_toast_y = _toast_home_y()
+			_toast_panel.position.y = _toast_y
 	if _chat_panel != null and is_instance_valid(_chat_panel):
-		_chat_panel.position = Vector2((vp.x - 840.0) * 0.5, vp.y - 380.0 - bottom)
+		var chat_w := 560.0 if mobile else 840.0
+		_chat_panel.position = Vector2((vp.x - chat_w) * 0.5, vp.y - (360.0 if mobile else 380.0) - bottom)
 	if _offer_panel != null and is_instance_valid(_offer_panel):
-		_offer_panel.position = Vector2((vp.x - 840.0) * 0.5, 96.0 + safe.y)
+		if mobile:
+			var ow := minf(620.0, vp.x - 48.0)
+			_offer_panel.custom_minimum_size = Vector2(ow, 0)
+			_offer_panel.size.x = ow
+			_offer_text.custom_minimum_size = Vector2(ow - 40.0, 0)
+			_offer_panel.position = Vector2((vp.x - ow) * 0.5, vp.y - 360.0 - bottom)
+		else:
+			_offer_panel.position = Vector2((vp.x - 840.0) * 0.5, 96.0 + safe.y)
 	if _dialogue_panel != null and is_instance_valid(_dialogue_panel):
-		_dialogue_panel.position = Vector2((vp.x - 1104.0) * 0.5, vp.y - 470.0 - bottom)
-	# On phones the thumb cluster owns the bottom-right corner, so move the
-	# minimap under the status panel instead of hiding it.
-	if Game.touch_controls_visible():
+		if mobile:
+			var dw := minf(940.0, vp.x - 48.0)
+			_dialogue_panel.custom_minimum_size.x = dw
+			_dialogue_panel.position = Vector2((vp.x - dw) * 0.5, vp.y - 440.0 - bottom)
+		else:
+			_dialogue_panel.position = Vector2((vp.x - 1104.0) * 0.5, vp.y - 470.0 - bottom)
+	# On phones the thumb controls own the bottom corners. Put the minimap in the
+	# top-right corner, below the collapsed mission-log header, so it is out of
+	# the flight path and away from the stick.
+	if mobile:
+		if Game.current_station_key.is_empty():
+			var log_h := 60.0
+			var map_x := vp.x - 218.0 - safe.z
+			var map_y := top + log_h + 8.0
+			_minimap.position = Vector2(map_x, map_y)
+			_speed.position = Vector2(map_x, map_y + 204.0)
+			_minimap.visible = not _log_expanded and not dialogue
+			_speed.visible = not _log_expanded and not dialogue
+		else:
+			_minimap.visible = false
+			_speed.visible = false
+	elif touch:
 		var status_w: float = _status_panel.size.x if _status_panel != null else 340.0
 		var map_x := left + maxf(360.0, status_w + 12.0)
 		var map_y := top + 56.0
 		_minimap.position = Vector2(map_x, map_y)
 		_speed.position = Vector2(map_x, map_y + 204.0)
+		_minimap.visible = not dialogue
+		_speed.visible = not dialogue
 	else:
 		_minimap.position = Vector2(vp.x - 298.0 - safe.z, vp.y - 316.0 - safe.w)
 		_speed.position = Vector2(vp.x - 298.0 - safe.z, vp.y - 30.0 - safe.w)
+		_minimap.visible = not dialogue
+		_speed.visible = not dialogue
 
 
 func _update_docked_state() -> void:
@@ -1019,6 +1150,7 @@ func _update_docked_state() -> void:
 	if docked:
 		_pre_dock_mode = _log_mode if _log_mode != "docked" else "objectives"
 		_log_mode = "docked"
+		_log_expanded = not Game.is_mobile()
 		if _log_title != null:
 			_log_title.text = "MISSION LOG  //  DOCKED"
 		if _objectives_scroll != null:
@@ -1027,16 +1159,19 @@ func _update_docked_state() -> void:
 		_log_mode = _pre_dock_mode
 		if _log_mode == "docked":
 			_log_mode = "objectives"
+		_log_expanded = not Game.is_mobile()
 		if _log_title != null:
 			_log_title.text = "MISSION LOG"
 		if _objectives_scroll != null:
-			_objectives_scroll.custom_minimum_size = Vector2(330, 236)
+			_objectives_scroll.custom_minimum_size = Vector2(330, 320 if Game.is_mobile() else 236)
 	for tab in [_objectives_tab, _contracts_tab, _campaign_tab]:
 		if tab != null:
 			tab.visible = not docked
 	_log_dirty = true
 	_style_log_tabs()
+	_apply_log_visibility()
 	_refresh_log(true)
+	_refresh_dialogue_visibility()
 
 
 func _refresh_log(force: bool) -> void:
@@ -1315,7 +1450,7 @@ func set_factory_mode(enabled: bool) -> void:
 		_ticker_layer.visible = not enabled
 	_refresh_dialogue_visibility()
 	_toast_layer.visible = true
-	_toast_y = _toast_bottom_y() if enabled else TOAST_HOME_Y
+	_toast_y = _toast_bottom_y() if enabled else _toast_home_y()
 	if _toast_panel != null:
 		if _toast_tween != null:
 			_toast_tween.kill()
@@ -1328,7 +1463,17 @@ func set_factory_mode(enabled: bool) -> void:
 
 
 func _toast_home_x() -> float:
-	return (get_viewport().get_visible_rect().size.x - 800.0) * 0.5
+	return (get_viewport().get_visible_rect().size.x - _toast_width) * 0.5
+
+
+func _toast_home_y() -> float:
+	var vp := get_viewport().get_visible_rect().size
+	var safe := Game.display_safe_insets(vp)
+	if not Game.current_station_key.is_empty():
+		return vp.y - 62.0 - safe.w
+	if Game.touch_controls_visible():
+		return vp.y - 260.0 - safe.w
+	return TOAST_HOME_Y
 
 
 func _toast_bottom_y() -> float:
@@ -1405,12 +1550,13 @@ func _panel(parent: Control, pos: Vector2, min_size: Vector2) -> VBoxContainer:
 
 func _tab_button(parent: Node, text: String, mode: String) -> Button:
 	var b := Button.new()
+	var mobile := Game.is_mobile()
 	b.text = Loc.localize(text)
 	b.flat = true
 	b.focus_mode = Control.FOCUS_NONE
-	b.add_theme_font_size_override("font_size", 10)
+	b.add_theme_font_size_override("font_size", 13 if mobile else 10)
 	b.add_theme_color_override("font_color", MUTED)
-	b.custom_minimum_size = Vector2(0, 18)
+	b.custom_minimum_size = Vector2(0, 36 if mobile else 18)
 	b.pressed.connect(_set_log_mode.bind(mode))
 	parent.add_child(b)
 	return b
@@ -1419,7 +1565,7 @@ func _tab_button(parent: Node, text: String, mode: String) -> Button:
 func _log_label(text: String, size: int, color: Color) -> Label:
 	var l := Label.new()
 	l.text = Loc.localize(text)
-	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_font_size_override("font_size", (size + 2) if Game.is_mobile() else size)
 	l.add_theme_color_override("font_color", color)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

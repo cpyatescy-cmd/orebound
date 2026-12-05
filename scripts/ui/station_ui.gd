@@ -249,6 +249,10 @@ func _viewport_size() -> Vector2:
 	return VIEWPORT_SIZE
 
 
+func _mobile() -> bool:
+	return Game.is_mobile()
+
+
 func _available_window_width(vp: Vector2) -> float:
 	# Pages share one width and always stop short of the mission-log reserve
 	# and the device's reported safe area (notch / rounded corners).
@@ -263,11 +267,17 @@ func _log_reserve() -> float:
 
 
 func _window_min_size() -> Vector2:
+	if _mobile():
+		return _win_rect.size
 	return Vector2(minf(MIN_WINDOW.x, maxf(320.0, _win_rect.size.x)), MIN_WINDOW.y)
 
 
 func _refresh_content_width() -> void:
-	_content_width = maxf(320.0, _win_rect.size.x - 44.0 - 188.0 - 12.0 - 18.0)
+	var side := 210.0 if _mobile() else 188.0
+	var pad := 24.0 if _mobile() else 44.0
+	var gap := 8.0 if _mobile() else 12.0
+	var tail := 12.0 if _mobile() else 18.0
+	_content_width = maxf(320.0, _win_rect.size.x - pad - side - gap - tail)
 
 
 func _refresh_content_width_and_queue() -> void:
@@ -277,6 +287,13 @@ func _refresh_content_width_and_queue() -> void:
 		_request_rebuild()
 
 
+func _mobile_window_rect(vp: Vector2) -> Rect2:
+	var safe := Game.display_safe_insets(vp)
+	return Rect2(
+		Vector2(6.0 + safe.x, 6.0 + safe.y),
+		Vector2(vp.x - 12.0 - safe.x - safe.z, vp.y - 12.0 - safe.y - safe.w))
+
+
 func _on_window_changed() -> void:
 	var vp := _viewport_size()
 	var old_vp := _last_viewport if _last_viewport.x > 1.0 else vp
@@ -284,6 +301,14 @@ func _on_window_changed() -> void:
 	_last_screen = DisplayServer.window_get_current_screen()
 	_last_dpi_scale = DisplayServer.screen_get_scale(_last_screen)
 	if _window == null or not is_instance_valid(_window):
+		return
+	if _mobile():
+		_win_rect = _mobile_window_rect(vp)
+		_refresh_content_width_and_queue()
+		_window.position = _win_rect.position
+		_window.size = _win_rect.size
+		_window.custom_minimum_size = _window_min_size()
+		_sync_grip()
 		return
 	if _factory_mode:
 		var factory_safe := Game.display_safe_insets(vp)
@@ -320,7 +345,10 @@ func _request_rebuild() -> void:
 func _apply_window_rect() -> void:
 	var vp := _viewport_size()
 	var safe := Game.display_safe_insets(vp)
-	if not _factory_mode:
+	if _mobile():
+		_win_rect = _mobile_window_rect(vp)
+		_refresh_content_width_and_queue()
+	elif not _factory_mode:
 		_win_rect.position.x = maxf(_win_rect.position.x, 6.0 + safe.x)
 		_win_rect.position.y = maxf(_win_rect.position.y, 6.0 + safe.y)
 		_win_rect.size.x = _available_window_width(vp)
@@ -336,6 +364,7 @@ func _apply_window_rect() -> void:
 func _sync_grip() -> void:
 	if _grip == null or not is_instance_valid(_grip):
 		return
+	_grip.visible = not _mobile() and not _factory_mode
 	_grip.position = _win_rect.position + _win_rect.size - Vector2(30, 30)
 	_grip.size = Vector2(24, 24)
 
@@ -407,11 +436,14 @@ func _rebuild() -> void:
 		return
 
 	var vp := _viewport_size()
-	_win_rect.position.x = clampf(_win_rect.position.x, 6.0,
-		maxf(6.0, vp.x - MIN_WINDOW.x - _log_reserve() - 6.0))
-	_win_rect.position.y = clampf(_win_rect.position.y, 6.0, vp.y - MIN_WINDOW.y - 6.0)
-	_win_rect.size.x = _available_window_width(vp)
-	_win_rect.size.y = clampf(_win_rect.size.y, MIN_WINDOW.y, vp.y - _win_rect.position.y - 6.0)
+	if _mobile():
+		_win_rect = _mobile_window_rect(vp)
+	else:
+		_win_rect.position.x = clampf(_win_rect.position.x, 6.0,
+			maxf(6.0, vp.x - MIN_WINDOW.x - _log_reserve() - 6.0))
+		_win_rect.position.y = clampf(_win_rect.position.y, 6.0, vp.y - MIN_WINDOW.y - 6.0)
+		_win_rect.size.x = _available_window_width(vp)
+		_win_rect.size.y = clampf(_win_rect.size.y, MIN_WINDOW.y, vp.y - _win_rect.position.y - 6.0)
 	_refresh_content_width()
 
 	_window = PanelContainer.new()
@@ -419,7 +451,7 @@ func _rebuild() -> void:
 	sb.bg_color = Color(0.04, 0.07, 0.12, 0.98)
 	sb.border_color = Color(0.25, 0.45, 0.62, 0.6)
 	sb.set_border_width_all(1)
-	sb.set_corner_radius_all(10)
+	sb.set_corner_radius_all(10 if not _mobile() else 6)
 	_window.add_theme_stylebox_override("panel", sb)
 	_window.position = _win_rect.position
 	_window.size = _win_rect.size
@@ -428,20 +460,21 @@ func _rebuild() -> void:
 	_host.add_child(_window)
 
 	var margin := MarginContainer.new()
-	margin.add_theme_constant_override("margin_left", 22)
-	margin.add_theme_constant_override("margin_right", 22)
-	margin.add_theme_constant_override("margin_top", 14)
-	margin.add_theme_constant_override("margin_bottom", 14)
+	var pad := 12 if _mobile() else 22
+	margin.add_theme_constant_override("margin_left", pad)
+	margin.add_theme_constant_override("margin_right", pad)
+	margin.add_theme_constant_override("margin_top", 10 if _mobile() else 14)
+	margin.add_theme_constant_override("margin_bottom", 10 if _mobile() else 14)
 	_window.add_child(margin)
 
 	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 9)
+	v.add_theme_constant_override("separation", 8 if _mobile() else 9)
 	margin.add_child(v)
 
 	_header(v)
 
 	var body := HBoxContainer.new()
-	body.add_theme_constant_override("separation", 12)
+	body.add_theme_constant_override("separation", 8 if _mobile() else 12)
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	v.add_child(body)
 
@@ -456,12 +489,12 @@ func _rebuild() -> void:
 	side_sb.content_margin_top = 8
 	side_sb.content_margin_bottom = 8
 	side_panel.add_theme_stylebox_override("panel", side_sb)
-	side_panel.custom_minimum_size = Vector2(188, 0)
+	side_panel.custom_minimum_size = Vector2(210 if _mobile() else 188, 0)
 	body.add_child(side_panel)
 	_side_panel = side_panel
 
 	_sidebar = VBoxContainer.new()
-	_sidebar.add_theme_constant_override("separation", 4)
+	_sidebar.add_theme_constant_override("separation", 6 if _mobile() else 4)
 	_sidebar.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_sidebar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var side_scroll := ScrollContainer.new()
@@ -523,25 +556,28 @@ func _rebuild() -> void:
 
 
 func _header(v: VBoxContainer) -> void:
+	var mobile := _mobile()
 	var h := HBoxContainer.new()
-	h.add_theme_constant_override("separation", 12)
-	h.mouse_filter = Control.MOUSE_FILTER_STOP
-	h.mouse_default_cursor_shape = Control.CURSOR_MOVE
-	h.gui_input.connect(_on_header_input)
+	h.add_theme_constant_override("separation", 10 if mobile else 12)
+	if not mobile:
+		h.mouse_filter = Control.MOUSE_FILTER_STOP
+		h.mouse_default_cursor_shape = Control.CURSOR_MOVE
+		h.gui_input.connect(_on_header_input)
 	v.add_child(h)
 	_header_bar = h
 
-	var drag := Label.new()
-	drag.text = "⠿"
-	drag.add_theme_font_size_override("font_size", 18)
-	drag.add_theme_color_override("font_color", MUTED)
-	drag.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	drag.tooltip_text = "Drag the header to move this window"
-	h.add_child(drag)
+	if not mobile:
+		var drag := Label.new()
+		drag.text = "⠿"
+		drag.add_theme_font_size_override("font_size", 18)
+		drag.add_theme_color_override("font_color", MUTED)
+		drag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		drag.tooltip_text = "Drag the header to move this window"
+		h.add_child(drag)
 
 	var title := Label.new()
 	title.text = _station.station_name.to_upper()
-	title.add_theme_font_size_override("font_size", 26)
+	title.add_theme_font_size_override("font_size", 30 if mobile else 26)
 	title.add_theme_color_override("font_color", _station.accent)
 	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	h.add_child(title)
@@ -556,11 +592,14 @@ func _header(v: VBoxContainer) -> void:
 		station_role = "NPC COMMERCE STATION  -  VIEW ONLY"
 	elif _station.tier == "mining":
 		station_role = "NPC MINING STATION  -  VIEW ONLY"
-	sub.text = "  //  %s  //  %s" % [
-		String(sys.get("name", Game.current_system)).to_upper(),
-		station_role,
-	]
-	sub.add_theme_font_size_override("font_size", 12)
+	if mobile:
+		sub.text = "  //  %s" % String(sys.get("name", Game.current_system)).to_upper()
+	else:
+		sub.text = "  //  %s  //  %s" % [
+			String(sys.get("name", Game.current_system)).to_upper(),
+			station_role,
+		]
+	sub.add_theme_font_size_override("font_size", 13 if mobile else 12)
 	sub.add_theme_color_override("font_color", GREEN if player_owned else MUTED)
 	sub.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -573,7 +612,7 @@ func _header(v: VBoxContainer) -> void:
 
 	var credits := Label.new()
 	credits.text = "%s cr" % _thousands(Game.credits)
-	credits.add_theme_font_size_override("font_size", 22)
+	credits.add_theme_font_size_override("font_size", 26 if mobile else 22)
 	credits.add_theme_color_override("font_color", GOLD)
 	credits.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	credits.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -617,8 +656,11 @@ func _on_grip_input(event: InputEvent) -> void:
 
 func _footer(v: VBoxContainer) -> void:
 	var l := Label.new()
-	l.text = "v%s  •  Drag the header to move this window  •  drag the lower-right corner to resize height  •  Esc to depart  •  Ctrl-click a build button to run it repeatedly" % Game.VERSION
-	l.add_theme_font_size_override("font_size", 10)
+	if _mobile():
+		l.text = "v%s" % Game.VERSION
+	else:
+		l.text = "v%s  •  Drag the header to move this window  •  drag the lower-right corner to resize height  •  Esc to depart  •  Ctrl-click a build button to run it repeatedly" % Game.VERSION
+	l.add_theme_font_size_override("font_size", 11 if _mobile() else 10)
 	l.add_theme_color_override("font_color", MUTED)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(l)
@@ -645,9 +687,26 @@ func _add_page(title: String, category: String, icon: String, builder: Callable)
 	_page_categories.append(category)
 	_page_icons.append(icon)
 	builder.call(v)
+	_apply_mobile_touch_sizes(v)
 	_fit_page_width(v)
 	if _page_scroll.has(title):
 		scroll.set_deferred("scroll_vertical", int(_page_scroll[title]))
+
+
+func _apply_mobile_touch_sizes(node: Node) -> void:
+	if not _mobile():
+		return
+	for child in node.get_children():
+		if child is Control:
+			var control := child as Control
+			if child is Button or child is CheckBox or child is OptionButton \
+					or child is LineEdit or child is SpinBox:
+				control.custom_minimum_size.y = maxf(control.custom_minimum_size.y, 44.0)
+				if child is Button or child is CheckBox:
+					control.add_theme_font_size_override("font_size", 16)
+				else:
+					control.add_theme_font_size_override("font_size", 15)
+		_apply_mobile_touch_sizes(child)
 
 
 func _fit_page_width(node: Node) -> void:
@@ -670,6 +729,7 @@ func _fit_page_width(node: Node) -> void:
 
 
 func _build_sidebar() -> void:
+	var mobile := _mobile()
 	for child in _sidebar.get_children():
 		child.queue_free()
 	_page_buttons.clear()
@@ -680,7 +740,7 @@ func _build_sidebar() -> void:
 			last_category = category
 			var head := Label.new()
 			head.text = category
-			head.add_theme_font_size_override("font_size", 10)
+			head.add_theme_font_size_override("font_size", 12 if mobile else 10)
 			head.add_theme_color_override("font_color", MUTED)
 			head.add_theme_constant_override("outline_size", 0)
 			_sidebar.add_child(head)
@@ -688,9 +748,9 @@ func _build_sidebar() -> void:
 		btn.text = "%s  %s" % [_icons_for(i), String(_page_titles[i])]
 		btn.flat = true
 		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		btn.add_theme_font_size_override("font_size", 13)
+		btn.add_theme_font_size_override("font_size", 16 if mobile else 13)
 		btn.add_theme_color_override("font_color", TEXT)
-		btn.custom_minimum_size = Vector2(0, 30)
+		btn.custom_minimum_size = Vector2(0, 44 if mobile else 30)
 		btn.pressed.connect(_select_page.bind(i))
 		_sidebar.add_child(btn)
 		_page_buttons.append(btn)
@@ -825,10 +885,11 @@ func _recipe_search_bar(v: VBoxContainer, category: String) -> void:
 	v.add_child(row)
 	_label(row, "SEARCH", 12, MUTED)
 	var edit := LineEdit.new()
-	edit.placeholder_text = "Filter recipes by name, process, input or output"
+	edit.placeholder_text = "Search recipes" if _mobile() else "Filter recipes by name, process, input or output"
 	edit.text = String(_recipe_search.get(category, ""))
-	edit.custom_minimum_size = Vector2(360, 30)
-	edit.add_theme_font_size_override("font_size", 13)
+	edit.custom_minimum_size = Vector2(360 if not _mobile() else 0, 44 if _mobile() else 30)
+	edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL if _mobile() else Control.SIZE_SHRINK_BEGIN
+	edit.add_theme_font_size_override("font_size", 15 if _mobile() else 13)
 	edit.text_changed.connect(func(text): _set_recipe_search(category, text))
 	row.add_child(edit)
 	var clear := _button(row, "CLEAR", MUTED, 78)
@@ -836,9 +897,10 @@ func _recipe_search_bar(v: VBoxContainer, category: String) -> void:
 		edit.text = ""
 		_set_recipe_search(category, "")
 	)
-	var spacer := Control.new()
-	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(spacer)
+	if not _mobile():
+		var spacer := Control.new()
+		spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(spacer)
 
 
 func _set_recipe_search(category: String, text: String) -> void:
@@ -880,12 +942,15 @@ func _job_panel(v: VBoxContainer, category: String) -> void:
 	var card := _card(v)
 	var job_title := "REFINERY RUN" if category == "refine" else "FABRICATION RUN"
 	_label(card, "%s  //  %s" % [job_title, Game.craft_job_name().to_upper()], 16, GREEN)
+	var job_recipe := DB.recipe_by_id(String(Game.craft_job.get("recipe_id", "")))
+	if not job_recipe.is_empty():
+		_label(card, "OUTPUT  →  %s" % _outputs_text(job_recipe), 17 if _mobile() else 14, GREEN)
 	var bar := ProgressBar.new()
 	bar.min_value = 0.0
 	bar.max_value = 100.0
 	bar.value = Game.craft_progress() * 100.0
 	bar.show_percentage = false
-	bar.custom_minimum_size = Vector2(0, 18)
+	bar.custom_minimum_size = Vector2(0, 22 if _mobile() else 18)
 	var fill := StyleBoxFlat.new()
 	fill.bg_color = ACCENT
 	fill.set_corner_radius_all(4)
@@ -925,10 +990,11 @@ func _build_market_tab(v: VBoxContainer) -> void:
 		var desc_line := _label(event_card, String(e.get("desc", "")), 10, MUTED)
 		desc_line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		desc_line.custom_minimum_size = Vector2(0, 0)
+		desc_line.visible = not _mobile()
 
 	if not Game.economy_feed.is_empty():
 		_heading(v, "FACTION ACTIVITY")
-		for line in Game.economy_feed.slice(0, 4):
+		for line in Game.economy_feed.slice(0, 2 if _mobile() else 4):
 			_label(v, "  " + String(line), 11, MUTED)
 
 	_build_order_panel(v)
@@ -953,7 +1019,8 @@ func _build_market_tab(v: VBoxContainer) -> void:
 	rr.pressed.connect(_repair)
 
 	_heading(v, "BLACK MARKET")
-	_label(v, "Contraband pays well but raises system heat. Customs may seize it and fine you on arrival. Defense Grid modules reduce scan risk.", 11, MUTED)
+	if not _mobile():
+		_label(v, "Contraband pays well but raises system heat. Customs may seize it and fine you on arrival. Defense Grid modules reduce scan risk.", 11, MUTED)
 	for id in DB.contraband_ids():
 		var iid := String(id)
 		var row := _market_row(v, DB.item_name(iid), "buy %d cr   sell %d cr" % [
@@ -995,7 +1062,8 @@ func _build_order_panel(v: VBoxContainer) -> void:
 		Game.ORDER_FEE_RATE * 100.0, Game.ORDER_FEE_MIN, Game.active_order_count(), Game.order_slots(),
 		int(book["npc_bid"]), int(book["npc_ask"]), int(book["stock"]),
 	], 11, MUTED)
-	_label(v, "Limit orders hold escrow until filled or cancelled. Buy orders pay at the NPC ask or better; sell orders receive the NPC bid or better. Fills only occur in the order's system.", 11, MUTED).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	if not _mobile():
+		_label(v, "Limit orders hold escrow until filled or cancelled. Buy orders pay at the NPC ask or better; sell orders receive the NPC bid or better. Fills only occur in the order's system.", 11, MUTED).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 
 	var select_row := HBoxContainer.new()
 	select_row.add_theme_constant_override("separation", 10)
@@ -1551,6 +1619,7 @@ func _build_contracts_tab(v: VBoxContainer) -> void:
 	var description := _label(v, _contract_type_description(_contract_type), 12, MUTED)
 	description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	description.custom_minimum_size = Vector2(0, 0)
+	description.visible = not _mobile()
 
 	var type_name := _contract_type_name(_contract_type)
 	_heading(v, "ACTIVE  //  %s" % type_name)
@@ -2776,30 +2845,36 @@ func _upgrade_row(v: VBoxContainer, data: Dictionary) -> void:
 
 
 func _recipe_row(v: VBoxContainer, recipe: Dictionary) -> Control:
+	var mobile := _mobile()
 	var card := _card(v)
 	var panel: Control = card.get_parent() as Control
 	var h := HBoxContainer.new()
-	h.add_theme_constant_override("separation", 14)
+	h.add_theme_constant_override("separation", 14 if not mobile else 10)
 	card.add_child(h)
 
 	var left := VBoxContainer.new()
 	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	left.add_theme_constant_override("separation", 2)
+	left.add_theme_constant_override("separation", 2 if not mobile else 4)
 	h.add_child(left)
 
-	var title := _label(left, "%s   //   T%d" % [String(recipe["name"]), int(recipe.get("tier", 0))], 16, TEXT)
+	var title := _label(left, "%s   //   T%d" % [String(recipe["name"]), int(recipe.get("tier", 0))],
+		18 if mobile else 16, TEXT)
 	title.tooltip_text = "%s\n%s\n\n%s" % [
 		String(recipe.get("process", "")), String(recipe.get("desc", "")),
 		"Inputs: %s\nOutputs: %s" % [_inputs_text(recipe), _outputs_text(recipe)],
 	]
-	var io := _label(left, "%s   ->   %s" % [_inputs_text(recipe), _outputs_text(recipe)], 12, _io_color(recipe))
+	var io := _label(left, _inputs_text(recipe), 13 if mobile else 12, _io_color(recipe))
 	io.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	io.custom_minimum_size = Vector2(0, 0)
+	# Make the produced item the loudest line in the card. The old single
+	# input -> output line buried it at the end of a long, dim sentence.
+	_label(left, "OUTPUT  →  %s" % _outputs_text(recipe), 17 if mobile else 14, GREEN)
 	var source_ids: Array = []
-	for iid in recipe.get("inputs", {}):
-		var source := DB.recipe_for_output(String(iid))
-		if not source.is_empty() and String(source.get("id", "")) != String(recipe.get("id", "")):
-			source_ids.append(String(iid))
+	if not mobile:
+		for iid in recipe.get("inputs", {}):
+			var source := DB.recipe_for_output(String(iid))
+			if not source.is_empty() and String(source.get("id", "")) != String(recipe.get("id", "")):
+				source_ids.append(String(iid))
 	if not source_ids.is_empty():
 		var source_row := HFlowContainer.new()
 		source_row.add_theme_constant_override("h_separation", 6)
@@ -2816,14 +2891,14 @@ func _recipe_row(v: VBoxContainer, recipe: Dictionary) -> Control:
 			link.pressed.connect(_goto_recipe.bind(String(iid)))
 			source_row.add_child(link)
 	var runs := Game.max_craftable(String(recipe["id"]))
-	var time_text := "TIME %s" % _duration_text(Game.recipe_time(recipe))
+	var time_text := "TIME  %s" % _duration_text(Game.recipe_time(recipe))
 	if runs > 1:
-		time_text += "   //   x%d  %s" % [runs, _duration_text(Game.recipe_time(recipe, runs))]
-	_label(left, time_text, 10, GOLD)
+		time_text += "   ·   x%d" % runs
+	_label(left, time_text, 11 if mobile else 10, GOLD)
 	if not Game.recipe_unlocked(recipe):
 		var req_bp := String(recipe.get("requires_blueprint", ""))
 		var link := LinkButton.new()
-		link.add_theme_font_size_override("font_size", 11)
+		link.add_theme_font_size_override("font_size", 12 if mobile else 11)
 		link.add_theme_color_override("font_color", RED)
 		if not req_bp.is_empty() and not Game.blueprint_researched(req_bp):
 			var bp := DB.blueprint_by_id(req_bp)
@@ -2839,9 +2914,9 @@ func _recipe_row(v: VBoxContainer, recipe: Dictionary) -> Control:
 		left.add_child(link)
 
 	var right := VBoxContainer.new()
-	right.custom_minimum_size = Vector2(196, 0)
+	right.custom_minimum_size = Vector2(200 if mobile else 196, 0)
 	right.alignment = BoxContainer.ALIGNMENT_CENTER
-	right.add_theme_constant_override("separation", 4)
+	right.add_theme_constant_override("separation", 6 if mobile else 4)
 	h.add_child(right)
 
 	var rid := String(recipe["id"])
@@ -2849,6 +2924,8 @@ func _recipe_row(v: VBoxContainer, recipe: Dictionary) -> Control:
 	track.text = "TRACK"
 	track.button_pressed = Game.tracked_recipe == rid
 	track.tooltip_text = "Show this recipe's required items in the mission log."
+	track.add_theme_font_size_override("font_size", 14 if mobile else 12)
+	track.custom_minimum_size = Vector2(0, 36 if mobile else 18)
 	track.toggled.connect(func(on):
 		if on and Game.tracked_recipe != rid:
 			Game.set_tracked_recipe(rid)
@@ -2862,11 +2939,11 @@ func _recipe_row(v: VBoxContainer, recipe: Dictionary) -> Control:
 	var btns := HBoxContainer.new()
 	btns.add_theme_constant_override("separation", 6)
 	right.add_child(btns)
-	var btn := _button(btns, "WORKING" if active_here else "BUILD", ACCENT, 94)
+	var btn := _button(btns, "WORKING" if active_here else "BUILD", ACCENT, 100 if mobile else 94)
 	btn.disabled = busy or not Game.can_craft(recipe)
 	btn.tooltip_text = "Ctrl-click to repeat until inputs run out"
 	btn.pressed.connect(_craft.bind(rid))
-	var all_btn := _button(btns, "ALL", GOLD, 58)
+	var all_btn := _button(btns, "ALL", GOLD, 70 if mobile else 58)
 	all_btn.disabled = busy or not Game.can_craft(recipe)
 	all_btn.tooltip_text = "Repeat until inputs, skill or cargo space run out"
 	all_btn.pressed.connect(_craft_all.bind(rid))
@@ -2899,22 +2976,27 @@ func _goto_recipe(item_id: String) -> void:
 
 
 func _contract_row(v: VBoxContainer, c: Dictionary, active := true) -> HBoxContainer:
+	var mobile := _mobile()
 	var card := _card(v)
 	var h := HBoxContainer.new()
-	h.add_theme_constant_override("separation", 16)
+	h.add_theme_constant_override("separation", 10 if mobile else 16)
 	card.add_child(h)
 	var left := VBoxContainer.new()
 	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h.add_child(left)
-	_label(left, "%s   [%s]" % [String(c.get("title", "")), String(c.get("type", "")).to_upper()], 16, TEXT)
+	_label(left, "%s   [%s]" % [String(c.get("title", "")), String(c.get("type", "")).to_upper()],
+		18 if mobile else 16, TEXT)
 	var d := _label(left, String(c.get("desc", "")), 12, MUTED)
 	d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	d.custom_minimum_size = Vector2(0, 0)
+	d.visible = not mobile
 	var danger := Game.contract_danger(c)
-	_label(left, "DANGER  //  %s   (%s)" % [String(danger.get("label", "LOW")), String(danger.get("detail", ""))],
-		11, Color(String(danger.get("color", "#6ee7a8"))))
+	var danger_text := "DANGER  //  %s" % String(danger.get("label", "LOW"))
+	if not mobile:
+		danger_text += "   (%s)" % String(danger.get("detail", ""))
+	_label(left, danger_text, 12 if mobile else 11, Color(String(danger.get("color", "#6ee7a8"))))
 	if not String(danger.get("missing_text", "")).is_empty():
-		_label(left, "MISSING REQUIREMENTS  //  %s" % String(danger.get("missing_text", "")), 10, RED)
+		_label(left, "MISSING  //  %s" % String(danger.get("missing_text", "")), 11, RED)
 	var p := Game.contract_progress(c)
 	var timer := ""
 	var bonus := ""
@@ -2948,14 +3030,14 @@ func _market_row(v: VBoxContainer, title: String, price: String, have: int) -> H
 	h.add_theme_constant_override("separation", 12)
 	card.add_child(h)
 
-	var name_l := _label(h, title, 15, TEXT)
-	name_l.custom_minimum_size = Vector2(200, 0)
+	var name_l := _label(h, title, 16 if _mobile() else 15, TEXT)
+	name_l.custom_minimum_size = Vector2(220 if _mobile() else 200, 0)
 
-	var price_l := _label(h, price, 12, MUTED)
+	var price_l := _label(h, price, 13 if _mobile() else 12, MUTED)
 	price_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 
 	if have > 0:
-		_label(h, "hold %d" % have, 12, MUTED)
+		_label(h, "hold %d" % have, 13 if _mobile() else 12, MUTED)
 	return h
 
 
@@ -2964,14 +3046,14 @@ func _card(v: VBoxContainer) -> VBoxContainer:
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color(0.06, 0.10, 0.16, 0.95)
 	sb.set_corner_radius_all(6)
-	sb.content_margin_left = 14
-	sb.content_margin_right = 14
-	sb.content_margin_top = 9
-	sb.content_margin_bottom = 9
+	sb.content_margin_left = 16 if _mobile() else 14
+	sb.content_margin_right = 16 if _mobile() else 14
+	sb.content_margin_top = 12 if _mobile() else 9
+	sb.content_margin_bottom = 12 if _mobile() else 9
 	card.add_theme_stylebox_override("panel", sb)
 	v.add_child(card)
 	var inner := VBoxContainer.new()
-	inner.add_theme_constant_override("separation", 3)
+	inner.add_theme_constant_override("separation", 5 if _mobile() else 3)
 	card.add_child(inner)
 	return inner
 
@@ -3105,21 +3187,23 @@ func _sell_contraband(id: String, amount: int) -> void:
 # ------------------------------------------------------------------ helpers
 
 func _section(v: VBoxContainer, title: String, subtitle: String) -> void:
-	_label(v, title, 18, ACCENT)
+	_label(v, title, 20 if _mobile() else 18, ACCENT)
+	if _mobile():
+		return
 	var l := _label(v, subtitle, 12, MUTED)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.custom_minimum_size = Vector2(0, 0)
 
 
 func _heading(v: VBoxContainer, title: String) -> void:
-	var l := _label(v, title, 12, GOLD)
+	var l := _label(v, title, 13 if _mobile() else 12, GOLD)
 	l.add_theme_constant_override("outline_size", 0)
 
 
 func _label(parent: Node, text: String, size: int, color: Color) -> Label:
 	var l := Label.new()
 	l.text = Loc.localize(text)
-	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_font_size_override("font_size", (size + 2) if _mobile() else size)
 	l.add_theme_color_override("font_color", color)
 	if bool(Game.settings.get("high_contrast", false)):
 		l.add_theme_constant_override("outline_size", 2)
@@ -3136,13 +3220,15 @@ func _label(parent: Node, text: String, size: int, color: Color) -> Label:
 
 func _button(parent: Node, text: String, color: Color, width: int = 96) -> Button:
 	var b := Button.new()
+	var mobile := _mobile()
 	b.text = Loc.localize(text)
-	b.add_theme_font_size_override("font_size", 14)
+	b.add_theme_font_size_override("font_size", 16 if mobile else 14)
 	b.add_theme_color_override("font_color", color)
 	if bool(Game.settings.get("high_contrast", false)):
 		b.add_theme_constant_override("outline_size", 2)
 		b.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 0.95))
-	b.custom_minimum_size = Vector2(width, 34)
+	var final_width := maxi(width, 76) if mobile else width
+	b.custom_minimum_size = Vector2(final_width, 44 if mobile else 34)
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	parent.add_child(b)
 	return b
@@ -3265,8 +3351,10 @@ func _blueprint_unlock_text(b: Dictionary) -> String:
 
 func _buy_price_text(id: String) -> String:
 	var price := Game.buy_price(id, 1)
-	var mod := Game.local_price_modifier(Game.current_system, id) * Game.faction_buy_modifier(Game.current_system)
 	var stock := Game.market_stock_for(Game.current_system, id)
+	if _mobile():
+		return "%d cr  ·  %d in stock" % [price, stock]
+	var mod := Game.local_price_modifier(Game.current_system, id) * Game.faction_buy_modifier(Game.current_system)
 	if is_equal_approx(mod, 1.0):
 		return "%d cr each  //  stock %d" % [price, stock]
 	return "%d cr each  (x%.2f local)  //  stock %d" % [price, mod, stock]
@@ -3274,6 +3362,8 @@ func _buy_price_text(id: String) -> String:
 
 func _sell_price_text(id: String) -> String:
 	var price := Game.sell_price(id, 1)
+	if _mobile():
+		return "%d cr each" % price
 	var mod := Game.local_price_modifier(Game.current_system, id) * Game.faction_sell_modifier(Game.current_system)
 	if has_bonus_trade():
 		mod *= 1.1

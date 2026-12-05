@@ -2269,7 +2269,12 @@ func _shot_tick() -> void:
 		Game.start_craft("coke", 3)
 		if _shot_factory:
 			_seed_preview_factory()
-	if _shot_dock and _shot_frames == 45 and not get_tree().paused:
+	if _shot_dock and _shot_frames == 45:
+		# Preview captures can start while the intro dialogue has paused the tree;
+		# clear it so the station page is visible in the screenshot.
+		if get_tree().paused:
+			Game.clear_dialogue()
+			get_tree().paused = false
 		if _shot_factory and station_ui != null:
 			station_ui._tab_index = 2
 		elif _shot_market and station_ui != null:
@@ -2511,9 +2516,9 @@ func _run_selftest() -> void:
 	var hash_a := content_validator.content_hash({ "items": { "a": { "cat": "ore" } } })
 	var hash_b := content_validator.content_hash({ "items": { "a": { "cat": "refined" } } })
 	failures += _expect(hash_a != hash_b and hash_a.length() == 64, "content hash changes with data")
-	failures += _expect(Game.VERSION == "0.2alpha"
-		and String(ProjectSettings.get_setting("application/config/version", "")) == "0.2alpha",
-		"game version marker is 0.2alpha")
+	failures += _expect(Game.VERSION == "0.3alpha"
+		and String(ProjectSettings.get_setting("application/config/version", "")) == "0.3alpha",
+		"game version marker is 0.3alpha")
 
 	Game.reset_run()
 	var start_credits := int(DB.balance.get("economy", {}).get("starting_credits", 250))
