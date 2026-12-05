@@ -46,7 +46,7 @@ func _draw() -> void:
 	for a in get_tree().get_nodes_in_group("asteroids"):
 		if not is_instance_valid(a):
 			continue
-		var col := DB.item_color(a.ore_id)
+		var col := DB.item_color(a.ore_id) if a.scanned else Color(0.56, 0.60, 0.64)
 		draw_circle(c + a.position * k, 1.4, Color(col.r, col.g, col.b, 0.85))
 
 	# large static asteroids / platform sites

@@ -15,6 +15,9 @@ var richness := 40.0
 var max_richness := 40.0
 var radius := 24.0
 var hardness := 1.0
+var patches: Array = []
+var scanned := false
+var last_mined_ore := "hematite"
 
 var _points := PackedVector2Array()
 var _craters: Array = []
@@ -28,21 +31,79 @@ var _label: Label
 
 
 func configure(p_ore: String, p_richness: float, p_radius: float, p_seed: int, p_id: int = -1) -> void:
-	ore_id = p_ore
+	configure_patches([{
+		"ore": p_ore,
+		"amount": p_richness,
+		"pos": [0.0, 0.0],
+		"radius": 0.46,
+	}], p_radius, p_seed, p_id, false)
+
+
+func configure_patches(patch_specs: Array, p_radius: float, p_seed: int, p_id: int = -1,
+		p_scanned: bool = false) -> void:
 	asteroid_id = p_id
-	richness = p_richness
-	max_richness = p_richness
 	radius = p_radius
 	_rng.seed = p_seed
-	_volatile = not DB.item_volatile(ore_id).is_empty()
-	if DB.has_item(p_ore):
-		# Rarer (more valuable) ores are tougher to cut.
-		hardness = 1.0 + clampf(float(DB.item_value(p_ore)) / 60.0, 0.0, 0.7)
+	scanned = p_scanned
+	patches = []
+	var hardest := 0.0
+	var total := 0.0
+	for raw in patch_specs:
+		if not (raw is Dictionary):
+			continue
+		var spec: Dictionary = raw
+		var ore := String(spec.get("ore", "hematite"))
+		var amount := maxf(1.0, float(spec.get("amount", 1.0)))
+		var pos_arr: Array = spec.get("pos", [0.0, 0.0])
+		var patch := {
+			"ore": ore,
+			"amount": amount,
+			"remaining": amount,
+			"pos": Vector2(float(pos_arr[0]), float(pos_arr[1])),
+			"radius": clampf(float(spec.get("radius", 0.35)), 0.12, 0.55),
+		}
+		patches.append(patch)
+		total += amount
+		hardest = maxf(hardest, float(DB.item_value(ore)))
+	if patches.is_empty():
+		patches.append({
+			"ore": "hematite", "amount": 20.0, "remaining": 20.0,
+			"pos": Vector2.ZERO, "radius": 0.46,
+		})
+		total = 20.0
+	richness = total
+	max_richness = total
+	ore_id = _dominant_ore()
+	hardness = 1.0 + clampf(hardest / 60.0, 0.0, 0.7)
+	_volatile = has_volatile()
+	last_mined_ore = ore_id
+	if is_inside_tree():
+		_refresh_visuals()
+
+
+func _dominant_ore() -> String:
+	var best := "hematite"
+	var best_amount := -1.0
+	for patch in patches:
+		if float(patch.get("remaining", 0.0)) > best_amount:
+			best_amount = float(patch.get("remaining", 0.0))
+			best = String(patch.get("ore", "hematite"))
+	return best
+
+
+func remaining_total() -> float:
+	var total := 0.0
+	for patch in patches:
+		total += maxf(0.0, float(patch.get("remaining", 0.0)))
+	return total
+
+
+func is_exhausted() -> bool:
+	return remaining_total() <= 0.01
 
 
 func _ready() -> void:
 	add_to_group("asteroids")
-	_body = DB.item_color(ore_id)
 	_build_shape()
 
 	var shape := CollisionShape2D.new()
@@ -52,27 +113,112 @@ func _ready() -> void:
 	add_child(shape)
 
 	_label = Label.new()
-	_label.text = _tag_text()
 	_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_label.position = Vector2(-52, -radius - 30)
-	_label.size = Vector2(104, 22)
+	_label.position = Vector2(-72, -radius - 30)
+	_label.size = Vector2(144, 22)
 	_label.add_theme_font_size_override("font_size", 11)
-	_label.add_theme_color_override("font_color", _body.lightened(0.35))
 	_label.add_theme_constant_override("outline_size", 3)
 	_label.add_theme_color_override("font_outline_color", Color(0.01, 0.02, 0.04, 0.9))
 	_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_label)
 
+	_refresh_visuals()
 	set_process(_volatile)
 	queue_redraw()
 
 
+func _refresh_visuals() -> void:
+	var dominant := _dominant_ore()
+	if scanned:
+		_body = Color(0.40, 0.38, 0.36).lerp(DB.item_color(dominant), 0.62)
+	else:
+		_body = Color(0.42, 0.41, 0.39)
+	if _label != null:
+		_label.text = _tag_text()
+		_label.add_theme_color_override("font_color", _body.lightened(0.35))
+	queue_redraw()
+
+
 func _tag_text() -> String:
-	return "%s %d%s" % [
-		ore_id.substr(0, 4).to_upper(),
-		int(ceil(richness)),
-		"!" if _volatile else "",
-	]
+	if is_exhausted():
+		return "DEPLETED"
+	if not scanned:
+		return "UNSCANNED" + ("  !" if _volatile else "")
+	var count := 0
+	for patch in patches:
+		if float(patch.get("remaining", 0.0)) > 0.01:
+			count += 1
+	var tag := "%s %d" % [_dominant_ore().substr(0, 4).to_upper(), int(ceil(remaining_total()))]
+	if count > 1:
+		tag = "%d ORES %d" % [count, int(ceil(remaining_total()))]
+	if _volatile:
+		tag += " !"
+	return tag
+
+
+func scan_snapshot() -> Dictionary:
+	var out: Array = []
+	for patch in patches:
+		var pos: Vector2 = patch.get("pos", Vector2.ZERO)
+		out.append({
+			"ore": String(patch.get("ore", "hematite")),
+			"amount": float(patch.get("amount", 0.0)),
+			"pos": [pos.x, pos.y],
+			"radius": float(patch.get("radius", 0.35)),
+		})
+	return { "patches": out, "dominant": _dominant_ore(), "volatile": _volatile }
+
+
+func mark_scanned() -> void:
+	if scanned:
+		return
+	scanned = true
+	_refresh_visuals()
+
+
+func apply_scan_snapshot(snapshot: Dictionary) -> void:
+	if snapshot.is_empty():
+		return
+	var raw = snapshot.get("patches", [])
+	if raw is Array and not (raw as Array).is_empty():
+		var specs: Array = []
+		for entry in raw:
+			if entry is Dictionary:
+				specs.append(entry)
+		if not specs.is_empty():
+			configure_patches(specs, radius, _rng.seed, asteroid_id, true)
+			return
+	scanned = true
+	_refresh_visuals()
+
+
+func patch_summary() -> String:
+	if not scanned:
+		return "UNSCANNED"
+	var parts: PackedStringArray = []
+	for patch in patches:
+		var left := int(ceil(float(patch.get("remaining", 0.0))))
+		if left <= 0:
+			continue
+		parts.append("%s %d" % [DB.item_name(String(patch.get("ore", ""))).to_upper(), left])
+	if parts.is_empty():
+		return "DEPLETED"
+	return "  •  ".join(parts)
+
+
+func has_volatile() -> bool:
+	for patch in patches:
+		if not DB.item_volatile(String(patch.get("ore", ""))).is_empty():
+			return true
+	return false
+
+
+func volatile_ore() -> String:
+	for patch in patches:
+		var ore := String(patch.get("ore", ""))
+		if not DB.item_volatile(ore).is_empty():
+			return ore
+	return ""
 
 
 func _process(delta: float) -> void:
@@ -154,11 +300,20 @@ func _draw() -> void:
 		draw_circle(pos + light * cr * 0.18, cr * 0.62, _body.darkened(0.22))
 		draw_arc(pos, cr, 0.0, TAU, 16, Color(1, 1, 1, 0.10), 1.0)
 
-	# ore veins / glint
-	draw_line(Vector2(-radius * 0.25, -radius * 0.55), Vector2(radius * 0.1, -radius * 0.75), _body.lightened(0.7), 1.5)
-	draw_line(Vector2(radius * 0.05, -radius * 0.2), Vector2(radius * 0.3, -radius * 0.35), _body.lightened(0.55), 1.2)
-	if DB.item_value(ore_id) >= 40:
-		draw_circle(Vector2.ZERO, radius * 1.45, Color(_body.r, _body.g, _body.b, 0.09))
+	# Ore patches: hidden seams until the rock is scanned, then coloured deposits.
+	for patch in patches:
+		var pp: Vector2 = patch.get("pos", Vector2.ZERO) * radius * 0.78
+		var pr := maxf(3.0, float(patch.get("radius", 0.35)) * radius * 0.62)
+		if float(patch.get("remaining", 0.0)) <= 0.01:
+			continue
+		if scanned:
+			var pc := DB.item_color(String(patch.get("ore", "hematite")))
+			draw_circle(pp, pr, Color(pc.r, pc.g, pc.b, 0.45))
+			draw_circle(pp + light * pr * 0.12, pr * 0.58, Color(pc.r, pc.g, pc.b, 0.75))
+			draw_arc(pp, pr, 0.0, TAU, 18, Color(pc.r, pc.g, pc.b, 0.95), 1.2)
+		else:
+			draw_circle(pp, pr, Color(0.16, 0.16, 0.17, 0.45))
+			draw_arc(pp, pr, 0.0, TAU, 18, Color(0.55, 0.55, 0.56, 0.25), 1.0)
 
 	if _volatile:
 		var pulse := 0.28 + 0.24 * (0.5 + 0.5 * sin(_t * 4.0))
@@ -172,28 +327,49 @@ func _draw() -> void:
 
 
 func mine(amount: int, by_player: bool = true, source_position = null) -> int:
-	## Removes up to `amount` units. Returns how many were actually removed.
+	## Legacy contract used by NPC ships and tests: drains patches in order.
 	if _vanishing:
 		return 0
-	var got := mini(amount, int(ceil(richness)))
+	var left := amount
+	var got_total := 0
+	for i in range(patches.size()):
+		if left <= 0:
+			break
+		var got := mine_patch(i, left, by_player, source_position)
+		left -= got
+		got_total += got
+	return got_total
+
+
+func mine_patch(index: int, amount: int, by_player: bool = false, source_position = null) -> int:
+	## Removes up to `amount` from one patch. Returns the units removed.
+	if _vanishing or index < 0 or index >= patches.size():
+		return 0
+	var patch: Dictionary = patches[index]
+	var left := maxf(0.0, float(patch.get("remaining", 0.0)))
+	var got := mini(amount, int(ceil(left)))
 	if got <= 0:
 		return 0
-	richness -= float(got)
+	patch["remaining"] = left - float(got)
+	patches[index] = patch
+	last_mined_ore = String(patch.get("ore", ore_id))
+	ore_id = _dominant_ore()
+	richness = remaining_total()
 	var frac := clampf(richness / maxf(max_richness, 0.001), 0.0, 1.0)
 	scale = Vector2.ONE * (0.42 + 0.58 * frac)
 	if _label != null:
 		_label.text = _tag_text()
 
 	if by_player:
-		_try_burst(source_position)
-	if richness <= 0.01:
-		_deplete()
+		_try_burst(source_position, patch)
+	if is_exhausted():
+		implode()
 	queue_redraw()
 	return got
 
 
 func burst_damage_at(distance: float) -> float:
-	var v := DB.item_volatile(ore_id)
+	var v := DB.item_volatile(volatile_ore())
 	if v.is_empty():
 		return 0.0
 	var base := float(v.get("burst_damage", 0.0))
@@ -203,10 +379,11 @@ func burst_damage_at(distance: float) -> float:
 	return base * falloff
 
 
-func _try_burst(source_position = null) -> void:
+func _try_burst(source_position = null, patch: Dictionary = {}) -> void:
 	if not _volatile or _vanishing:
 		return
-	var v := DB.item_volatile(ore_id)
+	var ore := String(patch.get("ore", volatile_ore()))
+	var v := DB.item_volatile(ore)
 	if v.is_empty() or randf() > float(v.get("burst_chance", 0.0)):
 		return
 	var distance := 0.0
@@ -228,12 +405,21 @@ func _try_burst(source_position = null) -> void:
 	], Color("#ff9f43"))
 
 
-func _deplete() -> void:
+func implode() -> void:
+	if _vanishing:
+		return
 	_vanishing = true
 	collision_layer = 0
 	if _label != null:
 		_label.hide()
 	depleted.emit(self)
 	var tween := create_tween()
-	tween.tween_property(self, "modulate:a", 0.0, 0.35)
-	tween.tween_callback(queue_free)
+	tween.set_parallel(true)
+	tween.tween_property(self, "scale", scale * 0.05, 0.55).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+	tween.tween_property(self, "modulate:a", 0.0, 0.6)
+	tween.chain().tween_callback(queue_free)
+
+
+func _deplete() -> void:
+	implode()
+

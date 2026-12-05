@@ -16,7 +16,7 @@
         "codex": "codex_intro_01",
         "mission": {
           "title": "Cut Your First Rock",
-          "desc": "Fly to a nearby belt and mine 12 hematite. W/S thrusts, A/D turns, E fires the mining laser, F docks. Return to a station with the ore.",
+          "desc": "Fly to a nearby belt and scan a rock with R, then press E to open the mining view. Aim the laser with the mouse or touch and hold fire to cut 12 hematite. F docks.",
           "tier": 0,
           "reward": 900,
           "rep": 2,

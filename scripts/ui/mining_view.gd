@@ -1,0 +1,399 @@
+extends Control
+## Dedicated mining view. The world is paused while this overlay is open.
+##
+## The asteroid is drawn as a rotating body with separate ore patches. The mouse
+## (or touch) aims the mining laser; holding fire drains the patch under the
+## crosshair. Volatile patches build pressure while fired and vent when the beam
+## is released, so careful pulses avoid the burst.
+
+const EXTRACT_RATE := 11.0
+const BURST_LIMIT := 1.0
+const PANEL_W := 320.0
+
+var main
+var asteroid: Asteroid
+
+var _spin := 0.0
+var _aim := Vector2.ZERO
+var _mouse_firing := false
+var _touch_firing := false
+var _touch_index := -1
+var _heat := 0.0
+var _burst_flash := 0.0
+var _extract_acc := 0.0
+var _full_warn := 0.0
+var _imploding := false
+var _implode_t := 0.0
+var _closing := false
+var _enter_guard := 0.22
+var _body_points := PackedVector2Array()
+var _rng := RandomNumberGenerator.new()
+var _font: Font
+
+
+func _ready() -> void:
+	set_anchors_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	focus_mode = Control.FOCUS_ALL
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_font = get_theme_default_font()
+	_rng.seed = asteroid.asteroid_id if asteroid != null else 17
+	_build_body()
+	_aim = get_viewport().get_visible_rect().size * 0.5 + Vector2(160, 0)
+	grab_focus()
+	set_process(true)
+
+
+func _build_body() -> void:
+	_body_points = PackedVector2Array()
+	var verts := _rng.randi_range(12, 17)
+	for i in range(verts):
+		var a := TAU * float(i) / float(verts) + _rng.randf_range(-0.10, 0.10)
+		var r := _rng.randf_range(0.82, 1.08)
+		_body_points.append(Vector2(cos(a), sin(a)) * r)
+
+
+func _process(delta: float) -> void:
+	_spin += delta * 0.16
+	_enter_guard = maxf(0.0, _enter_guard - delta)
+	_burst_flash = maxf(0.0, _burst_flash - delta * 2.2)
+	_full_warn = maxf(0.0, _full_warn - delta)
+	if _imploding:
+		_implode_t += delta
+		if _implode_t >= 1.25:
+			_close()
+		queue_redraw()
+		return
+	if asteroid == null or not is_instance_valid(asteroid):
+		_close()
+		return
+	var firing := _is_firing()
+	if firing and _enter_guard <= 0.0:
+		_update_mining(delta)
+	else:
+		_heat = move_toward(_heat, 0.0, delta * 0.62)
+		_extract_acc = 0.0
+	queue_redraw()
+
+
+func _is_firing() -> bool:
+	return _mouse_firing or _touch_firing \
+		or Input.is_action_pressed("mine") or Input.is_action_pressed("fire")
+
+
+func _update_mining(delta: float) -> void:
+	var hit := _patch_at(_aim)
+	if hit < 0:
+		_extract_acc = 0.0
+		_heat = move_toward(_heat, 0.0, delta * 0.55)
+		return
+	var patch: Dictionary = asteroid.patches[hit]
+	var ore := String(patch.get("ore", "hematite"))
+	var remaining := float(patch.get("remaining", 0.0))
+	if remaining <= 0.0:
+		return
+	var rate := EXTRACT_RATE * Game.mining_multiplier() / maxf(0.5, asteroid.hardness)
+	if main != null and is_instance_valid(main.ship):
+		rate *= maxf(0.5, float(main.ship.mining_rate) / 9.0)
+	_extract_acc += rate * delta
+	if _extract_acc >= 1.0:
+		var want := int(_extract_acc)
+		var free := Game.free_capacity()
+		if free <= 0:
+			_extract_acc = 0.0
+			if _full_warn <= 0.0:
+				_full_warn = 1.5
+				Game.toast.emit("Cargo hold is full", Color("#ff6b6b"))
+		else:
+			var got := asteroid.mine_patch(hit, mini(want, free), false)
+			if got > 0:
+				var added := Game.add_item(ore, got)
+				Game.record_mined(ore, added)
+				_extract_acc -= float(got)
+	if not DB.item_volatile(ore).is_empty():
+		_heat = minf(BURST_LIMIT, _heat + delta * (0.30 + rate * 0.018))
+		if _heat >= BURST_LIMIT:
+			_trigger_burst(ore)
+	else:
+		_heat = move_toward(_heat, 0.0, delta * 0.75)
+	if asteroid.is_exhausted():
+		_start_implode()
+
+
+func _trigger_burst(ore: String) -> void:
+	var v := DB.item_volatile(ore)
+	if v.is_empty():
+		return
+	_heat = 0.22
+	_burst_flash = 1.0
+	var dmg := float(v.get("burst_damage", 0.0)) * 0.58
+	Game.damage_hull(dmg)
+	var burst_item := String(v.get("burst_item", ""))
+	var burst_amount := int(v.get("burst_amount", 0))
+	if not burst_item.is_empty() and burst_amount > 0 and DB.has_item(burst_item):
+		Game.add_item(burst_item, burst_amount)
+	Game.toast.emit("VOLATILE OUTGASSING!  hull -%d  //  release the beam sooner" % int(dmg),
+		Color("#ff9f43"))
+
+
+func _start_implode() -> void:
+	if _imploding:
+		return
+	_imploding = true
+	_implode_t = 0.0
+	if asteroid != null and is_instance_valid(asteroid):
+		asteroid.implode()
+
+
+func _close() -> void:
+	if _closing:
+		return
+	_closing = true
+	if main != null and main.has_method("exit_mining_mode"):
+		main.exit_mining_mode()
+
+
+func _patch_at(pos: Vector2) -> int:
+	if asteroid == null or not is_instance_valid(asteroid):
+		return -1
+	var center := _asteroid_center()
+	var radius := _asteroid_radius()
+	var local := (pos - center).rotated(-_spin) / maxf(1.0, radius)
+	for i in range(asteroid.patches.size()):
+		var patch: Dictionary = asteroid.patches[i]
+		if float(patch.get("remaining", 0.0)) <= 0.0:
+			continue
+		var p: Vector2 = patch.get("pos", Vector2.ZERO)
+		if local.distance_to(p) <= float(patch.get("radius", 0.3)) + 0.07:
+			return i
+	return -1
+
+
+func _asteroid_center() -> Vector2:
+	return get_viewport().get_visible_rect().size * 0.5 + Vector2(40, 24)
+
+
+func _asteroid_radius() -> float:
+	var vp := get_viewport().get_visible_rect().size
+	var base := minf(vp.x, vp.y) * 0.32
+	if asteroid != null and is_instance_valid(asteroid):
+		base *= clampf(asteroid.radius / 86.0, 0.62, 1.0)
+	return base
+
+
+func _input(event: InputEvent) -> void:
+	if _closing:
+		return
+	if asteroid == null or not is_instance_valid(asteroid):
+		_close()
+		return
+	if event is InputEventMouseMotion:
+		_aim = event.position
+		get_viewport().set_input_as_handled()
+	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		_aim = event.position
+		if event.pressed and _close_rect().has_point(event.position):
+			_close()
+		elif event.pressed and not asteroid.scanned and _scan_rect().has_point(event.position):
+			_scan_here()
+		else:
+			_mouse_firing = event.pressed
+		get_viewport().set_input_as_handled()
+	elif event is InputEventScreenTouch:
+		if event.pressed:
+			_aim = event.position
+			if _close_rect().has_point(event.position):
+				_close()
+			elif not asteroid.scanned and _scan_rect().has_point(event.position):
+				_scan_here()
+			elif _touch_index < 0:
+				_touch_index = event.index
+				_touch_firing = true
+		elif event.index == _touch_index:
+			_touch_index = -1
+			_touch_firing = false
+		get_viewport().set_input_as_handled()
+	elif event is InputEventScreenDrag and event.index == _touch_index:
+		_aim = event.position
+		get_viewport().set_input_as_handled()
+	elif event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode == KEY_ESCAPE:
+			_close()
+			get_viewport().set_input_as_handled()
+		elif event.is_action_pressed("scan") and not asteroid.scanned:
+			_scan_here()
+			get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("ui_cancel"):
+		_close()
+		get_viewport().set_input_as_handled()
+
+
+func _scan_here() -> void:
+	if asteroid == null or not is_instance_valid(asteroid):
+		return
+	asteroid.mark_scanned()
+	Game.mark_asteroid_scanned(Game.current_system, asteroid.asteroid_id, asteroid.scan_snapshot())
+	Game.toast.emit("SCAN COMPLETE  //  %s" % asteroid.patch_summary(), Color("#4fd1ff"))
+	if is_instance_valid(Audio):
+		Audio.play("scan")
+
+
+func _close_rect() -> Rect2:
+	var vp := get_viewport().get_visible_rect().size
+	var safe := Game.display_safe_insets(vp)
+	return Rect2(vp.x - 170.0 - safe.z, 24.0 + safe.y, 140.0, 36.0)
+
+
+func _scan_rect() -> Rect2:
+	var vp := get_viewport().get_visible_rect().size
+	var safe := Game.display_safe_insets(vp)
+	return Rect2(vp.x - 170.0 - safe.z, 68.0 + safe.y, 140.0, 34.0)
+
+
+func _draw() -> void:
+	var vp := get_viewport().get_visible_rect().size
+	var safe := Game.display_safe_insets(vp)
+	draw_rect(Rect2(Vector2.ZERO, vp), Color(0.008, 0.015, 0.028, 0.985))
+	# Scanline grid
+	for i in range(1, 8):
+		var y := vp.y * float(i) / 8.0
+		draw_line(Vector2(0, y), Vector2(vp.x, y), Color(0.12, 0.28, 0.38, 0.10), 1.0)
+	draw_string(_font, Vector2(24 + safe.x, 42 + safe.y), "MINING VIEW", HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color("#4fd1ff"))
+	draw_string(_font, Vector2(24 + safe.x, 64 + safe.y), "TARGET LOCK  //  %s" % String(DB.system_data(Game.current_system).get("name", Game.current_system)).to_upper(),
+		HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("#7f90a8"))
+	_draw_asteroid(vp)
+	_draw_patch_list(vp)
+	_draw_status(vp)
+	_draw_close(vp)
+	if _burst_flash > 0.0:
+		draw_rect(Rect2(Vector2.ZERO, vp), Color(1.0, 0.55, 0.2, 0.18 * _burst_flash))
+	if _imploding:
+		_draw_implosion(vp)
+
+
+func _draw_asteroid(vp: Vector2) -> void:
+	var center := _asteroid_center()
+	var radius := _asteroid_radius()
+	var body := Color(0.46, 0.44, 0.41)
+	if asteroid != null and is_instance_valid(asteroid) and asteroid.scanned:
+		body = body.lerp(DB.item_color(asteroid.ore_id), 0.35)
+	var pts := PackedVector2Array()
+	for p in _body_points:
+		pts.append(center + p.rotated(_spin) * radius)
+	draw_colored_polygon(pts, body.darkened(0.20))
+	var outline := pts.duplicate()
+	outline.append(pts[0])
+	draw_polyline(outline, body.lightened(0.38), 2.0, true)
+	# craters
+	for i in range(5):
+		var a := _spin * 0.7 + float(i) * 1.9
+		var d := (0.18 + 0.10 * float(i % 3)) * radius
+		var cp := center + Vector2(cos(a), sin(a)) * d
+		draw_circle(cp, radius * (0.06 + 0.02 * float(i % 2)), body.darkened(0.36))
+	# patches
+	if asteroid != null and is_instance_valid(asteroid):
+		for patch in asteroid.patches:
+			var remaining := float(patch.get("remaining", 0.0))
+			if remaining <= 0.0:
+				continue
+			var p: Vector2 = patch.get("pos", Vector2.ZERO)
+			var pp := center + (p * radius * 0.74).rotated(_spin)
+			var pr := maxf(10.0, float(patch.get("radius", 0.3)) * radius * 0.52)
+			var ore := String(patch.get("ore", "hematite"))
+			if asteroid.scanned:
+				var pc := DB.item_color(ore)
+				draw_circle(pp, pr, Color(pc.r, pc.g, pc.b, 0.56))
+				draw_circle(pp + Vector2(-pr * 0.18, -pr * 0.18), pr * 0.62, Color(pc.r, pc.g, pc.b, 0.86))
+				draw_arc(pp, pr, 0.0, TAU, 30, Color(pc.r, pc.g, pc.b, 0.95), 1.6)
+			else:
+				draw_circle(pp, pr, Color(0.13, 0.13, 0.14, 0.72))
+				draw_arc(pp, pr, 0.0, TAU, 30, Color(0.55, 0.56, 0.58, 0.35), 1.2)
+	# crosshair / laser
+	var hit := _patch_at(_aim)
+	var target := _aim
+	if hit >= 0:
+		var patch: Dictionary = asteroid.patches[hit]
+		var p: Vector2 = patch.get("pos", Vector2.ZERO)
+		target = center + (p * radius * 0.74).rotated(_spin)
+	draw_line(Vector2(vp.x * 0.5, vp.y - 34), target, Color(0.32, 0.85, 1.0, 0.85), 2.4)
+	draw_circle(target, 10.0, Color(0.32, 0.85, 1.0, 0.25))
+	draw_arc(target, 13.0, 0.0, TAU, 28, Color(0.55, 0.95, 1.0, 0.95), 1.6)
+	draw_line(target + Vector2(-20, 0), target + Vector2(-8, 0), Color(1, 1, 1, 0.8), 1.2)
+	draw_line(target + Vector2(8, 0), target + Vector2(20, 0), Color(1, 1, 1, 0.8), 1.2)
+	draw_line(target + Vector2(0, -20), target + Vector2(0, -8), Color(1, 1, 1, 0.8), 1.2)
+	draw_line(target + Vector2(0, 8), target + Vector2(0, 20), Color(1, 1, 1, 0.8), 1.2)
+
+
+func _draw_patch_list(vp: Vector2) -> void:
+	var safe := Game.display_safe_insets(vp)
+	var x := 24.0 + safe.x
+	var y := 104.0 + safe.y
+	var w := PANEL_W
+	draw_rect(Rect2(x, y, w, 292), Color(0.02, 0.05, 0.08, 0.86))
+	draw_rect(Rect2(x, y, w, 292), Color(0.18, 0.42, 0.55, 0.55), false, 1.0)
+	draw_string(_font, Vector2(x + 14, y + 24), "ORE PATCHES", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("#ffcf6b"))
+	if asteroid == null or not is_instance_valid(asteroid):
+		return
+	if not asteroid.scanned:
+		draw_string(_font, Vector2(x + 14, y + 52), "UNSCANNED", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("#ff9f43"))
+		draw_string(_font, Vector2(x + 14, y + 76), "Press R to analyse composition.", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("#7f90a8"))
+		draw_string(_font, Vector2(x + 14, y + 96), "Blind mining still extracts ore,", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("#7f90a8"))
+		draw_string(_font, Vector2(x + 14, y + 114), "but volatile pockets are hidden.", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("#ff8a5c"))
+		return
+	var row_y := y + 52.0
+	for patch in asteroid.patches:
+		var remaining := int(ceil(float(patch.get("remaining", 0.0))))
+		var total := maxf(1.0, float(patch.get("amount", 1.0)))
+		var ore := String(patch.get("ore", "hematite"))
+		var color := DB.item_color(ore)
+		draw_circle(Vector2(x + 20, row_y - 5), 5.0, color if remaining > 0 else Color(0.25, 0.25, 0.25))
+		draw_string(_font, Vector2(x + 34, row_y), DB.item_name(ore).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, 12,
+			Color("#e0e8f0") if remaining > 0 else Color("#5d6b78"))
+		draw_string(_font, Vector2(x + 34, row_y + 14), "%d / %d" % [remaining, int(ceil(total))],
+			HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("#7f90a8"))
+		draw_rect(Rect2(x + 184, row_y - 12, 112, 7), Color(0.06, 0.10, 0.14, 0.9))
+		draw_rect(Rect2(x + 184, row_y - 12, 112.0 * clampf(float(remaining) / total, 0.0, 1.0), 7), color)
+		var volatile := not DB.item_volatile(ore).is_empty()
+		if volatile:
+			draw_string(_font, Vector2(x + w - 78, row_y), "VOLATILE", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("#ff8a5c"))
+		row_y += 44.0
+
+
+func _draw_status(vp: Vector2) -> void:
+	var safe := Game.display_safe_insets(vp)
+	var cargo := "%d / %d" % [Game.cargo_capacity - Game.free_capacity(), Game.cargo_capacity]
+	draw_string(_font, Vector2(24 + safe.x, vp.y - 96 - safe.w), "CARGO  %s" % cargo, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("#7f90a8"))
+	draw_string(_font, Vector2(24 + safe.x, vp.y - 72 - safe.w), "MINE: hold left mouse / touch  •  R: scan  •  ESC: leave",
+		HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("#7f90a8"))
+	if asteroid != null and is_instance_valid(asteroid) and asteroid.has_volatile():
+		var x := 24.0 + safe.x
+		var y := vp.y - 148.0 - safe.w
+		draw_rect(Rect2(x, y, 300, 14), Color(0.08, 0.08, 0.10, 0.95))
+		var heat_color := Color("#6ee7a8").lerp(Color("#ff6b6b"), clampf(_heat, 0.0, 1.0))
+		draw_rect(Rect2(x, y, 300.0 * clampf(_heat, 0.0, 1.0), 14), heat_color)
+		draw_string(_font, Vector2(x, y - 8), "VOLATILE PRESSURE  //  RELEASE THE BEAM TO VENT",
+			HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("#ffcf6b") if _heat < 0.75 else Color("#ff6b6b"))
+	if _heat > 0.75:
+		draw_string(_font, Vector2(vp.x * 0.5 - 180, 92), "!! OUTGASSING IMMINENT !!", HORIZONTAL_ALIGNMENT_CENTER, 360, 16, Color("#ff6b6b"))
+
+
+func _draw_close(vp: Vector2) -> void:
+	var r := _close_rect()
+	draw_rect(r, Color(0.05, 0.09, 0.13, 0.92))
+	draw_rect(r, Color(0.35, 0.65, 0.78, 0.7), false, 1.0)
+	draw_string(_font, Vector2(r.position.x, r.position.y + 24), "LEAVE  ESC", HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 12, Color("#cfe8f5"))
+	if asteroid != null and is_instance_valid(asteroid) and not asteroid.scanned:
+		var s := _scan_rect()
+		draw_rect(s, Color(0.05, 0.09, 0.13, 0.92))
+		draw_rect(s, Color(0.35, 0.65, 0.78, 0.7), false, 1.0)
+		draw_string(_font, Vector2(s.position.x, s.position.y + 23), "SCAN  R", HORIZONTAL_ALIGNMENT_CENTER, s.size.x, 12, Color("#cfe8f5"))
+
+
+func _draw_implosion(vp: Vector2) -> void:
+	var center := _asteroid_center()
+	var p := clampf(_implode_t / 1.25, 0.0, 1.0)
+	for i in range(4):
+		var rr := _asteroid_radius() * (0.9 - p * 0.7) + float(i) * 18.0 * p
+		draw_arc(center, maxf(2.0, rr), 0.0, TAU, 48, Color(1.0, 0.62, 0.25, (1.0 - p) * 0.9), 2.0)
+	draw_string(_font, center + Vector2(-180, 8), "CORE COLLAPSE", HORIZONTAL_ALIGNMENT_CENTER, 360, 20,
+		Color(1.0, 0.78, 0.45, 1.0 - p))

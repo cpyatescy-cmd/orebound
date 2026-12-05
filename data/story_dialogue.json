@@ -46,7 +46,7 @@
   "chapters": {
     "intro_01": {
       "intro": [
-        { "id": "intro_01_i1", "speaker": "rine", "text": "Kestrel, this is Rine Okada on the Vesta flight deck. You are cleared for the near belt. W and S are thrust, A and D turn, and E fires the mining laser when a rock is in range. Do not argue with the asteroid. It has been here longer." },
+        { "id": "intro_01_i1", "speaker": "rine", "text": "Kestrel, this is Rine Okada on the Vesta flight deck. You are cleared for the near belt. W and S are thrust, A and D turn. Scan a rock with R to see its patches, then press E to open the mining view. Aim with the mouse and hold fire. Do not argue with the asteroid. It has been here longer." },
         { "id": "intro_01_i2", "speaker": "toma", "text": "Toma Reyes, quartermaster. Your hold is small and your debt is not. Twelve units of hematite covers today's fuel and proves the claim is real. Sell the rest after you refine it." },
         { "id": "intro_01_i3", "speaker": "ilo", "text": "Archivist Ilo. While you are out there, watch for anything that does not match the chart. The archive pays for anomalies, and I pay attention." }
       ],

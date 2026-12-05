@@ -81,6 +81,7 @@ var reputation: int = 0
 var station_storage: Dictionary = {}            # system_id -> { item_id -> count }
 var depleted_asteroids: Dictionary = {}         # system_id -> [stable asteroid ids]
 var asteroid_respawn: Dictionary = {}           # system_id -> { asteroid_id: base seconds left }
+var asteroid_scans: Dictionary = {}             # system_id -> { asteroid_id: scan snapshot }
 var system_ship_counts: Dictionary = {}         # transient traffic pressure per system
 var outposts_by_system: Dictionary = {}         # system_id -> true
 var outpost_levels: Dictionary = {}             # system_id -> 1..3
@@ -4167,7 +4168,7 @@ func generate_galaxy(seed_value: int) -> void:
 
 func _prune_orphan_system_state() -> void:
 	for dict in [outposts_by_system, outpost_levels, asteroid_claims, station_storage,
-			depleted_asteroids, asteroid_respawn, system_ship_counts, contraband_heat,
+			depleted_asteroids, asteroid_respawn, asteroid_scans, system_ship_counts, contraband_heat,
 			platform_state, factory_state, market_pressure, price_history, trade_orders]:
 		if dict is Array:
 			for i in range(dict.size() - 1, -1, -1):
@@ -4399,6 +4400,26 @@ func respawn_delay_for_ships(ship_count: int) -> float:
 
 func set_system_ship_count(system_id: String, ship_count: int) -> void:
 	system_ship_counts[system_id] = maxi(1, ship_count)
+
+
+func asteroid_scanned(system_id: String, asteroid_id: int) -> bool:
+	var table: Dictionary = asteroid_scans.get(system_id, {})
+	return table.has(str(asteroid_id))
+
+
+func asteroid_scan_data(system_id: String, asteroid_id: int) -> Dictionary:
+	var table: Dictionary = asteroid_scans.get(system_id, {})
+	var data = table.get(str(asteroid_id), {})
+	return data if data is Dictionary else {}
+
+
+func mark_asteroid_scanned(system_id: String, asteroid_id: int, snapshot: Dictionary) -> void:
+	if asteroid_id == -1:
+		return
+	if not asteroid_scans.has(system_id) or not (asteroid_scans[system_id] is Dictionary):
+		asteroid_scans[system_id] = {}
+	asteroid_scans[system_id][str(asteroid_id)] = snapshot.duplicate(true)
+	_notify()
 
 
 func mark_asteroid_depleted(system_id: String, asteroid_id: int, ship_count: int = 1) -> void:
@@ -4934,6 +4955,7 @@ func reset_run() -> void:
 	station_storage = {}
 	depleted_asteroids = {}
 	asteroid_respawn = {}
+	asteroid_scans = {}
 	system_ship_counts = {}
 	outposts_by_system = {}
 	outpost_levels = {}
@@ -5040,6 +5062,7 @@ func to_dict() -> Dictionary:
 		"station_storage": station_storage.duplicate(true),
 		"depleted_asteroids": depleted_asteroids.duplicate(true),
 		"asteroid_respawn": asteroid_respawn.duplicate(true),
+		"asteroid_scans": asteroid_scans.duplicate(true),
 		"outposts_by_system": outposts_by_system.duplicate(true),
 		"outpost_levels": outpost_levels.duplicate(true),
 		"asteroid_claims": asteroid_claims.duplicate(true),
@@ -5172,6 +5195,9 @@ func from_dict(d: Dictionary) -> void:
 	asteroid_respawn = d.get("asteroid_respawn", {})
 	if not (asteroid_respawn is Dictionary):
 		asteroid_respawn = {}
+	asteroid_scans = d.get("asteroid_scans", {})
+	if not (asteroid_scans is Dictionary):
+		asteroid_scans = {}
 	# Backfill respawn timers for saves made before timed resource recovery.
 	for sid in depleted_asteroids.keys():
 		var sid_s := String(sid)

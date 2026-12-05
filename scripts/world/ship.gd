@@ -163,44 +163,13 @@ func _update_weapons(delta: float) -> void:
 
 
 func _update_mining(delta: float) -> void:
+	# Mining now happens inside the dedicated Mining View. Keep the world ship's
+	# beam hidden; the mining view owns targeting and extraction.
 	is_mining = false
 	_beam.visible = false
 	_full_warn = maxf(0.0, _full_warn - delta)
-
 	if mining_target == null or not is_instance_valid(mining_target):
 		mining_target = null
-		return
-	if not Input.is_action_pressed("mine"):
-		return
-
-	var reach := MINING_RANGE + mining_target.radius * mining_target.scale.x
-	if global_position.distance_to(mining_target.global_position) > reach:
-		return
-
-	if Game.free_capacity() <= 0:
-		if _full_warn <= 0.0:
-			_full_warn = 3.0
-			Game.toast.emit("Cargo hold full", Color("#ff6b6b"))
-		return
-
-	is_mining = true
-	var rate := mining_rate * Game.mining_multiplier() / mining_target.hardness
-	_mine_acc += rate * delta
-	if _mine_acc >= 1.0:
-		var whole := int(_mine_acc)
-		var want := mini(whole, Game.free_capacity())
-		if want > 0:
-			_mine_acc -= float(want)
-			var got := mining_target.mine(want, true, global_position)
-			if got > 0:
-				var added := Game.add_item(mining_target.ore_id, got)
-				Game.record_mined(mining_target.ore_id, added)
-
-	_beam.visible = true
-	_beam.points = PackedVector2Array([
-		Vector2(17, 0),
-		to_local(mining_target.global_position),
-	])
 
 
 # ------------------------------------------------------------------ models

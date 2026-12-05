@@ -29,6 +29,7 @@ const BeltRingScript := preload("res://scripts/world/belt_ring.gd")
 const RemoteShipScript := preload("res://scripts/world/remote_ship.gd")
 const StarMapScript := preload("res://scripts/ui/star_map.gd")
 const TouchControlsScript := preload("res://scripts/ui/touch_controls.gd")
+const MiningViewScript := preload("res://scripts/ui/mining_view.gd")
 const ModLoaderScript := preload("res://scripts/services/mod_loader.gd")
 const ContentValidatorScript := preload("res://scripts/services/content_validator.gd")
 
@@ -40,6 +41,8 @@ var hud: HUD
 var station_ui: StationUI
 var _touch_layer: CanvasLayer
 var touch_controls
+var _mining_layer: CanvasLayer
+var _mining_view: Control
 var camera: Camera2D
 
 var asteroids: Array[Asteroid] = []
@@ -82,6 +85,7 @@ var _shot_cargo := false
 var _shot_npc_offer := false
 var _shot_intro := false
 var _shot_story := false
+var _shot_mining := false
 var _shot_frames := 0
 var _shot_saved := false
 var _game_started := false
@@ -143,6 +147,7 @@ func _ready() -> void:
 	_shot_npc_offer = _has_flag("--npc-offer")
 	_shot_intro = _has_flag("--intro")
 	_shot_story = _has_flag("--story")
+	_shot_mining = _has_flag("--mining")
 	if _shot_mode:
 		process_mode = Node.PROCESS_MODE_ALWAYS
 
@@ -1576,14 +1581,24 @@ func _spawn_belt(inner: float, outer: float, count: int, weights: Dictionary,
 			# keep rocks a sensible distance from every station
 			if clear or attempts > 12:
 				break
-		var ore := _pick_ore(weights, rng)
+		var patch_specs := _make_patch_specs(weights, rng)
+		var ore := "hematite"
+		if not patch_specs.is_empty():
+			ore = String(patch_specs[0].get("ore", "hematite"))
+		var total_richness := 0.0
+		for spec in patch_specs:
+			total_richness += float(spec.get("amount", 0.0))
+		var patch_count := patch_specs.size()
+		var density := clampf(total_richness / 100.0, 0.0, 1.0)
+		var rock_radius := (26.0 + 16.0 * float(patch_count) + 14.0 * density) * 1.05
 		var entry := {
 			"id": id,
 			"system_id": system_id,
 			"pos": pos,
 			"ore": ore,
-			"richness": rng.randf_range(28.0, 62.0) * 1.35,
-			"radius": rng.randf_range(25.0, 62.0) * 1.35,
+			"patches": patch_specs,
+			"richness": total_richness,
+			"radius": rock_radius,
 			"seed": hash("%d:%s" % [id, ore]),
 		}
 		asteroid_catalog[id] = entry
@@ -1592,16 +1607,78 @@ func _spawn_belt(inner: float, outer: float, count: int, weights: Dictionary,
 		_add_asteroid_from_catalog(entry)
 
 
+func _make_patch_specs(weights: Dictionary, rng: RandomNumberGenerator) -> Array:
+	## One patch = small rock, two = medium, three = large. Ore types are
+	## distinct and the deposits are spread out so each one is a separate target.
+	var pool: Array = weights.keys()
+	if pool.is_empty():
+		pool = ["hematite"]
+	var roll := rng.randf()
+	var count := 1
+	if pool.size() >= 3 and roll > 0.86:
+		count = 3
+	elif pool.size() >= 2 and roll > 0.58:
+		count = 2
+	count = mini(count, pool.size())
+	var chosen: Array = []
+	var working: Dictionary = weights.duplicate()
+	for i in range(count):
+		var pick := _pick_ore(working, rng)
+		chosen.append(pick)
+		working.erase(pick)
+	var total := rng.randf_range(28.0, 62.0) * 1.35
+	total *= 1.0 + 0.28 * float(count - 1)
+	var raw: Array = []
+	var raw_sum := 0.0
+	for i in range(count):
+		var w := rng.randf_range(0.72, 1.28)
+		raw.append(w)
+		raw_sum += w
+	var specs: Array = []
+	var angle := rng.randf() * TAU
+	for i in range(count):
+		var amount := maxf(7.0, total * float(raw[i]) / maxf(raw_sum, 0.001))
+		var pos := Vector2.ZERO
+		var patch_radius := 0.46
+		if count == 2:
+			pos = Vector2(cos(angle + PI * float(i)), sin(angle + PI * float(i))) * 0.40
+			patch_radius = 0.30
+		elif count == 3:
+			pos = Vector2(cos(angle + TAU * float(i) / 3.0), sin(angle + TAU * float(i) / 3.0)) * 0.43
+			patch_radius = 0.24
+		specs.append({
+			"ore": String(chosen[i]),
+			"amount": amount,
+			"pos": [pos.x, pos.y],
+			"radius": patch_radius,
+		})
+	return specs
+
+
 func _add_asteroid_from_catalog(entry: Dictionary) -> Asteroid:
 	var a := Asteroid.new()
-	a.configure(
-		String(entry.get("ore", "hematite")),
-		float(entry.get("richness", 40.0)),
-		float(entry.get("radius", 30.0)),
-		int(entry.get("seed", 0)),
-		int(entry.get("id", -1))
-	)
+	var specs = entry.get("patches", [])
+	if specs is Array and not (specs as Array).is_empty():
+		a.configure_patches(
+			specs,
+			float(entry.get("radius", 30.0)),
+			int(entry.get("seed", 0)),
+			int(entry.get("id", -1)),
+			false
+		)
+	else:
+		a.configure(
+			String(entry.get("ore", "hematite")),
+			float(entry.get("richness", 40.0)),
+			float(entry.get("radius", 30.0)),
+			int(entry.get("seed", 0)),
+			int(entry.get("id", -1))
+		)
 	a.position = entry.get("pos", Vector2.ZERO)
+	var system_id := String(entry.get("system_id", Game.current_system))
+	var aid := int(entry.get("id", -1))
+	if aid != -1 and Game.asteroid_scanned(system_id, aid):
+		a.apply_scan_snapshot(Game.asteroid_scan_data(system_id, aid))
 	a.depleted.connect(_on_asteroid_depleted)
 	asteroids.append(a)
 	world_root.add_child(a)
@@ -1751,9 +1828,51 @@ func _build_ui() -> void:
 	touch_controls.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_touch_layer.add_child(touch_controls)
 
+	_mining_layer = CanvasLayer.new()
+	_mining_layer.layer = 30
+	_mining_layer.visible = false
+	add_child(_mining_layer)
+
 	station_ui = StationUI.new()
 	station_ui.main = self
 	add_child(station_ui)
+
+
+func _enter_mining_mode(target: Asteroid) -> void:
+	if _mining_view != null or target == null or not is_instance_valid(target):
+		return
+	if Game.in_combat:
+		Game.toast.emit("Mining view unavailable during combat", Color("#ff6b6b"))
+		return
+	if nearest_hostile(1200.0) != null:
+		Game.toast.emit("Mining view unavailable with hostiles nearby", Color("#ff6b6b"))
+		return
+	if not Game.current_station_key.is_empty():
+		return
+	var view: Variant = MiningViewScript.new()
+	view.main = self
+	view.asteroid = target
+	_mining_layer.add_child(view)
+	_mining_layer.visible = true
+	_mining_view = view
+	if hud != null:
+		hud.set_mining_mode(true)
+	if ship != null:
+		ship.velocity = Vector2.ZERO
+		ship.is_mining = false
+	get_tree().paused = true
+
+
+func exit_mining_mode() -> void:
+	if _mining_view != null and is_instance_valid(_mining_view):
+		_mining_view.queue_free()
+	_mining_view = null
+	if _mining_layer != null and is_instance_valid(_mining_layer):
+		_mining_layer.visible = false
+	if hud != null:
+		hud.set_mining_mode(false)
+	get_tree().paused = false
+	Game._notify()
 
 
 # ------------------------------------------------------------------ loop
@@ -1933,10 +2052,20 @@ func _scan_nearby() -> void:
 	if d > scan_reach:
 		_scan_large_asteroid()
 		return
-	var text := "SCAN  %s  |  hardness %.2f  |  richness %d" % [
-		DB.item_name(t.ore_id).to_upper(), t.hardness, int(ceil(t.richness))
+	if not t.scanned:
+		t.mark_scanned()
+		Game.mark_asteroid_scanned(Game.current_system, t.asteroid_id, t.scan_snapshot())
+		Game.toast.emit("SCAN COMPLETE  //  %s  //  %s" % [
+			String(DB.system_data(Game.current_system).get("name", Game.current_system)).to_upper(),
+			t.patch_summary(),
+		], ACCENT)
+		if is_instance_valid(Audio):
+			Audio.play("scan")
+		return
+	var text := "SCAN  %s  |  %s  |  hardness %.2f" % [
+		"SCANNED", t.patch_summary(), t.hardness,
 	]
-	if not DB.item_volatile(t.ore_id).is_empty():
+	if t.has_volatile():
 		var blast := t.burst_damage_at(ship.global_position.distance_to(t.global_position))
 		text += "  |  VOLATILE  ~%d HULL AT THIS RANGE" % int(ceil(blast))
 	Game.toast.emit(text, ACCENT)
@@ -2059,10 +2188,12 @@ func _update_prompt() -> void:
 	if target != null and is_instance_valid(target):
 		var reach := Ship.MINING_RANGE + target.radius * target.scale.x
 		if ship.global_position.distance_to(target.global_position) <= reach:
-			hud.set_prompt("HOLD   E   TO MINE   -   %s   [%d]   (R: SCAN)" % [
-				DB.item_name(target.ore_id).to_upper(),
-				int(ceil(target.richness)),
-			])
+			if not target.scanned:
+				hud.set_prompt("R   SCAN COMPOSITION      E   ENTER MINING VIEW   -   UNKNOWN ROCK")
+			else:
+				hud.set_prompt("E   ENTER MINING VIEW   -   %s" % target.patch_summary())
+			if Input.is_action_just_pressed("mine"):
+				_enter_mining_mode(target)
 			return
 
 	hud.set_prompt("")
@@ -2113,6 +2244,11 @@ func _shot_tick() -> void:
 		Game.starmap_pins = [{"pos": [0.35, -0.42], "label": "NAV 1"}]
 		if station_ui != null:
 			station_ui._starmap_selected = preview_system
+	if _shot_mining and _shot_frames == 34 and _mining_view == null:
+		var mining_preview := _nearest_asteroid()
+		if mining_preview != null:
+			mining_preview.mark_scanned()
+			_enter_mining_mode(mining_preview)
 	if _shot_dock and _shot_frames == 38 and not _shot_npc_factory:
 		# Give the preview an active timed build so the progress UI is visible.
 		Game.add_item_force("coal", 12)
@@ -2233,7 +2369,9 @@ func _capture() -> void:
 	await RenderingServer.frame_post_draw
 	var img := get_viewport().get_texture().get_image()
 	var target := "res://_shot.png"
-	if _shot_menu:
+	if _shot_mining:
+		target = "res://_shot_mining.png"
+	elif _shot_menu:
 		target = "res://_shot_menu.png"
 	elif _shot_npc_factory and _shot_dock:
 		target = "res://_shot_npc_factory.png"
@@ -2414,6 +2552,29 @@ func _run_selftest() -> void:
 	failures += _expect(rock.mine(99) == 6, "asteroid clamps at remaining richness")
 	failures += _expect(rock.richness <= 0.01, "asteroid is exhausted")
 	rock.queue_free()
+	var patch_rock := Asteroid.new()
+	patch_rock.configure_patches([
+		{ "ore": "hematite", "amount": 10.0, "pos": [-0.4, 0.0], "radius": 0.24 },
+		{ "ore": "coal", "amount": 12.0, "pos": [0.4, 0.0], "radius": 0.24 },
+		{ "ore": "quartz", "amount": 8.0, "pos": [0.0, 0.4], "radius": 0.24 },
+	], 70.0, 99, 88)
+	add_child(patch_rock)
+	failures += _expect(patch_rock.patches.size() == 3 and is_equal_approx(patch_rock.richness, 30.0),
+		"asteroid can hold multiple ore patches")
+	failures += _expect(not patch_rock.scanned and patch_rock.patch_summary() == "UNSCANNED",
+		"unscanned asteroid hides its composition")
+	patch_rock.mark_scanned()
+	failures += _expect(patch_rock.scanned and patch_rock.patch_summary().contains("HEMATITE"),
+		"scan reveals ore patches")
+	failures += _expect(patch_rock.mine_patch(1, 5, false) == 5
+		and is_equal_approx(float(patch_rock.patches[1].get("remaining", 0.0)), 7.0),
+		"mining view extracts from a targeted patch only")
+	var patch_scan := patch_rock.scan_snapshot()
+	Game.mark_asteroid_scanned("sol", 4242, patch_scan)
+	failures += _expect(Game.asteroid_scanned("sol", 4242)
+		and (Game.asteroid_scan_data("sol", 4242).get("patches", []) as Array).size() == 3,
+		"scanned asteroid composition persists in the save state")
+	patch_rock.queue_free()
 	failures += _expect(Game.respawn_delay_for_ships(5) < Game.respawn_delay_for_ships(1),
 		"resource respawn scales with ship count")
 	failures += _expect(is_equal_approx(Game.respawn_delay_for_ships(1), Game.ASTEROID_RESPAWN_BASE),
@@ -3697,6 +3858,13 @@ func _run_selftest() -> void:
 	Game.reputation = 11
 	Game.learn_skill("mining1")
 	Game.mark_asteroid_depleted("sol", 123)
+	Game.mark_asteroid_scanned("sol", 124, {
+		"patches": [
+			{ "ore": "hematite", "amount": 18.0, "pos": [0.0, 0.0], "radius": 0.46 },
+			{ "ore": "cobalt", "amount": 9.0, "pos": [0.4, 0.0], "radius": 0.3 },
+		],
+		"dominant": "hematite", "volatile": false,
+	})
 	Game.mark_outpost("sol", true)
 	Game.add_item_force("copper", 6)
 	Game.deposit_item("copper", 3)
@@ -3756,6 +3924,9 @@ func _run_selftest() -> void:
 		and Game.ship_stored_at("sol:Vesta Station", "kestrel"),
 		"save/load roundtrip ship storage")
 	failures += _expect(Game.is_asteroid_depleted("sol", 123), "save/load roundtrip depletion")
+	failures += _expect(Game.asteroid_scanned("sol", 124)
+		and (Game.asteroid_scan_data("sol", 124).get("patches", []) as Array).size() == 2,
+		"save/load roundtrip scanned asteroid composition")
 	failures += _expect(Game.asteroid_respawn_delay("sol", 123) > 0.0, "save/load roundtrip respawn timer")
 	failures += _expect(Game.tracked_recipe == "steel", "save/load roundtrip tracked recipe")
 	failures += _expect(Game.contract_time_left("c_ice") > 0.0, "save/load roundtrip contract timer")

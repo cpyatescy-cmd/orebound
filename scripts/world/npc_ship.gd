@@ -145,7 +145,8 @@ func _mine_ai(delta: float) -> void:
 				timer = 0.0
 				var got: int = target.mine(1, false)
 				if got > 0:
-					cargo[target.ore_id] = int(cargo.get(target.ore_id, 0)) + got
+					var got_ore := String(target.last_mined_ore)
+					cargo[got_ore] = int(cargo.get(got_ore, 0)) + got
 					cargo_total += got
 			if cargo_total >= capacity:
 				state = "return"

@@ -250,8 +250,8 @@ func _build_bottom_bar() -> void:
 	var help := _panel(_root, Vector2(18, 744), Vector2(0, 0))
 	_help_panel = help.get_parent() as Control
 	_label(help, "W / S   thrust / brake", 11, MUTED)
-	_label(help, "A / D   rotate      E   mine", 11, MUTED)
-	_label(help, "R   scan / salvage      F   dock", 11, MUTED)
+	_label(help, "A / D   rotate      E   mining view", 11, MUTED)
+	_label(help, "R   scan / analyse      F   dock", 11, MUTED)
 	_label(help, "SPACE   fire weapons      B   deploy      F5 / F9 save / load", 11, MUTED)
 
 	_prompt = Label.new()
@@ -1280,6 +1280,21 @@ func set_hud_visible(value: bool) -> void:
 		_offer_layer.visible = value
 	if _ticker_layer != null:
 		_ticker_layer.visible = value
+	_refresh_dialogue_visibility()
+
+
+func set_mining_mode(enabled: bool) -> void:
+	_root.visible = not enabled
+	if _log_layer != null:
+		_log_layer.visible = not enabled
+	# Keep the toast layer visible: cargo-full and volatile warnings must show
+	# above the mining view.
+	if _ticker_layer != null:
+		_ticker_layer.visible = not enabled
+	if _offer_layer != null:
+		_offer_layer.visible = not enabled
+	if _dialogue_layer != null:
+		_dialogue_layer.visible = not enabled
 	_refresh_dialogue_visibility()
 
 

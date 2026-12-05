@@ -35,6 +35,7 @@ admin console and file logging, while a data-only mod loader lets players add it
 systems and other content.
 
 ![space](docs/preview_space.png)
+![mining](docs/preview_mining.png)
 ![menu](docs/preview_menu.png)
 ![intro](docs/preview_intro.png)
 ![story](docs/preview_story.png)
@@ -80,8 +81,8 @@ To open it in the Godot editor:
 | --- | --- |
 | `W` / `S` | thrust / retro-brake |
 | `A` / `D` | rotate |
-| `E` (hold) | mine the nearest asteroid in range |
-| `R` | scan the target asteroid, salvage a nearby anomaly / wreck, or recover a jettisoned cargo canister |
+| `E` | open the mining view for a nearby asteroid |
+| `R` | scan an asteroid’s ore patches, or scan / salvage a signal, anomaly or cargo canister |
 | `Space` | fire ship weapons at the nearest hostile in range |
 | `F` | dock at a station (when inside its ring) |
 | `B` | deploy an outpost kit at the survey beacon, or anchor a mining platform on a large static asteroid |
@@ -118,7 +119,9 @@ adding side bars. The HUD, station window and touch overlay respect
 corners.
 
 - **Touch controls**: left thumb stick = turn + thrust/brake; right thumb = FIRE,
-  MINE, SCAN, DOCK, AUTO; top-centre = pause. The overlay is automatic on
+  MINE, SCAN, DOCK, AUTO; top-centre = pause. Press MINE near a rock to open the
+  Mining View, then tap a patch to aim and fire; use the on-screen SCAN/LEAVE
+  buttons. The overlay is automatic on
   Android/iOS and can be forced with `.\play.ps1 --autostart -Touch` or the
   Station → Skills → Accessibility **TOUCH CONTROLS** setting.
 - **Mobile layout**: the minimap moves under the status panel so the right thumb
@@ -322,10 +325,18 @@ Ore distribution is spatial *and* interstellar, so progression is geographic too
 | **Tau Ceti** | 3 | Concord Mining Guild | Metal-poor, exotic platinum-group seams | Iridium, platinum, cobalt; cheap medicine, expensive food |
 | **Outer Rim** | 4 | Freeholder Collective | Uncharted volatile fields and unstable rocks | Methane clathrate, rare earths, iridium, diamonds; luxury prices |
 
-Rarer ores are harder to cut. **Volatile asteroids** (ice, coal, methane clathrate) can vent
-or detonate while you mine, damaging the hull and sometimes yielding bonus gas. The blast penalty
-falls off with distance from the rock: point-blank mining takes full damage, while beam-range
-mining takes a reduced hit. A hull breach returns you to dock and costs your cargo.
+Rarer ores are harder to cut. An asteroid now holds **one to three ore patches** — a single
+deposit is a small rock, two is medium, and three is a large rock with separated deposits. Its
+composition is hidden until you scan it with **R**; scanned patch data is stored in the save.
+Press **E** near a rock to enter the **Mining View**: a rotating asteroid with visible patches,
+a mouse/touch-aimed laser, live cargo and patch depletion. Extract every patch and the rock
+implodes and is cleared from the world.
+
+**Volatile asteroids** (ice, coal, methane clathrate) build pressure while the beam cuts a
+volatile patch. The red pressure gauge warns you; release fire to vent safely. If you keep the
+beam on too long the pocket bursts, damaging the hull and sometimes yielding bonus gas. The old
+distance-based blast falloff still applies to legacy/NPC mining. A hull breach returns you to
+dock and costs your cargo.
 
 Depleted belt rocks recover on a timer. The timer shortens as more NPC and player ships operate in
 the system: one ship uses the base 120-second recovery, while busier systems recover proportionally
@@ -878,6 +889,7 @@ scripts/
   ui/
     hud.gd                 Status, hull/shield/cargo/fuel, heat, platforms, events,
                            tracked build, objective/contract/campaign log, chat, notifications
+    mining_view.gd         Rotating multi-patch asteroid view, mouse/touch laser, volatile pressure
     minimap.gd             Radar of rocks, large asteroids, stations, faction traffic
     station_ui.gd          Movable/resizable Refine / Fabricate / Market / Storage /
                            Skills / Research / Cargo / Shipyard / Outfitting / Upgrades /
@@ -1060,7 +1072,7 @@ construction, and save/load round-tripping with the versioned schema:
 .\play.ps1 -Headless -Test
 ```
 
-The current suite is **650 checks, 0 failures**.
+The current suite is **656 checks, 0 failures**.
 
 You can also regenerate the preview images:
 
