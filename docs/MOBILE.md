@@ -171,7 +171,17 @@ GODOT_IOS_PROVISIONING_PROFILE_UUID_RELEASE
 
 ## Current workstation status
 
-This repository was prepared on Windows. Android SDK/JDK were not detected in
-the environment, so the APK was not built here. iOS export requires macOS and
-Xcode by design. Run `.\build_mobile.ps1 -Target android` on a configured
-machine, or `.\build_mobile.ps1 -Target ios` on macOS.
+This repository was prepared on Windows. The Android release APK and Linux
+`.x86_64` build are produced here, and the iOS export is a signed-Xcode-project
+package (the `.ipa` itself must be built on macOS with Xcode).
+
+Release artifacts are collected in `builds/release/`:
+
+- `Orebound-0.1alpha-windows.exe`
+- `Orebound-0.1alpha-linux.x86_64`
+- `Orebound-0.1alpha-android.apk`
+- `Orebound-0.1alpha-ios-xcode.zip` (open the `.xcodeproj`, set Team/provisioning, archive)
+- `SHA256SUMS.txt`
+
+Run `.\build_mobile.ps1 -Target android` on a configured Android SDK/JDK machine,
+or `.\build_mobile.ps1 -Target ios` on macOS for a signed `.ipa`.

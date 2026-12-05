@@ -135,10 +135,10 @@ corners.
   team ID to fill in). See [docs/MOBILE.md](docs/MOBILE.md) for the Android
   Studio/JDK 17/SDK 35/NDK steps, keystore and AAB guidance, and the macOS/Xcode
   iOS workflow.
-- `.\build_mobile.ps1 -Target android` builds an APK when the Android SDK is
-  configured; `-Target ios` must run on macOS. This workstation has neither an
-  Android SDK nor Xcode, so the mobile binaries are prepared but not produced
-  here.
+- `.\build_mobile.ps1 -Target android` builds an APK; `-Target ios` must run on
+  macOS. The current release artifacts live in `builds/release/`:
+  Windows `.exe`, Linux `.x86_64`, Android `.apk`, and an iOS Xcode project
+  `.zip` that needs Xcode signing on macOS to produce the final `.ipa`.
 
 ### Station tabs
 
