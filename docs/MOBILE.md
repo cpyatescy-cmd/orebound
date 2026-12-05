@@ -17,15 +17,25 @@ and also the only renderer supported by the iOS Simulator.
 - **Safe-area insets** from `DisplayServer.get_display_safe_area()` are applied
   to the HUD, station windows and touch controls, so notches, punch-holes and
   rounded corners do not cover buttons or text.
-- **Touch controls** use dedicated touch-zone Controls around a large left stick
-  and right-thumb buttons, so dragging the stick and holding FIRE work at the
-  same time:
-  - left thumb: turn (horizontal) and thrust/brake (vertical)
+- **Touch controls** combine an analog movement stick with native
+  `TouchScreenButton` action nodes:
+  - left thumb: a safe-area-aware analog stick — vertical is thrust/brake,
+    horizontal is turn; push diagonally to thrust and turn at once
   - right thumb: FIRE, MINE, SCAN, DOCK, AUTO
   - top centre: pause / back
+  - the stick is read directly in `_input` with explicit finger tracking, so it
+    does not depend on `Control.gui_input` hit-testing; the capture radius is
+    1.65× the drawn base and a finger may leave the base while steering
+  - action buttons are `TouchScreenButton` nodes; hit areas are 8% larger than
+    the drawn circles
+  - holding the stick or a button while the app loses focus is released through
+    `NOTIFICATION_PAUSED`, preventing stuck movement or FIRE after a phone call
+    or app switch
 - **Mobile layout** places the minimap beside the status panel, clear of the
-  thumb stick. When docked the station uses the full safe-area width and the
-  persistent mission log is hidden. Modal panels stay inside the safe area.
+  movement stick. When docked the station uses the full safe-area width and the
+  persistent mission log is hidden. The news ticker is hidden while touch
+  controls are visible, and AUTO sits clear of the mission-log gutter. Modal
+  panels stay inside the safe area.
 - **Autosave** on Android/iOS pause or focus loss.
 - **Android back button** closes the station, advances dialogue, closes the
   pause menu or opens the pause menu, in that order.
@@ -47,12 +57,39 @@ Change it in **Station → Skills → Accessibility & Settings → TOUCH CONTROL
 Useful test flags:
 
 ```powershell
-# Force the touch overlay on a desktop for layout testing
+# Force the touch overlay on a desktop; the overlay has a mouse fallback for
+# layout and input testing on non-touch machines.
 .\play.ps1 --autostart -Touch
-
-# Emulate touch from mouse in the editor:
-# Project Settings → Input Devices → Pointing → Emulate Touch From Mouse
 ```
+
+## Touch input reliability
+
+The 0.1alpha overlay used child `Control` touch zones with `gui_input` handlers
+and translated events into InputMap actions. It passed direct-handler tests but
+did not work reliably on real phones. The 0.2alpha overlay uses two proven paths:
+
+- **Movement** is an analog stick read directly in `_input` with an explicit
+  finger index. This bypasses `Control` GUI hit-testing entirely and keeps
+  working when the thumb leaves the drawn base.
+- **Actions** are `TouchScreenButton` nodes, which are designed for gameplay
+  input and support multi-touch natively. The parent `Control` only draws the
+  visual skin and has `mouse_filter = IGNORE`; it does not intercept touches.
+
+A digital four-way pad was tried between those two versions, but it does not
+translate the desktop forward-thrust / left-right-rotate scheme well: the player
+needs two fingers to thrust and steer, or repeated tap-turns. The analog stick
+lets one thumb do both and gives proportional turn strength.
+
+The selftest pushes real `InputEventScreenTouch` and `InputEventScreenDrag`
+events through the viewport and requires the stick to thrust, turn, brake and
+release, requires FIRE to press/hold/release, and checks that the stick and a
+held button coexist. This is deliberately different from the old tests, which
+called handlers directly and could pass even when device input was broken.
+
+**Self-critique:** a fixed-base analog stick is predictable but less adaptable to
+very small hands than a floating stick. The action cluster is still dense on a
+5-inch phone. The next mobile pass should add adjustable button scale/opacity and
+an optional floating-stick mode after real-device feedback.
 
 ## Android
 
@@ -181,10 +218,10 @@ package (the `.ipa` itself must be built on macOS with Xcode).
 
 Release artifacts are collected in `builds/release/`:
 
-- `Orebound-0.1alpha-windows.exe`
-- `Orebound-0.1alpha-linux.x86_64`
-- `Orebound-0.1alpha-android.apk`
-- `Orebound-0.1alpha-ios-xcode.zip` (open the `.xcodeproj`, set Team/provisioning, archive)
+- `Orebound-0.2alpha-windows.exe`
+- `Orebound-0.2alpha-linux.x86_64`
+- `Orebound-0.2alpha-android.apk`
+- `Orebound-0.2alpha-ios-xcode.zip` (open the `.xcodeproj`, set Team/provisioning, archive)
 - `SHA256SUMS.txt`
 
 Run `.\build_mobile.ps1 -Target android` on a configured Android SDK/JDK machine,

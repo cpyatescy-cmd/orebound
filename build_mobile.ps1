@@ -22,10 +22,11 @@ function Find-Godot {
         "C:\Users\chris\AppData\Local\Microsoft\WinGet\Packages\GodotEngine.GodotEngine_Microsoft.Winget.Source_8wekyb3d8bbwe\Godot_v4.7.2-stable_win64.exe",
         (Get-Command godot -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source -ErrorAction SilentlyContinue)
     ) | Where-Object { $_ -and (Test-Path $_) }
+    $candidates = @($candidates)
     if ($candidates.Count -eq 0) {
         throw "Godot 4.7 executable not found. Pass -Godot <path>."
     }
-    return $candidates[0]
+    return [string]$candidates[0]
 }
 
 $godotExe = Find-Godot

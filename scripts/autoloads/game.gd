@@ -19,8 +19,8 @@ signal dialogue_finished(source: String)
 
 const DEFAULT_SAVE_PATH := "user://orebound_save.json"
 const DEFAULT_BACKUP_PATH := "user://orebound_clone_backup.json"
-const VERSION := "0.1alpha"
-const VERSION_TAG := "v0.1alpha"
+const VERSION := "0.2alpha"
+const VERSION_TAG := "v0.2alpha"
 var save_path: String = DEFAULT_SAVE_PATH
 var backup_path: String = DEFAULT_BACKUP_PATH
 const MAX_UPGRADE := 6

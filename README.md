@@ -1,4 +1,4 @@
-# OREBOUND — 0.1alpha
+# OREBOUND — 0.2alpha
 
 A top-down 2D space mining and factory game, built in **Godot 4 + GDScript**.
 
@@ -99,7 +99,7 @@ To open it in the Godot editor:
 | gamepad D-pad + A | move the factory cursor and place the selected module |
 | drag header / corner grip | move / resize station window height |
 | **Gamepad** | left stick turns, right trigger thrusts, A thrust, B brake, X mine, Y dock, LB scan, RB fire, Back deploy |
-| **Touch** | left thumb stick turns/thrusts; right thumb FIRE, MINE, SCAN, DOCK, AUTO; top-centre pause |
+| **Touch** | left thumb analog stick (thrust/brake/turn); right thumb FIRE, MINE, SCAN, DOCK, AUTO; top-centre pause |
 | `F10` (debug build) | open the developer context menu |
 
 Mining fills your cargo hold. Sell raw ore for a little, or refine it first for a lot.
@@ -120,19 +120,22 @@ phones reveal more of the sector instead of adding side bars. The HUD, station
 window and touch overlay respect `DisplayServer.get_display_safe_area()` for
 notches, punch-holes and rounded corners.
 
-- **Touch controls**: a left thumb stick for turn + thrust/brake and large
-  right-thumb buttons for FIRE, MINE, SCAN, DOCK and AUTO, plus pause. The
-  overlay is built from dedicated touch-zone Controls (rather than a single
-  full-screen input listener), so a joystick drag and a held FIRE button work at
-  the same time. Press MINE near a rock to open the Mining View, then tap a patch
-  to aim and fire; use the on-screen SCAN/LEAVE buttons. The overlay is automatic
-  on
-  Android/iOS and can be forced with `.\play.ps1 --autostart -Touch` or the
-  Station → Skills → Accessibility **TOUCH CONTROLS** setting.
+- **Touch controls**: a safe-area-aware analog movement stick on the left
+  (vertical = thrust/brake, horizontal = turn) and large right-thumb buttons for
+  FIRE, MINE, SCAN, DOCK and AUTO, plus a top-centre pause button. The stick is
+  handled directly in `_input` with explicit finger tracking; the action buttons
+  are real Godot `TouchScreenButton` nodes. Multi-touch is native: hold FIRE with
+  one thumb while steering with the other, or push diagonally to thrust and turn
+  at once. Hit areas are 8% larger than the drawn circles. Press MINE near a rock
+  to open the Mining View, then tap a patch to aim and fire; use the on-screen
+  SCAN/LEAVE buttons. The overlay is automatic on Android/iOS and can be forced
+  with `.\play.ps1 --autostart -Touch` or the Station → Skills → Accessibility
+  **TOUCH CONTROLS** setting.
 - **Mobile layout**: the minimap sits beside the status panel, clear of the
-  thumb stick; when docked the station uses the full safe-area width and the
-  persistent mission log is hidden. Toast, ticker, prompt, dialogue and station
-  panels stay inside the safe area.
+  movement stick; when docked the station uses the full safe-area width and the
+  persistent mission log is hidden. Toast, prompt, dialogue and station panels
+  stay inside the safe area; the news ticker is hidden while touch controls are
+  visible.
 - **Lifecycle**: Android back closes the station, advances dialogue, closes the
   pause menu or opens the pause menu; Android/iOS pause or focus loss triggers an
   autosave. Mobile builds cap at 60 FPS to reduce heat and battery drain.
@@ -145,6 +148,43 @@ notches, punch-holes and rounded corners.
   macOS. The current release artifacts live in `builds/release/`:
   Windows `.exe`, Linux `.x86_64`, Android `.apk`, and an iOS Xcode project
   `.zip` that needs Xcode signing on macOS to produce the final `.ipa`.
+
+### 0.2alpha touch controls
+
+The 0.2alpha release is an input-focused pass. The previous mobile overlay used
+child `Control` touch zones and translated GUI input into InputMap actions; it
+passed direct-handler tests but failed on real phones and tablets. A digital
+four-way pad was then tried, but a d-pad does not translate the desktop
+forward-thrust / left-right-rotate scheme well: the player either needs two
+fingers to thrust and steer or has to tap-turn repeatedly. The final overlay uses
+an analog stick for movement and native `TouchScreenButton` nodes for actions.
+
+- **Analog movement stick** — vertical axis is thrust/brake and horizontal axis is
+  turn, mirroring `W`/`S` + `A`/`D`. Push diagonally to thrust and turn at once.
+  A single thumb therefore flies the ship without chorded d-pad presses. Turn
+  uses the analog strength with a 16% dead-zone; thrust/brake engage past 28%.
+- **Direct input path** — the stick is read in `_input` with an explicit finger
+  index, not through `Control.gui_input`. This avoids the 0.1alpha routing
+  failure and keeps the stick working even when a finger leaves the drawn base.
+- **Native action buttons** — FIRE, MINE, SCAN, DOCK, AUTO and pause are
+  `TouchScreenButton` nodes, which track multiple fingers and drive InputMap
+  actions directly. Hit areas are 8% larger than the drawn circles.
+- **Safe layout** — the stick base and action cluster sit inside the display safe
+  area; AUTO is clear of the mission-log gutter and the news ticker is hidden
+  while touch controls are visible.
+- **Focus-loss safety** — held stick actions and buttons are released through
+  `NOTIFICATION_PAUSED`, preventing a stuck thruster or FIRE after a phone call
+  or app switch.
+- **Real input tests** — the selftest pushes `InputEventScreenTouch` and
+  `InputEventScreenDrag` through the viewport and requires the stick to thrust,
+  turn, brake, release, and coexist with a held FIRE button.
+
+**Self-critique:** the analog stick is the right translation of the tank-style
+desktop controls, but a fixed base is less adaptable to very small hands than a
+floating stick. The action cluster is still dense on a 5-inch phone. The next
+mobile pass should add user-adjustable button scale/opacity and an optional
+floating-stick mode after real-device feedback. No economy, combat or progression
+balance changed in 0.2alpha; the 0.1alpha balance pass below remains in force.
 
 ### 0.1alpha balance pass
 
@@ -188,7 +228,7 @@ missing skill. Credit-gated buttons show a “need X more credits” tooltip. Th
 any resource/consumable discovered or traded in known systems and charts its local price. The
 station header **MENU** button toggles the in-game menu while docked.
 
-The bottom **system news ticker** now scrolls continuously, keeps its position when event countdowns update, and shows a quiet “system news / no active events” feed instead of disappearing. The right-side **MISSION LOG** stays above the station window; while docked it switches to a combined panel showing current objectives, active contracts, the current campaign step and the three story arcs. The HUD carries a **PROPERTY** line with outpost slots, asteroid claims, online platforms and shipped ore, and player-owned outposts use gold markers on the minimap and star map.
+The bottom **system news ticker** now scrolls continuously, keeps its position when event countdowns update, and shows a quiet “system news / no active events” feed instead of disappearing. On touch layouts it is hidden because the thumb controls own the bottom edge; the status panel and mission log still carry event and objective state. The right-side **MISSION LOG** stays above the station window; while docked it switches to a combined panel showing current objectives, active contracts, the current campaign step and the three story arcs. The HUD carries a **PROPERTY** line with outpost slots, asteroid claims, online platforms and shipped ore, and player-owned outposts use gold markers on the minimap and star map.
 
 The game opens on a main menu with **New Game**, **Continue**, **Load Saved Game**, **Options** (language, music, display mode, UI scale), a callsign/seed field, **HOST CO-OP**, **HOST VERSUS**, **JOIN** by invite code and **Quit**. In flight, **Esc** toggles an in-game menu with **Save Game**, **Load Saved Game**, **Clone Backup**, **Restore Backup**, options and **Quit to Title Screen**; the same menu is available from the station header while docked. Opening it in flight does not pause the simulation - the menu says so and ship controls stay locked until it closes; opening it while docked keeps the station paused. A local HTTP API runs at `http://127.0.0.1:8787`; open `web/market.html` for live prices and `web/factory.html` for factory/outpost production and server data. Debug builds expose an **F10** developer context menu for invulnerability, funds, resources, system changes, ships, outposts and stations.
 

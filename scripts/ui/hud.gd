@@ -721,7 +721,9 @@ func _process_ticker(delta: float) -> void:
 		_ticker_panel.visible = false
 		_ticker_scroll = 0.0
 		return
-	_ticker_panel.visible = Game.current_station_key.is_empty()
+	# The thumb controls own the bottom edge on phones; the event ticker would
+	# sit underneath them, so hide it and let the status panel carry event state.
+	_ticker_panel.visible = Game.current_station_key.is_empty() and not Game.touch_controls_visible()
 	var lane := _ticker_lane_width()
 	_ticker_scroll += delta * 65.0
 	var text_width := _ticker_label.get_combined_minimum_size().x

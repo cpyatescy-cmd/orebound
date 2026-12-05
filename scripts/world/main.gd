@@ -2511,9 +2511,9 @@ func _run_selftest() -> void:
 	var hash_a := content_validator.content_hash({ "items": { "a": { "cat": "ore" } } })
 	var hash_b := content_validator.content_hash({ "items": { "a": { "cat": "refined" } } })
 	failures += _expect(hash_a != hash_b and hash_a.length() == 64, "content hash changes with data")
-	failures += _expect(Game.VERSION == "0.1alpha"
-		and String(ProjectSettings.get_setting("application/config/version", "")) == "0.1alpha",
-		"game version marker is 0.1alpha")
+	failures += _expect(Game.VERSION == "0.2alpha"
+		and String(ProjectSettings.get_setting("application/config/version", "")) == "0.2alpha",
+		"game version marker is 0.2alpha")
 
 	Game.reset_run()
 	var start_credits := int(DB.balance.get("economy", {}).get("starting_credits", 250))
@@ -3610,31 +3610,91 @@ func _run_selftest() -> void:
 	failures += _expect(int(ProjectSettings.get_setting("display/window/handheld/orientation", -1)) == 4,
 		"handheld orientation is sensor landscape")
 	var touch_test = TouchControlsScript.new()
-	add_child(touch_test)
-	failures += _expect(not touch_test.enabled and touch_test._buttons.size() >= 6,
+	var touch_layer := CanvasLayer.new()
+	touch_layer.layer = 20
+	add_child(touch_layer)
+	touch_layer.add_child(touch_test)
+	failures += _expect(not touch_test.enabled and touch_test._buttons.size() == 6,
 		"touch overlay builds its action cluster and stays off on desktop")
+	var fire_btn: TouchScreenButton = touch_test._touch_buttons.get("btn:fire", null)
+	failures += _expect(fire_btn != null and fire_btn.action == "fire" and fire_btn.shape != null,
+		"touch FIRE is a real TouchScreenButton action")
+	failures += _expect(touch_test._touch_buttons.size() == 6,
+		"touch action cluster has fire, mine, scan, dock, auto and pause")
+	touch_test.visible = true
 	touch_test._visible_now = true
-	var touch_press := InputEventScreenTouch.new()
-	touch_press.index = 7
-	touch_press.pressed = true
-	touch_test._on_button_zone_input(touch_press, "fire", false)
-	failures += _expect(Input.is_action_pressed("fire"), "touch action zone presses FIRE")
-	touch_press.pressed = false
-	touch_test._on_button_zone_input(touch_press, "fire", false)
-	failures += _expect(not Input.is_action_pressed("fire"), "touch action zone releases FIRE")
-	var stick_press := InputEventScreenTouch.new()
-	stick_press.index = 8
-	stick_press.pressed = true
-	stick_press.position = touch_test._stick_center + Vector2(70, -70)
-	touch_test._on_stick_zone_input(stick_press)
+	touch_test._layout(touch_test._viewport_size())
+	var xform := get_viewport().get_final_transform()
+	var fire_pos := Vector2(touch_test._buttons[0]["pos"])
+	var touch_down := InputEventScreenTouch.new()
+	touch_down.index = 11
+	touch_down.pressed = true
+	touch_down.position = xform * fire_pos
+	get_viewport().push_input(touch_down)
+	failures += _expect(Input.is_action_pressed("fire"),
+		"a real viewport touch reaches the FIRE button")
+	failures += _expect(touch_test._pressed_visual.has("btn:fire"),
+		"touch button shows a pressed state")
+	failures += _expect(touch_test._stick_index == -1,
+		"an action touch does not capture the movement stick")
+	var touch_up := InputEventScreenTouch.new()
+	touch_up.index = 11
+	touch_up.pressed = false
+	touch_up.position = xform * fire_pos
+	get_viewport().push_input(touch_up)
+	failures += _expect(not Input.is_action_pressed("fire"),
+		"a real viewport touch release clears FIRE")
+	failures += _expect(not touch_test._pressed_visual.has("btn:fire"),
+		"touch button clears its pressed state")
+	# Analog stick: up-right = thrust + turn right.
+	var stick_pos: Vector2 = touch_test._stick_center + Vector2(0.75, -0.75) * touch_test._stick_radius
+	var stick_down := InputEventScreenTouch.new()
+	stick_down.index = 12
+	stick_down.pressed = true
+	stick_down.position = xform * stick_pos
+	get_viewport().push_input(stick_down)
 	failures += _expect(Input.is_action_pressed("thrust") and Input.is_action_pressed("turn_right"),
-		"touch joystick zone presses thrust and turn")
-	stick_press.pressed = false
-	touch_test._on_stick_zone_input(stick_press)
-	failures += _expect(not Input.is_action_pressed("thrust") and not Input.is_action_pressed("turn_right"),
-		"touch joystick zone releases on touch-up")
+		"a real viewport touch drives the analog stick")
+	failures += _expect(not Input.is_action_pressed("turn_left"),
+		"the analog stick does not press the opposite turn")
+	# Drag to down-right = brake + turn right.
+	var stick_drag := InputEventScreenDrag.new()
+	stick_drag.index = 12
+	stick_drag.position = xform * (touch_test._stick_center + Vector2(0.75, 0.75) * touch_test._stick_radius)
+	get_viewport().push_input(stick_drag)
+	failures += _expect(Input.is_action_pressed("brake") and not Input.is_action_pressed("thrust")
+		and Input.is_action_pressed("turn_right"),
+		"the analog stick drag updates thrust/brake and turn")
+	var stick_up := InputEventScreenTouch.new()
+	stick_up.index = 12
+	stick_up.pressed = false
+	stick_up.position = xform * (touch_test._stick_center + Vector2(0.75, 0.75) * touch_test._stick_radius)
+	get_viewport().push_input(stick_up)
+	failures += _expect(not Input.is_action_pressed("thrust") and not Input.is_action_pressed("brake")
+		and not Input.is_action_pressed("turn_right") and touch_test._stick_index == -1,
+		"releasing the analog stick clears movement actions")
+	# Focus loss must clear a held stick and a held action button.
+	var hold_fire := InputEventScreenTouch.new()
+	hold_fire.index = 13
+	hold_fire.pressed = true
+	hold_fire.position = xform * fire_pos
+	get_viewport().push_input(hold_fire)
+	var hold_stick := InputEventScreenTouch.new()
+	hold_stick.index = 14
+	hold_stick.pressed = true
+	hold_stick.position = xform * (touch_test._stick_center + Vector2(-0.75, -0.75) * touch_test._stick_radius)
+	get_viewport().push_input(hold_stick)
+	failures += _expect(Input.is_action_pressed("fire") and Input.is_action_pressed("thrust")
+		and Input.is_action_pressed("turn_left"),
+		"analog stick and action button work together")
+	touch_test._release_all()
+	failures += _expect(not Input.is_action_pressed("fire") and not Input.is_action_pressed("thrust")
+		and not Input.is_action_pressed("turn_left") and touch_test._stick_index == -1
+		and not fire_btn.is_pressed(),
+		"release_all clears a held stick and button after focus loss")
 	touch_test._visible_now = false
-	touch_test.queue_free()
+	touch_test.visible = false
+	touch_layer.queue_free()
 	Game.force_mobile = true
 	Game.apply_ui_scale()
 	var requested_scale := float(Game.settings.get("ui_scale", 1.0))
