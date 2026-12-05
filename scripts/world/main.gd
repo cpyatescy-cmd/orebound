@@ -3707,6 +3707,24 @@ func _run_selftest() -> void:
 	var expected_design := Vector2i(roundi(1280.0 / mobile_scale), roundi(720.0 / mobile_scale))
 	failures += _expect(get_window().content_scale_size == expected_design,
 		"mobile UI uses a 1280x720 design surface")
+	var mobile_hud: Variant = HUD.new()
+	add_child(mobile_hud)
+	failures += _expect(mobile_hud._log_expanded == false
+		and mobile_hud._log_toggle.visible and not mobile_hud._objectives_scroll.visible,
+		"mobile mission log starts collapsed")
+	failures += _expect(not mobile_hud._platform_label.visible,
+		"mobile status card hides property prose")
+	var mobile_vp: Vector2 = get_viewport().get_visible_rect().size
+	failures += _expect(mobile_hud._minimap.position.x > mobile_vp.x * 0.5,
+		"mobile minimap sits in the top-right corner")
+	mobile_hud._toggle_log()
+	failures += _expect(mobile_hud._log_expanded and mobile_hud._objectives_scroll.visible
+		and mobile_hud._objectives_panel.mouse_filter == Control.MOUSE_FILTER_STOP,
+		"mobile mission log expands and blocks touches behind it")
+	mobile_hud._toggle_log()
+	failures += _expect(not mobile_hud._log_expanded and not mobile_hud._objectives_scroll.visible,
+		"mobile mission log collapses again")
+	mobile_hud.queue_free()
 	Game.force_mobile = false
 	Game.apply_ui_scale()
 	var touch_mode_before := Game.touch_controls_mode()
