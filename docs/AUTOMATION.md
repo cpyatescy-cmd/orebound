@@ -29,6 +29,7 @@ back to a local queue plus a prefilled issue URL.
 - every bug/crash gets `needs-triage` and `auto-triaged`;
 - a linked `[Feature]` issue is created with `feature-request`, because a reported bug
   is treated as evidence of a missing capability or guard rail;
+- `docs/FEATURE_REQUESTS.md` is refreshed and committed;
 - the original issue gets an automated triage comment with the feature link.
 
 The script is idempotent: `auto-triaged` issues are skipped on later edits.
