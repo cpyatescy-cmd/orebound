@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3alpha8 — weekly release
+
+Automated weekly build.
+
 Release notes for Orebound. Older entries are kept for context; forward-looking plans live in [ROADMAP.md](ROADMAP.md).
 
 ### 0.3alpha7 crash reporting and in-game bug reports
