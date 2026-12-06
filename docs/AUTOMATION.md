@@ -89,7 +89,7 @@ Configure it with repository secrets/variables:
 | --- | --- | --- |
 | `AUTOFIX_API_KEY` | secret | API key for the chat-completions provider; falls back to `GITHUB_TOKEN` for GitHub Models |
 | `AUTOFIX_ENABLED` | variable | `true` lets trusted authors trigger the PR workflow automatically; otherwise use the `autofix` label |
-| `AUTOFIX_API_BASE` | variable | Base URL, default `https://models.inference.ai.azure.com` for the sweep |
+| `AUTOFIX_API_BASE` | variable | Base URL, default `https://models.github.ai/inference` for the sweep |
 | `AUTOFIX_MODEL` | variable | Model ID, default `gpt-4o-mini` |
 | `AUTOFIX_CLOSE_ISSUE` | variable | `true` to close after a passing fix, default `true` |
 

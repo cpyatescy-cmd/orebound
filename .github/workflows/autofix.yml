@@ -47,7 +47,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           AUTOFIX_API_KEY: ${{ secrets.AUTOFIX_API_KEY || github.token }}
           AUTOFIX_ENABLED: ${{ vars.AUTOFIX_ENABLED || 'false' }}
-          AUTOFIX_API_BASE: ${{ vars.AUTOFIX_API_BASE || 'https://models.inference.ai.azure.com' }}
+          AUTOFIX_API_BASE: ${{ vars.AUTOFIX_API_BASE || 'https://models.github.ai/inference' }}
           AUTOFIX_MODEL: ${{ vars.AUTOFIX_MODEL || 'gpt-4o-mini' }}
           AUTOFIX_CLOSE_ISSUE: ${{ vars.AUTOFIX_CLOSE_ISSUE || 'true' }}
           AUTOFIX_TEST_COMMAND: godot --headless --path . -- --selftest

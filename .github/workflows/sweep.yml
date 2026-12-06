@@ -40,7 +40,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           AUTOFIX_API_KEY: ${{ secrets.AUTOFIX_API_KEY || github.token }}
-          AUTOFIX_API_BASE: ${{ vars.AUTOFIX_API_BASE || 'https://models.inference.ai.azure.com' }}
+          AUTOFIX_API_BASE: ${{ vars.AUTOFIX_API_BASE || 'https://models.github.ai/inference' }}
           AUTOFIX_MODEL: ${{ vars.AUTOFIX_MODEL || 'gpt-4o-mini' }}
           AUTOFIX_CLOSE_ISSUE: "true"
           SWEEP_MAX_FEATURES: "5"

@@ -24,7 +24,7 @@ API = "https://api.github.com"
 TOKEN = os.environ.get("GITHUB_TOKEN", "")
 REPO = os.environ.get("GITHUB_REPOSITORY", "")
 API_KEY = os.environ.get("AUTOFIX_API_KEY", "") or TOKEN
-API_BASE = os.environ.get("AUTOFIX_API_BASE", "https://models.inference.ai.azure.com").rstrip("/")
+API_BASE = os.environ.get("AUTOFIX_API_BASE", "https://models.github.ai/inference").rstrip("/")
 MODEL = os.environ.get("AUTOFIX_MODEL", "gpt-4o-mini")
 MAX_FEATURES = int(os.environ.get("SWEEP_MAX_FEATURES", "5"))
 
