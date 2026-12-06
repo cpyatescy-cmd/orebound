@@ -1,0 +1,15 @@
+name = "orebound-report-relay"
+main = "worker.js"
+compatibility_date = "2026-01-01"
+
+# Optional KV namespace for per-IP rate limiting:
+# [[kv_namespaces]]
+# binding = "REPORTS_KV"
+# id = "<your-kv-namespace-id>"
+
+[vars]
+GITHUB_REPO = "cpyatescy-cmd/orebound"
+ALLOWED_ORIGIN = "*"
+ISSUE_LABELS = "anonymous-report"
+CRASH_BRANCH = "crash-reports"
+MAX_BODY_BYTES = "8000000"

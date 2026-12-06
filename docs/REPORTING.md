@@ -65,6 +65,11 @@ The service tries the following in order.
 Set `endpoint` in `data/reporting.json` or in `user://orebound_reporting.json`, or set the
 `OREBOUND_REPORT_ENDPOINT` environment variable.
 
+A ready-to-deploy relay lives in
+[`tools/report_relay`](../tools/report_relay/README.md). It is a Cloudflare Worker that
+holds the GitHub token, uploads screenshots to the `crash-reports` branch and creates the
+issue. This is what makes anonymous reports possible in the public repository.
+
 The reporter sends `POST <endpoint>` with:
 
 ```json

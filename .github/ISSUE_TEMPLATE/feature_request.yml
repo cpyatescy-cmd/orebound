@@ -1,0 +1,49 @@
+name: Feature request
+description: Suggest a new system, ship, recipe, quality-of-life change or automation.
+title: "[Feature] "
+labels: ["feature-request", "needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Bug reports are also treated as evidence of a missing feature. The triage
+        workflow creates a linked request when a fix would need new behaviour.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem should this solve?
+      description: Describe the player need or the missing capability.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      placeholder: A new hull class, a factory module, a menu option...
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Flight and combat
+        - Mining and asteroids
+        - Ships, hulls and outfitting
+        - Factory and logistics
+        - Economy and contracts
+        - Story and characters
+        - UI, accessibility and mobile
+        - Reporting and tooling
+        - Other
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checklist
+      options:
+        - label: I searched existing issues and did not find a duplicate.
+          required: true

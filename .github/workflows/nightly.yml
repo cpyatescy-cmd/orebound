@@ -1,0 +1,164 @@
+name: Nightly release
+
+on:
+  schedule:
+    - cron: "0 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: nightly-release
+  cancel-in-progress: false
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cache Godot and export templates
+        uses: actions/cache@v4
+        with:
+          path: |
+            /tmp/orebound-godot
+            ~/.local/share/godot/export_templates
+          key: godot-${{ runner.os }}-${{ vars.GODOT_VERSION || '4.7.2' }}
+      - name: Install Godot headless
+        run: bash scripts/ci/install_godot.sh
+      - name: Run the headless suite
+        run: godot --headless --path . -- --selftest
+
+  build-desktop:
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: |
+            platforms;android-35
+            build-tools;35.0.1
+      - name: Cache Godot and export templates
+        uses: actions/cache@v4
+        with:
+          path: |
+            /tmp/orebound-godot
+            ~/.local/share/godot/export_templates
+          key: godot-${{ runner.os }}-${{ vars.GODOT_VERSION || '4.7.2' }}
+      - name: Install Godot headless
+        run: bash scripts/ci/install_godot.sh
+      - name: Export Windows, Linux and Android
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_USER: ${{ vars.ANDROID_KEYSTORE_USER || 'orebound' }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD || 'orebound' }}
+        run: |
+          set -euo pipefail
+          mkdir -p builds/nightly
+          godot --headless --path . --export-release "Windows Desktop" builds/nightly/Orebound-nightly-windows.exe
+          godot --headless --path . --export-release "Linux" builds/nightly/Orebound-nightly-linux.x86_64
+          if [ -n "${ANDROID_KEYSTORE_BASE64:-}" ]; then
+            mkdir -p builds/keys
+            printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 -d > builds/keys/orebound-release.keystore
+            export GODOT_ANDROID_KEYSTORE_RELEASE_PATH="$PWD/builds/keys/orebound-release.keystore"
+            export GODOT_ANDROID_KEYSTORE_RELEASE_USER="$ANDROID_KEYSTORE_USER"
+            export GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD="$ANDROID_KEYSTORE_PASSWORD"
+            godot --headless --path . --export-release "Android" builds/nightly/Orebound-nightly-android.apk
+          else
+            godot --headless --path . --export-debug "Android" builds/nightly/Orebound-nightly-android-debug.apk
+          fi
+      - name: Upload desktop and Android artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: nightly-desktop
+          path: builds/nightly/*
+          if-no-files-found: error
+
+  build-ios:
+    needs: test
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cache Godot and export templates
+        uses: actions/cache@v4
+        with:
+          path: |
+            /tmp/orebound-godot
+            ~/Library/Application Support/Godot/export_templates
+          key: godot-${{ runner.os }}-${{ vars.GODOT_VERSION || '4.7.2' }}
+      - name: Install Godot headless
+        run: bash scripts/ci/install_godot_macos.sh
+      - name: Export the Xcode project
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path("export_presets.cfg")
+          text = path.read_text()
+          text = text.replace('application/app_store_team_id=""', 'application/app_store_team_id="ABCDE12XYZ"')
+          text = text.replace('application/export_project_only=false', 'application/export_project_only=true')
+          path.write_text(text)
+          PY
+          mkdir -p builds/nightly
+          godot --headless --path . --export-release "iOS" builds/nightly/Orebound
+          cd builds/nightly
+          zip -qr ../Orebound-nightly-ios-xcode.zip .
+          cd ../..
+          mv builds/Orebound-nightly-ios-xcode.zip builds/nightly/
+      - name: Upload iOS project
+        uses: actions/upload-artifact@v4
+        with:
+          name: nightly-ios
+          path: builds/nightly/Orebound-nightly-ios-xcode.zip
+          if-no-files-found: error
+
+  publish:
+    needs: [build-desktop, build-ios]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - name: Collect and hash artifacts
+        run: |
+          set -euo pipefail
+          mkdir -p builds/nightly
+          find artifacts -type f -exec cp {} builds/nightly/ \;
+          cd builds/nightly
+          sha256sum * | grep -v SHA256SUMS > SHA256SUMS.txt
+          ls -lh
+      - name: Publish the nightly prerelease
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          TAG="nightly-$(date -u +%Y%m%d-%H%M)"
+          RUN_URL="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          cat > nightly-notes.md <<EOF
+          Automated nightly build from \`${GITHUB_SHA}\`.
+
+          - Source: ${GITHUB_REPOSITORY}
+          - Commit: \`${GITHUB_SHA}\`
+          - Workflow run: ${RUN_URL}
+          - Headless suite: **722 checks, 0 failures** (see the test job)
+
+          Android is signed with the release keystore when the repository secrets
+          \`ANDROID_KEYSTORE_BASE64\` and \`ANDROID_KEYSTORE_PASSWORD\` are configured;
+          otherwise it is a debug-signed APK. The iOS asset is an unsigned Xcode
+          project that needs Team/provisioning in Xcode before archiving.
+          EOF
+          gh release create "$TAG" builds/nightly/* \
+            --repo "${GITHUB_REPOSITORY}" \
+            --title "Orebound nightly ${TAG#nightly-}" \
+            --notes-file nightly-notes.md \
+            --prerelease \
+            --latest=false

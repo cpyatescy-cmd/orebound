@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: In-game bug report
+    url: https://github.com/cpyatescy-cmd/orebound/blob/main/docs/REPORTING.md
+    about: Use REPORT A BUG in the title screen or pause menu to attach tech info, logs and a screenshot.
+  - name: Report relay setup
+    url: https://github.com/cpyatescy-cmd/orebound/blob/main/tools/report_relay/README.md
+    about: Deploy the public relay that lets clients file anonymous reports without a GitHub account.

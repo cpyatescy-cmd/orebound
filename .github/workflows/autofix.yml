@@ -1,0 +1,48 @@
+name: Autofix issue
+
+on:
+  issues:
+    types: [opened, reopened, labeled]
+
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
+
+concurrency:
+  group: autofix-${{ github.event.issue.number }}
+  cancel-in-progress: false
+
+jobs:
+  autofix:
+    if: |
+      github.event.issue.pull_request == null &&
+      (contains(github.event.issue.labels.*.name, 'autofix') ||
+       contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.issue.author_association))
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Cache Godot and export templates
+        uses: actions/cache@v4
+        with:
+          path: |
+            /tmp/orebound-godot
+            ~/.local/share/godot/export_templates
+          key: godot-${{ runner.os }}-${{ vars.GODOT_VERSION || '4.7.2' }}
+      - name: Install Godot headless
+        run: bash scripts/ci/install_godot.sh
+      - name: Generate and validate a fix
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          AUTOFIX_API_KEY: ${{ secrets.AUTOFIX_API_KEY }}
+          AUTOFIX_API_BASE: ${{ vars.AUTOFIX_API_BASE || 'https://api.openai.com/v1' }}
+          AUTOFIX_MODEL: ${{ vars.AUTOFIX_MODEL || 'gpt-4.1' }}
+          AUTOFIX_CLOSE_ISSUE: ${{ vars.AUTOFIX_CLOSE_ISSUE || 'true' }}
+          AUTOFIX_TEST_COMMAND: godot --headless --path . -- --selftest
+        run: python scripts/ci/autofix_issue.py

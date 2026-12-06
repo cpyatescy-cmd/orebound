@@ -1095,7 +1095,13 @@ See `docs/feature_comparison.md` for the full reference-game matrix and prioriti
 ```
 project.godot              Godot project + autoloads + window settings
 build_mobile.ps1           Android/iOS export helper (see docs/MOBILE.md)
+.github/workflows/         CI, issue triage, autofix, feature list and nightly release
+.github/ISSUE_TEMPLATE/    Bug and feature issue forms
+scripts/ci/                Python automation and Godot install scripts for Actions
+tools/report_relay/        Cloudflare Worker for anonymous client reports
 docs/MOBILE.md             Android Studio/JDK 17 and macOS/Xcode build guide
+docs/REPORTING.md          Crash-report payload, queue and transport guide
+docs/AUTOMATION.md         Public reporting, triage, autofix and nightly pipelines
 scenes/main.tscn           Single root node; the world is built in code
 scripts/
   autoloads/
@@ -1301,6 +1307,24 @@ Reports are queued locally before any network call. Upload transports are tried 
 Manual reporting is always available. No token, save file or personal username is included in
 a report. See [docs/REPORTING.md](docs/REPORTING.md) for the payload, relay contract and
 security notes.
+
+### Public anonymous reporting and GitHub automation
+
+The repository is public and accepts anonymous reports through the small Cloudflare Worker
+in [`tools/report_relay`](tools/report_relay/README.md). The Worker holds a fine-grained
+GitHub token, uploads screenshots to the `crash-reports` branch and opens the issue. Point
+clients at it with `OREBOUND_REPORT_ENDPOINT` or `endpoint` in `data/reporting.json`.
+
+Issue automation is documented in [docs/AUTOMATION.md](docs/AUTOMATION.md):
+
+- new bugs/crashes are labelled and linked to a `feature-request` issue because a bug is
+  treated as evidence of a missing capability;
+- [`docs/FEATURE_REQUESTS.md`](docs/FEATURE_REQUESTS.md) is regenerated from open
+  `feature-request` issues;
+- trusted authors or issues labelled `autofix` get an automated fix PR that must pass the
+  full headless suite before the branch is pushed and the issue is closed;
+- `.github/workflows/nightly.yml` builds Windows, Linux, Android and an iOS Xcode project
+  every night and publishes a `nightly-*` prerelease.
 
 ## Tests
 

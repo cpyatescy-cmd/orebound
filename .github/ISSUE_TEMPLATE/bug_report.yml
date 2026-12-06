@@ -1,0 +1,63 @@
+name: Bug report
+description: Report a crash, broken behaviour or regression.
+title: "[Bug] "
+labels: ["bug", "needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for helping make Orebound more stable. If you are using the in-game
+        **REPORT A BUG** button, you do not need this form: the game attaches the
+        tech info, log tail and screenshot automatically.
+
+        Do not include passwords, tokens or personal information.
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+      description: Describe the problem, what you expected, and what you were doing.
+      placeholder: I docked at Vesta Station and the shipyard tab...
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Launch Orebound
+        2. Buy a mining hull license
+        3. Open the shipyard
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Shown on the title screen and in the pause menu.
+      placeholder: 0.3alpha7
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      options:
+        - Windows
+        - Linux
+        - Android
+        - iOS
+        - macOS
+        - Other
+  - type: textarea
+    id: logs
+    attributes:
+      label: Debug log or screenshot
+      description: Drag in a screenshot, or paste the tail of `user://logs/orebound_debug.log`.
+      render: text
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checklist
+      options:
+        - label: I searched existing issues and did not find a duplicate.
+          required: true
+        - label: This report does not contain passwords, tokens or personal information.
+          required: true
