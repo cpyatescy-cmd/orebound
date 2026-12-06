@@ -47,9 +47,10 @@ source bug for derived requests.
 - a maintainer adds the `autofix` label, or
 - `AUTOFIX_ENABLED=true` and the issue author is `OWNER`, `MEMBER` or `COLLABORATOR`.
 
-Public anonymous reports are **not** auto-patched by default. This prevents untrusted
-issue text from steering code changes. A maintainer can add `autofix` after reviewing a
-report.
+Public anonymous reports are **not** auto-patched by default. The relay adds the
+`anonymous-report` label, and the workflow ignores that label for automatic runs even if
+`AUTOFIX_ENABLED=true`. This prevents untrusted issue text from steering code changes. A
+maintainer can add `autofix` after reviewing a report.
 
 The fixer:
 

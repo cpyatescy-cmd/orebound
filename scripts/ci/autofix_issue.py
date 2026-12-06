@@ -266,7 +266,8 @@ def main() -> int:
         "OWNER", "MEMBER", "COLLABORATOR"
     }
     enabled = os.environ.get("AUTOFIX_ENABLED", "false").lower() == "true"
-    if "autofix" not in labels and not (trusted and enabled):
+    anonymous = "anonymous-report" in labels
+    if "autofix" not in labels and (anonymous or not (trusted and enabled)):
         print("not enabled for this issue; skipping")
         return 0
     if not API_KEY:

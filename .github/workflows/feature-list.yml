@@ -17,7 +17,7 @@ concurrency:
 
 jobs:
   refresh:
-    if: github.event_name != 'issues' || contains(github.event.issue.labels.*.name, 'feature-request')
+    if: github.event_name != 'issues' || github.event.action == 'unlabeled' || contains(github.event.issue.labels.*.name, 'feature-request')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

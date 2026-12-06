@@ -21,6 +21,7 @@ jobs:
       !contains(github.event.issue.labels.*.name, 'question') &&
       (contains(github.event.issue.labels.*.name, 'autofix') ||
        (vars.AUTOFIX_ENABLED == 'true' &&
+        !contains(github.event.issue.labels.*.name, 'anonymous-report') &&
         contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.issue.author_association)))
     runs-on: ubuntu-latest
     timeout-minutes: 35
