@@ -5,7 +5,7 @@
 Open: **0**  //  Tracked backlog: **0**  //  Total: **0**
 
 This is the durable feature backlog. Explicit feature requests are checked for
-existing implementation, added here, and then closed. A bug report stays a bug
-report and is not converted into a feature request automatically.
+existing implementation, added here, and then closed. A bug report that only
+describes a feature change is reclassified into this tracker by triage.
 
 _No feature requests tracked yet._
