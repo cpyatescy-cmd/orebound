@@ -67,7 +67,14 @@ def main() -> int:
         ]
         for issue in issues:
             number = issue.get("number", 0)
-            title = str(issue.get("title", "")).replace("|", "\\|")
+            title = (
+                str(issue.get("title", ""))
+                .replace("\\", "\\\\")
+                .replace("|", "\\|")
+                .replace("[", "\\[")
+                .replace("]", "\\]")
+                .replace("\n", " ")
+            )
             body = str(issue.get("body", ""))
             labels = {str(label.get("name", "")) for label in issue.get("labels", [])}
             area = next(
@@ -79,7 +86,10 @@ def main() -> int:
             source = ""
             marker = "Derived from #"
             if marker in body:
-                source = "#" + body.split(marker, 1)[1].split()[0].strip("#")
+                raw = body.split(marker, 1)[1].split()[0]
+                digits = "".join(ch for ch in raw if ch.isdigit())
+                if digits:
+                    source = "#" + digits
             lines.append(f"| [#{number}]({issue.get('html_url', '')}) | {title} | {area} | {source} |")
     lines.append("")
     content = "\n".join(lines)
