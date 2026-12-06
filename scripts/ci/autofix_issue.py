@@ -227,6 +227,9 @@ def allowed_path(path: str) -> bool:
 
 
 def run_tests() -> tuple[bool, str]:
+    import shutil
+    import tempfile
+
     command = os.environ.get("AUTOFIX_TEST_COMMAND", "godot --headless --path . -- --selftest")
     safe_env = {
         key: value
@@ -234,37 +237,54 @@ def run_tests() -> tuple[bool, str]:
         if key not in {"GITHUB_TOKEN", "GH_TOKEN", "AUTOFIX_API_KEY", "ANDROID_KEYSTORE_PASSWORD"}
         and not key.startswith("AUTOFIX_")
     }
+    source = Path.cwd()
+    sandbox = Path(tempfile.mkdtemp(prefix="orebound-autofix-"))
     try:
-        imported = subprocess.run(
-            "godot --headless --path . --import",
-            shell=True,
-            text=True,
-            capture_output=True,
-            timeout=600,
-            encoding="utf-8",
-            errors="replace",
-            env=safe_env,
-        )
-    except subprocess.TimeoutExpired as error:
-        return False, f"Project import timed out.\n{error}"
-    import_output = (imported.stdout or "") + "\n" + (imported.stderr or "")
-    if imported.returncode != 0:
-        return False, "Project import failed.\n" + import_output[-12000:]
-    try:
-        result = subprocess.run(
-            command,
-            shell=True,
-            text=True,
-            capture_output=True,
-            timeout=1200,
-            encoding="utf-8",
-            errors="replace",
-            env=safe_env,
-        )
-    except subprocess.TimeoutExpired as error:
-        return False, f"Test command timed out.\n{error}"
-    output = (result.stdout or "") + "\n" + (result.stderr or "")
-    return result.returncode == 0 and "FAILURES: 0" in output, output[-12000:]
+        # Run in a copy without .git so modified game code cannot read the
+        # checkout credential while the suite executes.
+        for item in source.iterdir():
+            if item.name in {".git", "builds", ".godot"}:
+                continue
+            target = sandbox / item.name
+            if item.is_dir():
+                shutil.copytree(item, target)
+            else:
+                shutil.copy2(item, target)
+        try:
+            imported = subprocess.run(
+                "godot --headless --path . --import",
+                shell=True,
+                text=True,
+                capture_output=True,
+                timeout=600,
+                encoding="utf-8",
+                errors="replace",
+                env=safe_env,
+                cwd=sandbox,
+            )
+        except subprocess.TimeoutExpired as error:
+            return False, f"Project import timed out.\n{error}"
+        import_output = (imported.stdout or "") + "\n" + (imported.stderr or "")
+        if imported.returncode != 0:
+            return False, "Project import failed.\n" + import_output[-12000:]
+        try:
+            result = subprocess.run(
+                command,
+                shell=True,
+                text=True,
+                capture_output=True,
+                timeout=1200,
+                encoding="utf-8",
+                errors="replace",
+                env=safe_env,
+                cwd=sandbox,
+            )
+        except subprocess.TimeoutExpired as error:
+            return False, f"Test command timed out.\n{error}"
+        output = (result.stdout or "") + "\n" + (result.stderr or "")
+        return result.returncode == 0 and "FAILURES: 0" in output, output[-12000:]
+    finally:
+        shutil.rmtree(sandbox, ignore_errors=True)
 
 
 def main() -> int:

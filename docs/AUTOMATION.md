@@ -58,7 +58,9 @@ The fixer:
 2. calls an OpenAI-compatible chat-completions endpoint;
 3. requires a unified diff limited to `scripts/`, `data/`, `docs/`, `README.md`,
    `project.godot` or `export_presets.cfg`;
-4. applies the diff, runs `godot --headless --path . -- --selftest`;
+4. applies the diff, copies the tree to a clean sandbox without `.git`, then runs
+   `godot --headless --path . -- --selftest` with tokens and autofix secrets removed
+   from the environment;
 5. on success pushes `autofix/issue-<n>-<timestamp>`, opens a PR, comments and closes
    the issue;
 6. on failure reverts the patch and leaves the issue open with the test tail.
