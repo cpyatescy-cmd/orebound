@@ -11,10 +11,14 @@ directly. The game sends reports to the **report relay** in
 GitHub token, uploads the screenshot to the `crash-reports` branch, creates the issue and
 returns its URL.
 
-Point clients at the relay with:
+The relay for this repository is deployed at
+`https://orebound-report-relay.orebound.workers.dev`, and `data/reporting.json` points at
+it. It uses the `REPORTS_KV` namespace for per-IP rate limiting (12 reports per 5 minutes).
+
+Point other clients at the relay with:
 
 ```powershell
-$env:OREBOUND_REPORT_ENDPOINT = "https://orebound-report-relay.<account>.workers.dev"
+$env:OREBOUND_REPORT_ENDPOINT = "https://orebound-report-relay.orebound.workers.dev"
 ```
 
 or with `endpoint` in `data/reporting.json`. Without a relay, the in-game reporter still

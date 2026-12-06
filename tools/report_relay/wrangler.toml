@@ -2,10 +2,10 @@ name = "orebound-report-relay"
 main = "worker.js"
 compatibility_date = "2026-01-01"
 
-# Optional KV namespace for per-IP rate limiting:
-# [[kv_namespaces]]
-# binding = "REPORTS_KV"
-# id = "<your-kv-namespace-id>"
+# Per-IP rate limiting namespace.
+[[kv_namespaces]]
+binding = "REPORTS_KV"
+id = "d96bc76c320f445ea64ecf414aaef3e2"
 
 [vars]
 GITHUB_REPO = "cpyatescy-cmd/orebound"
