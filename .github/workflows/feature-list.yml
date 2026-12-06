@@ -12,8 +12,8 @@ permissions:
   issues: read
 
 concurrency:
-  group: feature-request-list
-  cancel-in-progress: true
+  group: repo-write
+  cancel-in-progress: false
 
 jobs:
   refresh:

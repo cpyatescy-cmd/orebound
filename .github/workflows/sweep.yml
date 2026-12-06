@@ -11,7 +11,7 @@ permissions:
   models: read
 
 concurrency:
-  group: repo-sweep
+  group: repo-write
   cancel-in-progress: false
 
 jobs:

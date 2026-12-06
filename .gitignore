@@ -26,3 +26,7 @@ logs/
 .env.*
 .DS_Store
 Thumbs.db
+
+# Python automation cache
+__pycache__/
+*.pyc

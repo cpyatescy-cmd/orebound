@@ -226,7 +226,11 @@ def process_feature(issue: dict) -> str:
         )
         return "needs-review"
     evidence = str(decision.get("evidence", "")).strip()
-    if bool(decision.get("implemented")) and float(decision.get("confidence", 0.0)) >= 0.55:
+    if (
+        bool(decision.get("implemented"))
+        and float(decision.get("confidence", 0.0)) >= 0.70
+        and evidence
+    ):
         add_labels(number, ["already-implemented"])
         comment(
             number,

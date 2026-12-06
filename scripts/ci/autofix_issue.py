@@ -318,7 +318,7 @@ def process_issue(issue: dict, mode: str = "pr") -> bool:
         )
         return False
     if mode == "commit":
-        dirty = run(["git", "status", "--porcelain"]).stdout.strip()
+        dirty = run(["git", "status", "--porcelain", "--untracked-files=no"]).stdout.strip()
         if dirty:
             fail(number, "Automated fixer needs a clean workspace", "The checkout had uncommitted changes.")
             return False

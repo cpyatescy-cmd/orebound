@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import subprocess
 import sys
 import urllib.error
@@ -129,6 +130,7 @@ def main() -> int:
     run(["git", "config", "user.name", "github-actions[bot]"])
     run(["git", "config", "user.email", "41898282+github-actions[bot]@users.noreply.github.com"])
     run(["git", "pull", "--rebase", "origin", "main"])
+    shutil.rmtree(Path("scripts/ci/__pycache__"), ignore_errors=True)
 
     print("processing open feature requests")
     feature_tracker.run()
