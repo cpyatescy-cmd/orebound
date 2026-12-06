@@ -597,8 +597,8 @@ func _on_dialogue_changed(line: Dictionary) -> void:
 	if _dialogue_panel == null:
 		return
 	if line.is_empty():
-		_dialogue_panel.visible = false
 		_dialogue_source = ""
+		_refresh_dialogue_visibility()
 		return
 	_dialogue_panel.visible = _root.visible and not line.is_empty()
 	var color := Color(String(line.get("speaker_color", "#ffcf6b")))
@@ -626,6 +626,7 @@ func _on_dialogue_changed(line: Dictionary) -> void:
 	_dialogue_panel.position = Vector2(
 		minf(maxf(18.0, (vp.x - 940.0) * 0.5), maxf(18.0, vp.x - 394.0 - 940.0 - 18.0)),
 		maxf(70.0, vp.y - 470.0))
+	_refresh_dialogue_visibility()
 
 
 func _dialogue_texture(path: String) -> Texture2D:
@@ -639,9 +640,10 @@ func _dialogue_texture(path: String) -> Texture2D:
 
 
 func _on_dialogue_finished(_source: String) -> void:
-	if _dialogue_panel != null:
-		_dialogue_panel.visible = false
 	_dialogue_source = ""
+	_refresh_dialogue_visibility()
+	if main != null and main.station_ui != null and main.station_ui.is_open():
+		main.station_ui.restore_focus()
 
 
 func _refresh_dialogue_visibility() -> void:
@@ -651,6 +653,13 @@ func _refresh_dialogue_visibility() -> void:
 	_dialogue_panel.visible = active
 	if _dialogue_dim != null:
 		_dialogue_dim.visible = active
+	if not active:
+		# A hidden CONTINUE button must not keep keyboard/gamepad focus after
+		# the transmission ends, or the station's menu cannot be navigated.
+		if _dialogue_continue != null:
+			_dialogue_continue.release_focus()
+		if _dialogue_skip != null:
+			_dialogue_skip.release_focus()
 	# Treat a transmission as a modal: clear the top status, mission log and
 	# minimap so the portrait panel never fights the flight chrome for space.
 	if _status_panel != null:

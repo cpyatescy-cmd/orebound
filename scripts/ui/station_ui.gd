@@ -397,6 +397,18 @@ func is_open() -> bool:
 	return _open
 
 
+func restore_focus() -> void:
+	# A dialogue CONTINUE button can steal keyboard/gamepad focus while the
+	# station is paused. Put focus back on the active station tab when the
+	# transmission closes so menu navigation works again.
+	if _mobile():
+		return
+	if _tab_index >= 0 and _tab_index < _page_buttons.size():
+		var btn: Button = _page_buttons[_tab_index]
+		if btn != null and is_instance_valid(btn):
+			btn.grab_focus()
+
+
 func _on_tab_changed(index: int) -> void:
 	var was_factory := _tab_index == FACTORY_TAB_INDEX
 	_tab_index = index

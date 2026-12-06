@@ -2516,9 +2516,9 @@ func _run_selftest() -> void:
 	var hash_a := content_validator.content_hash({ "items": { "a": { "cat": "ore" } } })
 	var hash_b := content_validator.content_hash({ "items": { "a": { "cat": "refined" } } })
 	failures += _expect(hash_a != hash_b and hash_a.length() == 64, "content hash changes with data")
-	failures += _expect(Game.VERSION == "0.3alpha"
-		and String(ProjectSettings.get_setting("application/config/version", "")) == "0.3alpha",
-		"game version marker is 0.3alpha")
+	failures += _expect(Game.VERSION == "0.3alpha2"
+		and String(ProjectSettings.get_setting("application/config/version", "")) == "0.3alpha2",
+		"game version marker is 0.3alpha2")
 
 	Game.reset_run()
 	var start_credits := int(DB.balance.get("economy", {}).get("starting_credits", 250))
@@ -3313,10 +3313,17 @@ func _run_selftest() -> void:
 	failures += _expect(int(DB.salvage_tier("large").get("rolls", 0)) >
 		int(DB.salvage_tier("small").get("rolls", 0)), "larger wrecks roll more salvage")
 	Game.cargo_capacity = 400
-	Game.register_kill("sol", "", 220.0)
+	# Medium wrecks can legitimately roll the 0-2 hull-plate range twice and drop
+	# nothing. Retry a few kills so the test checks the drop path, not one
+	# unlucky RNG outcome.
 	var bounty_salvage := 0
-	for id in Game.items:
-		bounty_salvage += Game.item_count(String(id))
+	for _attempt in range(5):
+		Game.register_kill("sol", "", 220.0)
+		bounty_salvage = 0
+		for id in Game.items:
+			bounty_salvage += Game.item_count(String(id))
+		if bounty_salvage > 0:
+			break
 	failures += _expect(bounty_salvage > 0, "bounty kill drops resources")
 	Game.reset_run()
 	failures += _expect(is_equal_approx(Game.shield, Game.shield_max), "shield starts full")
@@ -3542,10 +3549,13 @@ func _run_selftest() -> void:
 		"speaker_portrait": "res://assets/portraits/ilo.svg",
 		"scene": "res://assets/scenes/vesta_station.svg",
 	}], "intro")
-	failures += _expect(dialogue_hud._dialogue_panel.visible, "comms panel renders character dialogue")
+	failures += _expect(dialogue_hud._dialogue_panel.visible and dialogue_hud._dialogue_dim.visible,
+		"comms panel renders character dialogue with a modal backdrop")
 	failures += _expect(dialogue_hud._dialogue_portrait.visible and dialogue_hud._dialogue_scene.visible,
 		"comms panel renders portrait and scene art")
 	Game.clear_dialogue()
+	failures += _expect(not dialogue_hud._dialogue_panel.visible and not dialogue_hud._dialogue_dim.visible,
+		"closing the last transmission releases the modal backdrop")
 	dialogue_hud.queue_free()
 	Game.reset_run()
 	failures += _expect(Game.start_intro_dialogue() and Game.dialogue_busy()

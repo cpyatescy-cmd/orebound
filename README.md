@@ -1,4 +1,4 @@
-# OREBOUND — 0.3alpha
+# OREBOUND — 0.3alpha2
 
 A top-down 2D space mining and factory game, built in **Godot 4 + GDScript**.
 
@@ -151,6 +151,23 @@ notches, punch-holes and rounded corners.
   macOS. The current release artifacts live in `builds/release/`:
   Windows `.exe`, Linux `.x86_64`, Android `.apk`, and an iOS Xcode project
   `.zip` that needs Xcode signing on macOS to produce the final `.ipa`.
+
+### 0.3alpha2 dialogue focus hotfix
+
+Closing the last transmission while docked now releases the dialogue modal
+completely. The 0.3alpha dim backdrop was hidden by the panel-finished signal but
+the full-screen `ColorRect` stayed visible with `MOUSE_FILTER_STOP`, so touch and
+mouse clicks never reached the station. The hotfix:
+
+- hides the dim backdrop whenever the active/queued dialogue becomes empty;
+- releases focus from the hidden CONTINUE/SKIP buttons so keyboard and gamepad
+  navigation is not trapped;
+- returns keyboard/gamepad focus to the active station tab when the station is
+  open;
+- adds selftests that require the modal backdrop to disappear on close and that
+  the mobile mission log still expands/collapses correctly.
+
+This affects Android, iOS and desktop alike.
 
 ### 0.3alpha mobile UI pass
 

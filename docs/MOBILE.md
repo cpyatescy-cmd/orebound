@@ -115,6 +115,14 @@ the output of each recipe is the brightest line in its card.
 scrolls and is finger-sized now, but a bottom category bar plus a page segmented
 control would be the next step. The fixed stick base is also still a compromise.
 
+### 0.3alpha2 dialogue hotfix
+
+The 0.3alpha dialogue backdrop is hidden when the last transmission closes, and
+hidden CONTINUE/SKIP buttons release keyboard/gamepad focus. The active station
+tab regains focus when docked, so Android/iOS touch and desktop menu navigation
+work immediately after the dialogue ends. A selftest asserts the backdrop is
+gone after `clear_dialogue()`.
+
 ## Android
 
 ### Requirements (official Godot guidance)
@@ -242,10 +250,10 @@ package (the `.ipa` itself must be built on macOS with Xcode).
 
 Release artifacts are collected in `builds/release/`:
 
-- `Orebound-0.3alpha-windows.exe`
-- `Orebound-0.3alpha-linux.x86_64`
-- `Orebound-0.3alpha-android.apk`
-- `Orebound-0.3alpha-ios-xcode.zip` (open the `.xcodeproj`, set Team/provisioning, archive)
+- `Orebound-0.3alpha2-windows.exe`
+- `Orebound-0.3alpha2-linux.x86_64`
+- `Orebound-0.3alpha2-android.apk`
+- `Orebound-0.3alpha2-ios-xcode.zip` (open the `.xcodeproj`, set Team/provisioning, archive)
 - `SHA256SUMS.txt`
 
 Run `.\build_mobile.ps1 -Target android` on a configured Android SDK/JDK machine,
