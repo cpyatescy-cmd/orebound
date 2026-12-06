@@ -1,0 +1,130 @@
+{
+  "license_general_s": {
+    "name": "General Hull License S",
+    "role": "general",
+    "size": "s",
+    "cost": 0,
+    "requires": [],
+    "desc": "Starter certification for light general-purpose hulls."
+  },
+  "license_general_m": {
+    "name": "General Hull License M",
+    "role": "general",
+    "size": "m",
+    "cost": 1800,
+    "requires": ["pilot1"],
+    "desc": "Mid-size general hulls: balanced cargo, mining and combat mounts."
+  },
+  "license_general_l": {
+    "name": "General Hull License L",
+    "role": "general",
+    "size": "l",
+    "cost": 9000,
+    "requires": ["pilot2"],
+    "desc": "Large general hulls with heavy mounts and long-range systems."
+  },
+  "license_general_xl": {
+    "name": "General Hull License XL",
+    "role": "general",
+    "size": "xl",
+    "cost": 30000,
+    "requires": ["pilot3"],
+    "desc": "Capital general hulls. Requires a veteran pilot certification."
+  },
+  "license_combat_s": {
+    "name": "Combat Hull License S",
+    "role": "combat",
+    "size": "s",
+    "cost": 2200,
+    "requires": ["command1"],
+    "desc": "Light interceptors and strike craft."
+  },
+  "license_combat_m": {
+    "name": "Combat Hull License M",
+    "role": "combat",
+    "size": "m",
+    "cost": 7000,
+    "requires": ["command1", "pilot2"],
+    "desc": "Medium combat hulls with multiple weapon mounts."
+  },
+  "license_combat_l": {
+    "name": "Combat Hull License L",
+    "role": "combat",
+    "size": "l",
+    "cost": 20000,
+    "requires": ["command2"],
+    "desc": "Large combat hulls with heavy shields and weapon bays."
+  },
+  "license_combat_xl": {
+    "name": "Combat Hull License XL",
+    "role": "combat",
+    "size": "xl",
+    "cost": 45000,
+    "requires": ["command2", "pilot3"],
+    "desc": "Capital combat hulls. Requires command and veteran pilot certification."
+  },
+  "license_hauling_s": {
+    "name": "Hauling Hull License S",
+    "role": "hauling",
+    "size": "s",
+    "cost": 1500,
+    "requires": ["logistics1"],
+    "desc": "Light cargo runners and courier hulls."
+  },
+  "license_hauling_m": {
+    "name": "Hauling Hull License M",
+    "role": "hauling",
+    "size": "m",
+    "cost": 5000,
+    "requires": ["logistics1"],
+    "desc": "Medium freighters with expanded cargo utility mounts."
+  },
+  "license_hauling_l": {
+    "name": "Hauling Hull License L",
+    "role": "hauling",
+    "size": "l",
+    "cost": 16000,
+    "requires": ["logistics2"],
+    "desc": "Large freighters with multi-bay cargo capacity."
+  },
+  "license_hauling_xl": {
+    "name": "Hauling Hull License XL",
+    "role": "hauling",
+    "size": "xl",
+    "cost": 38000,
+    "requires": ["logistics2", "bp_automation"],
+    "desc": "Capital freighters. Requires automated cargo handling research."
+  },
+  "license_mining_s": {
+    "name": "Mining Hull License S",
+    "role": "mining",
+    "size": "s",
+    "cost": 1400,
+    "requires": ["mining1"],
+    "desc": "Light prospecting and survey hulls."
+  },
+  "license_mining_m": {
+    "name": "Mining Hull License M",
+    "role": "mining",
+    "size": "m",
+    "cost": 4800,
+    "requires": ["mining1"],
+    "desc": "Medium mining hulls with reinforced drill mounts."
+  },
+  "license_mining_l": {
+    "name": "Mining Hull License L",
+    "role": "mining",
+    "size": "l",
+    "cost": 15000,
+    "requires": ["mining2"],
+    "desc": "Large industrial mining hulls and ore-processing rigs."
+  },
+  "license_mining_xl": {
+    "name": "Mining Hull License XL",
+    "role": "mining",
+    "size": "xl",
+    "cost": 34000,
+    "requires": ["mining3"],
+    "desc": "Capital mining platforms. Requires deep-core extraction training."
+  }
+}

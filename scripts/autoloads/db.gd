@@ -27,6 +27,7 @@ var locale: Dictionary = {}
 var factory_modules: Dictionary = {}
 var npc_requests: Dictionary = {}
 var hull_upgrades: Array = []
+var hull_licenses: Dictionary = {}
 var storylines: Array = []
 var codex: Array = []
 var enemies: Dictionary = {}
@@ -80,6 +81,7 @@ func _ready() -> void:
 		"factory_modules": _load_json("res://data/factory_modules.json", {}),
 		"npc_requests": _load_json("res://data/npc_requests.json", {}),
 		"hull_upgrades": _load_json("res://data/hull_upgrades.json", []),
+		"hull_licenses": _load_json("res://data/hull_licenses.json", {}),
 		"storylines": _load_json("res://data/storylines.json", []),
 		"codex": _load_json("res://data/codex.json", []),
 		"enemies": _load_json("res://data/enemies.json", {}),
@@ -119,6 +121,7 @@ func _ready() -> void:
 	factory_modules = base.get("factory_modules", {})
 	npc_requests = base.get("npc_requests", {})
 	hull_upgrades = base.get("hull_upgrades", [])
+	hull_licenses = base.get("hull_licenses", {})
 	storylines = base.get("storylines", [])
 	codex = base.get("codex", [])
 	enemies = base.get("enemies", {})
@@ -457,6 +460,15 @@ func hull_upgrades_sorted() -> Array:
 		return String(a.get("name", "")).to_lower() < String(b.get("name", "")).to_lower()
 	)
 	return out
+
+
+func hull_license_data(id: String) -> Dictionary:
+	var out: Dictionary = hull_licenses.get(id, {})
+	return out.duplicate(true) if not out.is_empty() else out
+
+
+func hull_license_ids() -> Array:
+	return hull_licenses.keys()
 
 
 func _npc_request_count() -> int:

@@ -23,6 +23,10 @@ var archetype := ""
 var special := ""
 var shield := 0.0
 var shield_max := 0.0
+var size_id := "m"
+var power := 1.0
+var accuracy := 0.72
+var _beam_miss := false
 
 var _t := 0.0
 var _flash := 0.0
@@ -31,19 +35,23 @@ var _beam_timer := 0.0
 var _label: Label
 
 
-func configure(p_main, p_role: String, p_faction: String, p_system: String, tier: int = 0, p_archetype: String = "") -> void:
+func configure(p_main, p_role: String, p_faction: String, p_system: String, tier: int = 0, p_archetype: String = "", p_size: String = "m", p_power: float = 1.0) -> void:
 	main = p_main
 	role = p_role
 	faction_id = p_faction
 	system_id = p_system
 	archetype = p_archetype
+	size_id = p_size if p_size in Game.SIZE_ORDER else "m"
+	power = p_power
+	var size_rank := maxi(0, Game.SIZE_ORDER.find(size_id))
+	var size_mult: float = [0.70, 1.0, 1.7, 2.6][size_rank]
 	orbit_angle = randf() * TAU
 	if role == "hostile":
 		color = RED
 		display_name = "Cinder Raider" if faction_id == "syndicate" else "Pirate Raider"
-		hp_max = 56.0 + float(tier) * 22.0
-		damage = 6.0 + float(tier) * 2.5
-		speed = 178.0 + float(tier) * 12.0
+		hp_max = (56.0 + float(tier) * 22.0) * size_mult
+		damage = (6.0 + float(tier) * 2.5) * size_mult
+		speed = (178.0 + float(tier) * 12.0) * (0.9 + 0.1 * float(size_rank))
 		fire_timer = randf_range(0.8, 1.8)
 		add_to_group("hostiles")
 	elif role == "patrol":
@@ -74,6 +82,9 @@ func configure(p_main, p_role: String, p_faction: String, p_system: String, tier
 		special = String(enemy.get("special", ""))
 		var fire_range: Array = enemy.get("fire_timer", [0.8, 1.6])
 		fire_timer = randf_range(float(fire_range[0]), float(fire_range[1]))
+	accuracy = clampf(0.66 + float(tier) * 0.02 + float(size_rank) * 0.035, 0.45, 0.92)
+	if role == "hostile" and size_id != "m":
+		display_name += "  [%s]" % size_id.to_upper()
 	hp_max *= DB.balance_mult("combat", "enemy_hp")
 	damage *= DB.balance_mult("combat", "enemy_damage")
 	hp = hp_max
@@ -127,12 +138,18 @@ func _hostile_ai(delta: float) -> void:
 	fire_timer -= delta
 	if fire_timer <= 0.0 and dist < 470.0:
 		fire_timer = randf_range(1.3, 2.1)
+		var target_speed: float = main.ship.velocity.length() * Game.ship_evasion_factor()
+		var roll := Game.attack_roll(accuracy, target_speed, dist, 470.0)
+		_beam_miss = not bool(roll.get("hit", true))
 		_beam_target = main.ship.global_position
+		if _beam_miss:
+			_beam_target += Vector2(randf_range(-60.0, 60.0), randf_range(-60.0, 60.0))
 		_beam_timer = 0.12
-		Game.damage_player(damage)
-		_apply_special()
+		if not _beam_miss:
+			Game.damage_player(damage * float(roll.get("impact", 1.0)))
+			_apply_special()
 		if is_instance_valid(Audio):
-			Audio.play("hit")
+			Audio.play("hit" if not _beam_miss else "laser")
 
 
 func _apply_special() -> void:
@@ -161,11 +178,17 @@ func _patrol_ai(delta: float) -> void:
 		fire_timer -= delta
 		if fire_timer <= 0.0 and dist < 520.0:
 			fire_timer = randf_range(1.0, 1.8)
+			var target_speed: float = main.ship.velocity.length() * Game.ship_evasion_factor()
+			var roll := Game.attack_roll(accuracy, target_speed, dist, 520.0)
+			_beam_miss = not bool(roll.get("hit", true))
 			_beam_target = main.ship.global_position
+			if _beam_miss:
+				_beam_target += Vector2(randf_range(-60.0, 60.0), randf_range(-60.0, 60.0))
 			_beam_timer = 0.12
-			Game.damage_player(damage)
+			if not _beam_miss:
+				Game.damage_player(damage * float(roll.get("impact", 1.0)))
 			if is_instance_valid(Audio):
-				Audio.play("hit")
+				Audio.play("hit" if not _beam_miss else "laser")
 		return
 	remove_from_group("hostiles")
 	var target = main.nearest_hostile(900.0)
@@ -177,9 +200,14 @@ func _patrol_ai(delta: float) -> void:
 		fire_timer -= delta
 		if fire_timer <= 0.0 and dist < 620.0:
 			fire_timer = randf_range(0.9, 1.5)
+			var roll := Game.attack_roll(accuracy, float(target.speed) * 0.7, dist, 620.0)
+			_beam_miss = not bool(roll.get("hit", true))
 			_beam_target = target.global_position
+			if _beam_miss:
+				_beam_target += Vector2(randf_range(-60.0, 60.0), randf_range(-60.0, 60.0))
 			_beam_timer = 0.10
-			target.take_damage(damage)
+			if not _beam_miss:
+				target.take_damage(damage * float(roll.get("impact", 1.0)))
 			if is_instance_valid(Audio):
 				Audio.play("laser")
 	else:
@@ -202,9 +230,14 @@ func _escort_ai(delta: float) -> void:
 		fire_timer -= delta
 		if fire_timer <= 0.0 and dist < 540.0:
 			fire_timer = randf_range(0.9, 1.5)
+			var roll := Game.attack_roll(accuracy, float(hostile.speed) * 0.7, dist, 540.0)
+			_beam_miss = not bool(roll.get("hit", true))
 			_beam_target = hostile.global_position
+			if _beam_miss:
+				_beam_target += Vector2(randf_range(-50.0, 50.0), randf_range(-50.0, 50.0))
 			_beam_timer = 0.10
-			hostile.take_damage(damage)
+			if not _beam_miss:
+				hostile.take_damage(damage * float(roll.get("impact", 1.0)))
 			if is_instance_valid(Audio):
 				Audio.play("laser")
 	else:
@@ -290,4 +323,9 @@ func _draw() -> void:
 	draw_rect(Rect2(Vector2(-w * 0.5, 17), Vector2(w * frac, 3.5)), RED if role == "hostile" else ACCENT)
 
 	if _beam_timer > 0.0:
-		draw_line(Vector2(12, 0), to_local(_beam_target), Color(1.0, 0.7, 0.35, 0.85), 2.0)
+		var beam_col := Color(1.0, 0.70, 0.35, 0.85) if not _beam_miss else Color(0.70, 0.80, 0.95, 0.35)
+		draw_line(Vector2(12, 0), to_local(_beam_target), beam_col, 2.0 if not _beam_miss else 1.2)
+		if _beam_miss:
+			var end := to_local(_beam_target)
+			draw_line(end + Vector2(-5, -5), end + Vector2(5, 5), Color(1.0, 0.45, 0.40, 0.8), 1.2)
+			draw_line(end + Vector2(-5, 5), end + Vector2(5, -5), Color(1.0, 0.45, 0.40, 0.8), 1.2)

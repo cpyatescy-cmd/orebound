@@ -1,134 +1,501 @@
 [
-  {
-    "id": "cargo",
-    "name": "Cargo Bay",
-    "tier": 0,
-    "max_level": 6,
-    "base_cost": 220,
-    "cost_growth": 1.55,
-    "effect": "+25 cargo capacity per level",
-    "effects": { "cargo": 25 },
-    "requires": []
-  },
-  {
-    "id": "mining",
-    "name": "Mining Rig",
-    "tier": 0,
-    "max_level": 6,
-    "base_cost": 220,
-    "cost_growth": 1.55,
-    "effect": "+25% mining speed per level",
-    "effects": { "mining": 0.25 },
-    "requires": []
-  },
-  {
-    "id": "engine",
-    "name": "Drive Core",
-    "tier": 0,
-    "max_level": 6,
-    "base_cost": 220,
-    "cost_growth": 1.55,
-    "effect": "+18% speed, +10% fuel efficiency, +20 hull and fuel per level",
-    "effects": { "speed": 0.18, "fuel_efficiency": 0.10, "hull": 20, "fuel_max": 20 },
-    "requires": []
-  },
-  {
-    "id": "hull_plating",
-    "name": "Hull Plating",
-    "tier": 1,
-    "max_level": 5,
-    "base_cost": 360,
-    "cost_growth": 1.60,
-    "effect": "+18 hull per level",
-    "effects": { "hull": 18 },
-    "requires": [ "metallurgy1" ]
-  },
-  {
-    "id": "fuel_injectors",
-    "name": "Fuel Injectors",
-    "tier": 1,
-    "max_level": 4,
-    "base_cost": 340,
-    "cost_growth": 1.60,
-    "effect": "-12% fuel burn per level",
-    "effects": { "fuel_efficiency": 0.12 },
-    "requires": [ "pilot1" ]
-  },
-  {
-    "id": "salvage_manipulator",
-    "name": "Salvage Manipulator",
-    "tier": 1,
-    "max_level": 4,
-    "base_cost": 380,
-    "cost_growth": 1.65,
-    "effect": "+15% salvage yield per level",
-    "effects": { "salvage": 0.15 },
-    "requires_any": [ "logistics1", "bp_salvage" ]
-  },
-  {
-    "id": "shield_capacitor",
-    "name": "Shield Capacitor",
-    "tier": 2,
-    "max_level": 5,
-    "base_cost": 650,
-    "cost_growth": 1.70,
-    "effect": "+8 shield capacity per level",
-    "effects": { "shield": 8 },
-    "requires_any": [ "chemistry2", "bp_shield2" ]
-  },
-  {
-    "id": "targeting_array",
-    "name": "Targeting Array",
-    "tier": 2,
-    "max_level": 4,
-    "base_cost": 680,
-    "cost_growth": 1.70,
-    "effect": "+20 weapon range per level",
-    "effects": { "weapon_range": 20 },
-    "requires": [ "command1" ]
-  },
-  {
-    "id": "deep_scanner",
-    "name": "Deep Scanner",
-    "tier": 2,
-    "max_level": 4,
-    "base_cost": 620,
-    "cost_growth": 1.70,
-    "effect": "+45 scan range per level",
-    "effects": { "scan_range": 45 },
-    "requires": [ "astrogation1" ]
-  },
-  {
-    "id": "weapon_calibration",
-    "name": "Weapon Calibration",
-    "tier": 2,
-    "max_level": 4,
-    "base_cost": 720,
-    "cost_growth": 1.70,
-    "effect": "+2 weapon damage per level",
-    "effects": { "weapon_damage": 2 },
-    "requires": [ "command1" ]
-  },
-  {
-    "id": "trade_computer",
-    "name": "Trade Computer",
-    "tier": 3,
-    "max_level": 3,
-    "base_cost": 1200,
-    "cost_growth": 1.80,
-    "effect": "+4% sale value per level",
-    "effects": { "trade": 0.04 },
-    "requires": [ "command2" ]
-  },
-  {
-    "id": "reinforced_frame",
-    "name": "Reinforced Frame",
-    "tier": 3,
-    "max_level": 4,
-    "base_cost": 1100,
-    "cost_growth": 1.80,
-    "effect": "+25 hull and +4 shield per level",
-    "effects": { "hull": 25, "shield": 4 },
-    "requires_any": [ "metallurgy2", "bp_superalloy" ]
-  }
+    {
+        "id":  "cargo",
+        "name":  "Cargo Bay",
+        "tier":  0,
+        "max_level":  6,
+        "base_cost":  220,
+        "cost_growth":  1.55,
+        "effect":  "+25 cargo capacity per level",
+        "effects":  {
+                        "cargo":  25
+                    },
+        "requires":  [
+
+                     ],
+        "size":  "s"
+    },
+    {
+        "id":  "mining",
+        "name":  "Mining Rig",
+        "tier":  0,
+        "max_level":  6,
+        "base_cost":  220,
+        "cost_growth":  1.55,
+        "effect":  "+25% mining speed per level",
+        "effects":  {
+                        "mining":  0.25
+                    },
+        "requires":  [
+
+                     ],
+        "size":  "s"
+    },
+    {
+        "id":  "engine",
+        "name":  "Drive Core",
+        "tier":  0,
+        "max_level":  6,
+        "base_cost":  220,
+        "cost_growth":  1.55,
+        "effect":  "+18% speed, +10% fuel efficiency, +20 hull and fuel per level",
+        "effects":  {
+                        "speed":  0.18,
+                        "fuel_efficiency":  0.10,
+                        "hull":  20,
+                        "fuel_max":  20
+                    },
+        "requires":  [
+
+                     ],
+        "size":  "s"
+    },
+    {
+        "id":  "hull_plating",
+        "name":  "Hull Plating",
+        "tier":  1,
+        "max_level":  5,
+        "base_cost":  360,
+        "cost_growth":  1.60,
+        "effect":  "+18 hull per level",
+        "effects":  {
+                        "hull":  18
+                    },
+        "requires":  [
+                         "metallurgy1"
+                     ],
+        "size":  "s"
+    },
+    {
+        "id":  "fuel_injectors",
+        "name":  "Fuel Injectors",
+        "tier":  1,
+        "max_level":  4,
+        "base_cost":  340,
+        "cost_growth":  1.60,
+        "effect":  "-12% fuel burn per level",
+        "effects":  {
+                        "fuel_efficiency":  0.12
+                    },
+        "requires":  [
+                         "pilot1"
+                     ],
+        "size":  "s"
+    },
+    {
+        "id":  "salvage_manipulator",
+        "name":  "Salvage Manipulator",
+        "tier":  1,
+        "max_level":  4,
+        "base_cost":  380,
+        "cost_growth":  1.65,
+        "effect":  "+15% salvage yield per level",
+        "effects":  {
+                        "salvage":  0.15
+                    },
+        "requires_any":  [
+                             "logistics1",
+                             "bp_salvage"
+                         ],
+        "size":  "s"
+    },
+    {
+        "id":  "shield_capacitor",
+        "name":  "Shield Capacitor",
+        "tier":  2,
+        "max_level":  5,
+        "base_cost":  650,
+        "cost_growth":  1.70,
+        "effect":  "+8 shield capacity per level",
+        "effects":  {
+                        "shield":  8
+                    },
+        "requires_any":  [
+                             "chemistry2",
+                             "bp_shield2"
+                         ],
+        "size":  "s"
+    },
+    {
+        "id":  "targeting_array",
+        "name":  "Targeting Array",
+        "tier":  2,
+        "max_level":  4,
+        "base_cost":  680,
+        "cost_growth":  1.70,
+        "effect":  "+20 weapon range per level",
+        "effects":  {
+                        "weapon_range":  20
+                    },
+        "requires":  [
+                         "command1"
+                     ],
+        "size":  "s"
+    },
+    {
+        "id":  "deep_scanner",
+        "name":  "Deep Scanner",
+        "tier":  2,
+        "max_level":  4,
+        "base_cost":  620,
+        "cost_growth":  1.70,
+        "effect":  "+45 scan range per level",
+        "effects":  {
+                        "scan_range":  45
+                    },
+        "requires":  [
+                         "astrogation1"
+                     ],
+        "size":  "s"
+    },
+    {
+        "id":  "weapon_calibration",
+        "name":  "Weapon Calibration",
+        "tier":  2,
+        "max_level":  4,
+        "base_cost":  720,
+        "cost_growth":  1.70,
+        "effect":  "+2 weapon damage per level",
+        "effects":  {
+                        "weapon_damage":  2
+                    },
+        "requires":  [
+                         "command1"
+                     ],
+        "size":  "s"
+    },
+    {
+        "id":  "trade_computer",
+        "name":  "Trade Computer",
+        "tier":  3,
+        "max_level":  3,
+        "base_cost":  1200,
+        "cost_growth":  1.80,
+        "effect":  "+4% sale value per level",
+        "effects":  {
+                        "trade":  0.04
+                    },
+        "requires":  [
+                         "command2"
+                     ],
+        "size":  "s"
+    },
+    {
+        "id":  "reinforced_frame",
+        "name":  "Reinforced Frame",
+        "tier":  3,
+        "max_level":  4,
+        "base_cost":  1100,
+        "cost_growth":  1.80,
+        "effect":  "+25 hull and +4 shield per level",
+        "effects":  {
+                        "hull":  25,
+                        "shield":  4
+                    },
+        "requires_any":  [
+                             "metallurgy2",
+                             "bp_superalloy"
+                         ],
+        "size":  "s"
+    },
+    {
+        "id":  "cargo_m",
+        "effect":  "+55 cargo capacity per level",
+        "size":  "m",
+        "effects":  {
+                        "cargo":  55
+                    },
+        "max_level":  6,
+        "name":  "Cargo Bay M",
+        "cost_growth":  1.55,
+        "base_cost":  900,
+        "tier":  0,
+        "requires":  [
+
+                     ]
+    },
+    {
+        "id":  "mining_m",
+        "effect":  "+30% mining speed per level",
+        "size":  "m",
+        "effects":  {
+                        "mining":  0.3
+                    },
+        "max_level":  6,
+        "name":  "Mining Rig M",
+        "cost_growth":  1.55,
+        "base_cost":  900,
+        "tier":  0,
+        "requires":  [
+
+                     ]
+    },
+    {
+        "id":  "engine_m",
+        "effect":  "+15% speed, +8% fuel efficiency, +45 hull and +40 fuel per level",
+        "size":  "m",
+        "effects":  {
+                        "fuel_max":  40,
+                        "fuel_efficiency":  0.08,
+                        "speed":  0.15,
+                        "hull":  45
+                    },
+        "max_level":  6,
+        "name":  "Drive Core M",
+        "cost_growth":  1.55,
+        "base_cost":  900,
+        "tier":  0,
+        "requires":  [
+
+                     ]
+    },
+    {
+        "id":  "hull_plating_m",
+        "effect":  "+45 hull per level",
+        "size":  "m",
+        "effects":  {
+                        "hull":  45
+                    },
+        "max_level":  5,
+        "name":  "Hull Plating M",
+        "cost_growth":  1.6,
+        "base_cost":  1200,
+        "tier":  1,
+        "requires":  [
+                         "metallurgy1"
+                     ]
+    },
+    {
+        "id":  "shield_capacitor_m",
+        "effect":  "+22 shield capacity per level",
+        "size":  "m",
+        "effects":  {
+                        "shield":  22
+                    },
+        "requires_any":  [
+                             "chemistry2",
+                             "bp_shield2"
+                         ],
+        "max_level":  5,
+        "name":  "Shield Capacitor M",
+        "cost_growth":  1.7,
+        "base_cost":  1500,
+        "tier":  2
+    },
+    {
+        "id":  "weapon_calibration_m",
+        "effect":  "+6 weapon damage per level",
+        "size":  "m",
+        "effects":  {
+                        "weapon_damage":  6
+                    },
+        "max_level":  4,
+        "name":  "Weapon Calibration M",
+        "cost_growth":  1.7,
+        "base_cost":  1800,
+        "tier":  2,
+        "requires":  [
+                         "command1"
+                     ]
+    },
+    {
+        "id":  "cargo_l",
+        "effect":  "+120 cargo capacity per level",
+        "size":  "l",
+        "effects":  {
+                        "cargo":  120
+                    },
+        "max_level":  6,
+        "name":  "Cargo Bay L",
+        "cost_growth":  1.55,
+        "base_cost":  2600,
+        "tier":  0,
+        "requires":  [
+
+                     ]
+    },
+    {
+        "id":  "mining_l",
+        "effect":  "+34% mining speed per level",
+        "size":  "l",
+        "effects":  {
+                        "mining":  0.34
+                    },
+        "max_level":  6,
+        "name":  "Mining Rig L",
+        "cost_growth":  1.55,
+        "base_cost":  2600,
+        "tier":  0,
+        "requires":  [
+
+                     ]
+    },
+    {
+        "id":  "engine_l",
+        "effect":  "+12% speed, +6% fuel efficiency, +90 hull and +80 fuel per level",
+        "size":  "l",
+        "effects":  {
+                        "fuel_max":  80,
+                        "fuel_efficiency":  0.06,
+                        "speed":  0.12,
+                        "hull":  90
+                    },
+        "max_level":  6,
+        "name":  "Drive Core L",
+        "cost_growth":  1.55,
+        "base_cost":  2600,
+        "tier":  0,
+        "requires":  [
+
+                     ]
+    },
+    {
+        "id":  "hull_plating_l",
+        "effect":  "+95 hull per level",
+        "size":  "l",
+        "effects":  {
+                        "hull":  95
+                    },
+        "max_level":  5,
+        "name":  "Hull Plating L",
+        "cost_growth":  1.6,
+        "base_cost":  3200,
+        "tier":  1,
+        "requires":  [
+                         "metallurgy1"
+                     ]
+    },
+    {
+        "id":  "shield_capacitor_l",
+        "effect":  "+45 shield capacity per level",
+        "size":  "l",
+        "effects":  {
+                        "shield":  45
+                    },
+        "requires_any":  [
+                             "chemistry2",
+                             "bp_shield2"
+                         ],
+        "max_level":  5,
+        "name":  "Shield Capacitor L",
+        "cost_growth":  1.7,
+        "base_cost":  3800,
+        "tier":  2
+    },
+    {
+        "id":  "weapon_calibration_l",
+        "effect":  "+14 weapon damage per level",
+        "size":  "l",
+        "effects":  {
+                        "weapon_damage":  14
+                    },
+        "max_level":  4,
+        "name":  "Weapon Calibration L",
+        "cost_growth":  1.7,
+        "base_cost":  4400,
+        "tier":  2,
+        "requires":  [
+                         "command1"
+                     ]
+    },
+    {
+        "id":  "cargo_xl",
+        "effect":  "+240 cargo capacity per level",
+        "size":  "xl",
+        "effects":  {
+                        "cargo":  240
+                    },
+        "max_level":  6,
+        "name":  "Cargo Bay XL",
+        "cost_growth":  1.55,
+        "base_cost":  6000,
+        "tier":  0,
+        "requires":  [
+
+                     ]
+    },
+    {
+        "id":  "mining_xl",
+        "effect":  "+38% mining speed per level",
+        "size":  "xl",
+        "effects":  {
+                        "mining":  0.38
+                    },
+        "max_level":  6,
+        "name":  "Mining Rig XL",
+        "cost_growth":  1.55,
+        "base_cost":  6000,
+        "tier":  0,
+        "requires":  [
+
+                     ]
+    },
+    {
+        "id":  "engine_xl",
+        "effect":  "+10% speed, +5% fuel efficiency, +170 hull and +150 fuel per level",
+        "size":  "xl",
+        "effects":  {
+                        "fuel_max":  150,
+                        "fuel_efficiency":  0.05,
+                        "speed":  0.1,
+                        "hull":  170
+                    },
+        "max_level":  6,
+        "name":  "Drive Core XL",
+        "cost_growth":  1.55,
+        "base_cost":  6000,
+        "tier":  0,
+        "requires":  [
+
+                     ]
+    },
+    {
+        "id":  "hull_plating_xl",
+        "effect":  "+180 hull per level",
+        "size":  "xl",
+        "effects":  {
+                        "hull":  180
+                    },
+        "max_level":  5,
+        "name":  "Hull Plating XL",
+        "cost_growth":  1.6,
+        "base_cost":  7200,
+        "tier":  1,
+        "requires":  [
+                         "metallurgy1"
+                     ]
+    },
+    {
+        "id":  "shield_capacitor_xl",
+        "effect":  "+85 shield capacity per level",
+        "size":  "xl",
+        "effects":  {
+                        "shield":  85
+                    },
+        "requires_any":  [
+                             "chemistry2",
+                             "bp_shield2"
+                         ],
+        "max_level":  5,
+        "name":  "Shield Capacitor XL",
+        "cost_growth":  1.7,
+        "base_cost":  8200,
+        "tier":  2
+    },
+    {
+        "id":  "weapon_calibration_xl",
+        "effect":  "+28 weapon damage per level",
+        "size":  "xl",
+        "effects":  {
+                        "weapon_damage":  28
+                    },
+        "max_level":  4,
+        "name":  "Weapon Calibration XL",
+        "cost_growth":  1.7,
+        "base_cost":  9500,
+        "tier":  2,
+        "requires":  [
+                         "command1"
+                     ]
+    }
 ]

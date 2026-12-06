@@ -30,6 +30,8 @@ var _t := 0.0
 var _fire_cd := 0.0
 var _shot_target := Vector2.ZERO
 var _shot_time := 0.0
+var _shot_hit := true
+var _font: Font
 var _engine_particles: CPUParticles2D
 
 
@@ -39,6 +41,8 @@ func configure(id: String) -> void:
 	shape = String(ship_data.get("shape", "dart"))
 	hull_color = Color(String(ship_data.get("hull_color", "#dbe7f3")))
 	accent = Color(String(ship_data.get("accent", "#4fd1ff")))
+	var draw_scale := float(ship_data.get("scale", 1.0))
+	scale = Vector2(draw_scale, draw_scale)
 	turn_rate = float(ship_data.get("turn", 3.2))
 	max_speed = float(ship_data.get("speed", 560.0))
 	mining_rate = float(ship_data.get("mining", 9.0))
@@ -51,6 +55,7 @@ func configure(id: String) -> void:
 func _ready() -> void:
 	add_to_group("ship")
 	z_index = 5
+	_font = ThemeDB.fallback_font
 	if ship_data.is_empty():
 		configure(Game.current_ship)
 
@@ -154,10 +159,16 @@ func _update_weapons(delta: float) -> void:
 		return
 	if Input.is_action_pressed("fire") and _fire_cd <= 0.0:
 		_fire_cd = Game.fire_interval()
-		_shot_target = hostile.global_position
+		var dist := global_position.distance_to(hostile.global_position)
+		var roll := Game.attack_roll(Game.targeting_accuracy(), float(hostile.speed), dist, Game.weapon_range())
+		_shot_hit = bool(roll.get("hit", true))
+		if _shot_hit:
+			_shot_target = hostile.global_position
+			hostile.take_damage(Game.weapon_damage() * float(roll.get("impact", 1.0)))
+		else:
+			_shot_target = hostile.global_position + Vector2(randf_range(-70.0, 70.0), randf_range(-70.0, 70.0))
 		_shot_time = 0.10
 		Game.enter_combat("weapon fire")
-		hostile.take_damage(Game.weapon_damage())
 		if is_instance_valid(Audio):
 			Audio.play("laser")
 
@@ -295,8 +306,16 @@ func _draw_weapon() -> void:
 	if _shot_time <= 0.0:
 		return
 	var end := to_local(_shot_target)
-	draw_line(Vector2(16, 0), end, Color(1.0, 0.78, 0.4, 0.9), 2.4)
-	draw_circle(end, 3.2, Color(1.0, 0.9, 0.65, 0.95))
+	if _shot_hit:
+		draw_line(Vector2(16, 0), end, Color(1.0, 0.78, 0.4, 0.9), 2.4)
+		draw_circle(end, 3.2, Color(1.0, 0.9, 0.65, 0.95))
+	else:
+		draw_line(Vector2(16, 0), end, Color(0.7, 0.8, 0.9, 0.35), 1.4)
+		draw_line(end + Vector2(-7, -7), end + Vector2(7, 7), Color(1.0, 0.45, 0.40, 0.8), 1.4)
+		draw_line(end + Vector2(-7, 7), end + Vector2(7, -7), Color(1.0, 0.45, 0.40, 0.8), 1.4)
+		if _font != null:
+			draw_string(_font, end + Vector2(-16, -12), "MISS", HORIZONTAL_ALIGNMENT_LEFT, -1, 10,
+				Color(1.0, 0.55, 0.55, 0.9))
 
 
 func _hull_points() -> PackedVector2Array:

@@ -32,7 +32,9 @@
     "frontier_double_chance": 0.0,
     "frontier_initial_cap": 4,
     "war_interval": [35.0, 60.0],
-    "war_cap_bonus": 3
+    "war_cap_bonus": 3,
+    "scale_with_capability": true,
+    "cap_per_power": 0.35
   },
   "mining": {
     "patch_richness": 0.92,

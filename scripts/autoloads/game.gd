@@ -19,8 +19,8 @@ signal dialogue_finished(source: String)
 
 const DEFAULT_SAVE_PATH := "user://orebound_save.json"
 const DEFAULT_BACKUP_PATH := "user://orebound_clone_backup.json"
-const VERSION := "0.3alpha5"
-const VERSION_TAG := "v0.3alpha5"
+const VERSION := "0.3alpha6"
+const VERSION_TAG := "v0.3alpha6"
 var save_path: String = DEFAULT_SAVE_PATH
 var backup_path: String = DEFAULT_BACKUP_PATH
 const MAX_UPGRADE := 6
@@ -72,6 +72,7 @@ var current_system: String = "sol"
 var discovered_systems: Array = ["sol"]
 var current_ship: String = "kestrel"
 var owned_ships: Array = ["kestrel"]
+var hull_licenses: Array = ["license_general_s"]
 var ship_storage: Dictionary = {}                 # station key -> stored hull ids
 var skills: Array = []
 var skill_points: int = 1
@@ -204,6 +205,9 @@ const DEFAULT_CONTRACT_TIME := 900.0
 const MIN_CONTRACT_TIME := 600.0
 const MAX_PRICE_HISTORY := 24
 const MODULE_SLOTS := { "weapon": 2, "shield": 1, "engine": 1, "utility": 3 }
+const SIZE_ORDER := ["s", "m", "l", "xl"]
+const SIZE_DRAW_SCALE := { "s": 0.85, "m": 1.0, "l": 1.25, "xl": 1.5 }
+const HULL_UPGRADE_SIZE_SCALE := { "s": 1.0, "m": 1.8, "l": 3.2, "xl": 5.2 }
 const ESCORT_COST := 3200
 const MAX_HAULERS := 4
 const FACTORY_COLS := 16
@@ -334,19 +338,36 @@ func _bind_axis(action: String, axis: int, value: float) -> void:
 
 # ---------------------------------------------------------------- derived stats
 
+func _fit_loadout_to_current_ship() -> void:
+	## Drop modules that do not fit the new hull's mount sizes back into storage.
+	for slot in loadout.keys():
+		var pending: Array = (loadout[slot] as Array).duplicate()
+		loadout[slot] = []
+		for mid in pending:
+			var id := String(mid)
+			if module_fits_current_ship(id):
+				loadout[slot].append(id)
+			else:
+				stored_modules[id] = int(stored_modules.get(id, 0)) + 1
+
+
 func recalculate_stats(full_heal: bool = false) -> void:
 	var data := DB.ship_data(current_ship)
+	var hfx := ship_effects()
 	var fx := module_effects()
 	var sfx := skill_effects()
-	cargo_capacity = int(data.get("cargo", 60)) + int(round(upgrade_total_effect("cargo")))
+	cargo_capacity = int(round(float(data.get("cargo", 60)) * (1.0 + float(hfx.get("cargo", 0.0)))))
+	cargo_capacity += int(round(upgrade_total_effect("cargo")))
 	cargo_capacity += int(sfx.get("cargo", 0))
 	cargo_capacity += int(fx.get("cargo", 0))
-	hull_max = float(data.get("hull", 100.0)) + upgrade_total_effect("hull")
-	fuel_max = 120.0 + upgrade_total_effect("fuel_max")
-	fuel_max += float(data.get("fuel_bonus", 0.0))
+	hull_max = float(data.get("hull", 100.0)) * (1.0 + float(hfx.get("hull", 0.0)))
+	hull_max += upgrade_total_effect("hull")
+	fuel_max = (120.0 + float(data.get("fuel_bonus", 0.0))) * (1.0 + float(hfx.get("fuel", 0.0)))
+	fuel_max += upgrade_total_effect("fuel_max")
 	fuel_max += float(sfx.get("fuel_max", 0.0))
 	fuel_max += float(fx.get("fuel", 0))
-	shield_max = 30.0 + upgrade_total_effect("shield")
+	shield_max = 30.0 * (1.0 + float(hfx.get("shield", 0.0)))
+	shield_max += upgrade_total_effect("shield")
 	shield_max += float(sfx.get("shield", 0.0))
 	shield_max += float(fx.get("shield", 0))
 	if full_heal:
@@ -385,8 +406,215 @@ func current_ship_data() -> Dictionary:
 	return DB.ship_data(current_ship)
 
 
+func ship_size(id: String = "") -> String:
+	var sid := id if not id.is_empty() else current_ship
+	var size := String(DB.ship_data(sid).get("size", "s")).to_lower()
+	return size if size in SIZE_ORDER else "s"
+
+
+func ship_role(id: String = "") -> String:
+	var sid := id if not id.is_empty() else current_ship
+	var role := String(DB.ship_data(sid).get("role", "general")).to_lower()
+	return role if role in ["general", "combat", "hauling", "mining"] else "general"
+
+
+func ship_size_index(id: String = "") -> int:
+	return maxi(0, SIZE_ORDER.find(ship_size(id)))
+
+
+func ship_size_scale(id: String = "") -> float:
+	return float(SIZE_DRAW_SCALE.get(ship_size(id), 1.0))
+
+
+func ship_power(id: String = "") -> float:
+	var sid := id if not id.is_empty() else current_ship
+	return float(DB.ship_data(sid).get("power", 1.0 + float(ship_size_index(sid)) * 2.0))
+
+
+func ship_license_id(id: String = "") -> String:
+	var sid := id if not id.is_empty() else current_ship
+	return String(DB.ship_data(sid).get("license", ""))
+
+
+func hull_license_owned(license_id: String) -> bool:
+	return license_id.is_empty() or license_id in hull_licenses
+
+
+func hull_license_lock_reason(license_id: String) -> String:
+	if license_id.is_empty() or hull_license_owned(license_id):
+		return ""
+	var data := DB.hull_license_data(license_id)
+	if data.is_empty():
+		return "Unknown hull license"
+	var missing := PackedStringArray()
+	for req in data.get("requires", []):
+		var rid := String(req)
+		if not requirement_met(rid):
+			missing.append(_requirement_display_name(rid))
+	if not missing.is_empty():
+		return "Requires %s" % " and ".join(missing)
+	var cost := int(data.get("cost", 0))
+	if credits < cost:
+		return "Need %d credits" % (cost - credits)
+	return ""
+
+
+func can_buy_hull_license(license_id: String) -> bool:
+	if license_id.is_empty() or hull_license_owned(license_id):
+		return false
+	var data := DB.hull_license_data(license_id)
+	if data.is_empty():
+		return false
+	return hull_license_lock_reason(license_id).is_empty()
+
+
+func buy_hull_license(license_id: String) -> bool:
+	var reason := hull_license_lock_reason(license_id)
+	if not reason.is_empty():
+		toast.emit(reason, Color("#ff6b6b"))
+		return false
+	if license_id in hull_licenses:
+		return false
+	var data := DB.hull_license_data(license_id)
+	if data.is_empty():
+		return false
+	credits -= int(data.get("cost", 0))
+	hull_licenses.append(license_id)
+	toast.emit("Hull license purchased: %s" % String(data.get("name", license_id)), Color("#6ee7a8"))
+	_notify()
+	return true
+
+
+func ship_available_here(id: String = "") -> bool:
+	var sid := id if not id.is_empty() else current_ship
+	var data := DB.ship_data(sid)
+	if data.is_empty():
+		return false
+	var core := bool(DB.system_data(current_system).get("core", false))
+	var availability := String(data.get("availability", "core" if ship_size_index(sid) <= 1 else "frontier"))
+	if availability == "core":
+		return core
+	if availability == "frontier":
+		return not core
+	return true
+
+
+func ship_build_credits(id: String = "") -> int:
+	var sid := id if not id.is_empty() else current_ship
+	var data := DB.ship_data(sid)
+	return int(data.get("build_credits", data.get("cost", 0)))
+
+
+func ship_build_components(id: String = "") -> Dictionary:
+	var sid := id if not id.is_empty() else current_ship
+	var comps: Dictionary = DB.ship_data(sid).get("build_components", {})
+	return comps
+
+
+func can_construct_ship(id: String) -> bool:
+	var data := DB.ship_data(id)
+	if data.is_empty() or id in owned_ships:
+		return false
+	if not hull_license_owned(ship_license_id(id)) or not ship_available_here(id):
+		return false
+	if credits < ship_build_credits(id):
+		return false
+	if not has_crafting_items(ship_build_components(id)):
+		return false
+	for bp in DB.blueprints:
+		if String(bp.get("unlocks_ship", "")) == id and String(bp.get("id", "")) not in researched_blueprints:
+			return false
+	for req in data.get("requires", []):
+		if not requirement_met(String(req)):
+			return false
+	return true
+
+
+func construct_ship(id: String) -> bool:
+	if not can_construct_ship(id):
+		toast.emit("Hull construction unavailable", Color("#ff6b6b"))
+		return false
+	var components := ship_build_components(id)
+	credits -= ship_build_credits(id)
+	for iid in components:
+		_consume_crafting_item(String(iid), int(components[iid]))
+	owned_ships.append(id)
+	var previous := current_ship
+	current_ship = id
+	var station_key := _active_station_key()
+	_remove_ship_from_storage(station_key, id)
+	if not previous.is_empty() and previous != id:
+		_add_ship_to_storage(station_key, previous)
+	_fit_loadout_to_current_ship()
+	recalculate_stats(true)
+	ship_changed.emit(id)
+	toast.emit("%s constructed at dock" % String(DB.ship_data(id).get("name", id)), Color("#6ee7a8"))
+	_notify()
+	return true
+
+
+func ship_class_label(id: String = "") -> String:
+	return "%s %s" % [ship_role(id).capitalize(), ship_size(id).to_upper()]
+
+
+func ship_effects(id: String = "") -> Dictionary:
+	var sid := id if not id.is_empty() else current_ship
+	return DB.ship_data(sid).get("effects", {})
+
+
+func module_size_rank(size_id: String) -> int:
+	return maxi(0, SIZE_ORDER.find(String(size_id).to_lower()))
+
+
+func ship_mounts(id: String = "") -> Dictionary:
+	var sid := id if not id.is_empty() else current_ship
+	var mounts: Dictionary = DB.ship_data(sid).get("mounts", {})
+	if not mounts.is_empty():
+		return mounts
+	var out: Dictionary = {}
+	for slot in MODULE_SLOTS:
+		var arr: Array = []
+		for _i in range(int(MODULE_SLOTS[slot])):
+			arr.append("s")
+		out[slot] = arr
+	return out
+
+
+func module_slot_capacity(slot: String) -> int:
+	return (ship_mounts().get(slot, []) as Array).size()
+
+
+func module_slot_used(slot: String) -> int:
+	return (loadout.get(slot, []) as Array).size()
+
+
+func module_fits_current_ship(module_id: String) -> bool:
+	var data := DB.module_data(module_id)
+	if data.is_empty():
+		return false
+	var slot := String(data.get("slot", "utility"))
+	var required := module_size_rank(String(data.get("size", "s")))
+	var mounts: Array = ship_mounts().get(slot, [])
+	var total_mounts := mounts.size()
+	var usable_mounts := 0
+	for m in mounts:
+		if module_size_rank(String(m)) >= required:
+			usable_mounts += 1
+	if usable_mounts <= 0:
+		return false
+	var fitted := 0
+	var fitted_usable := 0
+	for mid in loadout.get(slot, []):
+		var fitted_rank := module_size_rank(String(DB.module_data(String(mid)).get("size", "s")))
+		if fitted_rank >= required:
+			fitted_usable += 1
+		fitted += 1
+	return fitted < total_mounts and fitted_usable < usable_mounts
+
+
 func mining_multiplier() -> float:
 	var m := 1.0 + upgrade_total_effect("mining")
+	m += float(ship_effects().get("mining", 0.0))
 	m += float(module_effects().get("mining", 0.0))
 	m += float(skill_effects().get("mining", 0.0))
 	return m
@@ -394,6 +622,7 @@ func mining_multiplier() -> float:
 
 func engine_multiplier() -> float:
 	var m := 1.0 + upgrade_total_effect("speed")
+	m += float(ship_effects().get("speed", 0.0))
 	m += float(module_effects().get("speed", 0.0))
 	m += float(skill_effects().get("speed", 0.0))
 	return m
@@ -403,18 +632,21 @@ func fuel_multiplier() -> float:
 	# Returns a consumption multiplier: lower is better. Drive upgrades and
 	# pilot training reduce burn rather than increasing it.
 	var efficiency := upgrade_total_effect("fuel_efficiency")
+	efficiency += float(ship_effects().get("fuel_efficiency", 0.0))
 	efficiency += float(skill_effects().get("fuel_efficiency", 0.0))
 	efficiency += float(module_effects().get("fuel_efficiency", 0.0))
 	return 1.0 / maxf(0.5, 1.0 + efficiency)
 
 
 func weapon_damage() -> float:
-	return 5.0 + upgrade_total_effect("weapon_damage") \
+	var base := 5.0 * (1.0 + float(ship_effects().get("weapon_damage", 0.0)))
+	return base + upgrade_total_effect("weapon_damage") \
 		+ float(module_effects().get("weapon_damage", 0.0)) + float(module_effects().get("weapon", 0.0))
 
 
 func weapon_range() -> float:
-	var base := 330.0 + upgrade_total_effect("weapon_range") + float(module_effects().get("weapon_range", 0.0))
+	var base := 330.0 * (1.0 + float(ship_effects().get("weapon_range", 0.0)))
+	base += upgrade_total_effect("weapon_range") + float(module_effects().get("weapon_range", 0.0))
 	if sensor_disruption_active():
 		base *= 0.62
 	return maxf(90.0, base)
@@ -423,6 +655,40 @@ func weapon_range() -> float:
 func fire_interval() -> float:
 	var cut := clampf(float(module_effects().get("fire_rate", 0.0)), 0.0, 0.65)
 	return maxf(0.12, 0.48 * (1.0 - cut))
+
+
+func targeting_accuracy() -> float:
+	var acc := 0.78 + float(ship_effects().get("accuracy", 0.0))
+	acc += float(module_effects().get("accuracy", 0.0))
+	acc += float(skill_effects().get("accuracy", 0.0))
+	acc += upgrade_total_effect("accuracy")
+	return clampf(acc, 0.35, 0.97)
+
+
+func ship_evasion_factor() -> float:
+	match ship_size():
+		"s": return 1.0
+		"m": return 0.82
+		"l": return 0.62
+		"xl": return 0.46
+	return 0.8
+
+
+func attack_roll(attacker_accuracy: float, target_speed: float, distance: float, weapon_range: float) -> Dictionary:
+	## Momentum and range affect both hit chance and impact. Fast, small targets
+	## are harder to hit; long-range shots lose energy even when they connect.
+	var speed_factor := clampf(target_speed / 760.0, 0.0, 1.0)
+	var range_factor := clampf(distance / maxf(1.0, weapon_range), 0.0, 1.0)
+	var chance := clampf(attacker_accuracy - speed_factor * 0.48 - range_factor * 0.20, 0.18, 0.98)
+	var hit := randf() < chance
+	var impact := 1.0
+	if hit:
+		impact = clampf(1.0 - speed_factor * 0.28 - range_factor * 0.16, 0.48, 1.0)
+	return {
+		"hit": hit,
+		"chance": chance,
+		"impact": impact,
+	}
 
 
 func trade_multiplier(system_id: String = "") -> float:
@@ -1437,6 +1703,7 @@ func damage_hull(amount: float) -> void:
 				replacement = "kestrel"
 			_remove_ship_from_all_storage(replacement)
 			current_ship = replacement
+			_fit_loadout_to_current_ship()
 			recalculate_stats(true)
 			ship_changed.emit(current_ship)
 		hull = maxf(25.0, hull_max * 0.35)
@@ -1477,10 +1744,34 @@ func upgrade_level(key: String) -> int:
 	return clampi(int(upgrades.get(key, 0)), 0, max_upgrade_level(key))
 
 
+func upgrade_size_scale() -> float:
+	return float(HULL_UPGRADE_SIZE_SCALE.get(ship_size(), 1.0))
+
+
+func upgrade_size(key: String) -> String:
+	var size := String(DB.hull_upgrade_data(key).get("size", "s")).to_lower()
+	return size if size in SIZE_ORDER else "s"
+
+
+func upgrade_applies_to_current_ship(key: String) -> bool:
+	## Upgrades are size-specific: S modules fit S hulls, XL refits fit XL hulls.
+	return upgrade_size(key) == ship_size()
+
+
+func upgrades_for_current_ship() -> Array:
+	var out: Array = []
+	for row in DB.hull_upgrades_sorted():
+		if upgrade_applies_to_current_ship(String(row.get("id", ""))):
+			out.append(row)
+	return out
+
+
 func upgrade_total_effect(field: String) -> float:
 	var total := 0.0
 	for row in DB.hull_upgrades:
 		var id := String(row.get("id", ""))
+		if not upgrade_applies_to_current_ship(id):
+			continue
 		var level := upgrade_level(id)
 		if level <= 0:
 			continue
@@ -1494,7 +1785,7 @@ func upgrade_cost(key: String) -> int:
 	var level := upgrade_level(key)
 	var base := float(data.get("base_cost", 220.0))
 	var growth := float(data.get("cost_growth", 1.55))
-	var cost := base * pow(level + 1, growth)
+	var cost := base * pow(level + 1, growth) * upgrade_size_scale()
 	return int(round(cost * DB.balance_mult("progression", "upgrade_cost")))
 
 
@@ -1502,6 +1793,8 @@ func upgrade_lock_reason(key: String) -> String:
 	var data := DB.hull_upgrade_data(key)
 	if data.is_empty():
 		return "Unknown upgrade"
+	if not upgrade_applies_to_current_ship(key):
+		return "Requires a %s-size hull" % upgrade_size(key).to_upper()
 	var missing := PackedStringArray()
 	for req in data.get("requires", []):
 		var rid := String(req)
@@ -1596,6 +1889,8 @@ func can_buy_ship(id: String) -> bool:
 	var data := DB.ship_data(id)
 	if data.is_empty() or id in owned_ships:
 		return false
+	if not hull_license_owned(ship_license_id(id)) or not ship_available_here(id):
+		return false
 	if credits < int(data.get("cost", 0)):
 		return false
 	for bp in DB.blueprints:
@@ -1619,6 +1914,7 @@ func buy_ship(id: String) -> bool:
 	_remove_ship_from_storage(station_key, id)
 	if not previous.is_empty() and previous != id:
 		_add_ship_to_storage(station_key, previous)
+	_fit_loadout_to_current_ship()
 	recalculate_stats(true)
 	ship_changed.emit(id)
 	toast.emit("%s delivered to dock" % String(DB.ship_data(id).get("name", id)), Color("#6ee7a8"))
@@ -1646,6 +1942,7 @@ func select_ship(id: String) -> bool:
 	_remove_ship_from_storage(station_key, id)
 	if not previous.is_empty() and previous != id:
 		_add_ship_to_storage(station_key, previous)
+	_fit_loadout_to_current_ship()
 	recalculate_stats(true)
 	ship_changed.emit(id)
 	toast.emit("Now flying %s" % String(DB.ship_data(id).get("name", id)), Color("#4fd1ff"))
@@ -4966,6 +5263,7 @@ func reset_run() -> void:
 	discovered_systems = ["sol"]
 	current_ship = "kestrel"
 	owned_ships = ["kestrel"]
+	hull_licenses = ["license_general_s"]
 	ship_storage = {}
 	current_station_key = ""
 	ui_capture_text = false
@@ -5077,6 +5375,7 @@ func to_dict() -> Dictionary:
 		"discovered_systems": discovered_systems.duplicate(),
 		"current_ship": current_ship,
 		"owned_ships": owned_ships.duplicate(),
+		"hull_licenses": hull_licenses.duplicate(),
 		"ship_storage": ship_storage.duplicate(true),
 		"skills": skills.duplicate(),
 		"skill_points": skill_points,
@@ -5197,10 +5496,25 @@ func from_dict(d: Dictionary) -> void:
 	if DB.ship_data(current_ship).is_empty():
 		current_ship = "kestrel"
 	owned_ships = d.get("owned_ships", ["kestrel"])
+	hull_licenses = d.get("hull_licenses", ["license_general_s"])
+	if not hull_licenses.has("license_general_s"):
+		hull_licenses.append("license_general_s")
 	if owned_ships.is_empty() or not owned_ships.has("kestrel"):
 		owned_ships.append("kestrel")
 	if current_ship not in owned_ships:
 		owned_ships.append(current_ship)
+	var clean_ships: Array = []
+	for sid in owned_ships:
+		if not DB.ship_data(String(sid)).is_empty() and String(sid) not in clean_ships:
+			clean_ships.append(String(sid))
+	owned_ships = clean_ships
+	var clean_licenses: Array = []
+	for lid in hull_licenses:
+		if not DB.hull_license_data(String(lid)).is_empty() and String(lid) not in clean_licenses:
+			clean_licenses.append(String(lid))
+	hull_licenses = clean_licenses
+	if not hull_licenses.has("license_general_s"):
+		hull_licenses.append("license_general_s")
 	ship_storage = d.get("ship_storage", {})
 	if not (ship_storage is Dictionary):
 		ship_storage = {}

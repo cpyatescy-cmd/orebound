@@ -2,6 +2,7 @@
   "pulse_laser": {
     "name": "Pulse Laser Mk I",
     "slot": "weapon",
+    "size": "s",
     "cost": 900,
     "requires": [],
     "effects": {
@@ -13,6 +14,7 @@
   "pulse_laser_2": {
     "name": "Pulse Laser Mk II",
     "slot": "weapon",
+    "size": "m",
     "cost": 3600,
     "requires": [
       "command1"
@@ -27,6 +29,7 @@
   "mining_array": {
     "name": "Focused Mining Array",
     "slot": "utility",
+    "size": "s",
     "cost": 1400,
     "requires": [],
     "effects": {
@@ -37,6 +40,7 @@
   "cargo_pod": {
     "name": "Expanded Cargo Pod",
     "slot": "utility",
+    "size": "s",
     "cost": 700,
     "requires": [],
     "effects": {
@@ -47,6 +51,7 @@
   "shield_mk1": {
     "name": "Deflector Shield Mk I",
     "slot": "shield",
+    "size": "s",
     "cost": 1100,
     "requires": [],
     "effects": {
@@ -57,6 +62,7 @@
   "shield_mk2": {
     "name": "Deflector Shield Mk II",
     "slot": "shield",
+    "size": "m",
     "cost": 4800,
     "requires": [
       "metallurgy2",
@@ -70,6 +76,7 @@
   "drive_tuner": {
     "name": "Drive Tuning Kit",
     "slot": "engine",
+    "size": "s",
     "cost": 1500,
     "requires": [
       "pilot1"
@@ -82,6 +89,7 @@
   "fuel_scoop": {
     "name": "Auxiliary Fuel Scoop",
     "slot": "utility",
+    "size": "s",
     "cost": 1200,
     "requires": [],
     "effects": {
@@ -92,6 +100,7 @@
   "targeting_core": {
     "name": "Targeting Core",
     "slot": "utility",
+    "size": "m",
     "cost": 1800,
     "requires": [
       "command1"
@@ -99,13 +108,15 @@
     "effects": {
       "weapon_damage": 4,
       "fire_rate": 0.22,
-      "weapon_range": 40
+      "weapon_range": 40,
+      "accuracy": 0.06
     },
     "desc": "Predictive targeting and a hot-shot capacitor. Faster, harder-hitting shots."
   },
   "salvage_rig": {
     "name": "Salvage Rig",
     "slot": "utility",
+    "size": "m",
     "cost": 2000,
     "requires": [
       "mining2"
@@ -118,6 +129,7 @@
   "scanner_array": {
     "name": "Deep Scanner Array",
     "slot": "utility",
+    "size": "m",
     "cost": 1800,
     "requires": [],
     "effects": {
@@ -128,6 +140,7 @@
   "mining_laser_2": {
     "name": "Twin Mining Laser",
     "slot": "weapon",
+    "size": "m",
     "cost": 3200,
     "requires": [
       "mining2"
@@ -140,6 +153,7 @@
   "autopilot_core": {
     "name": "Autopilot Core",
     "slot": "utility",
+    "size": "m",
     "cost": 3200,
     "requires": [
       "pilot2"

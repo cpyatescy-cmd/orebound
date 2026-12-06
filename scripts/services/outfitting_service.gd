@@ -15,11 +15,11 @@ func stored_module_count(module_id: String) -> int:
 
 
 func slot_capacity(slot: String) -> int:
-	return int(Game.MODULE_SLOTS.get(slot, 0))
+	return Game.module_slot_capacity(slot)
 
 
 func slot_used(slot: String) -> int:
-	return (Game.loadout.get(slot, []) as Array).size()
+	return Game.module_slot_used(slot)
 
 
 func module_requirements_met(module_id: String) -> bool:
@@ -35,7 +35,7 @@ func can_acquire_module(module_id: String) -> bool:
 		return false
 	if Game.credits < int(data.get("cost", 0)):
 		return false
-	return slot_used(String(data.get("slot", "utility"))) < slot_capacity(String(data.get("slot", "utility")))
+	return Game.module_fits_current_ship(module_id)
 
 
 func acquire_module(module_id: String) -> bool:
@@ -46,8 +46,9 @@ func acquire_module(module_id: String) -> bool:
 		Game.toast.emit("Module locked: research or skill required", Color("#ff6b6b"))
 		return false
 	var slot := String(data.get("slot", "utility"))
-	if slot_used(slot) >= slot_capacity(slot):
-		Game.toast.emit("No free %s slot" % slot, Color("#ff6b6b"))
+	if not Game.module_fits_current_ship(module_id):
+		Game.toast.emit("No free %s mount for %s-size module" % [slot, String(data.get("size", "s")).to_upper()],
+			Color("#ff6b6b"))
 		return false
 	if Game.credits < int(data.get("cost", 0)):
 		Game.toast.emit("Not enough credits", Color("#ff6b6b"))
@@ -80,8 +81,8 @@ func equip_stored_module(module_id: String) -> bool:
 	if stored_module_count(module_id) <= 0:
 		return false
 	var slot := String(DB.module_data(module_id).get("slot", "utility"))
-	if slot_used(slot) >= slot_capacity(slot):
-		Game.toast.emit("No free %s slot" % slot, Color("#ff6b6b"))
+	if not Game.module_fits_current_ship(module_id):
+		Game.toast.emit("No free %s mount for this module size" % slot, Color("#ff6b6b"))
 		return false
 	Game.stored_modules[module_id] = stored_module_count(module_id) - 1
 	if Game.stored_modules[module_id] <= 0:

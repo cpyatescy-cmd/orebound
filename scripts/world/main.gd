@@ -1202,7 +1202,9 @@ func _spawn_hostiles(data: Dictionary) -> void:
 		var archetype := _war_archetype() if war_bonus > 0 else ""
 		if archetype.is_empty() and core and i == 0 and tier >= 3 and rng.randf() < 0.4:
 			archetype = "caretaker_prime"
-		npc.configure(self, "hostile", DB.system_faction(Game.current_system), Game.current_system, tier, archetype)
+		var profile := _pirate_profile(rng)
+		npc.configure(self, "hostile", DB.system_faction(Game.current_system), Game.current_system, tier,
+			archetype, String(profile["size"]), float(profile["power"]))
 		var anchor := _hub.position if _hub != null else Vector2.ZERO
 		var ang := rng.randf() * TAU
 		npc.position = anchor + Vector2(cos(ang), sin(ang)) * rng.randf_range(900.0, 1800.0) * world_scale
@@ -1222,6 +1224,41 @@ func _spawn_config() -> Dictionary:
 	return DB.balance.get("spawns", {})
 
 
+func _player_power_ratio() -> float:
+	## Ambient traffic scales off the hull the player is flying. A starter
+	## Kestrel sees light raiders; a capital hull draws capital packs.
+	return clampf(Game.ship_power() / 1.0, 1.0, 16.0)
+
+
+func _capability_cap_bonus() -> int:
+	var spawns := _spawn_config()
+	if not bool(spawns.get("scale_with_capability", true)):
+		return 0
+	var ratio := _player_power_ratio()
+	return int(floor((ratio - 1.0) * float(spawns.get("cap_per_power", 0.35))))
+
+
+func _pirate_size_choices() -> Array:
+	var ratio := _player_power_ratio()
+	if ratio < 1.7:
+		return ["s", "s", "s", "m"]
+	if ratio < 4.0:
+		return ["s", "m", "m", "m", "l"]
+	if ratio < 8.0:
+		return ["m", "m", "l", "l", "xl"]
+	return ["l", "l", "xl", "xl", "xl"]
+
+
+func _pirate_power_for_size(size_id: String) -> float:
+	return { "s": 1.4, "m": 2.6, "l": 6.0, "xl": 12.0 }.get(size_id, 1.4)
+
+
+func _pirate_profile(rng: RandomNumberGenerator) -> Dictionary:
+	var choices := _pirate_size_choices()
+	var size_id := String(choices[rng.randi() % choices.size()])
+	return { "size": size_id, "power": _pirate_power_for_size(size_id) }
+
+
 func _is_starter_system() -> bool:
 	return bool(DB.system_data(Game.current_system).get("starter", false))
 
@@ -1236,19 +1273,23 @@ func _pirate_interval(core: bool) -> Vector2:
 func _pirate_cap(core: bool) -> int:
 	var spawns := _spawn_config()
 	var key := "starter_cap" if _is_starter_system() else ("core_cap" if core else "frontier_cap")
-	return int(spawns.get(key, 6))
+	var base := int(spawns.get(key, 6))
+	return clampi(base + _capability_cap_bonus(), 1, 16)
 
 
 func _pirate_double_chance(core: bool) -> float:
 	var spawns := _spawn_config()
 	var key := "starter_double_chance" if _is_starter_system() else ("core_double_chance" if core else "frontier_double_chance")
-	return float(spawns.get(key, 0.0))
+	var chance := float(spawns.get(key, 0.0))
+	# Bigger hulls attract group spawns rather than lone raiders.
+	return clampf(chance + (_player_power_ratio() - 1.0) * 0.04, 0.0, 0.75)
 
 
 func _initial_hostile_cap(core: bool) -> int:
 	var spawns := _spawn_config()
 	var key := "starter_initial_cap" if _is_starter_system() else ("core_initial_cap" if core else "frontier_initial_cap")
-	return int(spawns.get(key, 3))
+	var base := int(spawns.get(key, 3))
+	return clampi(base + _capability_cap_bonus(), 1, 16)
 
 
 func _initial_pirate_delay() -> float:
@@ -1286,9 +1327,13 @@ func _spawn_ambient_pirates(count: int) -> void:
 	var tier := int(data.get("tier", 0))
 	var anchor := ship.global_position if is_instance_valid(ship) else Vector2.ZERO
 	var archetype := _war_archetype()
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
 	for i in range(maxi(1, count)):
 		var node: Variant = CombatShipScript.new()
-		node.configure(self, "hostile", DB.system_faction(Game.current_system), Game.current_system, tier, archetype)
+		var profile := _pirate_profile(rng)
+		node.configure(self, "hostile", DB.system_faction(Game.current_system), Game.current_system, tier,
+			archetype, String(profile["size"]), float(profile["power"]))
 		var angle := randf() * TAU
 		var pos := anchor + Vector2(cos(angle), sin(angle)) * randf_range(1000.0, 1600.0)
 		if pos.length() < STAR_CORONA_RADIUS + 120.0:
@@ -1343,7 +1388,9 @@ func _spawn_clearance_pack(poi, contract: Dictionary) -> void:
 	rng.seed = hash("clearance_pack:%s:%d" % [cid, Game.galaxy_seed])
 	for i in range(count):
 		var node: Variant = CombatShipScript.new()
-		node.configure(self, "hostile", DB.system_faction(Game.current_system), Game.current_system, tier)
+		var profile := _pirate_profile(rng)
+		node.configure(self, "hostile", DB.system_faction(Game.current_system), Game.current_system, tier,
+			"", String(profile["size"]), float(profile["power"]))
 		var angle := rng.randf() * TAU
 		node.position = poi.position + Vector2(cos(angle), sin(angle)) * rng.randf_range(180.0, 520.0)
 		node.set_meta("clearance_id", cid)
@@ -2516,7 +2563,7 @@ func _run_selftest() -> void:
 	failures += _expect(DB.recipes.size() >= 24, "recipes loaded (%d)" % DB.recipes.size())
 	failures += _expect(DB.objectives.size() >= 9, "objectives loaded (%d)" % DB.objectives.size())
 	failures += _expect(DB.systems.size() >= 5 and DB.core_system_ids().size() == 5, "systems loaded (%d total, %d core)" % [DB.systems.size(), DB.core_system_ids().size()])
-	failures += _expect(DB.ships.size() == 5, "ships loaded (%d)" % DB.ships.size())
+	failures += _expect(DB.ships.size() == 16, "ships loaded (%d)" % DB.ships.size())
 	failures += _expect(DB.skills.size() >= 20, "skills loaded (%d)" % DB.skills.size())
 	failures += _expect(DB.contracts.size() >= 12, "contracts loaded (%d)" % DB.contracts.size())
 	failures += _expect((DB.npc_requests.get("trades", []) as Array).size() >= 2
@@ -2534,6 +2581,19 @@ func _run_selftest() -> void:
 	failures += _expect(DB.factory_modules.size() >= 10, "factory modules loaded (%d)" % DB.factory_modules.size())
 	failures += _expect(DB.salvage.size() >= 3, "bounty salvage tiers loaded")
 	failures += _expect(DB.hull_upgrades.size() >= 10, "hull upgrade lines loaded (%d)" % DB.hull_upgrades.size())
+	failures += _expect(DB.hull_licenses.size() == 16, "hull licenses loaded (%d)" % DB.hull_licenses.size())
+	var role_sizes := {}
+	for sid in DB.ship_ids():
+		var sd := DB.ship_data(String(sid))
+		var key := "%s:%s" % [String(sd.get("role", "")), String(sd.get("size", ""))]
+		role_sizes[key] = true
+	failures += _expect(role_sizes.size() == 16, "hull matrix covers 4 roles x 4 sizes (%d cells)" % role_sizes.size())
+	var upgrade_sizes := {}
+	for row in DB.hull_upgrades:
+		upgrade_sizes[String(row.get("size", ""))] = true
+	failures += _expect(upgrade_sizes.has("s") and upgrade_sizes.has("m")
+		and upgrade_sizes.has("l") and upgrade_sizes.has("xl"),
+		"hull upgrades are rated for every hull size")
 	failures += _expect(DB.content_valid() and DB.content_hash.length() == 64,
 		"content registry validates and hashes")
 	failures += _expect(DebugLog.log_path.ends_with("orebound_debug.log"),
@@ -2563,9 +2623,9 @@ func _run_selftest() -> void:
 	var hash_a := content_validator.content_hash({ "items": { "a": { "cat": "ore" } } })
 	var hash_b := content_validator.content_hash({ "items": { "a": { "cat": "refined" } } })
 	failures += _expect(hash_a != hash_b and hash_a.length() == 64, "content hash changes with data")
-	failures += _expect(Game.VERSION == "0.3alpha5"
-		and String(ProjectSettings.get_setting("application/config/version", "")) == "0.3alpha5",
-		"game version marker is 0.3alpha5")
+	failures += _expect(Game.VERSION == "0.3alpha6"
+		and String(ProjectSettings.get_setting("application/config/version", "")) == "0.3alpha6",
+		"game version marker is 0.3alpha6")
 
 	Game.reset_run()
 	var start_credits := int(DB.balance.get("economy", {}).get("starting_credits", 250))
@@ -2970,8 +3030,11 @@ func _run_selftest() -> void:
 	Game.skill_points = 10
 	Game.credits = 50000
 	Game.current_station_key = "sol:Vesta Station"
-	failures += _expect(Game.learn_skill("pilot1"), "pilot certification for shipyard")
-	failures += _expect(Game.can_buy_ship("prospector"), "prospector available after pilot1")
+	failures += _expect(Game.learn_skill("pilot1") and Game.learn_skill("mining1"),
+		"pilot and mining certification for shipyard")
+	failures += _expect(not Game.can_buy_ship("prospector"), "prospector needs a mining hull license")
+	failures += _expect(Game.buy_hull_license("license_mining_m"), "purchase mining hull license M")
+	failures += _expect(Game.can_buy_ship("prospector"), "prospector available after license")
 	failures += _expect(Game.buy_ship("prospector"), "buy prospector")
 	failures += _expect(Game.current_ship == "prospector", "prospector is active")
 	failures += _expect(Game.cargo_capacity == 110, "ship cargo stat applied (got %d)" % Game.cargo_capacity)
@@ -2992,6 +3055,82 @@ func _run_selftest() -> void:
 		and Game.ship_stored_at("sol:Vesta Station", "prospector"),
 		"selecting swaps the stored and active hull")
 	Game.current_station_key = ""
+
+	# hull classes, licenses, construction and size-gated mounts
+	Game.reset_run()
+	Game.skill_points = 30
+	Game.credits = 500000
+	Game.current_station_key = "sol:Vesta Station"
+	failures += _expect(Game.ship_role() == "general" and Game.ship_size() == "s",
+		"starter hull is S general")
+	failures += _expect(Game.hull_license_owned("license_general_s")
+		and not Game.hull_license_owned("license_general_m"),
+		"starter general-S license is owned")
+	failures += _expect(Game.module_slot_capacity("weapon") == 2
+		and Game.module_slot_capacity("utility") == 3,
+		"Kestrel mount capacities come from data")
+	failures += _expect(not Game.module_fits_current_ship("pulse_laser_2"),
+		"S hull cannot fit an M weapon")
+	failures += _expect(not Game.can_buy_ship("wayfarer"), "M hull blocked without its license")
+	failures += _expect(Game.learn_skill("pilot1")
+		and Game.buy_hull_license("license_general_m"),
+		"purchase the general-M hull license")
+	failures += _expect(Game.hull_license_owned("license_general_m")
+		and Game.can_buy_ship("wayfarer"),
+		"licensed M hull becomes purchasable in a core system")
+	failures += _expect(not Game.ship_available_here("odyssey"),
+		"L hulls are not sold in core systems")
+	Game.current_system = "silent_verge"
+	failures += _expect(Game.ship_available_here("odyssey")
+		and not Game.ship_available_here("wayfarer"),
+		"frontier systems stock L/XL hulls instead of S/M")
+	Game.current_system = "sol"
+	failures += _expect(Game.learn_skill("mining1")
+		and Game.buy_hull_license("license_mining_s"),
+		"purchase a mining-S license")
+	for comp in { "hull_plate": 6, "circuit": 4, "thruster": 2 }:
+		Game.add_item_force(String(comp), int({ "hull_plate": 6, "circuit": 4, "thruster": 2 }[comp]))
+	failures += _expect(Game.can_construct_ship("prospector_scout"),
+		"S mining hull can be constructed from components")
+	failures += _expect(Game.construct_ship("prospector_scout")
+		and Game.current_ship == "prospector_scout",
+		"constructed hull becomes active")
+	failures += _expect(Game.item_count("hull_plate") == 0
+		and Game.item_count("circuit") == 0 and Game.item_count("thruster") == 0,
+		"construction consumes components")
+
+	# class-only bonuses and size-tiered upgrades
+	failures += _expect(not Game.ship_effects("kestrel").has("weapon_damage")
+		and is_equal_approx(float(Game.ship_effects("wraith").get("weapon_damage", 0.0)), 0.15),
+		"combat class bonus applies only to combat hulls")
+	Game.reset_run()
+	Game.credits = 500000
+	failures += _expect(Game.buy_upgrade("cargo") and Game.cargo_capacity > 60,
+		"S cargo upgrade applies to an S hull")
+	failures += _expect(Game.upgrade_lock_reason("cargo_m").contains("M-size"),
+		"M upgrade line is locked on an S hull")
+	Game.current_ship = "vanguard"
+	Game.recalculate_stats(true)
+	failures += _expect(is_zero_approx(Game.upgrade_total_effect("cargo"))
+		and not Game.upgrade_lock_reason("cargo_m").contains("M-size"),
+		"switching to an M hull swaps to M upgrade lines")
+	Game.current_ship = "kestrel"
+	Game.recalculate_stats(true)
+	var slow_roll := Game.attack_roll(0.9, 0.0, 40.0, 400.0)
+	var fast_roll := Game.attack_roll(0.9, 720.0, 390.0, 400.0)
+	failures += _expect(float(fast_roll["chance"]) < float(slow_roll["chance"]),
+		"target momentum and range lower hit chance")
+	failures += _expect(float(fast_roll["impact"]) <= 1.0 and float(fast_roll["impact"]) >= 0.48,
+		"impact damage scales between 48% and 100%")
+	failures += _expect(Game.ship_evasion_factor() == 1.0, "S hulls have the best evasion")
+	failures += _expect(is_equal_approx(Game.ship_evasion_factor(), 1.0)
+		and _player_power_ratio() >= 1.0, "capability scaling starts at the starter hull")
+	Game.current_ship = "dreadnought"
+	failures += _expect(_pirate_size_choices().has("xl")
+		and _capability_cap_bonus() > 0,
+		"capital hulls draw XL pirate packs and higher caps")
+	Game.current_ship = "kestrel"
+	Game.recalculate_stats(true)
 
 	# batch crafting / recipe tracking
 	Game.reset_run()
@@ -4108,6 +4247,7 @@ func _run_selftest() -> void:
 	Game.shield = 20.0
 	Game.owned_ships = ["kestrel", "prospector"]
 	Game.current_ship = "prospector"
+	Game.hull_licenses = ["license_general_s", "license_mining_s"]
 	Game.ship_storage = { "sol:Vesta Station": ["kestrel"] }
 	failures += _expect(Game.save_game(), "save game")
 	var saved_credits := Game.credits
@@ -4122,6 +4262,8 @@ func _run_selftest() -> void:
 	failures += _expect(Game.current_ship == "prospector"
 		and Game.ship_stored_at("sol:Vesta Station", "kestrel"),
 		"save/load roundtrip ship storage")
+	failures += _expect(Game.hull_license_owned("license_mining_s"),
+		"save/load roundtrip hull licenses")
 	failures += _expect(Game.is_asteroid_depleted("sol", 123), "save/load roundtrip depletion")
 	failures += _expect(Game.asteroid_scanned("sol", 124)
 		and (Game.asteroid_scan_data("sol", 124).get("patches", []) as Array).size() == 2,

@@ -62,6 +62,7 @@ var _factory_buttons: Dictionary = {}
 var _credits_label: Label
 var _content_width := 900.0
 var _contract_type := "extraction"
+var _hull_role := "general"
 var _contract_tab_buttons: Dictionary = {}
 var _cargo_item_option: OptionButton
 var _cargo_target_option: OptionButton
@@ -102,6 +103,9 @@ func _ready() -> void:
 	if wr.size() == 4:
 		_win_rect = Rect2(float(wr[0]), float(wr[1]), float(wr[2]), float(wr[3]))
 	_tab_index = int(Game.ui_layout.get("tab", 0))
+	_hull_role = String(Game.ui_layout.get("hull_role", "general"))
+	if not _hull_role in ["general", "combat", "hauling", "mining"]:
+		_hull_role = "general"
 	Game.apply_ui_scale()
 
 	_root = Control.new()
@@ -1367,13 +1371,16 @@ func _build_shipyard_tab(v: VBoxContainer) -> void:
 	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h.add_child(info)
 	_label(info, "CURRENT HULL:  %s" % String(current.get("name", Game.current_ship)), 18, ACCENT)
-	_label(info, "Class %s   |   Cargo %d   |   Mining %.1f   |   Speed %d   |   Hull %d" % [
+	_label(info, "Class %s   |   %s %s   |   Power %.1f   |   Cargo %d   |   Mining %.1f   |   Speed %d   |   Hull %d" % [
 		String(current.get("class", "Vessel")),
+		String(current.get("role", "general")).capitalize(), String(current.get("size", "s")).to_upper(),
+		float(current.get("power", 1.0)),
 		int(current.get("cargo", 60)),
 		float(current.get("mining", 9.0)),
 		int(current.get("speed", 560)),
 		int(current.get("hull", 100)),
 	], 13, TEXT)
+	_label(info, "Mounts  //  %s" % _mount_summary(Game.current_ship), 11, MUTED)
 	var desc := _label(info, String(current.get("desc", "")), 12, MUTED)
 	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	desc.custom_minimum_size = Vector2(0, 0)
@@ -1413,11 +1420,47 @@ func _build_shipyard_tab(v: VBoxContainer) -> void:
 			elsewhere.size(), "" if elsewhere.size() == 1 else "s",
 		], 11, MUTED)
 
+	_heading(v, "HULL CLASS  //  SELECT A CLASS")
+	var class_tabs := HFlowContainer.new()
+	class_tabs.add_theme_constant_override("h_separation", 8)
+	class_tabs.add_theme_constant_override("v_separation", 6)
+	v.add_child(class_tabs)
+	for role in ["general", "combat", "hauling", "mining"]:
+		var selected: bool = String(role) == _hull_role
+		var cls_btn := _button(class_tabs, "%s%s" % ["[x] " if selected else "[ ] ", role.to_upper()],
+			ACCENT if selected else MUTED, 130)
+		cls_btn.pressed.connect(_select_hull_role.bind(role))
+
+	_heading(v, "%s HULL LICENSES" % _hull_role.to_upper())
+	var any_license := false
+	for lid in _license_ids_for_role(_hull_role):
+		any_license = true
+		var lic := DB.hull_license_data(lid)
+		var owned := Game.hull_license_owned(lid)
+		var reason := Game.hull_license_lock_reason(lid)
+		var lic_row := _market_row(v, String(lic.get("name", lid)),
+			"%s-SIZE  //  %s" % [String(lic.get("size", "s")).to_upper(), String(lic.get("desc", ""))], 0)
+		if owned:
+			_label(lic_row, "LICENSED", 12, GREEN)
+		else:
+			var lic_btn := _cost_button(lic_row, "LICENSE", GOLD, 110, int(lic.get("cost", 0)))
+			lic_btn.disabled = not Game.can_buy_hull_license(lid)
+			lic_btn.tooltip_text = reason
+			lic_btn.pressed.connect(_buy_hull_license.bind(lid))
+	if not any_license:
+		_label(v, "  No licenses registered for this class.", 12, MUTED)
+
 	_heading(v, "AVAILABLE TO PURCHASE")
+	var shown := 0
 	for id in DB.ship_ids_sorted():
+		if Game.ship_role(id) != _hull_role:
+			continue
 		if id in Game.owned_ships:
 			continue
+		shown += 1
 		var data := DB.ship_data(id)
+		var license_id := Game.ship_license_id(id)
+		var licensed := Game.hull_license_owned(license_id)
 		var card2 := _card(v)
 		var row2 := HBoxContainer.new()
 		row2.add_theme_constant_override("separation", 18)
@@ -1427,19 +1470,37 @@ func _build_shipyard_tab(v: VBoxContainer) -> void:
 		left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row2.add_child(left)
 		_label(left, "%s  //  %d cr" % [String(data.get("name", id)), int(data.get("cost", 0))], 16, TEXT)
-		_label(left, "%s   Cargo %d   Mining %.1f   Speed %d   Hull %d" % [
-			String(data.get("class", "")), int(data.get("cargo", 0)),
+		_label(left, "%s %s   Power %.1f   Cargo %d   Mining %.1f   Speed %d   Hull %d" % [
+			String(data.get("role", "general")).capitalize(), String(data.get("size", "s")).to_upper(),
+			float(data.get("power", 1.0)), int(data.get("cargo", 0)),
 			float(data.get("mining", 0.0)), int(data.get("speed", 0)), int(data.get("hull", 0)),
 		], 12, MUTED)
+		_label(left, "MOUNTS  //  %s" % _mount_summary(id), 11, MUTED)
+		var license_text := "License held" if licensed else "Requires %s" % String(DB.hull_license_data(license_id).get("name", license_id))
+		var access_text := "Sold in core systems" if String(data.get("availability", "core")) == "core" else "Sold in frontier systems"
+		var status_color := GREEN if licensed and Game.ship_available_here(id) else GOLD
+		_label(left, "%s   //   %s" % [license_text, access_text], 11, status_color)
 		var note := _label(left, "Requires: %s" % _requirement_text(data.get("requires", [])), 11,
 			GREEN if Game.can_buy_ship(id) else MUTED)
 		note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		var d := _label(left, String(data.get("desc", "")), 12, MUTED)
 		d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		d.custom_minimum_size = Vector2(0, 0)
-		var btn := _cost_button(row2, "BUY", GREEN, 96, int(data.get("cost", 0)))
+		var actions := HBoxContainer.new()
+		actions.add_theme_constant_override("separation", 8)
+		left.add_child(actions)
+		var btn := _cost_button(actions, "BUY", GREEN, 96, int(data.get("cost", 0)))
 		btn.disabled = not Game.can_buy_ship(id)
+		btn.tooltip_text = "" if licensed else "Purchase the %s first" % license_id
 		btn.pressed.connect(_buy_ship.bind(id))
+		var build_total := Game.ship_build_credits(id)
+		var build_btn := _cost_button(actions, "BUILD", ACCENT, 110, build_total)
+		build_btn.disabled = not Game.can_construct_ship(id)
+		build_btn.tooltip_text = "Components: %s  //  %d cr" % [_component_summary(id), build_total]
+		build_btn.pressed.connect(_construct_ship.bind(id))
+		_label(actions, "BUILD: %s" % _component_summary(id), 11, MUTED)
+	if shown == 0:
+		_label(v, "  No additional %s hulls are listed here. Check class licenses or another system." % _hull_role, 12, MUTED)
 
 	_heading(v, "OUTPOST & PLATFORM DEPLOYMENT")
 	_label(v, "Outpost kits aboard: %d     Mining platforms aboard: %d" % [
@@ -1453,13 +1514,16 @@ func _build_shipyard_tab(v: VBoxContainer) -> void:
 func _build_upgrades_tab(v: VBoxContainer) -> void:
 	_section(v, "HULL UPGRADES", "Permanent upgrade lines for the active hull. Each line has its own cap and skill or research gate, and persists when you swap ships at a station.")
 	var current := Game.current_ship_data()
-	_label(v, "ACTIVE HULL  //  %s" % String(current.get("name", Game.current_ship)).to_upper(), 18, ACCENT)
+	_label(v, "ACTIVE HULL  //  %s  //  %s" % [
+		String(current.get("name", Game.current_ship)).to_upper(), Game.ship_class_label(),
+	], 18, ACCENT)
 	_label(v, "CARGO %d   //   MINING x%.2f   //   ENGINE x%.2f   //   CREDITS %d" % [
 		Game.cargo_capacity, Game.mining_multiplier(), Game.engine_multiplier(), Game.credits,
 	], 13, TEXT)
+	_label(v, "Upgrade lines below are rated for %s-size hulls only. Switch hull class or size to access other refit lines." % Game.ship_size().to_upper(), 11, MUTED)
 
 	var last_tier := -1
-	for data in DB.hull_upgrades_sorted():
+	for data in Game.upgrades_for_current_ship():
 		var tier := int(data.get("tier", 0))
 		if tier != last_tier:
 			last_tier = tier
@@ -3124,6 +3188,61 @@ func _learn(id: String) -> void:
 func _buy_ship(id: String) -> void:
 	Game.buy_ship(id)
 	call_deferred("_rebuild")
+
+
+func _construct_ship(id: String) -> void:
+	Game.construct_ship(id)
+	call_deferred("_rebuild")
+
+
+func _buy_hull_license(license_id: String) -> void:
+	Game.buy_hull_license(license_id)
+	call_deferred("_rebuild")
+
+
+func _select_hull_role(role: String) -> void:
+	if role == _hull_role:
+		return
+	_hull_role = role
+	Game.ui_layout["hull_role"] = role
+	call_deferred("_rebuild")
+
+
+func _license_ids_for_role(role: String) -> Array:
+	var out: Array = []
+	for lid in DB.hull_license_ids():
+		var data := DB.hull_license_data(lid)
+		if String(data.get("role", "")) == role:
+			out.append(String(lid))
+	out.sort_custom(func(a, b):
+		return Game.module_size_rank(String(DB.hull_license_data(a).get("size", "s"))) \
+			< Game.module_size_rank(String(DB.hull_license_data(b).get("size", "s")))
+	)
+	return out
+
+
+func _mount_summary(id: String) -> String:
+	var mounts := Game.ship_mounts(id)
+	var parts := PackedStringArray()
+	for slot in ["weapon", "shield", "engine", "utility"]:
+		var arr: Array = mounts.get(slot, [])
+		if arr.is_empty():
+			continue
+		var sizes := PackedStringArray()
+		for s in arr:
+			sizes.append(String(s).to_upper())
+		parts.append("%s%d[%s]" % [String(slot).left(1).to_upper(), arr.size(), ",".join(sizes)])
+	return "  ".join(parts)
+
+
+func _component_summary(id: String) -> String:
+	var comps := Game.ship_build_components(id)
+	if comps.is_empty():
+		return "none"
+	var parts := PackedStringArray()
+	for iid in comps:
+		parts.append("%s x%d" % [DB.item_name(String(iid)), int(comps[iid])])
+	return ", ".join(parts)
 
 
 func _buy_insurance() -> void:

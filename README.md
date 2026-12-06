@@ -1,4 +1,4 @@
-# OREBOUND — 0.3alpha5
+# OREBOUND — 0.3alpha6
 
 A top-down 2D space mining and factory game, built in **Godot 4 + GDScript**.
 
@@ -15,7 +15,9 @@ miners/traders/fabricators, random system events, timed refining and fabrication
 progress bars, large static asteroids with remote mining platforms, a skill tree, shipyard,
 station storage, timed contracts, recipe tracking, batch crafting, volatile asteroids and
 persistent depletion and traffic-scaled asteroid recovery. A combat pass adds pirate raiders, shields, weapons, bounty contracts,
-escorts and officers; a fitting pass adds module slots and factory upgrades. Blueprint research,
+escorts and officers; a fitting pass adds module slots and factory upgrades. A hull overhaul splits ships into
+general, combat, hauling and mining classes across S/M/L/XL sizes, with purchased licenses, component construction,
+size-gated refits and capability-scaled pirate packs. Blueprint research,
 scan-and-salvage anomalies, an eight-step narrative campaign, a five-chapter First Light
 introduction plus three interlocking storylines with branching endings, price history and a trade planner,
 smuggling with customs enforcement, a player logistics fleet, a limit-order exchange, hull
@@ -151,6 +153,43 @@ notches, punch-holes and rounded corners.
   macOS. The current release artifacts live in `builds/release/`:
   Windows `.exe`, Linux `.x86_64`, Android `.apk`, and an iOS Xcode project
   `.zip` that needs Xcode signing on macOS to produce the final `.ipa`.
+
+### 0.3alpha6 hull classes, licenses and momentum combat
+
+The shipyard is now a full hull-class progression instead of five fixed hulls:
+
+- **Four roles** — general, combat, hauling and mining — each with **S, M, L and
+  XL** hulls, for 16 data-driven hulls in `data/ships.json`.
+- **Hull licenses** in `data/hull_licenses.json` gate purchase, selection and
+  construction. Licenses are bought once, persist in saves, and require the
+  matching pilot, command, logistics or mining skill.
+- **Purchase or build** — licensed hulls can be bought with credits or built
+  from fabricated components using per-hull `build_components` and
+  `build_credits`.
+- **Per-hull mounts** — weapon, shield, engine and utility capacity comes from
+  each hull's `mounts` array, and module sizes are gated (an S hull cannot fit an
+  M module). Switching hulls returns incompatible modules to storage.
+- **Class bonuses** apply only to that hull's role, so combat hulls get weapon
+  and accuracy bonuses while haulers get cargo and fuel efficiency.
+- **Size-tiered refits** — upgrade lines are rated S/M/L/XL in
+  `data/hull_upgrades.json`; S refits appear on S hulls, XL refits on XL hulls,
+  with larger bonuses and costs at each size.
+- **System availability** — core systems sell S/M hulls, while frontier systems
+  sell L/XL hulls.
+- **Capability-scaled piracy** — ambient spawn caps, double-spawn chance and
+  pirate hull sizes scale with the player's current hull power, so capital ships
+  draw L/XL packs instead of lone S raiders.
+- **Momentum targeting** — every shot rolls against range and target speed.
+  Fast, small targets are harder to hit, and long-range hits land with reduced
+  impact. Misses draw a drifting shot and a `MISS` marker instead of silent
+  instant damage.
+
+**Self-critique:** hull progression is deliberately gated twice — license plus
+skill/credits — so a new pilot cannot skip straight to a capital ship. The trade
+off is that the shipyard shows locked hulls instead of hiding them, which keeps
+the long-term goal visible but makes the catalog busier. Upgrade lines are
+size-specific and do not transfer across hull sizes; that is intentional, but
+players who downgrade will see their old refit bonuses stop applying.
 
 ### 0.3alpha5 mining beam feedback
 
