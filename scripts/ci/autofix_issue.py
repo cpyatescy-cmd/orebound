@@ -152,7 +152,11 @@ Rules:
 - Allowed paths: scripts/**, data/**, docs/**, README.md, project.godot, export_presets.cfg.
 - Keep the change small. Prefer a focused guard, validation, test or data fix.
 - Do not rename public functions or stable string IDs unless the bug requires it.
-- If you are not confident, return an empty diff and explain why in a comment line.
+- A manual bug report creates only a bug issue; never add a feature-request category or
+  convert a bug report into a feature request.
+- Do not invent endpoints, tokens, relay URLs or external services.
+- Do not add unrelated UI categories or features.
+- If the issue needs external deployment/credentials or is too ambiguous, return an empty diff.
 - Add or update a selftest check when the fix is testable.
 
 Repository file list:
