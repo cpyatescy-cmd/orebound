@@ -1,0 +1,55 @@
+name: Probe model
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  models: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Probe with curl
+        env:
+          MODEL_TOKEN: ${{ github.token }}
+        run: |
+          env | grep -i proxy || true
+          curl -sS -D /tmp/headers -o /tmp/body -w "HTTP:%{http_code}\n" \
+            -H "Authorization: Bearer $MODEL_TOKEN" \
+            -H "Content-Type: application/json" \
+            -d '{"model":"gpt-4o-mini","messages":[{"role":"user","content":"Reply with OK only."}],"max_tokens":5}' \
+            https://models.github.ai/inference/chat/completions || true
+          grep -i '^content-type\|^http/' /tmp/headers || true
+          head -c 500 /tmp/body || true
+      - name: Probe with urllib
+        env:
+          MODEL_TOKEN: ${{ github.token }}
+        run: |
+          python - <<'PY'
+          import json, os, urllib.error, urllib.request
+          payload = {"model": "gpt-4o-mini", "messages": [{"role": "user", "content": "Reply with OK only."}], "max_tokens": 5}
+          req = urllib.request.Request(
+              "https://models.github.ai/inference/chat/completions",
+              data=json.dumps(payload).encode(),
+              method="POST",
+              headers={
+                  "Authorization": "Bearer " + os.environ["MODEL_TOKEN"],
+                  "Accept": "application/json",
+                  "Content-Type": "application/json",
+                  "User-Agent": "Orebound-Probe",
+              },
+          )
+          try:
+              with urllib.request.urlopen(req, timeout=60) as res:
+                  print("STATUS", res.status, res.headers.get("content-type"))
+                  print(res.read().decode("utf-8", errors="replace")[:800])
+          except urllib.error.HTTPError as error:
+              print("HTTP", error.code, error.headers.get("content-type"))
+              print(error.read().decode("utf-8", errors="replace")[:800])
+          except Exception as error:
+              print("ERROR", repr(error))
+          PY
