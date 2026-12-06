@@ -126,12 +126,20 @@ signing credentials.
 
 ## Daily feature email
 
-`.github/workflows/feature-email.yml` runs daily at 07:00 UTC. It sends
-`docs/FEATURE_REQUESTS.md` to the configured recipients. If a bug report reads like a
-feature change, triage reclassifies it as `feature-request`, removes `bug`/`crash`, and
-the tracker/email include it.
+`.github/workflows/feature-email.yml` runs daily at 07:00 UTC. It delivers
+`docs/FEATURE_REQUESTS.md`. If a bug report reads like a feature change, triage
+reclassifies it as `feature-request`, removes `bug`/`crash`, and the tracker/email
+include it.
 
-Configure these repository secrets:
+Two transports are supported:
+
+1. **SMTP email** when the secrets below are configured.
+2. **GitHub digest issue** otherwise. The job creates or updates a single
+   `Orebound daily feature digest` issue labelled `feature-digest`, assigns it to the
+   repository owner, and posts one dated comment per day. GitHub emails that
+   notification with no extra credentials.
+
+Configure these repository secrets to switch to SMTP:
 
 | Secret | Purpose |
 | --- | --- |
@@ -142,7 +150,7 @@ Configure these repository secrets:
 | `FEATURE_EMAIL_FROM` | From address |
 | `FEATURE_EMAIL_TO` | One or more recipients, comma separated |
 
-Without these secrets the job succeeds with a skip message.
+Without these secrets the digest issue is used instead.
 
 ## Weekly release
 

@@ -108,7 +108,9 @@ Orebound is a public alpha at **0.3alpha8**.
 
 - The headless suite currently runs **724 checks with 0 failures**.
 - CI runs on every push and pull request.
-- A nightly prerelease builds Windows, Linux, Android and an iOS Xcode project.\n- A weekly versioned release bumps the alpha number and publishes the same platform set.\n- A daily feature digest emails the tracker.
+- A nightly prerelease builds Windows, Linux, Android and an iOS Xcode project.
+- A weekly versioned release bumps the alpha number and publishes the same platform set.
+- A daily feature digest is posted to a GitHub digest issue and emailed to the owner.
 - The repository is public and accepts anonymous crash and bug reports through the in-game
   reporter and the public relay.
 

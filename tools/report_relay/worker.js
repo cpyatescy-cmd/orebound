@@ -62,7 +62,11 @@ export default {
       return json({ ok: false, error: "Invalid report" }, 400, cors);
     }
 
-    const kind = String(payload.report?.kind || (String(payload.title).startsWith("[Crash]") ? "crash" : "bug"));
+    const requestedKind = String(payload.report?.kind || "").toLowerCase();
+    const kind = ["bug", "crash", "feature"].includes(requestedKind)
+      ? requestedKind
+      : (String(payload.title).startsWith("[Crash]") ? "crash"
+        : (String(payload.title).startsWith("[Feature]") ? "feature" : "bug"));
     const title = cleanTitle(payload.title, kind);
     let body = cleanBody(payload.body, kind);
     if (!body) {
@@ -91,6 +95,7 @@ export default {
       .filter(Boolean);
     if (kind === "crash" && !labels.includes("crash")) labels.push("crash");
     if (kind === "bug" && !labels.includes("bug")) labels.push("bug");
+    if (kind === "feature" && !labels.includes("feature-request")) labels.push("feature-request");
 
     const issueResponse = await gh(env, `/repos/${repo}/issues`, {
       method: "POST",
@@ -141,7 +146,7 @@ async function uploadScreenshot(env, repo, branch, payload) {
   }
   const data = await response.json();
   return data.content?.download_url
-    || `https://raw.githubusercontent.com/${repo}/${branch}/${branch}/${name}`;
+    || `https://raw.githubusercontent.com/${repo}/${branch}/${name}`;
 }
 
 async function ensureBranch(env, repo, branch) {
@@ -174,7 +179,8 @@ function gh(env, path, options = {}) {
 }
 
 function cleanTitle(value, kind) {
-  const fallback = kind === "crash" ? "[Crash] Anonymous report" : "[Bug] Anonymous report";
+  const fallback = kind === "crash" ? "[Crash] Anonymous report"
+    : (kind === "feature" ? "[Feature] Anonymous request" : "[Bug] Anonymous report");
   const title = String(value || fallback)
     .replace(/[\u0000-\u001f\u007f]/g, " ")
     .replace(/\s+/g, " ")
@@ -189,7 +195,7 @@ function cleanBody(value, kind) {
   if (!trimmed) return "";
   const header = kind === "crash"
     ? "## Anonymous crash report\n\n"
-    : "## Anonymous bug report\n\n";
+    : (kind === "feature" ? "## Anonymous feature request\n\n" : "## Anonymous bug report\n\n");
   return header + trimmed.slice(0, 60000);
 }
 

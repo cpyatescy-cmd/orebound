@@ -69,8 +69,8 @@ def main() -> int:
         f"Open: **{open_count}**  //  Tracked backlog: **{tracked_count}**  //  Total: **{len(issues)}**",
         "",
         "This is the durable feature backlog. Explicit feature requests are checked for",
-        "existing implementation, added here, and then closed. A bug report stays a bug",
-        "report and is not converted into a feature request automatically.",
+        "existing implementation, added here, and then closed. A bug report that only",
+        "describes a feature change is reclassified into this tracker by triage.",
         "",
     ]
     if not issues:
@@ -95,7 +95,8 @@ def main() -> int:
             area = next(
                 (label for label in sorted(labels) if label not in {
                     "feature-request", "needs-triage", "auto-triaged", "bug", "crash",
-                    "tracked", "already-implemented", "needs-review",
+                    "tracked", "already-implemented", "needs-review", "anonymous-report",
+                    "feature-digest", "needs-manual", "autofix",
                 }),
                 "general",
             )

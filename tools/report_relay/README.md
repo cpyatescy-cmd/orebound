@@ -73,8 +73,8 @@ The relay accepts the exact payload produced by `Reports._dispatch_webhook()`:
 ```
 
 It validates the JSON, caps the body at 8 MB, sanitizes the title, keeps the report body,
-uploads a PNG/JPEG/WebP/GIF screenshot if present, adds `anonymous-report` plus `bug` or
-`crash`, and returns:
+uploads a PNG/JPEG/WebP/GIF screenshot if present, adds `anonymous-report` plus `bug`,
+`crash` or `feature-request`, and returns:
 
 ```json
 { "ok": true, "html_url": "...", "number": 123 }

@@ -43,18 +43,23 @@ from `DebugLog.previous_session`. If it is not marked clean:
 `Reports` retries pending reports at startup and every 60 seconds, up to five attempts per
 report.
 
-## Manual bug report
+## Manual bug and feature reports
 
-The dialog captures the viewport when it opens (before the dialog itself is drawn), then adds:
+The dialog has a **Bug report / Feature request** dropdown (bug is selected by default).
+It captures the viewport when it opens (before the dialog itself is drawn), then adds:
 
 - the text typed by the player;
 - the tech-info table and session snapshot;
 - the last 240 log lines when **Attach debug log** is on;
 - the screenshot when **Attach screenshot** is on.
 
-On success the dialog shows the issue URL and an **OPEN ISSUE** button. When no transport is
-available it switches to **OPEN GITHUB ISSUE** with a prefilled `issues/new` URL. Very long
-bodies are truncated for that URL.
+A feature request is filed with a `[Feature]` title and the `feature-request` label; a bug
+report keeps a `[Bug]` title.
+
+On success the report is submitted and the dialog closes back to the menu. When no transport
+is available the report is queued and the game opens the prefilled GitHub `issues/new` URL
+automatically. If the browser cannot be opened, an **OPEN GITHUB ISSUE** button remains.
+Very long bodies are truncated for that URL.
 
 ## Transports
 

@@ -133,6 +133,10 @@ def main() -> int:
     title = str(issue.get("title", ""))
     lower = title.lower()
 
+    if "feature-digest" in labels:
+        print(f"#{number} is the daily feature digest; nothing to triage")
+        return 0
+
     if "feature-request" in labels or lower.startswith("[feature]"):
         add_labels(number, ["feature-request"])
         print(f"#{number} is a feature request")
