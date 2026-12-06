@@ -106,6 +106,7 @@ var _pause_status: Label
 var _report_layer: CanvasLayer
 var _report_root: Control
 var _report_text: TextEdit
+var _report_type: OptionButton
 var _report_status: Label
 var _report_shot_check: CheckBox
 var _report_logs_check: CheckBox
@@ -707,6 +708,12 @@ func _open_bug_report() -> void:
 		"Describe what went wrong. Orebound attaches tech info, the debug-log tail and the screenshot captured when this panel opened. The report is filed as a GitHub issue.",
 		11, Color("#7f90a8"))
 	intro.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_menu_label(v, "REPORT TYPE", 12, Color("#7f90a8"))
+	_report_type = OptionButton.new()
+	_report_type.add_item("Bug report", 0)
+	_report_type.add_item("Feature request", 1)
+	_report_type.custom_minimum_size = Vector2(0, 40)
+	v.add_child(_report_type)
 	_report_text = TextEdit.new()
 	_report_text.placeholder_text = "What happened, what you expected, and what you were doing..."
 	_report_text.custom_minimum_size = Vector2(0, 170)
@@ -780,16 +787,13 @@ func _on_report_submit() -> void:
 	_report_submit.text = "SUBMITTING..."
 	_report_status.text = "Packing tech info, log tail and screenshot..."
 	_report_status.add_theme_color_override("font_color", Color("#7f90a8"))
-	var result: Dictionary = await Reports.submit_manual(text, shot, include_logs)
+	var kind := "feature" if _report_type != null and _report_type.get_selected_id() == 1 else "bug"
+	var result: Dictionary = await Reports.submit_manual(text, shot, include_logs, kind)
 	_report_submit.disabled = false
 	_report_issue_url = String(result.get("url", ""))
 	if bool(result.get("ok", false)):
 		_report_submitted = true
-		_report_submit.text = "CLOSE"
-		_report_status.text = "ISSUE CREATED  //  %s" % _report_issue_url
-		_report_status.add_theme_color_override("font_color", Color("#6ee7a8"))
-		if not _report_issue_url.is_empty() and _report_open_issue != null:
-			_report_open_issue.visible = true
+		_close_bug_report()
 	elif bool(result.get("queued", false)):
 		_report_submitted = true
 		_report_submit.text = "CLOSE"
@@ -816,6 +820,7 @@ func _close_bug_report() -> void:
 	_report_layer = null
 	_report_root = null
 	_report_text = null
+	_report_type = null
 	_report_status = null
 	_report_shot_check = null
 	_report_logs_check = null
@@ -2883,6 +2888,10 @@ func _run_selftest() -> void:
 		"manual report builds a GitHub issue body")
 	failures += _expect(Reports.issue_url(manual_report).begins_with("https://github.com/"),
 		"manual report has a prefilled GitHub issue URL")
+	var feature_report := Reports._new_report("feature", "Add a cargo filter.", "", false)
+	failures += _expect(String(feature_report.get("title", "")).begins_with("[Feature Request]")
+		and Reports.build_issue_body(feature_report, "").contains("Manual feature request"),
+		"feature requests build a GitHub issue with the right category")
 	Reports._queue_report(manual_report)
 	failures += _expect(Reports.pending_count() >= 1, "report is queued locally before upload")
 	Reports.clear_pending()
@@ -4750,8 +4759,9 @@ func _run_selftest() -> void:
 	failures += _expect("QUIT TO TITLE SCREEN" in pause_buttons, "main menu can return to the title screen")
 	failures += _expect("REPORT A BUG" in pause_buttons, "main menu exposes the bug reporter")
 	_open_bug_report()
-	failures += _expect(_report_layer != null and _report_text != null,
-		"bug report dialog opens with a description field")
+	failures += _expect(_report_layer != null and _report_text != null and _report_type != null
+		and _report_type.get_item_count() == 2,
+		"bug report dialog offers bug and feature request categories")
 	failures += _expect(_report_logs_check != null and _report_logs_check.button_pressed,
 		"bug report dialog attaches the debug log by default")
 	var dialog_shot := _report_pending_shot
