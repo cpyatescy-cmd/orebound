@@ -43,20 +43,18 @@ from `DebugLog.previous_session`. If it is not marked clean:
 `Reports` retries pending reports at startup and every 60 seconds, up to five attempts per
 report.
 
-## Manual reports
+## Manual bug report
 
-The dialog offers bug-report and feature-request categories. After the player submits, a
-configured transport creates the GitHub issue and closes the dialog back to the main menu.
-With no transport, it saves the report locally and keeps the dialog open with a prefilled
-GitHub issue link. It captures the viewport when it opens (before the dialog itself is drawn),
-then adds:
+The dialog captures the viewport when it opens (before the dialog itself is drawn), then adds:
 
 - the text typed by the player;
 - the tech-info table and session snapshot;
 - the last 240 log lines when **Attach debug log** is on;
 - the screenshot when **Attach screenshot** is on.
 
-Very long bodies are truncated for the fallback URL.
+On success the dialog shows the issue URL and an **OPEN ISSUE** button. When no transport is
+available it switches to **OPEN GITHUB ISSUE** with a prefilled `issues/new` URL. Very long
+bodies are truncated for that URL.
 
 ## Transports
 
