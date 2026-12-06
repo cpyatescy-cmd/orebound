@@ -14,6 +14,7 @@ var _heartbeat_count := 0
 var _clean := false
 var _logger: Variant
 var _writing_session := false
+var previous_session: Dictionary = {}
 
 
 func _ready() -> void:
@@ -168,5 +169,6 @@ func _report_previous_session() -> void:
 	var previous := _read_session()
 	if previous.is_empty() or bool(previous.get("clean", true)):
 		return
+	previous_session = previous
 	var details := JSON.stringify(previous, "\t")
 	log_debug("PREVIOUS SESSION ENDED UNEXPECTEDLY", details)

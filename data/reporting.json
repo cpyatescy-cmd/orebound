@@ -1,0 +1,9 @@
+{
+  "repository": "cpyatescy-cmd/orebound",
+  "branch": "crash-reports",
+  "endpoint": "",
+  "labels": [],
+  "auto_crash_prerelease": true,
+  "auto_crash_production": false,
+  "include_logs": true
+}

@@ -103,6 +103,18 @@ var _pause_options: VBoxContainer
 var _pause_options_open := false
 var _pause_was_paused := false
 var _pause_status: Label
+var _report_layer: CanvasLayer
+var _report_root: Control
+var _report_text: TextEdit
+var _report_status: Label
+var _report_shot_check: CheckBox
+var _report_logs_check: CheckBox
+var _report_submit: Button
+var _report_open_issue: Button
+var _report_pending_shot := ""
+var _report_issue_url := ""
+var _report_submitted := false
+var _report_prev_capture := false
 
 
 func _ready() -> void:
@@ -181,6 +193,9 @@ func _notification(what: int) -> void:
 
 
 func _handle_mobile_back() -> void:
+	if _report_layer != null:
+		_close_bug_report()
+		return
 	if station_ui != null and is_instance_valid(station_ui) and station_ui.is_open():
 		station_ui.close()
 		return
@@ -295,6 +310,11 @@ func _build_main_menu() -> void:
 	options_btn.pressed.connect(func():
 		_menu_options.visible = not _menu_options.visible
 	)
+	var report_btn := _menu_button(v, "REPORT A BUG", Color("#ffcf6b"))
+	report_btn.pressed.connect(_open_bug_report)
+	if Reports.pending_count() > 0:
+		var pending := _menu_label(v, "QUEUED REPORTS  //  %d waiting to upload" % Reports.pending_count(), 10, Color("#ffcf6b"))
+		pending.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_build_multiplayer_menu(v)
 	var quit_btn := _menu_button(v, "QUIT", Color("#ff6b6b"))
 	quit_btn.pressed.connect(func():
@@ -430,6 +450,20 @@ func _refresh_menu_options() -> void:
 		Game.cycle_ui_scale()
 		_refresh_menu_options()
 	)
+	var crash_btn := _menu_button(_menu_options,
+		"AUTO CRASH REPORTS: %s" % ("ON" if Reports.auto_crash_enabled() else "OFF"),
+		Color("#ffcf6b") if Reports.auto_crash_enabled() else Color("#7f90a8"))
+	crash_btn.pressed.connect(func():
+		Reports.set_auto_crash(not Reports.auto_crash_enabled())
+		_refresh_menu_options()
+	)
+	var log_btn := _menu_button(_menu_options,
+		"REPORT LOGS: %s" % ("ON" if Reports.include_logs_default() else "OFF"),
+		Color("#4fd1ff") if Reports.include_logs_default() else Color("#7f90a8"))
+	log_btn.pressed.connect(func():
+		Reports.set_include_logs(not Reports.include_logs_default())
+		_refresh_menu_options()
+	)
 
 
 func _menu_button(parent: Node, text: String, color: Color) -> Button:
@@ -563,6 +597,12 @@ func _refresh_pause_menu() -> void:
 		_build_pause_options(v)
 
 	v.add_child(HSeparator.new())
+	var report := _menu_button(v, "REPORT A BUG", Color("#ffcf6b"))
+	report.pressed.connect(_open_bug_report)
+	if Reports.pending_count() > 0:
+		var pending := _menu_label(v, "QUEUED REPORTS  //  %d waiting to upload" % Reports.pending_count(), 10, Color("#ffcf6b"))
+		pending.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	v.add_child(HSeparator.new())
 	var quit_menu := _menu_button(v, "QUIT TO TITLE SCREEN", Color("#ff6b6b"))
 	quit_menu.pressed.connect(_quit_to_main_menu)
 	var hint := _menu_label(v, "ESC toggles this menu in flight. The station header MENU button toggles it while docked.", 10, Color("#7f90a8"))
@@ -593,6 +633,200 @@ func _build_pause_options(v: VBoxContainer) -> void:
 		Game.cycle_ui_scale()
 		_refresh_pause_menu()
 	)
+	var crash_btn := _menu_button(_pause_options,
+		"AUTO CRASH REPORTS: %s" % ("ON" if Reports.auto_crash_enabled() else "OFF"),
+		Color("#ffcf6b") if Reports.auto_crash_enabled() else Color("#7f90a8"))
+	crash_btn.pressed.connect(func():
+		Reports.set_auto_crash(not Reports.auto_crash_enabled())
+		_refresh_pause_menu()
+	)
+	var log_btn := _menu_button(_pause_options,
+		"REPORT LOGS: %s" % ("ON" if Reports.include_logs_default() else "OFF"),
+		Color("#4fd1ff") if Reports.include_logs_default() else Color("#7f90a8"))
+	log_btn.pressed.connect(func():
+		Reports.set_include_logs(not Reports.include_logs_default())
+		_refresh_pause_menu()
+	)
+
+
+func _open_bug_report() -> void:
+	if _report_layer != null:
+		return
+	_report_pending_shot = _capture_report_screenshot()
+	_report_issue_url = ""
+	_report_submitted = false
+	_report_prev_capture = Game.ui_capture_text
+	Game.ui_capture_text = true
+	_report_layer = CanvasLayer.new()
+	_report_layer.layer = 140
+	_report_layer.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(_report_layer)
+	_report_root = Control.new()
+	_report_root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_report_root.process_mode = Node.PROCESS_MODE_ALWAYS
+	_report_layer.add_child(_report_root)
+
+	var dim := ColorRect.new()
+	dim.color = Color(0.0, 0.0, 0.0, 0.74)
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dim.mouse_filter = Control.MOUSE_FILTER_STOP
+	_report_root.add_child(dim)
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_report_root.add_child(center)
+
+	var panel := PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.03, 0.06, 0.11, 0.98)
+	sb.border_color = Color(0.25, 0.5, 0.7, 0.65)
+	sb.set_border_width_all(1)
+	sb.set_corner_radius_all(12)
+	sb.content_margin_left = 24
+	sb.content_margin_right = 24
+	sb.content_margin_top = 18
+	sb.content_margin_bottom = 18
+	panel.add_theme_stylebox_override("panel", sb)
+	var vp := get_viewport().get_visible_rect().size
+	panel.custom_minimum_size = Vector2(minf(640.0, vp.x - 32.0), 0)
+	center.add_child(panel)
+
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(minf(640.0, vp.x - 32.0), clampf(vp.y - 120.0, 320.0, 620.0))
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	scroll.follow_focus = true
+	panel.add_child(scroll)
+
+	var v := VBoxContainer.new()
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.add_theme_constant_override("separation", 10)
+	scroll.add_child(v)
+	_menu_label(v, "REPORT A BUG", 28, Color("#ffcf6b"))
+	var intro := _menu_label(v,
+		"Describe what went wrong. Orebound attaches tech info, the debug-log tail and the screenshot captured when this panel opened. The report is filed as a GitHub issue.",
+		11, Color("#7f90a8"))
+	intro.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_report_text = TextEdit.new()
+	_report_text.placeholder_text = "What happened, what you expected, and what you were doing..."
+	_report_text.custom_minimum_size = Vector2(0, 170)
+	_report_text.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
+	_report_text.add_theme_font_size_override("font_size", 14)
+	v.add_child(_report_text)
+
+	_report_shot_check = CheckBox.new()
+	_report_shot_check.text = "Attach screenshot%s" % ("" if _report_pending_shot.is_empty() else " (%s)" % _report_pending_shot.get_file())
+	_report_shot_check.button_pressed = not _report_pending_shot.is_empty()
+	_report_shot_check.disabled = _report_pending_shot.is_empty()
+	_report_shot_check.add_theme_font_size_override("font_size", 13)
+	v.add_child(_report_shot_check)
+	_report_logs_check = CheckBox.new()
+	_report_logs_check.text = "Attach last %d debug-log lines" % Reports.max_log_lines()
+	_report_logs_check.button_pressed = Reports.include_logs_default()
+	_report_logs_check.add_theme_font_size_override("font_size", 13)
+	v.add_child(_report_logs_check)
+
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	v.add_child(row)
+	_report_submit = _menu_button(row, "SUBMIT REPORT", Color("#6ee7a8"))
+	_report_submit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_report_submit.pressed.connect(_on_report_submit)
+	_report_open_issue = _menu_button(row, "OPEN ISSUE", Color("#4fd1ff"))
+	_report_open_issue.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_report_open_issue.visible = false
+	_report_open_issue.pressed.connect(_open_report_issue_url)
+	var cancel := _menu_button(row, "CANCEL", Color("#ff6b6b"))
+	cancel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cancel.pressed.connect(_close_bug_report)
+
+	_report_status = _menu_label(v, "Transport: %s. Reports are stored locally first." % Reports.transport_mode().to_upper(), 10, Color("#7f90a8"))
+	_report_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_report_text.grab_focus()
+
+
+func _capture_report_screenshot() -> String:
+	if DisplayServer.get_name() == "headless":
+		return ""
+	var viewport := get_viewport()
+	if viewport == null:
+		return ""
+	var texture := viewport.get_texture()
+	if texture == null:
+		return ""
+	var image := texture.get_image()
+	if image == null:
+		return ""
+	return Reports.save_screenshot(image, "bug")
+
+
+func _on_report_submit() -> void:
+	if _report_submitted:
+		_close_bug_report()
+		return
+	if _report_layer == null or _report_text == null:
+		return
+	var text := _report_text.text.strip_edges()
+	if text.length() < 3:
+		_report_status.text = "Please describe the problem before submitting."
+		_report_status.add_theme_color_override("font_color", Color("#ff6b6b"))
+		_report_text.grab_focus()
+		return
+	var shot := ""
+	if _report_shot_check != null and _report_shot_check.button_pressed:
+		shot = _report_pending_shot
+	var include_logs := _report_logs_check != null and _report_logs_check.button_pressed
+	_report_submit.disabled = true
+	_report_submit.text = "SUBMITTING..."
+	_report_status.text = "Packing tech info, log tail and screenshot..."
+	_report_status.add_theme_color_override("font_color", Color("#7f90a8"))
+	var result: Dictionary = await Reports.submit_manual(text, shot, include_logs)
+	_report_submit.disabled = false
+	_report_issue_url = String(result.get("url", ""))
+	if bool(result.get("ok", false)):
+		_report_submitted = true
+		_report_submit.text = "CLOSE"
+		_report_status.text = "ISSUE CREATED  //  %s" % _report_issue_url
+		_report_status.add_theme_color_override("font_color", Color("#6ee7a8"))
+		if not _report_issue_url.is_empty() and _report_open_issue != null:
+			_report_open_issue.visible = true
+	elif bool(result.get("queued", false)):
+		_report_submitted = true
+		_report_submit.text = "CLOSE"
+		_report_status.text = "REPORT SAVED LOCALLY  //  %s" % String(result.get("error", "No transport configured."))
+		_report_status.add_theme_color_override("font_color", Color("#ffcf6b"))
+		if not _report_issue_url.is_empty() and _report_open_issue != null:
+			_report_open_issue.visible = true
+			_report_open_issue.text = "OPEN GITHUB ISSUE"
+	else:
+		_report_submit.text = "RETRY"
+		_report_status.text = "REPORT FAILED  //  %s" % String(result.get("error", "Unknown error."))
+		_report_status.add_theme_color_override("font_color", Color("#ff6b6b"))
+
+
+func _open_report_issue_url() -> void:
+	if not _report_issue_url.is_empty():
+		OS.shell_open(_report_issue_url)
+
+
+func _close_bug_report() -> void:
+	var discard_shot := _report_pending_shot if not _report_submitted else ""
+	if _report_layer != null and is_instance_valid(_report_layer):
+		_report_layer.queue_free()
+	_report_layer = null
+	_report_root = null
+	_report_text = null
+	_report_status = null
+	_report_shot_check = null
+	_report_logs_check = null
+	_report_submit = null
+	_report_open_issue = null
+	_report_pending_shot = ""
+	_report_issue_url = ""
+	_report_submitted = false
+	Game.ui_capture_text = _report_prev_capture
+	if not discard_shot.is_empty():
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(discard_shot))
 
 
 func _close_pause_menu(force_unpause: bool = false) -> void:
@@ -651,6 +885,10 @@ func _setup_dev_menu() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if _report_layer != null and event.is_action_pressed("pause"):
+		_close_bug_report()
+		get_viewport().set_input_as_handled()
+		return
 	if _dev_menu != null and event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F10:
 		_dev_menu.set_item_checked(_dev_menu.get_item_index(1), Game.debug_invulnerable)
 		_dev_menu.position = Vector2i(get_viewport().get_mouse_position())
@@ -2556,6 +2794,7 @@ func _run_selftest() -> void:
 	var failures := 0
 	_selftest_checks = 0
 	Game.use_test_save_paths()
+	Reports.use_test_paths()
 	Game.debug_unlock_progression = true
 	print("=== OREBOUND SELFTEST ===")
 
@@ -2606,6 +2845,50 @@ func _run_selftest() -> void:
 	failures += _expect(FileAccess.file_exists(DebugLog.log_path)
 		and FileAccess.file_exists(DebugLog.session_path),
 		"debug log and crash heartbeat files are written")
+	# crash and bug reporting
+	Reports.clear_pending()
+	failures += _expect(Reports.is_prerelease() and Reports.channel() == "alpha",
+		"alpha build is marked as a prerelease")
+	var auto_before := Reports.auto_crash_enabled()
+	Reports.set_auto_crash(false)
+	failures += _expect(not Reports.auto_crash_enabled(), "automatic crash reports can be disabled")
+	Reports.set_auto_crash(true)
+	failures += _expect(Reports.auto_crash_enabled(), "automatic crash reports can be re-enabled")
+	Reports.set_auto_crash(auto_before)
+	var crash_session := {
+		"started": "2026-01-01 00:00:00", "last_heartbeat": "2026-01-01 00:05:00",
+		"heartbeat_count": 12, "clean": false,
+		"state": { "system": "sol", "ship": "kestrel", "credits": 321 },
+	}
+	var crash_report := Reports.build_crash_report(crash_session)
+	var crash_body := Reports.build_issue_body(crash_report, "")
+	failures += _expect(String(crash_report.get("kind", "")) == "crash"
+		and String(crash_report.get("title", "")).begins_with("[Crash]"),
+		"crash report builds a GitHub issue title")
+	failures += _expect(crash_body.contains("Automatic crash report")
+		and crash_body.contains("Tech info") and crash_body.contains("Session snapshot"),
+		"crash report includes tech info and session snapshot")
+	var shot_image := Image.create(48, 32, false, Image.FORMAT_RGBA8)
+	shot_image.fill(Color(0.1, 0.25, 0.4, 1.0))
+	var shot_path := Reports.save_screenshot(shot_image, "selftest")
+	failures += _expect(not shot_path.is_empty() and FileAccess.file_exists(shot_path),
+		"bug report screenshot is captured to disk")
+	var manual_report := {
+		"id": "test_manual", "kind": "bug", "title": "[Bug] Test report",
+		"description": "The docking prompt overlapped the HUD.",
+		"include_logs": false, "screenshot": shot_path, "context": Reports.tech_context(),
+		"session": {}, "attempts": 0,
+	}
+	failures += _expect(Reports.build_issue_body(manual_report, "").contains("Manual bug report"),
+		"manual report builds a GitHub issue body")
+	failures += _expect(Reports.issue_url(manual_report).begins_with("https://github.com/"),
+		"manual report has a prefilled GitHub issue URL")
+	Reports._queue_report(manual_report)
+	failures += _expect(Reports.pending_count() >= 1, "report is queued locally before upload")
+	Reports.clear_pending()
+	failures += _expect(Reports.pending_count() == 0, "report queue clears after upload")
+	if not shot_path.is_empty():
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(shot_path))
 	failures += _expect(bool(DB.system_data("sol").get("core", false)), "core systems are data-driven")
 	failures += _expect(is_equal_approx(float(DB.skill_by_id("mining1").get("effects", {}).get("mining", 0.0)), 0.25),
 		"skills expose data-driven effects")
@@ -2623,9 +2906,9 @@ func _run_selftest() -> void:
 	var hash_a := content_validator.content_hash({ "items": { "a": { "cat": "ore" } } })
 	var hash_b := content_validator.content_hash({ "items": { "a": { "cat": "refined" } } })
 	failures += _expect(hash_a != hash_b and hash_a.length() == 64, "content hash changes with data")
-	failures += _expect(Game.VERSION == "0.3alpha6"
-		and String(ProjectSettings.get_setting("application/config/version", "")) == "0.3alpha6",
-		"game version marker is 0.3alpha6")
+	failures += _expect(Game.VERSION == "0.3alpha7"
+		and String(ProjectSettings.get_setting("application/config/version", "")) == "0.3alpha7",
+		"game version marker is 0.3alpha7")
 
 	Game.reset_run()
 	var start_credits := int(DB.balance.get("economy", {}).get("starting_credits", 250))
@@ -4463,6 +4746,18 @@ func _run_selftest() -> void:
 	failures += _expect("SAVE GAME" in pause_buttons and "LOAD SAVED GAME" in pause_buttons,
 		"main menu exposes save and load")
 	failures += _expect("QUIT TO TITLE SCREEN" in pause_buttons, "main menu can return to the title screen")
+	failures += _expect("REPORT A BUG" in pause_buttons, "main menu exposes the bug reporter")
+	_open_bug_report()
+	failures += _expect(_report_layer != null and _report_text != null,
+		"bug report dialog opens with a description field")
+	failures += _expect(_report_logs_check != null and _report_logs_check.button_pressed,
+		"bug report dialog attaches the debug log by default")
+	var dialog_shot := _report_pending_shot
+	_close_bug_report()
+	failures += _expect(_report_layer == null and not Game.ui_capture_text,
+		"closing the bug reporter restores gameplay")
+	if not dialog_shot.is_empty():
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(dialog_shot))
 	_close_pause_menu(true)
 	failures += _expect(not get_tree().paused and not Game.ui_menu_open,
 		"closing the menu releases ship controls")

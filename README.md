@@ -1,4 +1,4 @@
-# OREBOUND — 0.3alpha6
+# OREBOUND — 0.3alpha7
 
 A top-down 2D space mining and factory game, built in **Godot 4 + GDScript**.
 
@@ -153,6 +153,34 @@ notches, punch-holes and rounded corners.
   macOS. The current release artifacts live in `builds/release/`:
   Windows `.exe`, Linux `.x86_64`, Android `.apk`, and an iOS Xcode project
   `.zip` that needs Xcode signing on macOS to produce the final `.ipa`.
+
+### 0.3alpha7 crash reporting and in-game bug reports
+
+Orebound can now capture crashes and file bug reports without leaving the game:
+
+- **Automatic crash capture** — an unclean shutdown is detected on the next launch,
+  the last heartbeat and debug-log tail are packed into a `[Crash]` GitHub issue,
+  and duplicate sessions are deduplicated.
+- **REPORT A BUG** on the title screen and in the pause menu — the dialog captures
+  the current viewport, attaches a screenshot, tech info and the last 240 debug-log
+  lines, and files a `[Bug]` issue.
+- **Local queue first** — reports are written to `user://reports/pending/` before any
+  network call and retried later.
+- **Optional production reporting** — automatic crash upload defaults on for
+  alpha/beta/rc builds and off for production. Options exposes **AUTO CRASH
+  REPORTS** and **REPORT LOGS** on both menus.
+- **Pluggable transport** — `OREBOUND_REPORT_ENDPOINT` for a relay (recommended for
+  distributed builds), `OREBOUND_GITHUB_TOKEN` for direct GitHub REST uploads, or an
+  authenticated `gh` CLI. With no transport the report stays queued and the dialog
+  offers a prefilled GitHub issue URL.
+- **Screenshots** are uploaded to a `crash-reports` branch when GitHub auth is
+  available and referenced inline in the issue body.
+
+**Self-critique:** automatic crash reporting is on by default for prerelease builds,
+which is useful while the game is unstable but does mean an alpha tester can file a
+crash without opting in. Production defaults to off and the toggle is visible in
+Options. The no-token path intentionally degrades to a local queue plus a prefilled
+browser URL rather than embedding a GitHub credential in the binary.
 
 ### 0.3alpha6 hull classes, licenses and momentum combat
 
@@ -1072,6 +1100,7 @@ scenes/main.tscn           Single root node; the world is built in code
 scripts/
   autoloads/
     debug_log.gd           Crash detector, session heartbeat and persistent debug log
+    report_service.gd      Crash/bug report builder, local queue and GitHub issue upload
     db.gd                  Loads JSON data and every lookup (items, recipes, modules,
                            blueprints, anomalies, campaign, contraband, locale)
     game.gd                Run state: cargo, credits, fuel, hull/shield, skills, ships,
@@ -1135,12 +1164,14 @@ data/
                            with build times and skill/research gates
   market.json              Base buy prices and fuel price
   balance.json             Global economy/progression/combat/mining multipliers
-  hull_upgrades.json       12 tiered hull upgrade lines with effects, caps and gates
+  hull_upgrades.json       30 S/M/L/XL-rated hull upgrade lines with effects, caps and gates
+  hull_licenses.json       16 role/size hull licenses with costs and skill gates
+  reporting.json           GitHub repository, optional relay endpoint and crash-report defaults
   npc_requests.json        8 trade/contract request templates for faction-ship hails
   objectives.json          Goal chain with credit/skill rewards
   systems.json             Eight hand-authored systems: five core plus the three
                            story-gated Silent Reach systems; deeper frontier is generated
-  ships.json               Five hulls with stats, requirements and silhouettes
+  ships.json               16 hulls across general/combat/hauling/mining and S/M/L/XL sizes
   skills.json              24 skills across seven tiers, including deep-space jump charts
   contracts.json           19 base extraction / processing / delivery / bounty contracts
   salvage.json             Small / medium / large wreck salvage tables by hull size
@@ -1240,6 +1271,37 @@ A `DebugLog` autoload runs for every game, dedicated server and self-test sessio
 - Window-close requests are intercepted so normal closes are marked clean; a forced kill or
   engine crash leaves the heartbeat available for diagnosis.
 
+## Crash reports and the in-game bug reporter
+
+Orebound has two reporting paths, both driven by `Reports` and `data/reporting.json`:
+
+- **Automatic crash capture.** On the next launch after an unclean shutdown, the previous
+  session heartbeat and the tail of `orebound_debug.log` are packed into a `[Crash]` issue.
+  It is queued first in `user://reports/pending/` and uploaded when a transport is available.
+  Duplicate session IDs are remembered so one crash is never filed twice.
+- **Manual bug report.** The title screen and the in-game **MAIN MENU** both have a
+  **REPORT A BUG** button. The dialog captures the current viewport, attaches tech info
+  (version, channel, OS, CPU, GPU, renderer, display, locale, system, ship, network state,
+  mods), the last 240 debug-log lines and the screenshot, then files a `[Bug]` issue.
+
+Reports are queued locally before any network call. Upload transports are tried in order:
+
+1. `OREBOUND_REPORT_ENDPOINT` (or `endpoint` in `user://orebound_reporting.json`) — a relay
+   that opens the issue for you. This is the recommended transport for distributed builds
+   because no GitHub credential lives on the player's machine.
+2. `OREBOUND_GITHUB_TOKEN` / `GITHUB_TOKEN` — direct GitHub REST API. The reporter creates a
+   `crash-reports` branch for screenshots and references their raw URLs in the issue body.
+3. An authenticated GitHub CLI (`gh`) on the machine, used from a worker thread.
+4. No transport — the report stays queued and the manual dialog offers a prefilled
+   `github.com/.../issues/new` URL so the player can file it in a browser.
+
+**Production policy.** Automatic crash reporting defaults to **on** for `alpha`, `beta` and
+`rc` builds and **off** for production. Players can toggle `AUTO CRASH REPORTS` and
+`REPORT LOGS` in Options at any time; the choice is stored in `user://orebound_reporting.json`.
+Manual reporting is always available. No token, save file or personal username is included in
+a report. See [docs/REPORTING.md](docs/REPORTING.md) for the payload, relay contract and
+security notes.
+
 ## Tests
 
 A headless self-test covers data loading, cargo capacity, the full smelt chain, skill unlocks,
@@ -1276,7 +1338,9 @@ contracts from cargo and station storage, industry recipe search filtering and k
 guard, hull-plate recipe-chain verification, tiered refining-to-component and fabrication
 chains with skill locks, campaign-gated skills and research, contract type sub-tabs,
 cargo manifest/jettison/transfer checks, NPC trade/contract hail generation and acceptance,
-debug log and crash-heartbeat checks, per-station hull storage and storage-aware shipyard
+debug log and crash-heartbeat checks, crash-report title/body generation, screenshot capture,
+the local report queue and cleanup, the auto-crash toggle and the in-game bug reporter dialog,
+per-station hull storage and storage-aware shipyard
 listing, tiered hull-upgrade lines with skill/research locks, rotating station officer rosters
 and hired-officer dismissal, full-page text/button fit auditing, contract danger ratings driven
 by requirements and current loadout, market event effect/timer cards with extended event
@@ -1288,7 +1352,7 @@ construction, and save/load round-tripping with the versioned schema:
 .\play.ps1 -Headless -Test
 ```
 
-The current suite is **661 checks, 0 failures**.
+The current suite is **722 checks, 0 failures**.
 
 You can also regenerate the preview images:
 
