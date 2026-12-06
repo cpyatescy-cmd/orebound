@@ -187,12 +187,22 @@ def call_model(prompt: str) -> str:
         method="POST",
         headers={
             "Authorization": f"Bearer {API_KEY}",
+            "Accept": "application/json",
             "Content-Type": "application/json",
             "User-Agent": "Orebound-Autofix",
         },
     )
-    with urllib.request.urlopen(request, timeout=180) as response:
-        data = json.loads(response.read().decode("utf-8"))
+    try:
+        with urllib.request.urlopen(request, timeout=180) as response:
+            raw = response.read().decode("utf-8", errors="replace")
+            status = response.status
+    except urllib.error.HTTPError as error:
+        body = error.read().decode("utf-8", errors="replace")
+        raise RuntimeError(f"Model HTTP {error.code}: {body[:800]}") from error
+    try:
+        data = json.loads(raw)
+    except json.JSONDecodeError as error:
+        raise RuntimeError(f"Model returned non-JSON (HTTP {status}): {raw[:800]}") from error
     content = data.get("choices", [{}])[0].get("message", {}).get("content", "")
     return str(content)
 
