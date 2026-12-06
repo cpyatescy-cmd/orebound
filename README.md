@@ -1,4 +1,4 @@
-# OREBOUND — 0.3alpha3
+# OREBOUND — 0.3alpha4
 
 A top-down 2D space mining and factory game, built in **Godot 4 + GDScript**.
 
@@ -151,6 +151,35 @@ notches, punch-holes and rounded corners.
   macOS. The current release artifacts live in `builds/release/`:
   Windows `.exe`, Linux `.x86_64`, Android `.apk`, and an iOS Xcode project
   `.zip` that needs Xcode signing on macOS to produce the final `.ipa`.
+
+### 0.3alpha4 pirate spawn rebalance
+
+The starter and core systems were spawning raiders too aggressively for early
+progression: Sol opened with two or three hostiles, then added another every
+25–55 seconds up to eight, with a 40% chance of a double spawn. That made mining,
+refining and the opening story steps a race against constant combat.
+
+Spawn pressure is now data-driven in `data/balance.json` under `spawns`:
+
+| Area | Initial cap | Ambient cadence | Active cap | Double chance |
+| --- | ---: | ---: | ---: | ---: |
+| Starter (Sol) | 1 | 90–150s | 3 | 0% |
+| Other core systems | 3 | 60–100s | 5 | 20% |
+| Frontier systems | 4 | 90–180s | 6 | 0% |
+| War fronts | — | 35–60s | +3 over cap | — |
+
+Sol also carries a `starter: true` flag in `data/systems.json`. The opening
+combat chapter still has raiders, but they arrive at a pace that leaves room to
+mine, refine and read the story. Bounty/clearance contracts remain a way to get
+a dedicated fight immediately.
+
+**Self-critique:** the starter cadence is deliberately conservative; a player who
+rushes straight to the “destroy two raiders” step may wait a couple of minutes
+or take a bounty contract. The alternative — keeping a fast cadence and only
+reducing the cap — still produced constant interruptions. Frontier and war
+pressure is unchanged or only slightly softened so the dangerous systems still
+feel dangerous. No economy, progression or combat-stat balance changed. See
+[docs/rebalance_0.3alpha4.md](docs/rebalance_0.3alpha4.md) for the full rationale.
 
 ### 0.3alpha3 global menu pause
 
@@ -639,8 +668,11 @@ regenerating **shield** and a forward weapon:
 - kills pay a credit bounty and count toward bounty contracts and the campaign;
 - destroyed raiders drop cargo scaled to hull size: small ships drop a few basic materials,
   medium ships drop refined components, and large wrecks drop multiple high-value components;
-- **core systems** spawn pirates on a faster ambient cadence (roughly every 25–55 seconds)
-  and allow up to eight active raiders; frontier systems spawn more slowly with a lower cap;
+- **starter and core systems** now have a calmer ambient cadence: Sol starts with at most
+  one raider, then roughly one spawn every 90–150 seconds with a cap of three; other core
+  systems use a 60–100 second cadence with a cap of five. Frontier systems keep the higher
+  90–180 second cadence and cap of six. War fronts still add pressure, but at a slower
+  35–60 second cadence;
 - every accepted **bounty/clearance contract** creates a deterministic pirate POI in the
   target system and spawns a dedicated raider pack around it; the site and pack are marked
   on the minimap, and those kills count toward the contract;

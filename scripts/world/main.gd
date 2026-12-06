@@ -7,12 +7,6 @@ const STAR_CORONA_RADIUS := 520.0
 const STAR_FUEL_RADIUS := 2400.0
 const STAR_FUEL_RATE_MIN := 1.5
 const STAR_FUEL_RATE_MAX := 5.0
-const CORE_PIRATE_SPAWN_MIN := 25.0
-const CORE_PIRATE_SPAWN_MAX := 55.0
-const FRONTIER_PIRATE_SPAWN_MIN := 90.0
-const FRONTIER_PIRATE_SPAWN_MAX := 180.0
-const CORE_HOSTILE_CAP := 8
-const FRONTIER_HOSTILE_CAP := 6
 const ACCENT := Color("#4fd1ff")
 const GREEN := Color("#6ee7a8")
 const RED := Color("#ff6b6b")
@@ -971,6 +965,7 @@ func _build_world() -> void:
 	var data := DB.system_data(Game.current_system)
 	if data.is_empty():
 		data = DB.system_data("sol")
+	_pirate_spawn_timer = _initial_pirate_delay()
 
 	world_scale = Game.system_scale()
 	world_bound = WORLD_BOUND
@@ -1193,17 +1188,19 @@ func nearest_signal_node(max_range: float):
 
 
 func _spawn_hostiles(data: Dictionary) -> void:
+	var starter := _is_starter_system()
+	var core := bool(data.get("core", false))
 	var tier := int(data.get("tier", 0))
 	var risk := Game.system_risk(Game.current_system)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash("%s:hostiles" % Game.current_system)
-	var core_bonus := rng.randi_range(1, 2) if bool(data.get("core", false)) else 0
+	var core_bonus := 0 if starter else (rng.randi_range(1, 2) if core else 0)
 	var war_bonus := Game.war_spawn_bonus(Game.current_system)
-	var count := clampi(1 + tier + int(risk * 6.0) + core_bonus + war_bonus, 1, CORE_HOSTILE_CAP + 3)
+	var count := clampi(1 + tier + int(risk * 6.0) + core_bonus + war_bonus, 1, _initial_hostile_cap(core))
 	for i in range(count):
 		var npc: Variant = CombatShipScript.new()
 		var archetype := _war_archetype() if war_bonus > 0 else ""
-		if archetype.is_empty() and bool(data.get("core", false)) and i == 0 and tier >= 3 and rng.randf() < 0.4:
+		if archetype.is_empty() and core and i == 0 and tier >= 3 and rng.randf() < 0.4:
 			archetype = "caretaker_prime"
 		npc.configure(self, "hostile", DB.system_faction(Game.current_system), Game.current_system, tier, archetype)
 		var anchor := _hub.position if _hub != null else Vector2.ZERO
@@ -1221,28 +1218,67 @@ func _hostile_count() -> int:
 	return count
 
 
+func _spawn_config() -> Dictionary:
+	return DB.balance.get("spawns", {})
+
+
+func _is_starter_system() -> bool:
+	return bool(DB.system_data(Game.current_system).get("starter", false))
+
+
+func _pirate_interval(core: bool) -> Vector2:
+	var spawns := _spawn_config()
+	var key := "starter_interval" if _is_starter_system() else ("core_interval" if core else "frontier_interval")
+	var interval: Array = spawns.get(key, [90.0, 180.0])
+	return Vector2(float(interval[0]), float(interval[1]))
+
+
+func _pirate_cap(core: bool) -> int:
+	var spawns := _spawn_config()
+	var key := "starter_cap" if _is_starter_system() else ("core_cap" if core else "frontier_cap")
+	return int(spawns.get(key, 6))
+
+
+func _pirate_double_chance(core: bool) -> float:
+	var spawns := _spawn_config()
+	var key := "starter_double_chance" if _is_starter_system() else ("core_double_chance" if core else "frontier_double_chance")
+	return float(spawns.get(key, 0.0))
+
+
+func _initial_hostile_cap(core: bool) -> int:
+	var spawns := _spawn_config()
+	var key := "starter_initial_cap" if _is_starter_system() else ("core_initial_cap" if core else "frontier_initial_cap")
+	return int(spawns.get(key, 3))
+
+
+func _initial_pirate_delay() -> float:
+	return _pirate_interval(bool(DB.system_data(Game.current_system).get("core", false))).x
+
+
 func _tick_pirate_spawns(delta: float) -> void:
 	_pirate_spawn_timer -= delta
 	if _pirate_spawn_timer > 0.0:
 		return
 	var data := DB.system_data(Game.current_system)
 	var core := bool(data.get("core", false))
-	var cap := CORE_HOSTILE_CAP if core else FRONTIER_HOSTILE_CAP
+	var spawns := _spawn_config()
 	var war := Game.war_active(Game.current_system)
+	var cap := _pirate_cap(core)
 	if war:
-		cap += 4
+		cap += int(spawns.get("war_cap_bonus", 3))
 	if _hostile_count() < cap:
 		var count := 1
-		if core and randf() < 0.4:
+		if randf() < _pirate_double_chance(core):
 			count = 2
 		if war and randf() < 0.45:
 			count += 1
 		_spawn_ambient_pirates(count)
 	if war:
-		_pirate_spawn_timer = randf_range(18.0, 34.0)
+		var war_interval: Array = spawns.get("war_interval", [35.0, 60.0])
+		_pirate_spawn_timer = randf_range(float(war_interval[0]), float(war_interval[1]))
 	else:
-		_pirate_spawn_timer = randf_range(CORE_PIRATE_SPAWN_MIN, CORE_PIRATE_SPAWN_MAX) if core \
-			else randf_range(FRONTIER_PIRATE_SPAWN_MIN, FRONTIER_PIRATE_SPAWN_MAX)
+		var interval := _pirate_interval(core)
+		_pirate_spawn_timer = randf_range(interval.x, interval.y)
 
 
 func _spawn_ambient_pirates(count: int) -> void:
@@ -1791,7 +1827,6 @@ func _on_system_changed(_system_id: String) -> void:
 	Game.clear_npc_offer()
 	Game.fuel_regen_rate = 0.0
 	Game.clear_combat()
-	_pirate_spawn_timer = 20.0
 	_clearance_check_timer = 1.0
 	_npc_offer_timer = 8.0
 	for peer_id in _remote_ships.keys():
@@ -2523,9 +2558,9 @@ func _run_selftest() -> void:
 	var hash_a := content_validator.content_hash({ "items": { "a": { "cat": "ore" } } })
 	var hash_b := content_validator.content_hash({ "items": { "a": { "cat": "refined" } } })
 	failures += _expect(hash_a != hash_b and hash_a.length() == 64, "content hash changes with data")
-	failures += _expect(Game.VERSION == "0.3alpha3"
-		and String(ProjectSettings.get_setting("application/config/version", "")) == "0.3alpha3",
-		"game version marker is 0.3alpha3")
+	failures += _expect(Game.VERSION == "0.3alpha4"
+		and String(ProjectSettings.get_setting("application/config/version", "")) == "0.3alpha4",
+		"game version marker is 0.3alpha4")
 
 	Game.reset_run()
 	var start_credits := int(DB.balance.get("economy", {}).get("starting_credits", 250))
@@ -3804,9 +3839,14 @@ func _run_selftest() -> void:
 		and int(improved_danger.get("rating", 0)) < locked_rating,
 		"skills and equipment lower contract danger")
 
-	# pirate clearance POIs and core-system spawn pressure
-	failures += _expect(CORE_PIRATE_SPAWN_MAX < FRONTIER_PIRATE_SPAWN_MIN,
-		"core systems use a faster pirate spawn cadence")
+	# pirate clearance POIs and starter/core spawn pressure
+	var spawn_cfg: Dictionary = DB.balance.get("spawns", {})
+	var starter_interval: Array = spawn_cfg.get("starter_interval", [])
+	var core_interval: Array = spawn_cfg.get("core_interval", [])
+	failures += _expect(not starter_interval.is_empty() and not core_interval.is_empty()
+		and float(starter_interval[0]) > float(core_interval[0])
+		and int(spawn_cfg.get("starter_cap", 99)) < int(spawn_cfg.get("core_cap", 0)),
+		"starter pirate pressure is lower than core systems")
 	var clearance_events: Array = []
 	var clearance_cb := func(cid: String, _system: String, _amount: int): clearance_events.append(cid)
 	Game.pirate_clearance_requested.connect(clearance_cb)

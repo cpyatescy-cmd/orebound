@@ -1,5 +1,5 @@
 {
-  "version": "0.1alpha-r2",
+  "version": "0.3alpha-r1",
   "economy": {
     "starting_credits": 300,
     "contract_reward": 1.12,
@@ -17,6 +17,22 @@
   "combat": {
     "enemy_hp": 1.06,
     "enemy_damage": 1.06
+  },
+  "spawns": {
+    "starter_interval": [90.0, 150.0],
+    "starter_cap": 3,
+    "starter_double_chance": 0.0,
+    "starter_initial_cap": 1,
+    "core_interval": [60.0, 100.0],
+    "core_cap": 5,
+    "core_double_chance": 0.20,
+    "core_initial_cap": 3,
+    "frontier_interval": [90.0, 180.0],
+    "frontier_cap": 6,
+    "frontier_double_chance": 0.0,
+    "frontier_initial_cap": 4,
+    "war_interval": [35.0, 60.0],
+    "war_cap_bonus": 3
   },
   "mining": {
     "patch_richness": 0.92,

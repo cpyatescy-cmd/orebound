@@ -3,6 +3,7 @@
     "name": "Sol Belt",
     "tier": 0,
     "core": true,
+    "starter": true,
     "faction": "concord",
     "description": "Home system. Abundant iron and silicon, established communal refinery.",
     "star_color": "#fff0c0",
