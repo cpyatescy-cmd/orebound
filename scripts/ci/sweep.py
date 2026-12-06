@@ -22,6 +22,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import autofix_issue  # noqa: E402
+import copilot_sweep  # noqa: E402
 import feature_list  # noqa: E402
 import feature_tracker  # noqa: E402
 
@@ -145,7 +146,11 @@ def main() -> int:
     print(f"attempting bug #{number}: {issue.get('title', '')}")
     add_label(number, "auto-fix-running")
     try:
-        fixed = autofix_issue.process_issue(issue, mode="commit")
+        provider = os.environ.get("AUTOFIX_PROVIDER", "copilot")
+        if provider == "copilot":
+            fixed = copilot_sweep.process_issue(issue, mode="commit")
+        else:
+            fixed = autofix_issue.process_issue(issue, mode="commit")
     finally:
         remove_label(number, "auto-fix-running")
     print(f"bug #{number}: {'fixed and closed' if fixed else 'left open for manual intervention'}")

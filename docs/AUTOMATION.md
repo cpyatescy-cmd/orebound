@@ -83,19 +83,24 @@ The fixer:
    opens a PR (manual workflow), then comments and closes the issue;
 6. on failure reverts the patch, labels `needs-manual` and leaves the issue open.
 
-Configure it with repository secrets/variables:
+Configure it with a provider:
 
 | Name | Kind | Purpose |
 | --- | --- | --- |
-| `AUTOFIX_API_KEY` | secret | API key for an OpenAI-compatible chat-completions provider |
+| `AUTOFIX_PROVIDER` | variable | `copilot` (default) uses the GitHub Copilot CLI with `copilot-requests: write`; `api` uses an OpenAI-compatible endpoint |
+| `AUTOFIX_API_KEY` | secret | API key when `AUTOFIX_PROVIDER=api` |
 | `AUTOFIX_ENABLED` | variable | `true` lets trusted authors trigger the PR workflow automatically; otherwise use the `autofix` label |
-| `AUTOFIX_API_BASE` | variable | Base URL, default `https://api.openai.com/v1` |
-| `AUTOFIX_MODEL` | variable | Model ID, default `gpt-4o-mini` |
+| `AUTOFIX_API_BASE` | variable | Base URL for `api`, default `https://api.openai.com/v1` |
+| `AUTOFIX_MODEL` | variable | Model ID for `api`, default `gpt-4o-mini` |
 | `AUTOFIX_CLOSE_ISSUE` | variable | `true` to close after a passing fix, default `true` |
 
-GitHub Models was retired in July 2026, so the automation needs an external
-OpenAI-compatible provider or a relay. If the provider is not configured or cannot be
-reached, the sweep labels the issue `needs-manual` instead of failing the workflow.
+The default Copilot provider installs `@github/copilot` on the runner and runs it with
+`GITHUB_TOKEN` and the `copilot-requests: write` permission. No personal API key is
+stored. The repository/account must allow Copilot CLI; if the policy denies it, the
+sweep labels the issue `needs-manual` and leaves it open.
+
+GitHub Models was retired in July 2026, so it is not a fallback. For an external
+provider, set `AUTOFIX_PROVIDER=api` and add `AUTOFIX_API_KEY`.
 
 ## Nightly release
 

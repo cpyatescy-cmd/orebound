@@ -197,8 +197,45 @@ def extract_json(text: str) -> dict:
     return parsed if isinstance(parsed, dict) else {}
 
 
+def copilot_check(issue: dict, hits: list[str]) -> dict:
+    env = os.environ.copy()
+    env["GITHUB_TOKEN"] = TOKEN
+    try:
+        result = subprocess.run(
+            [
+                "copilot",
+                "-p",
+                build_prompt(issue, hits),
+                "-s",
+                "--no-ask-user",
+                "--allow-tool=shell(git grep:*)",
+                "--allow-tool=shell(git ls-files:*)",
+            ],
+            text=True,
+            capture_output=True,
+            timeout=600,
+            encoding="utf-8",
+            errors="replace",
+            env=env,
+        )
+    except Exception as error:  # noqa: BLE001 - Copilot policy/CLI failures mean manual review
+        return {"checked": False, "error": str(error), "hits": hits}
+    if result.returncode != 0:
+        output = ((result.stdout or "") + "\n" + (result.stderr or "")).strip()
+        return {"checked": False, "error": output[-2000:], "hits": hits}
+    decision = extract_json((result.stdout or "") + "\n" + (result.stderr or ""))
+    if "implemented" not in decision:
+        return {"checked": False, "error": "Copilot did not return a decision", "hits": hits}
+    decision["checked"] = True
+    decision["hits"] = hits
+    return decision
+
+
 def check_feature(issue: dict) -> dict:
     hits = keyword_hits(issue)
+    provider = os.environ.get("AUTOFIX_PROVIDER", "copilot")
+    if provider == "copilot":
+        return copilot_check(issue, hits)
     if not API_KEY:
         return {
             "checked": False,

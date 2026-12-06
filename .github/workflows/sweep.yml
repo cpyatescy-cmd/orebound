@@ -8,6 +8,7 @@ on:
 permissions:
   contents: write
   issues: write
+  copilot-requests: write
 
 concurrency:
   group: repo-write
@@ -24,6 +25,11 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install Copilot CLI
+        run: npm install -g @github/copilot
       - name: Cache Godot and export templates
         uses: actions/cache@v4
         with:
@@ -38,6 +44,7 @@ jobs:
       - name: Triage features and one open bug
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          AUTOFIX_PROVIDER: ${{ vars.AUTOFIX_PROVIDER || 'copilot' }}
           AUTOFIX_API_KEY: ${{ secrets.AUTOFIX_API_KEY }}
           AUTOFIX_API_BASE: ${{ vars.AUTOFIX_API_BASE || 'https://api.openai.com/v1' }}
           AUTOFIX_MODEL: ${{ vars.AUTOFIX_MODEL || 'gpt-4o-mini' }}

@@ -122,8 +122,10 @@ Orebound is a public alpha at **0.3alpha7**.
   the issue stays open with `needs-manual`.
 - Explicit feature requests are checked against the codebase, added to the
   [feature tracker](docs/FEATURE_REQUESTS.md), and closed.
-- Automated fixes need an `AUTOFIX_API_KEY` secret for an OpenAI-compatible provider;
-  without it, reports are labelled for manual review instead of being closed.
+- Automated fixes use the GitHub Copilot CLI with `copilot-requests: write` by default;
+  if Copilot is unavailable, reports are labelled for manual review. An external
+  OpenAI-compatible provider can be selected with `AUTOFIX_PROVIDER=api` and
+  `AUTOFIX_API_KEY`.
 - Run `.\play.ps1 -Headless -Test` before sending a code change.
 - Keep content data-driven and use stable string IDs.
 
