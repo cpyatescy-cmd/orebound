@@ -132,7 +132,7 @@ async function uploadScreenshot(env, repo, branch, payload) {
   const base64 = String(payload.screenshot_base64);
   if (base64.length > 6_000_000) return "";
   await ensureBranch(env, repo, branch);
-  const response = await gh(env, `/repos/${repo}/contents/${branch}/${name}`, {
+  const response = await gh(env, `/repos/${repo}/contents/${name}`, {
     method: "PUT",
     body: JSON.stringify({
       message: `Add anonymous report screenshot ${name}`,

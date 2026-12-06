@@ -31,9 +31,14 @@ The game server never receives a GitHub token. The relay token needs only:
 npm install -g wrangler
 cd tools/report_relay
 wrangler login
+wrangler kv namespace create REPORTS_KV   # put the id in wrangler.toml
 wrangler secret put GITHUB_TOKEN
 wrangler deploy
 ```
+
+A newly registered `<account>.workers.dev` subdomain can take several hours to receive
+its TLS certificate. Until then HTTPS handshakes fail while plain HTTP already reaches the
+Worker; no redeploy is needed once the certificate is issued.
 
 Set `GITHUB_REPO` in `wrangler.toml` if you fork the project. Then point clients at the
 Worker:
