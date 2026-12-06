@@ -20,6 +20,7 @@ const CONTRACT_TYPES := ["extraction", "processing", "delivery", "bounty", "stor
 const FactoryGridScript := preload("res://scripts/ui/factory_grid.gd")
 const FactoryIsoViewScript := preload("res://scripts/ui/factory_iso_view.gd")
 const PriceChartScript := preload("res://scripts/ui/price_chart.gd")
+const DragScrollScript := preload("res://scripts/ui/drag_scroll.gd")
 const StarMapScript := preload("res://scripts/ui/star_map.gd")
 const StationVistaScript := preload("res://scripts/ui/station_vista.gd")
 
@@ -513,7 +514,7 @@ func _rebuild() -> void:
 	_sidebar.add_theme_constant_override("separation", 6 if _mobile() else 4)
 	_sidebar.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_sidebar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var side_scroll := ScrollContainer.new()
+	var side_scroll := DragScrollScript.new()
 	side_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	side_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	side_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -684,7 +685,7 @@ func _footer(v: VBoxContainer) -> void:
 
 
 func _add_page(title: String, category: String, icon: String, builder: Callable) -> void:
-	var scroll := ScrollContainer.new()
+	var scroll := DragScrollScript.new()
 	scroll.name = title
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -2366,7 +2367,7 @@ func _build_factory_floor_tab(v: VBoxContainer) -> void:
 	# Build list on the right.
 	var title := _label(right, "BUILD", 14, GOLD)
 	title.add_theme_constant_override("outline_size", 0)
-	var palette_scroll := ScrollContainer.new()
+	var palette_scroll := DragScrollScript.new()
 	palette_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	palette_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	right.add_child(palette_scroll)

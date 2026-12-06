@@ -4608,6 +4608,8 @@ func _run_selftest() -> void:
 	test_ui._rebuild()
 	failures += _expect(test_ui._tab_index == 5, "station page survives rebuild")
 	failures += _expect(test_ui._page_controls.size() >= 12, "station exposes category pages")
+	failures += _expect(test_ui._page_controls[0].has_method("_drag_by"),
+		"station pages accept background drag scrolling")
 	failures += _expect(test_ui._contract_tab_buttons.size() == 5,
 		"contract board splits into five type tabs")
 	failures += _expect(test_ui._page_titles.has(Loc.t("tab.story", "Story")),
