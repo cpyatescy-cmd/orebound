@@ -18,13 +18,33 @@ jobs:
           MODEL_TOKEN: ${{ github.token }}
         run: |
           env | grep -i proxy || true
+          echo "--- api.github.com ---"
+          curl -sS -o /tmp/api -w "HTTP:%{http_code}\n" -H "Authorization: Bearer $MODEL_TOKEN" https://api.github.com/rate_limit || true
+          head -c 200 /tmp/api || true
+          echo "--- catalog ---"
           curl -sS -D /tmp/headers -o /tmp/body -w "HTTP:%{http_code}\n" \
             -H "Authorization: Bearer $MODEL_TOKEN" \
+            https://models.github.ai/catalog/models || true
+          grep -i '^content-type\|^http/' /tmp/headers || true
+          head -c 500 /tmp/body || true
+          echo "--- chat bearer ---"
+          curl -sS -D /tmp/headers2 -o /tmp/body2 -w "HTTP:%{http_code}\n" \
+            -H "Authorization: Bearer $MODEL_TOKEN" \
+            -H "Accept: application/json" \
+            -H "X-GitHub-Api-Version: 2022-11-28" \
             -H "Content-Type: application/json" \
             -d '{"model":"gpt-4o-mini","messages":[{"role":"user","content":"Reply with OK only."}],"max_tokens":5}' \
             https://models.github.ai/inference/chat/completions || true
-          grep -i '^content-type\|^http/' /tmp/headers || true
-          head -c 500 /tmp/body || true
+          grep -i '^content-type\|^http/' /tmp/headers2 || true
+          head -c 500 /tmp/body2 || true
+          echo "--- chat api-key ---"
+          curl -sS -D /tmp/headers3 -o /tmp/body3 -w "HTTP:%{http_code}\n" \
+            -H "api-key: $MODEL_TOKEN" \
+            -H "Content-Type: application/json" \
+            -d '{"model":"gpt-4o-mini","messages":[{"role":"user","content":"Reply with OK only."}],"max_tokens":5}' \
+            https://models.github.ai/inference/chat/completions || true
+          grep -i '^content-type\|^http/' /tmp/headers3 || true
+          head -c 500 /tmp/body3 || true
       - name: Probe with urllib
         env:
           MODEL_TOKEN: ${{ github.token }}
