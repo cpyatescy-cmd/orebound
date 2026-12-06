@@ -1321,8 +1321,9 @@ Issue automation is documented in [docs/AUTOMATION.md](docs/AUTOMATION.md):
   treated as evidence of a missing capability;
 - [`docs/FEATURE_REQUESTS.md`](docs/FEATURE_REQUESTS.md) is regenerated from open
   `feature-request` issues;
-- trusted authors or issues labelled `autofix` get an automated fix PR that must pass the
-  full headless suite before the branch is pushed and the issue is closed;
+- issues labelled `autofix` (or trusted authors when `AUTOFIX_ENABLED=true`) get an
+  automated fix PR that must pass the full headless suite before the branch is pushed and
+  the issue is closed;
 - `.github/workflows/nightly.yml` builds Windows, Linux, Android and an iOS Xcode project
   every night and publishes a `nightly-*` prerelease.
 

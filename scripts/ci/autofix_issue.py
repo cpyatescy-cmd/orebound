@@ -265,8 +265,9 @@ def main() -> int:
     trusted = str(issue.get("author_association", "")).upper() in {
         "OWNER", "MEMBER", "COLLABORATOR"
     }
-    if "autofix" not in labels and not trusted:
-        print("not trusted and no autofix label; skipping")
+    enabled = os.environ.get("AUTOFIX_ENABLED", "false").lower() == "true"
+    if "autofix" not in labels and not (trusted and enabled):
+        print("not enabled for this issue; skipping")
         return 0
     if not API_KEY:
         comment(

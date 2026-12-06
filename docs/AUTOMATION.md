@@ -44,8 +44,8 @@ source bug for derived requests.
 
 `.github/workflows/autofix.yml` opens a fix PR when:
 
-- the issue author is `OWNER`, `MEMBER` or `COLLABORATOR`, or
-- a maintainer adds the `autofix` label.
+- a maintainer adds the `autofix` label, or
+- `AUTOFIX_ENABLED=true` and the issue author is `OWNER`, `MEMBER` or `COLLABORATOR`.
 
 Public anonymous reports are **not** auto-patched by default. This prevents untrusted
 issue text from steering code changes. A maintainer can add `autofix` after reviewing a
@@ -67,6 +67,7 @@ Configure it with repository secrets/variables:
 | Name | Kind | Purpose |
 | --- | --- | --- |
 | `AUTOFIX_API_KEY` | secret | API key for the chat-completions provider |
+| `AUTOFIX_ENABLED` | variable | `true` lets trusted authors trigger auto-fix automatically; otherwise use the `autofix` label |
 | `AUTOFIX_API_BASE` | variable | Base URL, default `https://api.openai.com/v1` |
 | `AUTOFIX_MODEL` | variable | Model ID, default `gpt-4.1` |
 | `AUTOFIX_CLOSE_ISSUE` | variable | `true` to close after a passing fix, default `true` |

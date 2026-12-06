@@ -73,6 +73,16 @@ jobs:
             export GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD="$ANDROID_KEYSTORE_PASSWORD"
             godot --headless --path . --export-release "Android" builds/nightly/Orebound-nightly-android.apk
           else
+            mkdir -p "$HOME/.android"
+            if [ ! -f "$HOME/.android/debug.keystore" ]; then
+              keytool -genkeypair -keystore "$HOME/.android/debug.keystore" \
+                -storepass android -alias androiddebugkey -keypass android \
+                -keyalg RSA -keysize 2048 -validity 10000 \
+                -dname "CN=Android Debug,O=Android,C=US"
+            fi
+            export GODOT_ANDROID_KEYSTORE_DEBUG_PATH="$HOME/.android/debug.keystore"
+            export GODOT_ANDROID_KEYSTORE_DEBUG_USER="androiddebugkey"
+            export GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD="android"
             godot --headless --path . --export-debug "Android" builds/nightly/Orebound-nightly-android-debug.apk
           fi
       - name: Upload desktop and Android artifacts
@@ -149,7 +159,7 @@ jobs:
           - Source: ${GITHUB_REPOSITORY}
           - Commit: \`${GITHUB_SHA}\`
           - Workflow run: ${RUN_URL}
-          - Headless suite: **722 checks, 0 failures** (see the test job)
+          - Headless suite: passed (see the test job)
 
           Android is signed with the release keystore when the repository secrets
           \`ANDROID_KEYSTORE_BASE64\` and \`ANDROID_KEYSTORE_PASSWORD\` are configured;
@@ -160,5 +170,4 @@ jobs:
             --repo "${GITHUB_REPOSITORY}" \
             --title "Orebound nightly ${TAG#nightly-}" \
             --notes-file nightly-notes.md \
-            --prerelease \
-            --latest=false
+            --prerelease
