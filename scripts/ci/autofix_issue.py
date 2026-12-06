@@ -28,8 +28,8 @@ TOKEN = os.environ.get("GITHUB_TOKEN", "")
 REPO = os.environ.get("GITHUB_REPOSITORY", "")
 EVENT_PATH = os.environ.get("GITHUB_EVENT_PATH", "")
 API_KEY = os.environ.get("AUTOFIX_API_KEY", "")
-API_BASE = os.environ.get("AUTOFIX_API_BASE", "https://models.github.ai/inference").rstrip("/")
-MODEL = os.environ.get("AUTOFIX_MODEL", "gpt-4.1")
+API_BASE = os.environ.get("AUTOFIX_API_BASE", "https://api.openai.com/v1").rstrip("/")
+MODEL = os.environ.get("AUTOFIX_MODEL", "gpt-4o-mini")
 MAX_DIFF_BYTES = 400_000
 ALLOWED_PREFIXES = ("scripts/", "data/", "docs/")
 ALLOWED_FILES = ("README.md", "project.godot", "export_presets.cfg")
@@ -324,7 +324,7 @@ def process_issue(issue: dict, mode: str = "pr") -> bool:
         fail(
             number,
             "Automated fixer not configured",
-            "Set `AUTOFIX_API_KEY` (or enable GitHub Models for `GITHUB_TOKEN`) and retry.",
+            "Add an `AUTOFIX_API_KEY` repository secret, then set `AUTOFIX_API_BASE` and `AUTOFIX_MODEL` for your provider.",
         )
         return False
     if mode == "commit":

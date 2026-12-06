@@ -87,14 +87,15 @@ Configure it with repository secrets/variables:
 
 | Name | Kind | Purpose |
 | --- | --- | --- |
-| `AUTOFIX_API_KEY` | secret | API key for the chat-completions provider; falls back to `GITHUB_TOKEN` for GitHub Models |
+| `AUTOFIX_API_KEY` | secret | API key for an OpenAI-compatible chat-completions provider |
 | `AUTOFIX_ENABLED` | variable | `true` lets trusted authors trigger the PR workflow automatically; otherwise use the `autofix` label |
-| `AUTOFIX_API_BASE` | variable | Base URL, default `https://models.github.ai/inference` for the sweep |
+| `AUTOFIX_API_BASE` | variable | Base URL, default `https://api.openai.com/v1` |
 | `AUTOFIX_MODEL` | variable | Model ID, default `gpt-4o-mini` |
 | `AUTOFIX_CLOSE_ISSUE` | variable | `true` to close after a passing fix, default `true` |
 
-If the model is unavailable, the sweep labels the issue `needs-manual` instead of
-failing the workflow.
+GitHub Models was retired in July 2026, so the automation needs an external
+OpenAI-compatible provider or a relay. If the provider is not configured or cannot be
+reached, the sweep labels the issue `needs-manual` instead of failing the workflow.
 
 ## Nightly release
 

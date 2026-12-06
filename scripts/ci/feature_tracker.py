@@ -23,8 +23,8 @@ import urllib.request
 API = "https://api.github.com"
 TOKEN = os.environ.get("GITHUB_TOKEN", "")
 REPO = os.environ.get("GITHUB_REPOSITORY", "")
-API_KEY = os.environ.get("AUTOFIX_API_KEY", "") or TOKEN
-API_BASE = os.environ.get("AUTOFIX_API_BASE", "https://models.github.ai/inference").rstrip("/")
+API_KEY = os.environ.get("AUTOFIX_API_KEY", "")
+API_BASE = os.environ.get("AUTOFIX_API_BASE", "https://api.openai.com/v1").rstrip("/")
 MODEL = os.environ.get("AUTOFIX_MODEL", "gpt-4o-mini")
 MAX_FEATURES = int(os.environ.get("SWEEP_MAX_FEATURES", "5"))
 
@@ -199,6 +199,12 @@ def extract_json(text: str) -> dict:
 
 def check_feature(issue: dict) -> dict:
     hits = keyword_hits(issue)
+    if not API_KEY:
+        return {
+            "checked": False,
+            "error": "AUTOFIX_API_KEY is not configured",
+            "hits": hits,
+        }
     try:
         raw = call_model(build_prompt(issue, hits))
     except Exception as error:  # noqa: BLE001 - provider failures mean manual review
