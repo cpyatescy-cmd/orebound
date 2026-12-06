@@ -15,7 +15,7 @@ jobs:
           python-version: "3.12"
       - name: Probe with curl
         env:
-          MODEL_TOKEN: ${{ github.token }}
+          MODEL_TOKEN: ${{ secrets.AUTOFIX_API_KEY || github.token }}
         run: |
           env | grep -i proxy || true
           echo "--- api.github.com ---"
@@ -47,7 +47,7 @@ jobs:
           head -c 500 /tmp/body3 || true
       - name: Probe with urllib
         env:
-          MODEL_TOKEN: ${{ github.token }}
+          MODEL_TOKEN: ${{ secrets.AUTOFIX_API_KEY || github.token }}
         run: |
           python - <<'PY'
           import json, os, urllib.error, urllib.request
