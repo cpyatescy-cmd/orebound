@@ -26,32 +26,49 @@ back to a local queue plus a prefilled issue URL.
 `.github/workflows/issue-triage.yml` runs on new, reopened or edited issues:
 
 - crash reports get `crash`; other reports get `bug`;
-- every bug/crash gets `needs-triage` and `auto-triaged`;
-- a linked `[Feature]` issue is created with `feature-request`, because a reported bug
-  is treated as evidence of a missing capability or guard rail;
-- `docs/FEATURE_REQUESTS.md` is refreshed and committed;
-- the original issue gets an automated triage comment with the feature link.
+- bugs get `needs-triage` and `auto-triaged`;
+- a bug stays a bug: no feature request is created automatically;
+- explicit feature requests get `feature-request`;
+- the original issue gets an automated triage comment.
 
-The script is idempotent: `auto-triaged` issues are skipped on later edits.
-
-## Feature request list
+## Feature request tracker
 
 `.github/workflows/feature-list.yml` regenerates
-[`docs/FEATURE_REQUESTS.md`](FEATURE_REQUESTS.md) from open `feature-request` issues. It
-runs on issue changes and nightly, commits only when the list changed, and includes the
-source bug for derived requests.
+[`docs/FEATURE_REQUESTS.md`](FEATURE_REQUESTS.md) from **all** `feature-request` issues,
+including closed ones, with `Open`, `Tracked`, `Implemented` or `Closed` status.
 
-## Automated fixes
+The scheduled sweep also verifies open feature requests:
+
+- it asks the configured model whether the capability already exists;
+- if implemented, it comments with evidence, labels `already-implemented`, and closes;
+- if not implemented, it labels `tracked`, comments, and closes, leaving the tracker as
+  the durable backlog;
+- if verification is unavailable, it labels `needs-review` and leaves the request open.
+
+## Scheduled sweep
+
+`.github/workflows/sweep.yml` runs every **15 minutes**:
+
+1. processes up to five open feature requests;
+2. refreshes and commits `docs/FEATURE_REQUESTS.md`;
+3. picks the oldest open bug and attempts a fix;
+4. on success, commits the passing patch to `main`, comments and closes the issue;
+5. on failure, labels `needs-manual`, comments with the test tail and leaves the issue
+   open.
+
+The sweep uses a credential-free test sandbox and never commits a patch that fails the
+headless suite.
+
+## Manual autofix
 
 `.github/workflows/autofix.yml` opens a fix PR when:
 
 - a maintainer adds the `autofix` label, or
 - `AUTOFIX_ENABLED=true` and the issue author is `OWNER`, `MEMBER` or `COLLABORATOR`.
 
-Public anonymous reports are **not** auto-patched by default. The relay adds the
-`anonymous-report` label, and the workflow ignores that label for automatic runs even if
-`AUTOFIX_ENABLED=true`. This prevents untrusted issue text from steering code changes. A
-maintainer can add `autofix` after reviewing a report.
+Public anonymous reports are **not** auto-patched by the PR workflow. The scheduled sweep
+is the only path that can commit an anonymous report, and only after the patch passes the
+full suite in the sandbox. A maintainer can add `autofix` to retry a specific issue.
 
 The fixer:
 
@@ -62,22 +79,22 @@ The fixer:
 4. applies the diff, copies the tree to a clean sandbox without `.git`, then runs
    `godot --headless --path . -- --selftest` with tokens and autofix secrets removed
    from the environment;
-5. on success pushes `autofix/issue-<n>-<timestamp>`, opens a PR, comments and closes
-   the issue;
-6. on failure reverts the patch and leaves the issue open with the test tail.
+5. on success commits to `main` (sweep) or pushes `autofix/issue-<n>-<timestamp>` and
+   opens a PR (manual workflow), then comments and closes the issue;
+6. on failure reverts the patch, labels `needs-manual` and leaves the issue open.
 
 Configure it with repository secrets/variables:
 
 | Name | Kind | Purpose |
 | --- | --- | --- |
-| `AUTOFIX_API_KEY` | secret | API key for the chat-completions provider |
-| `AUTOFIX_ENABLED` | variable | `true` lets trusted authors trigger auto-fix automatically; otherwise use the `autofix` label |
-| `AUTOFIX_API_BASE` | variable | Base URL, default `https://api.openai.com/v1` |
-| `AUTOFIX_MODEL` | variable | Model ID, default `gpt-4.1` |
+| `AUTOFIX_API_KEY` | secret | API key for the chat-completions provider; falls back to `GITHUB_TOKEN` for GitHub Models |
+| `AUTOFIX_ENABLED` | variable | `true` lets trusted authors trigger the PR workflow automatically; otherwise use the `autofix` label |
+| `AUTOFIX_API_BASE` | variable | Base URL, default `https://models.inference.ai.azure.com` for the sweep |
+| `AUTOFIX_MODEL` | variable | Model ID, default `gpt-4o-mini` |
 | `AUTOFIX_CLOSE_ISSUE` | variable | `true` to close after a passing fix, default `true` |
 
-If `AUTOFIX_API_KEY` is missing, the workflow comments that a maintainer must review the
-report instead of failing the issue.
+If the model is unavailable, the sweep labels the issue `needs-manual` instead of
+failing the workflow.
 
 ## Nightly release
 
@@ -115,9 +132,9 @@ signing credentials.
 - **Issues:** enabled; templates in `.github/ISSUE_TEMPLATE/`.
 - **Actions:** enabled with read/write workflow permissions.
 - **Labels:** `crash`, `anonymous-report`, `auto-triaged`, `feature-request`,
-  `needs-triage`, `autofix`, `autofix-pr` are ensured by the triage workflow (and were
-  created for this repository during setup). `nightly` marks the scheduled release
-  workflow.
+  `needs-triage`, `needs-manual`, `needs-review`, `tracked`, `already-implemented`,
+  `autofix`, `autofix-pr` are ensured by the automation. `nightly` marks the scheduled
+  release workflow.
 - **Secrets/variables:** add only the ones above that you actually use. No token is
   stored in the game or in the repository.
 

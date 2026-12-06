@@ -11,7 +11,7 @@ go deeper without turning the front page into a specification dump.
 | [ROADMAP.md](ROADMAP.md) | Pacing targets, reference-game comparison and current design scope |
 | [CHANGELOG.md](CHANGELOG.md) | Release notes from the current alpha back through earlier passes |
 | [feature_comparison.md](feature_comparison.md) | Feature matrix against comparable games |
-| [FEATURE_REQUESTS.md](FEATURE_REQUESTS.md) | Auto-generated list of open feature requests |
+| [FEATURE_REQUESTS.md](FEATURE_REQUESTS.md) | Auto-generated feature tracker and backlog |
 | [mining_balance.md](mining_balance.md) | Mining pacing and yield rationale |
 
 ## Build, run and extend

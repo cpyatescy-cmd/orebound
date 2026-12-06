@@ -110,10 +110,6 @@ def comment(number: int, body: str):
     api("POST", f"/repos/{REPO}/issues/{number}/comments", {"body": body})
 
 
-def add_label(number: int, label: str):
-    api("POST", f"/repos/{REPO}/issues/{number}/labels", {"labels": [label]})
-
-
 def choose_files(issue: dict) -> list[str]:
     text = f"{issue.get('title', '')}\n{issue.get('body', '')}".lower()
     chosen: list[str] = []
@@ -287,33 +283,45 @@ def run_tests() -> tuple[bool, str]:
         shutil.rmtree(sandbox, ignore_errors=True)
 
 
-def main() -> int:
-    if not TOKEN or not REPO:
-        print("GITHUB_TOKEN and GITHUB_REPOSITORY are required", file=sys.stderr)
-        return 1
-    event = load_event()
-    issue = event.get("issue") or {}
+def add_label(number: int, label: str):
+    api("POST", f"/repos/{REPO}/issues/{number}/labels", {"labels": [label]})
+
+
+def close_issue(number: int):
+    api("PATCH", f"/repos/{REPO}/issues/{number}", {"state": "closed"})
+
+
+def fail(number: int, title: str, body: str):
+    comment(number, f"### {title}\n\n{body}\n\n`needs-manual` was added; the issue stays open.")
+    add_label(number, "needs-manual")
+
+
+def process_issue(issue: dict, mode: str = "pr") -> bool:
     number = int(issue.get("number", 0))
     if not number:
-        print("no issue in event")
-        return 0
+        return False
     labels = issue_labels(issue)
     trusted = str(issue.get("author_association", "")).upper() in {
         "OWNER", "MEMBER", "COLLABORATOR"
     }
     enabled = os.environ.get("AUTOFIX_ENABLED", "false").lower() == "true"
     anonymous = "anonymous-report" in labels
-    if "autofix" not in labels and (anonymous or not (trusted and enabled)):
+    forced = "autofix" in labels
+    if mode != "commit" and not forced and (anonymous or not (trusted and enabled)):
         print("not enabled for this issue; skipping")
-        return 0
+        return False
     if not API_KEY:
-        comment(
+        fail(
             number,
-            "### Automated fixer not configured\n\n"
-            "The issue is queued for a maintainer. Set the `AUTOFIX_API_KEY` secret and "
-            "`AUTOFIX_MODEL` variable to let the automated fixer open a PR.",
+            "Automated fixer not configured",
+            "Set `AUTOFIX_API_KEY` (or enable GitHub Models for `GITHUB_TOKEN`) and retry.",
         )
-        return 0
+        return False
+    if mode == "commit":
+        dirty = run(["git", "status", "--porcelain"]).stdout.strip()
+        if dirty:
+            fail(number, "Automated fixer needs a clean workspace", "The checkout had uncommitted changes.")
+            return False
 
     root = Path.cwd()
     files = {name: file_excerpt(root, name) for name in choose_files(issue)}
@@ -322,57 +330,82 @@ def main() -> int:
     try:
         response = call_model(prompt)
     except Exception as error:  # noqa: BLE001 - report any provider failure
-        comment(number, f"### Automated fixer could not reach the model\n\n`{error}`")
-        return 0
+        fail(number, "Automated fixer could not reach the model", f"`{error}`")
+        return False
     diff = extract_diff(response)
     if not diff:
-        comment(
-            number,
-            "### Automated fixer needs a human\n\n"
-            "The model did not return a safe patch. A maintainer should review the report.",
-        )
-        return 0
+        fail(number, "Automated fixer needs a human", "The model did not return a safe patch.")
+        return False
     paths = diff_paths(diff)
     if not paths or any(not allowed_path(path) for path in paths):
-        comment(number, "### Automated fixer rejected an unsafe patch\n\n"
-                f"Changed paths: `{', '.join(paths) or 'none'}`")
-        return 0
+        fail(
+            number,
+            "Automated fixer rejected an unsafe patch",
+            f"Changed paths: `{', '.join(paths) or 'none'}`",
+        )
+        return False
     if len(diff.encode("utf-8")) > MAX_DIFF_BYTES:
-        comment(number, "### Automated fixer patch is too large\n\nA maintainer should split the fix.")
-        return 0
+        fail(number, "Automated fixer patch is too large", "A maintainer should split the fix.")
+        return False
 
-    branch = f"autofix/issue-{number}-{int(time.time())}"
     run(["git", "config", "user.name", "github-actions[bot]"], check=True)
     run(["git", "config", "user.email", "41898282+github-actions[bot]@users.noreply.github.com"], check=True)
-    run(["git", "checkout", "-b", branch], check=True)
+    branch = ""
+    if mode == "pr":
+        branch = f"autofix/issue-{number}-{int(time.time())}"
+        checkout = run(["git", "checkout", "-b", branch])
+        if checkout.returncode != 0:
+            fail(number, "Automated fixer could not create a branch", f"```text\n{checkout.stderr[-3000:]}\n```")
+            return False
     patch_path = Path("/tmp/orebound_autofix.patch")
     patch_path.write_text(diff, encoding="utf-8")
     applied = run(["git", "apply", "--whitespace=fix", str(patch_path)])
     if applied.returncode != 0:
         applied = run(["git", "apply", "--3way", str(patch_path)])
     if applied.returncode != 0:
-        comment(number, "### Automated fixer could not apply its patch\n\n"
-                f"```text\n{applied.stderr[-3000:]}\n```")
+        fail(number, "Automated fixer could not apply its patch", f"```text\n{applied.stderr[-3000:]}\n```")
         run(["git", "reset", "--hard", "HEAD"])
-        return 0
+        return False
 
     ok, test_output = run_tests()
     if not ok:
-        comment(
+        fail(
             number,
-            "### Automated fix did not pass the suite\n\n"
-            "The patch was reverted so the issue stays open.\n\n"
+            "Automated fix did not pass the suite",
+            "The patch was reverted; the issue stays open for manual intervention.\n\n"
             f"```text\n{test_output[-6000:]}\n```",
         )
         run(["git", "reset", "--hard", "HEAD"])
-        return 0
+        return False
 
+    commit_title = f"Autofix issue #{number}: {issue.get('title', 'bug fix')}"
     run(["git", "add", "-A"], check=True)
-    run(["git", "commit", "-m", f"Autofix issue #{number}: {issue.get('title', 'bug fix')}"], check=True)
+    committed = run(["git", "commit", "-m", commit_title])
+    if committed.returncode != 0:
+        fail(number, "Automated fixer could not commit", f"```text\n{committed.stderr[-3000:]}\n```")
+        return False
+
+    if mode == "commit":
+        pushed = run(["git", "push", "origin", "HEAD:main"])
+        if pushed.returncode != 0:
+            fail(number, "Automated fixer could not push to main", f"```text\n{pushed.stderr[-3000:]}\n```")
+            return False
+        sha = run(["git", "rev-parse", "--short", "HEAD"]).stdout.strip()
+        comment(
+            number,
+            "### Automated fix committed\n\n"
+            f"- Commit: `{sha}` on `main`\n"
+            "- The full headless suite passed before the commit.\n"
+            "- The issue is being closed.",
+        )
+        if os.environ.get("AUTOFIX_CLOSE_ISSUE", "true").lower() == "true":
+            close_issue(number)
+        return True
+
     pushed = run(["git", "push", "-u", "origin", branch])
     if pushed.returncode != 0:
-        comment(number, f"### Automated fixer could not push\n\n```text\n{pushed.stderr[-3000:]}\n```")
-        return 0
+        fail(number, "Automated fixer could not push", f"```text\n{pushed.stderr[-3000:]}\n```")
+        return False
     pr_body = "\n".join(
         [
             f"Closes #{number}",
@@ -386,13 +419,13 @@ def main() -> int:
     pr = run(
         [
             "gh", "pr", "create", "--repo", REPO, "--base", "main", "--head", branch,
-            "--title", f"Autofix #{number}: {issue.get('title', 'bug fix')}",
+            "--title", commit_title,
             "--body", pr_body,
         ]
     )
     if pr.returncode != 0:
-        comment(number, f"### Automated fix pushed but PR creation failed\n\n```text\n{pr.stderr[-3000:]}\n```")
-        return 0
+        fail(number, "Automated fix pushed but PR creation failed", f"```text\n{pr.stderr[-3000:]}\n```")
+        return False
     pr_url = pr.stdout.strip().splitlines()[-1] if pr.stdout.strip() else branch
     add_label(number, "autofix-pr")
     comment(
@@ -403,7 +436,17 @@ def main() -> int:
         "- The issue is closed; reopen it if the PR is rejected.",
     )
     if os.environ.get("AUTOFIX_CLOSE_ISSUE", "true").lower() == "true":
-        api("PATCH", f"/repos/{REPO}/issues/{number}", {"state": "closed"})
+        close_issue(number)
+    return True
+
+
+def main() -> int:
+    if not TOKEN or not REPO:
+        print("GITHUB_TOKEN and GITHUB_REPOSITORY are required", file=sys.stderr)
+        return 1
+    event = load_event()
+    issue = event.get("issue") or {}
+    process_issue(issue)
     return 0
 
 

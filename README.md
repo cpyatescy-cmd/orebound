@@ -118,8 +118,10 @@ Orebound is a public alpha at **0.3alpha7**.
   debug-log tail and a screenshot.
 - Automatic crash capture files a report after an unclean shutdown.
 - Open a GitHub issue for feature requests or design discussion.
-- New bugs are triaged, linked to a feature-request issue, and added to the
-  [feature request list](docs/FEATURE_REQUESTS.md).
+- New bugs are triaged and the scheduled sweep attempts a fix. If it cannot pass the suite,
+  the issue stays open with `needs-manual`.
+- Explicit feature requests are checked against the codebase, added to the
+  [feature tracker](docs/FEATURE_REQUESTS.md), and closed.
 - Run `.\play.ps1 -Headless -Test` before sending a code change.
 - Keep content data-driven and use stable string IDs.
 
