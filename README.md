@@ -1,4 +1,4 @@
-# OREBOUND — 0.3alpha2
+# OREBOUND — 0.3alpha3
 
 A top-down 2D space mining and factory game, built in **Godot 4 + GDScript**.
 
@@ -152,6 +152,19 @@ notches, punch-holes and rounded corners.
   Windows `.exe`, Linux `.x86_64`, Android `.apk`, and an iOS Xcode project
   `.zip` that needs Xcode signing on macOS to produce the final `.ipa`.
 
+### 0.3alpha3 global menu pause
+
+The in-game **MAIN MENU** now performs a true global pause. Pressing `Esc` or the
+station header **MENU** button freezes the world and the autoload simulation:
+crafting, platform production, economy/event ticks, contracts, upkeep, asteroid
+respawn, cargo transfers, NPC offers, trade orders and story timers. The pause
+menu itself keeps running so Save/Load/Options/Resume still work. Closing the
+menu restores the previous state: flight resumes, or the station remains paused.
+
+The title screen also suppresses simulation ticks until **New Game** or
+**Continue** starts a run. The menu text and README no longer claim that flight
+continues while the menu is open.
+
 ### 0.3alpha2 dialogue focus hotfix
 
 Closing the last transmission while docked now releases the dialogue modal
@@ -283,7 +296,7 @@ station header **MENU** button toggles the in-game menu while docked.
 
 The bottom **system news ticker** now scrolls continuously, keeps its position when event countdowns update, and shows a quiet “system news / no active events” feed instead of disappearing. On touch layouts it is hidden because the thumb controls own the bottom edge; the status panel and mission log still carry event and objective state. On desktop the right-side **MISSION LOG** stays above the station window; on phones it collapses to a header and is hidden while docked. While docked it switches to a combined panel showing current objectives, active contracts, the current campaign step and the three story arcs. The HUD carries a **PROPERTY** line with outpost slots, asteroid claims, online platforms and shipped ore, and player-owned outposts use gold markers on the minimap and star map.
 
-The game opens on a main menu with **New Game**, **Continue**, **Load Saved Game**, **Options** (language, music, display mode, UI scale), a callsign/seed field, **HOST CO-OP**, **HOST VERSUS**, **JOIN** by invite code and **Quit**. In flight, **Esc** toggles an in-game menu with **Save Game**, **Load Saved Game**, **Clone Backup**, **Restore Backup**, options and **Quit to Title Screen**; the same menu is available from the station header while docked. Opening it in flight does not pause the simulation - the menu says so and ship controls stay locked until it closes; opening it while docked keeps the station paused. A local HTTP API runs at `http://127.0.0.1:8787`; open `web/market.html` for live prices and `web/factory.html` for factory/outpost production and server data. Debug builds expose an **F10** developer context menu for invulnerability, funds, resources, system changes, ships, outposts and stations.
+The game opens on a main menu with **New Game**, **Continue**, **Load Saved Game**, **Options** (language, music, display mode, UI scale), a callsign/seed field, **HOST CO-OP**, **HOST VERSUS**, **JOIN** by invite code and **Quit**. In flight, **Esc** toggles an in-game menu with **Save Game**, **Load Saved Game**, **Clone Backup**, **Restore Backup**, options and **Quit to Title Screen**; the same menu is available from the station header while docked. Opening it globally pauses the simulation, including background build/economy/platform timers, and ship controls stay locked until it closes; closing it restores the previous paused state (flight resumes, or the station stays paused). A local HTTP API runs at `http://127.0.0.1:8787`; open `web/market.html` for live prices and `web/factory.html` for factory/outpost production and server data. Debug builds expose an **F10** developer context menu for invulnerability, funds, resources, system changes, ships, outposts and stations.
 
 ### Multiplayer and the dedicated server
 
@@ -502,7 +515,8 @@ cargo and run production. Their actions feed the same supply/demand model as you
   event with its price/jump-risk effect, description and exact time remaining.
 
 Timed builds and platform production continue to tick while the station window is paused, so
-you can start a batch and watch the progress bar fill.
+you can start a batch and watch the progress bar fill. The in-game menu is a true global pause and
+freezes those timers too until it closes.
 
 ### Exchange, insurance and online social
 

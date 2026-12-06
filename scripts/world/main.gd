@@ -217,6 +217,7 @@ func _start_game(fresh: bool, seed_value: int = -1) -> void:
 	_build_ui()
 	_build_net_overlay()
 	_game_started = true
+	Game.ui_menu_open = false
 	if fresh and Game.start_intro_dialogue():
 		get_tree().paused = true
 	Net.players_changed.emit(Net.players)
@@ -225,6 +226,9 @@ func _start_game(fresh: bool, seed_value: int = -1) -> void:
 
 
 func _build_main_menu() -> void:
+	# The title screen is also a global pause: no economy, event or timer ticks
+	# run until the player starts a game.
+	Game.ui_menu_open = true
 	_menu_layer = CanvasLayer.new()
 	_menu_layer.layer = 100
 	add_child(_menu_layer)
@@ -461,6 +465,9 @@ func _open_pause_menu() -> void:
 	_pause_was_paused = get_tree().paused
 	_pause_options_open = false
 	Game.ui_menu_open = true
+	# The in-game menu is a global pause: freeze the world and every background
+	# timer, not just the ship controls.
+	get_tree().paused = true
 	_pause_layer = CanvasLayer.new()
 	_pause_layer.layer = 120
 	_pause_layer.process_mode = Node.PROCESS_MODE_ALWAYS
@@ -525,7 +532,7 @@ func _refresh_pause_menu() -> void:
 	elif Game.dialogue_busy():
 		_menu_label(v, "COMMS PAUSE  //  THE OPENING TRANSMISSION IS WAITING", 10, Color("#6ee7a8"))
 	else:
-		_menu_label(v, "FLIGHT CONTINUES  //  SHIP CONTROLS ARE LOCKED WHILE THIS MENU IS OPEN", 10, Color("#6ee7a8"))
+		_menu_label(v, "GAME PAUSED  //  SIMULATION AND SHIP CONTROLS ARE FROZEN", 10, Color("#6ee7a8"))
 	_pause_status = _menu_label(v, "SAVE FILE  //  %s" % (
 		"LOCAL SAVE READY" if FileAccess.file_exists(Game.save_path) else "NONE YET"), 10, Color("#ffcf6b"))
 	v.add_child(HSeparator.new())
@@ -2516,9 +2523,9 @@ func _run_selftest() -> void:
 	var hash_a := content_validator.content_hash({ "items": { "a": { "cat": "ore" } } })
 	var hash_b := content_validator.content_hash({ "items": { "a": { "cat": "refined" } } })
 	failures += _expect(hash_a != hash_b and hash_a.length() == 64, "content hash changes with data")
-	failures += _expect(Game.VERSION == "0.3alpha2"
-		and String(ProjectSettings.get_setting("application/config/version", "")) == "0.3alpha2",
-		"game version marker is 0.3alpha2")
+	failures += _expect(Game.VERSION == "0.3alpha3"
+		and String(ProjectSettings.get_setting("application/config/version", "")) == "0.3alpha3",
+		"game version marker is 0.3alpha3")
 
 	Game.reset_run()
 	var start_credits := int(DB.balance.get("economy", {}).get("starting_credits", 250))
@@ -4240,8 +4247,13 @@ func _run_selftest() -> void:
 	_game_started = true
 	_open_pause_menu()
 	failures += _expect(_pause_layer != null and _pause_root != null, "main menu opens")
-	failures += _expect(not get_tree().paused and Game.ui_menu_open,
-		"main menu does not stop the game")
+	failures += _expect(get_tree().paused and Game.ui_menu_open,
+		"main menu globally pauses the game")
+	Game.sensor_disruption_timer = 10.0
+	Game._process(1.0)
+	failures += _expect(is_equal_approx(Game.sensor_disruption_timer, 10.0),
+		"main menu freezes background timers")
+	Game.sensor_disruption_timer = 0.0
 	var pause_buttons: Array = []
 	for node in _pause_root.find_children("*", "Button", true, false):
 		pause_buttons.append(String((node as Button).text))

@@ -19,8 +19,8 @@ signal dialogue_finished(source: String)
 
 const DEFAULT_SAVE_PATH := "user://orebound_save.json"
 const DEFAULT_BACKUP_PATH := "user://orebound_clone_backup.json"
-const VERSION := "0.3alpha2"
-const VERSION_TAG := "v0.3alpha2"
+const VERSION := "0.3alpha3"
+const VERSION_TAG := "v0.3alpha3"
 var save_path: String = DEFAULT_SAVE_PATH
 var backup_path: String = DEFAULT_BACKUP_PATH
 const MAX_UPGRADE := 6
@@ -238,6 +238,11 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	# The in-game menu is a global pause. The station window still lets this
+	# autoload tick (builds and platforms continue while docked), but the menu
+	# freezes every background system.
+	if ui_menu_open:
+		return
 	# Autoload runs even while the station window pauses the world, so build
 	# timers and remote mining platforms keep working while you are docked.
 	_tick_crafting(delta)
