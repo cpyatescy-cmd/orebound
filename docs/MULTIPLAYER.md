@@ -1,0 +1,76 @@
+# Multiplayer, mods and platform planning
+
+## Multiplayer and the dedicated server
+
+Multiplayer is a direct host/client scaffold designed for up to eight players. The host generates an `OB1-...` invite code that encodes the LAN address, port and session token, and **copies it to the clipboard automatically** when you press HOST. Co-op and versus sessions share the same galaxy seed, and remote ships appear in the world with callsigns (versus marks them red). A future central authoritative server can reuse the same message shapes.
+
+```powershell
+# host from the main menu, or run a dedicated headless server
+.\play.ps1 -Server -Mode coop -Port 8790 -Seed 12345
+
+# append structured INFO/NET/ADMIN lines to a file
+.\play.ps1 -Server -LogFile "C:\logs\orebound.log"
+
+# connect to the running admin console from another terminal
+.\play.ps1 -Admin
+
+# admin commands: help | status | players | mods | content | log | mode <coop|versus>
+#                 seed <n> | kick <peer> | say <text> | save | stop
+```
+
+The dedicated server prints its invite code, admin console address, data-API URL and log path, and
+exposes snapshots at `/api/server`, `/api/players`, `/api/mods`, `/api/content`, `/api/orders` and `/api/chat`.
+The admin console is a localhost TCP console on port `8788`; `-Admin` gives you a terminal client,
+or connect with `nc 127.0.0.1 8788` / Telnet. Server logging defaults to
+`user://logs/server.log`; `-LogFile` overrides the path, and `-Admin -Command status` runs a single
+command and exits.
+
+In flight, press `T` to open sector chat. The host relays sanitised messages to every peer.
+`/who`, `/leaderboard`, `/w <pilot> <text>` and `/me <action>` cover roster, scores, direct
+messages and emotes. The Fleet tab shows the same online roster and leaderboard while docked.
+
+## Data mods
+
+Orebound loads data-only mods from `mods/` next to the executable, from `user://mods`
+(`%APPDATA%\Godot\app_userdata\Orebound\mods`), and from bundled `res://mods`. Each mod is a
+folder containing `mod.json` and a `data/` directory with files named like the base data files:
+
+```json
+{
+  "id": "my_mod",
+  "name": "My Mod",
+  "version": "1.0.0",
+  "author": "You",
+  "enabled": true,
+  "load_order": 100,
+  "data_dir": "data"
+}
+```
+
+Mods can add or override items, recipes, systems, ships, skills, contracts, factions, events,
+modules, blueprints, haulers, officers, anomalies, contraband, campaign steps, factory modules,
+locale strings and market data. Dictionaries merge recursively, arrays with `"id"` entries merge
+by id, arrays without ids append, and later `load_order` values win conflicts. Mods are data-only:
+runtime scripts and scenes are not loaded from mod folders. The bundled `mods/example_mod` is
+disabled by default; set `"enabled": true` to see an added item and recipe. Use the admin `mods`
+or `content` command, `/api/mods` or `/api/content` to confirm what loaded. Multiplayer peers with
+different content hashes are rejected before joining, and startup validation reports broken
+references or ID collisions. See `mods/README.md` for the full authoring notes.
+
+## Account, cloud and Steam planning
+
+The current build remains local-only: one local save, no social login and no Steamworks runtime.
+Requirements analyses for the next platform step live in:
+
+- `docs/account_linking_requirements.md` - profiles, social identity linking, cloud saves, privacy,
+  security and migration from the current save.
+- `docs/steam_integration_requirements.md` - Steamworks onboarding, store listing assets, build
+  review, Steam Cloud, achievements, Steam Deck and release operations.
+- `docs/data_architecture_review.md` - content stores, data-driven coverage, stable-ID policy,
+  validation and content-hash compatibility.
+
+These are planning documents; none of the external account or Steam features are implemented yet.
+The content validator, content hash and data-driven skill effects are implemented.
+
+---
+[Back to README](../README.md)

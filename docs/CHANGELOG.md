@@ -1,0 +1,231 @@
+# Changelog
+
+Release notes for Orebound. Older entries are kept for context; forward-looking plans live in [ROADMAP.md](ROADMAP.md).
+
+### 0.3alpha7 crash reporting and in-game bug reports
+
+Orebound can now capture crashes and file bug reports without leaving the game:
+
+- **Automatic crash capture** — an unclean shutdown is detected on the next launch,
+  the last heartbeat and debug-log tail are packed into a `[Crash]` GitHub issue,
+  and duplicate sessions are deduplicated.
+- **REPORT A BUG** on the title screen and in the pause menu — the dialog captures
+  the current viewport, attaches a screenshot, tech info and the last 240 debug-log
+  lines, and files a `[Bug]` issue.
+- **Local queue first** — reports are written to `user://reports/pending/` before any
+  network call and retried later.
+- **Optional production reporting** — automatic crash upload defaults on for
+  alpha/beta/rc builds and off for production. Options exposes **AUTO CRASH
+  REPORTS** and **REPORT LOGS** on both menus.
+- **Pluggable transport** — `OREBOUND_REPORT_ENDPOINT` for a relay (recommended for
+  distributed builds), `OREBOUND_GITHUB_TOKEN` for direct GitHub REST uploads, or an
+  authenticated `gh` CLI. With no transport the report stays queued and the dialog
+  offers a prefilled GitHub issue URL.
+- **Screenshots** are uploaded to a `crash-reports` branch when GitHub auth is
+  available and referenced inline in the issue body.
+
+**Self-critique:** automatic crash reporting is on by default for prerelease builds,
+which is useful while the game is unstable but does mean an alpha tester can file a
+crash without opting in. Production defaults to off and the toggle is visible in
+Options. The no-token path intentionally degrades to a local queue plus a prefilled
+browser URL rather than embedding a GitHub credential in the binary.
+
+### 0.3alpha6 hull classes, licenses and momentum combat
+
+The shipyard is now a full hull-class progression instead of five fixed hulls:
+
+- **Four roles** — general, combat, hauling and mining — each with **S, M, L and
+  XL** hulls, for 16 data-driven hulls in `data/ships.json`.
+- **Hull licenses** in `data/hull_licenses.json` gate purchase, selection and
+  construction. Licenses are bought once, persist in saves, and require the
+  matching pilot, command, logistics or mining skill.
+- **Purchase or build** — licensed hulls can be bought with credits or built
+  from fabricated components using per-hull `build_components` and
+  `build_credits`.
+- **Per-hull mounts** — weapon, shield, engine and utility capacity comes from
+  each hull's `mounts` array, and module sizes are gated (an S hull cannot fit an
+  M module). Switching hulls returns incompatible modules to storage.
+- **Class bonuses** apply only to that hull's role, so combat hulls get weapon
+  and accuracy bonuses while haulers get cargo and fuel efficiency.
+- **Size-tiered refits** — upgrade lines are rated S/M/L/XL in
+  `data/hull_upgrades.json`; S refits appear on S hulls, XL refits on XL hulls,
+  with larger bonuses and costs at each size.
+- **System availability** — core systems sell S/M hulls, while frontier systems
+  sell L/XL hulls.
+- **Capability-scaled piracy** — ambient spawn caps, double-spawn chance and
+  pirate hull sizes scale with the player's current hull power, so capital ships
+  draw L/XL packs instead of lone S raiders.
+- **Momentum targeting** — every shot rolls against range and target speed.
+  Fast, small targets are harder to hit, and long-range hits land with reduced
+  impact. Misses draw a drifting shot and a `MISS` marker instead of silent
+  instant damage.
+
+**Self-critique:** hull progression is deliberately gated twice — license plus
+skill/credits — so a new pilot cannot skip straight to a capital ship. The trade
+off is that the shipyard shows locked hulls instead of hiding them, which keeps
+the long-term goal visible but makes the catalog busier. Upgrade lines are
+size-specific and do not transfer across hull sizes; that is intentional, but
+players who downgrade will see their old refit bonuses stop applying.
+
+### 0.3alpha5 mining beam feedback
+
+The Mining View now gives the mining action visible feedback instead of a thin
+static aiming line:
+
+- a dedicated bottom-right **MINE** button with a hold state, pulsing ring and
+  `BEAM ACTIVE` label;
+- a layered beam (outer glow, mid beam, white core) with a muzzle bloom;
+- a bright impact flare, rotating sparks and a short extraction pulse ring when
+  ore is actually removed;
+- the targeted ore patch highlights while the beam is on it;
+- the button, mouse, touch and keyboard mining paths all share the same press
+  transition, so the effect is visible immediately even during the 0.22s
+  entry-guard window.
+
+On touch, hold MINE with one thumb and aim with the other; touching the asteroid
+still fires directly. `docs/preview_mining.png` is updated with a firing capture.
+
+**Self-critique:** the beam effect is deliberately short and local rather than a
+screen-wide flash, so it does not obscure the patch list or volatile-pressure
+bar. The MINE button duplicates the existing touch-anywhere start, but gives
+players a stable hold target while aiming with a second finger.
+
+### 0.3alpha4 pirate spawn rebalance
+
+The starter and core systems were spawning raiders too aggressively for early
+progression: Sol opened with two or three hostiles, then added another every
+25–55 seconds up to eight, with a 40% chance of a double spawn. That made mining,
+refining and the opening story steps a race against constant combat.
+
+Spawn pressure is now data-driven in `data/balance.json` under `spawns`:
+
+| Area | Initial cap | Ambient cadence | Active cap | Double chance |
+| --- | ---: | ---: | ---: | ---: |
+| Starter (Sol) | 1 | 90–150s | 3 | 0% |
+| Other core systems | 3 | 60–100s | 5 | 20% |
+| Frontier systems | 4 | 90–180s | 6 | 0% |
+| War fronts | — | 35–60s | +3 over cap | — |
+
+Sol also carries a `starter: true` flag in `data/systems.json`. The opening
+combat chapter still has raiders, but they arrive at a pace that leaves room to
+mine, refine and read the story. Bounty/clearance contracts remain a way to get
+a dedicated fight immediately.
+
+**Self-critique:** the starter cadence is deliberately conservative; a player who
+rushes straight to the “destroy two raiders” step may wait a couple of minutes
+or take a bounty contract. The alternative — keeping a fast cadence and only
+reducing the cap — still produced constant interruptions. Frontier and war
+pressure is unchanged or only slightly softened so the dangerous systems still
+feel dangerous. No economy, progression or combat-stat balance changed. See
+[docs/rebalance_0.3alpha4.md](rebalance_0.3alpha4.md) for the full rationale.
+
+### 0.3alpha3 global menu pause
+
+The in-game **MAIN MENU** now performs a true global pause. Pressing `Esc` or the
+station header **MENU** button freezes the world and the autoload simulation:
+crafting, platform production, economy/event ticks, contracts, upkeep, asteroid
+respawn, cargo transfers, NPC offers, trade orders and story timers. The pause
+menu itself keeps running so Save/Load/Options/Resume still work. Closing the
+menu restores the previous state: flight resumes, or the station remains paused.
+
+The title screen also suppresses simulation ticks until **New Game** or
+**Continue** starts a run. The menu text and README no longer claim that flight
+continues while the menu is open.
+
+### 0.3alpha2 dialogue focus hotfix
+
+Closing the last transmission while docked now releases the dialogue modal
+completely. The 0.3alpha dim backdrop was hidden by the panel-finished signal but
+the full-screen `ColorRect` stayed visible with `MOUSE_FILTER_STOP`, so touch and
+mouse clicks never reached the station. The hotfix:
+
+- hides the dim backdrop whenever the active/queued dialogue becomes empty;
+- releases focus from the hidden CONTINUE/SKIP buttons so keyboard and gamepad
+  navigation is not trapped;
+- returns keyboard/gamepad focus to the active station tab when the station is
+  open;
+- adds selftests that require the modal backdrop to disappear on close and that
+  the mobile mission log still expands/collapses correctly.
+
+This affects Android, iOS and desktop alike.
+
+### 0.3alpha mobile UI pass
+
+The 0.3alpha release is a small-screen readability pass. The first mobile
+screenshots showed too much chrome: a full-width status card, a permanent
+mission log, a minimap floating in the play area, toasts over the station header
+and a station window designed for a desktop mouse.
+
+- **Flight HUD** — the status card is now compact (ship, credits, hull, shield,
+  cargo, fuel; property/heat/event prose removed). The mission log collapses to
+  its header and expands on demand. The minimap moved to the top-right corner,
+  below the collapsed log, clear of the flight path and thumb controls.
+- **Popups** — toasts are bottom snackbars when docked and mid-lower banners in
+  flight; the NPC hail sits in the lower-middle of the screen with larger
+  ACCEPT/DECLINE buttons. Dialogue hides the flight chrome and adds a dim
+  backdrop, so transmissions read as a modal instead of covering the top info.
+- **Station UI** — the station is a full-safe-area window on phones/tablets with
+  a larger title, credits and 44px navigation/action buttons. Page subtitles and
+  desktop-only footer instructions are hidden. Recipe cards promote the produced
+  item to a bright `OUTPUT → …` line, hide the CRAFT INPUTS link clutter, and use
+  larger BUILD/ALL/TRACK controls. Market rows simplify price text and enlarge
+  BUY buttons; contract cards drop the long description on small screens.
+- **Review against mobile patterns** — persistent information is reduced to the
+  top corners, primary actions live in the bottom corners, the map sits in a
+  corner rather than the play field, and modal content dims the background. This
+  follows the same hierarchy used by map/trading apps: compact status, one
+  collapsible secondary panel, large thumb-reachable actions.
+
+**Self-critique:** the station still uses a 16-page vertical rail on phones; it
+scrolls and the buttons are now finger-sized, but a bottom category bar plus a
+page segmented control would be the next step. The fixed analog stick base is
+also still less adaptable than a floating stick. No economy, combat or
+progression balance changed in 0.3alpha.
+
+### 0.2alpha touch controls
+
+The 0.2alpha release is an input-focused pass. The previous mobile overlay used
+child `Control` touch zones and translated GUI input into InputMap actions; it
+passed direct-handler tests but failed on real phones and tablets. A digital
+four-way pad was then tried, but a d-pad does not translate the desktop
+forward-thrust / left-right-rotate scheme well: the player either needs two
+fingers to thrust and steer or has to tap-turn repeatedly. The final overlay uses
+an analog stick for movement and native `TouchScreenButton` nodes for actions.
+
+- **Analog movement stick** — vertical axis is thrust/brake and horizontal axis is
+  turn, mirroring `W`/`S` + `A`/`D`. Push diagonally to thrust and turn at once.
+  A single thumb therefore flies the ship without chorded d-pad presses. Turn
+  uses the analog strength with a 16% dead-zone; thrust/brake engage past 28%.
+- **Direct input path** — the stick is read in `_input` with an explicit finger
+  index, not through `Control.gui_input`. This avoids the 0.1alpha routing
+  failure and keeps the stick working even when a finger leaves the drawn base.
+- **Native action buttons** — FIRE, MINE, SCAN, DOCK, AUTO and pause are
+  `TouchScreenButton` nodes, which track multiple fingers and drive InputMap
+  actions directly. Hit areas are 8% larger than the drawn circles.
+- **Safe layout** — the stick base and action cluster sit inside the display safe
+  area; AUTO is clear of the mission-log gutter and the news ticker is hidden
+  while touch controls are visible.
+- **Focus-loss safety** — held stick actions and buttons are released through
+  `NOTIFICATION_PAUSED`, preventing a stuck thruster or FIRE after a phone call
+  or app switch.
+- **Real input tests** — the selftest pushes `InputEventScreenTouch` and
+  `InputEventScreenDrag` through the viewport and requires the stick to thrust,
+  turn, brake, release, and coexist with a held FIRE button.
+
+**Self-critique:** the analog stick is the right translation of the tank-style
+desktop controls, but a fixed base is less adaptable to very small hands than a
+floating stick. The action cluster is still dense on a 5-inch phone. The next
+mobile pass should add user-adjustable button scale/opacity and an optional
+floating-stick mode after real-device feedback. No economy, combat or progression
+balance changed in 0.2alpha; the 0.1alpha balance pass below remains in force.
+
+### 0.1alpha balance pass
+
+The first alpha balance pass is data-driven through `data/balance.json`:
+starting credits, contract reward/time, ship/module/upgrade/factory costs,
+upkeep, bounty/salvage, enemy HP/damage, asteroid patch richness and volatile
+heat. The rationale and self-critique are in
+[docs/rebalance_0.1alpha.md](rebalance_0.1alpha.md).
+
+---
+[Back to README](../README.md)
