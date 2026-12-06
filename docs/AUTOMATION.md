@@ -130,7 +130,7 @@ signing credentials.
 
 - compiles the Python automation scripts;
 - installs Godot headless;
-- runs the full 722-check suite.
+- runs the full 723-check suite.
 
 ## Repository settings
 
