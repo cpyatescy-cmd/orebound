@@ -18,8 +18,16 @@ var _aim := Vector2.ZERO
 var _mouse_firing := false
 var _touch_firing := false
 var _touch_index := -1
+var _mine_touch_index := -1
+var _last_firing := false
 var _heat := 0.0
 var _burst_flash := 0.0
+var _beam_glow := 0.0
+var _beam_pulse := 0.0
+var _press_flash := 0.0
+var _impact_flash := 0.0
+var _extract_pulse := 0.0
+var _elapsed := 0.0
 var _extract_acc := 0.0
 var _full_warn := 0.0
 var _imploding := false
@@ -54,10 +62,15 @@ func _build_body() -> void:
 
 
 func _process(delta: float) -> void:
+	_elapsed += delta
 	_spin += delta * 0.16
 	_enter_guard = maxf(0.0, _enter_guard - delta)
 	_burst_flash = maxf(0.0, _burst_flash - delta * 2.2)
 	_full_warn = maxf(0.0, _full_warn - delta)
+	_beam_pulse += delta * (6.0 + 18.0 * _beam_glow)
+	_press_flash = maxf(0.0, _press_flash - delta * 2.6)
+	_impact_flash = maxf(0.0, _impact_flash - delta * 3.2)
+	_extract_pulse = maxf(0.0, _extract_pulse - delta * 4.0)
 	if _imploding:
 		_implode_t += delta
 		if _implode_t >= 1.25:
@@ -68,9 +81,20 @@ func _process(delta: float) -> void:
 		_close()
 		return
 	var firing := _is_firing()
-	if firing and _enter_guard <= 0.0:
-		_update_mining(delta)
+	if firing and not _last_firing:
+		_press_flash = 1.0
+		_impact_flash = 1.0
+		_beam_glow = maxf(_beam_glow, 0.55)
+	_last_firing = firing
+	if firing:
+		_beam_glow = move_toward(_beam_glow, 1.0, delta * 10.0)
+		if _enter_guard <= 0.0:
+			_update_mining(delta)
+		else:
+			_heat = move_toward(_heat, 0.0, delta * 0.62)
+			_extract_acc = 0.0
 	else:
+		_beam_glow = move_toward(_beam_glow, 0.0, delta * 6.0)
 		_heat = move_toward(_heat, 0.0, delta * 0.62)
 		_extract_acc = 0.0
 	queue_redraw()
@@ -79,6 +103,10 @@ func _process(delta: float) -> void:
 func _is_firing() -> bool:
 	return _mouse_firing or _touch_firing \
 		or Input.is_action_pressed("mine") or Input.is_action_pressed("fire")
+
+
+func _refresh_touch_firing() -> void:
+	_touch_firing = _touch_index >= 0 or _mine_touch_index >= 0
 
 
 func _update_mining(delta: float) -> void:
@@ -111,6 +139,8 @@ func _update_mining(delta: float) -> void:
 				var added := Game.add_item(ore, got)
 				Game.record_mined(ore, added)
 				_extract_acc -= float(got)
+				_extract_pulse = 1.0
+				_impact_flash = maxf(_impact_flash, 0.7)
 	if not DB.item_volatile(ore).is_empty():
 		_heat = minf(BURST_LIMIT, _heat + delta * (0.30 + rate * 0.018)
 			* DB.balance_mult("mining", "volatile_heat", 1.0))
@@ -128,6 +158,8 @@ func _trigger_burst(ore: String) -> void:
 		return
 	_heat = 0.22
 	_burst_flash = 1.0
+	_press_flash = 1.0
+	_impact_flash = 1.0
 	var dmg := float(v.get("burst_damage", 0.0)) * 0.58
 	Game.damage_hull(dmg)
 	var burst_item := String(v.get("burst_item", ""))
@@ -143,6 +175,11 @@ func _start_implode() -> void:
 		return
 	_imploding = true
 	_implode_t = 0.0
+	_beam_glow = 0.0
+	_mouse_firing = false
+	_touch_firing = false
+	_touch_index = -1
+	_mine_touch_index = -1
 	if asteroid != null and is_instance_valid(asteroid):
 		asteroid.implode()
 
@@ -190,30 +227,41 @@ func _input(event: InputEvent) -> void:
 		_close()
 		return
 	if event is InputEventMouseMotion:
-		_aim = event.position
+		if not (_mouse_firing and _mine_rect().has_point(event.position)):
+			_aim = event.position
 		get_viewport().set_input_as_handled()
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
-		_aim = event.position
 		if event.pressed and _close_rect().has_point(event.position):
 			_close()
 		elif event.pressed and not asteroid.scanned and _scan_rect().has_point(event.position):
 			_scan_here()
+		elif event.pressed and _mine_rect().has_point(event.position):
+			_mouse_firing = true
 		else:
+			if event.pressed:
+				_aim = event.position
 			_mouse_firing = event.pressed
 		get_viewport().set_input_as_handled()
 	elif event is InputEventScreenTouch:
 		if event.pressed:
-			_aim = event.position
 			if _close_rect().has_point(event.position):
 				_close()
 			elif not asteroid.scanned and _scan_rect().has_point(event.position):
 				_scan_here()
-			elif _touch_index < 0:
-				_touch_index = event.index
-				_touch_firing = true
-		elif event.index == _touch_index:
-			_touch_index = -1
-			_touch_firing = false
+			elif _mine_rect().has_point(event.position):
+				_mine_touch_index = event.index
+				_refresh_touch_firing()
+			else:
+				_aim = event.position
+				if _touch_index < 0:
+					_touch_index = event.index
+					_refresh_touch_firing()
+		else:
+			if event.index == _touch_index:
+				_touch_index = -1
+			if event.index == _mine_touch_index:
+				_mine_touch_index = -1
+			_refresh_touch_firing()
 		get_viewport().set_input_as_handled()
 	elif event is InputEventScreenDrag and event.index == _touch_index:
 		_aim = event.position
@@ -238,6 +286,17 @@ func _scan_here() -> void:
 	Game.toast.emit("SCAN COMPLETE  //  %s" % asteroid.patch_summary(), Color("#4fd1ff"))
 	if is_instance_valid(Audio):
 		Audio.play("scan")
+
+
+func _mine_center() -> Vector2:
+	var vp := get_viewport().get_visible_rect().size
+	var safe := Game.display_safe_insets(vp)
+	return Vector2(vp.x - 96.0 - safe.z, vp.y - 96.0 - safe.w)
+
+
+func _mine_rect() -> Rect2:
+	var c := _mine_center()
+	return Rect2(c - Vector2(62, 62), Vector2(124, 124))
 
 
 func _close_rect() -> Rect2:
@@ -267,6 +326,7 @@ func _draw() -> void:
 	_draw_patch_list(vp)
 	_draw_status(vp)
 	_draw_close(vp)
+	_draw_mine_button(vp)
 	if _burst_flash > 0.0:
 		draw_rect(Rect2(Vector2.ZERO, vp), Color(1.0, 0.55, 0.2, 0.18 * _burst_flash))
 	if _imploding:
@@ -294,7 +354,9 @@ func _draw_asteroid(vp: Vector2) -> void:
 		draw_circle(cp, radius * (0.06 + 0.02 * float(i % 2)), body.darkened(0.36))
 	# patches
 	if asteroid != null and is_instance_valid(asteroid):
-		for patch in asteroid.patches:
+		var active_hit := _patch_at(_aim)
+		for i in range(asteroid.patches.size()):
+			var patch: Dictionary = asteroid.patches[i]
 			var remaining := float(patch.get("remaining", 0.0))
 			if remaining <= 0.0:
 				continue
@@ -302,6 +364,10 @@ func _draw_asteroid(vp: Vector2) -> void:
 			var pp := center + (p * radius * 0.74).rotated(_spin)
 			var pr := maxf(10.0, float(patch.get("radius", 0.3)) * radius * 0.52)
 			var ore := String(patch.get("ore", "hematite"))
+			if i == active_hit and _beam_glow > 0.01:
+				var glow := 0.35 + 0.65 * _beam_glow
+				draw_circle(pp, pr + 7.0 + 5.0 * _beam_glow, Color(1.0, 0.78, 0.38, 0.14 * glow))
+				draw_arc(pp, pr + 3.0, 0.0, TAU, 32, Color(1.0, 0.88, 0.52, 0.85 * glow), 2.0)
 			if asteroid.scanned:
 				var pc := DB.item_color(ore)
 				draw_circle(pp, pr, Color(pc.r, pc.g, pc.b, 0.56))
@@ -310,14 +376,40 @@ func _draw_asteroid(vp: Vector2) -> void:
 			else:
 				draw_circle(pp, pr, Color(0.13, 0.13, 0.14, 0.72))
 				draw_arc(pp, pr, 0.0, TAU, 30, Color(0.55, 0.56, 0.58, 0.35), 1.2)
-	# crosshair / laser
+	# crosshair / mining laser
 	var hit := _patch_at(_aim)
 	var target := _aim
 	if hit >= 0:
 		var patch: Dictionary = asteroid.patches[hit]
 		var p: Vector2 = patch.get("pos", Vector2.ZERO)
 		target = center + (p * radius * 0.74).rotated(_spin)
-	draw_line(Vector2(vp.x * 0.5, vp.y - 34), target, Color(0.32, 0.85, 1.0, 0.85), 2.4)
+	var from := Vector2(vp.x * 0.5, vp.y - 34.0)
+	var glow := clampf(_beam_glow, 0.0, 1.0)
+	var pulse := 0.5 + 0.5 * sin(_beam_pulse)
+	# Idle targeting line stays faint; firing replaces it with a layered beam.
+	draw_line(from, target, Color(0.32, 0.85, 1.0, 0.18 + 0.22 * glow), 1.2)
+	if glow > 0.01:
+		var flare := glow * (0.70 + 0.30 * pulse)
+		draw_line(from, target, Color(0.18, 0.60, 1.0, 0.10 * glow), 14.0 * glow + 5.0)
+		draw_line(from, target, Color(0.35, 0.85, 1.0, 0.30 * glow), 6.0 * glow + 2.0)
+		draw_line(from, target, Color(0.88, 0.98, 1.0, 0.90 * glow), 1.4 + 1.6 * glow)
+		# Muzzle bloom.
+		draw_circle(from, 10.0 + 10.0 * glow, Color(0.30, 0.78, 1.0, 0.18 * glow))
+		draw_arc(from, 13.0 + 9.0 * glow, 0.0, TAU, 28, Color(0.70, 0.95, 1.0, 0.80 * glow), 2.0)
+		# Impact flare and rotating sparks.
+		draw_circle(target, 9.0 + 10.0 * glow + 9.0 * _impact_flash, Color(1.0, 0.72, 0.32, 0.16 * glow))
+		draw_arc(target, 15.0 + 10.0 * glow + 12.0 * _impact_flash, 0.0, TAU, 36,
+			Color(1.0, 0.88, 0.55, 0.85 * flare), 2.0)
+		for i in range(10):
+			var ang := _beam_pulse * 0.8 + float(i) * TAU / 10.0
+			var inner := 12.0 + 6.0 * sin(_beam_pulse * 1.7 + float(i))
+			var outer := inner + 6.0 + 14.0 * glow * (0.35 + 0.65 * absf(sin(_beam_pulse * 2.1 + float(i))))
+			var dir := Vector2(cos(ang), sin(ang))
+			draw_line(target + dir * inner, target + dir * outer, Color(1.0, 0.80, 0.45, 0.75 * glow), 1.6)
+		if _extract_pulse > 0.01:
+			draw_arc(target, 18.0 + (1.0 - _extract_pulse) * 36.0, 0.0, TAU, 36,
+				Color(1.0, 0.90, 0.50, _extract_pulse * 0.85), 2.2)
+	# Crosshair reticle.
 	draw_circle(target, 10.0, Color(0.32, 0.85, 1.0, 0.25))
 	draw_arc(target, 13.0, 0.0, TAU, 28, Color(0.55, 0.95, 1.0, 0.95), 1.6)
 	draw_line(target + Vector2(-20, 0), target + Vector2(-8, 0), Color(1, 1, 1, 0.8), 1.2)
@@ -365,7 +457,8 @@ func _draw_status(vp: Vector2) -> void:
 	var safe := Game.display_safe_insets(vp)
 	var cargo := "%d / %d" % [Game.cargo_capacity - Game.free_capacity(), Game.cargo_capacity]
 	draw_string(_font, Vector2(24 + safe.x, vp.y - 96 - safe.w), "CARGO  %s" % cargo, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("#7f90a8"))
-	draw_string(_font, Vector2(24 + safe.x, vp.y - 72 - safe.w), "MINE: hold left mouse / touch  •  R: scan  •  ESC: leave",
+	draw_string(_font, Vector2(24 + safe.x, vp.y - 72 - safe.w),
+		"MINE: hold MINE button, left mouse or touch  •  R: scan  •  ESC: leave",
 		HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("#7f90a8"))
 	if asteroid != null and is_instance_valid(asteroid) and asteroid.has_volatile():
 		var x := 24.0 + safe.x
@@ -389,6 +482,30 @@ func _draw_close(vp: Vector2) -> void:
 		draw_rect(s, Color(0.05, 0.09, 0.13, 0.92))
 		draw_rect(s, Color(0.35, 0.65, 0.78, 0.7), false, 1.0)
 		draw_string(_font, Vector2(s.position.x, s.position.y + 23), "SCAN  R", HORIZONTAL_ALIGNMENT_CENTER, s.size.x, 12, Color("#cfe8f5"))
+
+
+func _draw_mine_button(vp: Vector2) -> void:
+	var c := _mine_center()
+	var glow := clampf(_beam_glow, 0.0, 1.0)
+	var press := _press_flash
+	var active := glow > 0.05
+	var radius := 52.0 + 5.0 * press
+	draw_circle(c, radius + 7.0, Color(0.03, 0.07, 0.11, 0.94))
+	draw_circle(c, radius, Color(0.08, 0.22, 0.30, 0.65 + 0.25 * glow))
+	draw_arc(c, radius, 0.0, TAU, 48, Color(0.35, 0.78, 1.0, 0.55 + 0.40 * glow), 2.0 + 1.0 * glow)
+	if press > 0.01:
+		draw_arc(c, radius + 10.0 + (1.0 - press) * 20.0, 0.0, TAU, 40,
+			Color(0.60, 0.92, 1.0, 0.55 * press), 2.0)
+	if active:
+		draw_arc(c, radius + 8.0 + 6.0 * sin(_beam_pulse), 0.0, TAU, 40,
+			Color(0.45, 0.90, 1.0, 0.28 * glow), 2.0)
+		draw_arc(c, radius + 4.0, -PI * 0.5, -PI * 0.5 + TAU * glow, 40,
+			Color(0.55, 0.95, 1.0, 0.90), 3.0)
+	draw_string(_font, c + Vector2(-radius, 7.0), "MINE", HORIZONTAL_ALIGNMENT_CENTER,
+		radius * 2.0, 18, Color(1, 1, 1, 0.95))
+	draw_string(_font, c + Vector2(-radius, radius + 18.0), "BEAM ACTIVE" if active else "HOLD",
+		HORIZONTAL_ALIGNMENT_CENTER, radius * 2.0, 10,
+		Color(0.55, 0.95, 1.0, 0.95) if active else Color("#7f90a8"))
 
 
 func _draw_implosion(vp: Vector2) -> void:

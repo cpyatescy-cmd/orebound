@@ -2295,6 +2295,11 @@ func _shot_tick() -> void:
 		if mining_preview != null:
 			mining_preview.mark_scanned()
 			_enter_mining_mode(mining_preview)
+			if _mining_view != null:
+				# Show the MINE beam and impact feedback in the mining preview.
+				_mining_view._mouse_firing = true
+				_mining_view._beam_glow = 1.0
+				_mining_view._aim = _mining_view._asteroid_center() + Vector2(80, 0)
 	if _shot_dock and _shot_frames == 38 and not _shot_npc_factory:
 		# Give the preview an active timed build so the progress UI is visible.
 		Game.add_item_force("coal", 12)
@@ -2558,9 +2563,9 @@ func _run_selftest() -> void:
 	var hash_a := content_validator.content_hash({ "items": { "a": { "cat": "ore" } } })
 	var hash_b := content_validator.content_hash({ "items": { "a": { "cat": "refined" } } })
 	failures += _expect(hash_a != hash_b and hash_a.length() == 64, "content hash changes with data")
-	failures += _expect(Game.VERSION == "0.3alpha4"
-		and String(ProjectSettings.get_setting("application/config/version", "")) == "0.3alpha4",
-		"game version marker is 0.3alpha4")
+	failures += _expect(Game.VERSION == "0.3alpha5"
+		and String(ProjectSettings.get_setting("application/config/version", "")) == "0.3alpha5",
+		"game version marker is 0.3alpha5")
 
 	Game.reset_run()
 	var start_credits := int(DB.balance.get("economy", {}).get("starting_credits", 250))
@@ -2621,6 +2626,22 @@ func _run_selftest() -> void:
 	failures += _expect(patch_rock.mine_patch(1, 5, false) == 5
 		and is_equal_approx(float(patch_rock.patches[1].get("remaining", 0.0)), 7.0),
 		"mining view extracts from a targeted patch only")
+	var mining_test: Variant = MiningViewScript.new()
+	mining_test.asteroid = patch_rock
+	add_child(mining_test)
+	var mine_touch := InputEventScreenTouch.new()
+	mine_touch.index = 31
+	mine_touch.pressed = true
+	mine_touch.position = mining_test._mine_center()
+	mining_test._input(mine_touch)
+	failures += _expect(mining_test._is_firing(), "mining view MINE button starts the beam")
+	mining_test._process(0.1)
+	failures += _expect(mining_test._beam_glow > 0.5 and mining_test._press_flash > 0.0,
+		"mining view MINE button shows a visible beam effect")
+	mine_touch.pressed = false
+	mining_test._input(mine_touch)
+	failures += _expect(not mining_test._is_firing(), "mining view MINE button releases the beam")
+	mining_test.queue_free()
 	var patch_scan := patch_rock.scan_snapshot()
 	Game.mark_asteroid_scanned("sol", 4242, patch_scan)
 	failures += _expect(Game.asteroid_scanned("sol", 4242)

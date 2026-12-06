@@ -1,4 +1,4 @@
-# OREBOUND — 0.3alpha4
+# OREBOUND — 0.3alpha5
 
 A top-down 2D space mining and factory game, built in **Godot 4 + GDScript**.
 
@@ -151,6 +151,29 @@ notches, punch-holes and rounded corners.
   macOS. The current release artifacts live in `builds/release/`:
   Windows `.exe`, Linux `.x86_64`, Android `.apk`, and an iOS Xcode project
   `.zip` that needs Xcode signing on macOS to produce the final `.ipa`.
+
+### 0.3alpha5 mining beam feedback
+
+The Mining View now gives the mining action visible feedback instead of a thin
+static aiming line:
+
+- a dedicated bottom-right **MINE** button with a hold state, pulsing ring and
+  `BEAM ACTIVE` label;
+- a layered beam (outer glow, mid beam, white core) with a muzzle bloom;
+- a bright impact flare, rotating sparks and a short extraction pulse ring when
+  ore is actually removed;
+- the targeted ore patch highlights while the beam is on it;
+- the button, mouse, touch and keyboard mining paths all share the same press
+  transition, so the effect is visible immediately even during the 0.22s
+  entry-guard window.
+
+On touch, hold MINE with one thumb and aim with the other; touching the asteroid
+still fires directly. `docs/preview_mining.png` is updated with a firing capture.
+
+**Self-critique:** the beam effect is deliberately short and local rather than a
+screen-wide flash, so it does not obscure the patch list or volatile-pressure
+bar. The MINE button duplicates the existing touch-anywhere start, but gives
+players a stable hold target while aiming with a second finger.
 
 ### 0.3alpha4 pirate spawn rebalance
 
