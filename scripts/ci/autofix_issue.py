@@ -235,6 +235,22 @@ def run_tests() -> tuple[bool, str]:
         and not key.startswith("AUTOFIX_")
     }
     try:
+        imported = subprocess.run(
+            "godot --headless --path . --import",
+            shell=True,
+            text=True,
+            capture_output=True,
+            timeout=600,
+            encoding="utf-8",
+            errors="replace",
+            env=safe_env,
+        )
+    except subprocess.TimeoutExpired as error:
+        return False, f"Project import timed out.\n{error}"
+    import_output = (imported.stdout or "") + "\n" + (imported.stderr or "")
+    if imported.returncode != 0:
+        return False, "Project import failed.\n" + import_output[-12000:]
+    try:
         result = subprocess.run(
             command,
             shell=True,

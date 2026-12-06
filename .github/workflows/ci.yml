@@ -30,5 +30,7 @@ jobs:
           key: godot-${{ runner.os }}-${{ vars.GODOT_VERSION || '4.7.2' }}
       - name: Install Godot headless
         run: bash scripts/ci/install_godot.sh
+      - name: Import the project
+        run: godot --headless --path . --import
       - name: Run the headless suite
         run: godot --headless --path . -- --selftest
