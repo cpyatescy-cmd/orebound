@@ -124,13 +124,46 @@ to a debug-signed APK:
 The iOS asset is intentionally an Xcode project because `.ipa` packaging needs a Mac with
 signing credentials.
 
+## Daily feature email
+
+`.github/workflows/feature-email.yml` runs daily at 07:00 UTC. It sends
+`docs/FEATURE_REQUESTS.md` to the configured recipients. If a bug report reads like a
+feature change, triage reclassifies it as `feature-request`, removes `bug`/`crash`, and
+the tracker/email include it.
+
+Configure these repository secrets:
+
+| Secret | Purpose |
+| --- | --- |
+| `SMTP_HOST` | SMTP server |
+| `SMTP_PORT` | Port, usually `587` |
+| `SMTP_USER` | SMTP login |
+| `SMTP_PASSWORD` | SMTP password or app password |
+| `FEATURE_EMAIL_FROM` | From address |
+| `FEATURE_EMAIL_TO` | One or more recipients, comma separated |
+
+Without these secrets the job succeeds with a skip message.
+
+## Weekly release
+
+`.github/workflows/weekly-release.yml` runs Mondays at 04:00 UTC and on manual dispatch:
+
+1. runs `scripts/ci/bump_version.py` to increment the alpha number;
+2. updates `project.godot`, `Game.VERSION`, the selftest version check,
+   `export_presets.cfg`, `README.md`, `docs/MOBILE.md` and `docs/CHANGELOG.md`;
+3. commits and pushes the bump to `main`;
+4. calls the reusable release build with the new tag and asset prefix;
+5. publishes `v0.3alphaN` with versioned Windows, Linux, Android and iOS assets.
+
+The nightly workflow remains daily; the weekly workflow is the versioned release.
+
 ## CI
 
 `.github/workflows/ci.yml` runs on every push and pull request:
 
 - compiles the Python automation scripts;
 - installs Godot headless;
-- runs the full 723-check suite.
+- runs the full 724-check suite.
 
 ## Repository settings
 

@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import sys
 import urllib.error
 import urllib.parse
@@ -88,6 +89,10 @@ def comment(number: int, body: str):
     api("POST", f"/repos/{REPO}/issues/{number}/comments", {"body": body})
 
 
+def remove_label(number: int, label: str):
+    api("DELETE", f"/repos/{REPO}/issues/{number}/labels/{urllib.parse.quote(label, safe='')}")
+
+
 def load_event() -> dict:
     if not EVENT_PATH or not os.path.exists(EVENT_PATH):
         return {}
@@ -97,6 +102,21 @@ def load_event() -> dict:
 
 def label_names(issue: dict) -> set[str]:
     return {str(label.get("name", "")) for label in issue.get("labels", [])}
+
+
+def looks_like_feature(issue: dict) -> bool:
+    title = re.sub(r"^\s*\[(?:bug|crash)\]\s*", "", str(issue.get("title", "")), flags=re.I)
+    text = f"{title} {issue.get('body', '')}".lower()
+    feature_terms = [
+        "add ", "add a", "add an", "support ", "allow ", "would like", "feature request",
+        "dropdown", "option", "should offer", "should have", "new feature", "menu should",
+        "please add",
+    ]
+    bug_terms = [
+        "crash", "exception", "freeze", "broken", "not working", "fails", "failure",
+        "wrong", "corrupt", "stuck", "cannot", "can't", "error",
+    ]
+    return any(term in text for term in feature_terms) and not any(term in text for term in bug_terms)
 
 
 def main() -> int:
@@ -116,6 +136,20 @@ def main() -> int:
     if "feature-request" in labels or lower.startswith("[feature]"):
         add_labels(number, ["feature-request"])
         print(f"#{number} is a feature request")
+        return 0
+
+    if looks_like_feature(issue):
+        remove_label(number, "bug")
+        remove_label(number, "crash")
+        add_labels(number, ["feature-request", "needs-triage", "auto-triaged"])
+        comment(
+            number,
+            "### Reclassified as a feature request\n\n"
+            "This report reads like a feature change rather than a bug. It has been "
+            "added to the feature tracker and will appear in the daily feature digest.\n\n"
+            "No feature request was opened separately.",
+        )
+        print(f"#{number} reclassified as a feature request")
         return 0
 
     kind = "crash" if ("crash" in labels or lower.startswith("[crash]")) else "bug"

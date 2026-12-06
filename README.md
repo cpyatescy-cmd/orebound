@@ -14,7 +14,7 @@ to what you build. Cut ore out of asteroids, refine it through blast furnaces, B
 Hall–Héroult aluminium, Kroll titanium and Czochralski silicon, then turn components into
 ships, outposts, mining platforms and a working factory floor.
 
-The game is a public alpha. It is playable, tested and released nightly, but systems are still
+The game is a public alpha. It is playable, tested and released nightly and weekly, but systems are still
 being tuned and the story is still growing.
 
 ## What you can do
@@ -99,16 +99,16 @@ Mobile setup and exports are covered in [docs/MOBILE.md](docs/MOBILE.md).
 | [docs/CHANGELOG.md](docs/CHANGELOG.md) | Release notes |
 | [docs/MULTIPLAYER.md](docs/MULTIPLAYER.md) | Co-op/versus, the dedicated server, data mods and platform planning |
 | [docs/REPORTING.md](docs/REPORTING.md) | In-game bug reports, crash capture and upload transports |
-| [docs/AUTOMATION.md](docs/AUTOMATION.md) | Anonymous report relay, issue triage, autofix and nightly releases |
+| [docs/AUTOMATION.md](docs/AUTOMATION.md) | Anonymous report relay, issue triage, autofix, daily feature email and nightly/weekly releases |
 | [docs/MOBILE.md](docs/MOBILE.md) | Android and iOS build workflows |
 
 ## Project status
 
 Orebound is a public alpha at **0.3alpha7**.
 
-- The headless suite currently runs **723 checks with 0 failures**.
+- The headless suite currently runs **724 checks with 0 failures**.
 - CI runs on every push and pull request.
-- A nightly prerelease builds Windows, Linux, Android and an iOS Xcode project.
+- A nightly prerelease builds Windows, Linux, Android and an iOS Xcode project.\n- A weekly versioned release bumps the alpha number and publishes the same platform set.\n- A daily feature digest emails the tracker.
 - The repository is public and accepts anonymous crash and bug reports through the in-game
   reporter and the public relay.
 
@@ -143,7 +143,7 @@ scripts/ui/            HUD, station, factory, star map, touch and mining views
 scripts/services/      Save, contract, economy, exploration and outfitting services
 data/                  Items, recipes, ships, skills, systems, balance and reporting config
 docs/                  Gameplay, development, mobile, reporting and roadmap documentation
-.github/workflows/     CI, issue triage, autofix, feature list and nightly release
+.github/workflows/     CI, issue triage, autofix, feature email and nightly/weekly releases
 tools/report_relay/    Cloudflare Worker for anonymous client reports
 ```
 

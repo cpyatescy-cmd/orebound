@@ -212,11 +212,13 @@ func build_crash_report(session: Dictionary) -> Dictionary:
 
 
 func submit_manual(description: String, screenshot_path: String = "",
-		include_logs: bool = true) -> Dictionary:
+		include_logs: bool = true, kind: String = "bug") -> Dictionary:
 	var text := description.strip_edges()
 	if text.is_empty():
 		return { "ok": false, "error": "Describe the problem first." }
-	var report := _new_report("bug", text, screenshot_path, include_logs)
+	if kind != "feature":
+		kind = "bug"
+	var report := _new_report(kind, text, screenshot_path, include_logs)
 	var report_path := _queue_report(report)
 	if transport_mode() == "local":
 		_last_error = "No report transport configured; report saved locally."
@@ -325,6 +327,9 @@ func _report_body(report: Dictionary, screenshot_url: String) -> String:
 		lines.append("## Automatic crash report")
 		lines.append("")
 		lines.append("Orebound detected that the previous session did not exit cleanly.")
+	elif kind == "feature":
+		lines.append("## Manual feature request")
+		lines.append("")
 	else:
 		lines.append("## Manual bug report")
 		lines.append("")
@@ -441,7 +446,8 @@ func _new_report(kind: String, description: String, screenshot_path: String,
 	var first := description.strip_edges().split("\n")[0]
 	if first.length() > 84:
 		first = first.substr(0, 81) + "..."
-	var title := "[Bug] %s // %s" % [first, _version()]
+	var prefix := "[Feature]" if kind == "feature" else "[Bug]"
+	var title := "%s %s // %s" % [prefix, first, _version()]
 	return {
 		"id": _new_id(kind),
 		"kind": kind,

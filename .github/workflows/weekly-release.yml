@@ -1,0 +1,55 @@
+name: Weekly release
+
+on:
+  schedule:
+    - cron: "0 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: weekly-release
+  cancel-in-progress: false
+
+jobs:
+  bump:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.bump.outputs.version }}
+      tag: ${{ steps.bump.outputs.tag }}
+      title: ${{ steps.bump.outputs.title }}
+      prefix: ${{ steps.bump.outputs.prefix }}
+      sha: ${{ steps.bump.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Bump, commit and push the version
+        id: bump
+        run: |
+          set -euo pipefail
+          VERSION="$(python scripts/ci/bump_version.py)"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
+          echo "title=Orebound $VERSION" >> "$GITHUB_OUTPUT"
+          echo "prefix=Orebound-$VERSION" >> "$GITHUB_OUTPUT"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Bump version to $VERSION"
+          git push origin HEAD:main
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+  release:
+    needs: bump
+    uses: ./.github/workflows/nightly.yml
+    with:
+      checkout_ref: ${{ needs.bump.outputs.sha }}
+      release_tag: ${{ needs.bump.outputs.tag }}
+      release_title: ${{ needs.bump.outputs.title }}
+      asset_prefix: ${{ needs.bump.outputs.prefix }}
+      prerelease: true
