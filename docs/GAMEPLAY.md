@@ -11,8 +11,7 @@ Orebound is a top-down space mining and factory sandbox. This page collects the 
 | **Refine** | Tiered metallurgy / chemistry chains: coke, iron, steel, aluminium, titanium, silicon, glass, water and methane, plus component refining into copper wire, ceramic insulators, carbon composite, rolled plate, aluminium sheet, magnet cores, optical lenses, titanium sheet, electrolyte, photonic wafers and superalloy billets. Every job is timed by recipe difficulty, with a live progress bar. Ready recipes sort to the top, and cargo plus station storage both count as inputs. Use **REFINE ALL** or Ctrl-click to batch. NPC-run stations charge a credit fee per run; player outposts refine for free. |
 | **Fabricate** | Tier 0–3 fabrication consuming the refined components: wafers, circuits, hull plates, thrusters, batteries, superconductors, fuel cells, advanced circuits, sensor arrays, cargo pods, mining drones, shield emitters, reactor cores, automated miners, jump cores, station cores, ion drives, outpost kits and mining platforms. Timed builds, ready recipes first; **TRACK** pins a fabrication recipe's requirements to the flight HUD. |
 | **Market** | Buy and sell local goods. Prices react to your trades, NPC faction traffic and active system events. Faction standing adjusts the spread. A **Black Market** section trades contraband at a premium and raises system heat. Limit orders let you post bids/asks with escrow, broker fees and partial fills. |
-| **Storage** | Move cargo into per-system station storage. Capacity grows with skills, discovered systems, outposts and Storage Bay modules. Automated platform deliveries appear here. |
-| **Cargo** | Inspect your own hold with per-item tier, volume and value totals. Jettison one stack or a single unit into space, then recover it with `R` near the canister. In multiplayer, transfer cargo directly to another pilot in the same system; the recipient's free space is respected and any excess is returned. |
+| **Cargo & Storage** | Ship hold and per-system station storage in one page: both capacities and values, deposit/take 5 or all, jettison one stack or a single unit into space (recover with `R` near the canister), platform deliveries, and direct cargo handoff to another pilot in the same system. Storage capacity grows with skills, discovered systems, outposts and Storage Bay modules. |
 | **Story** | The three-arc storyline hub: current chapter and objective for **The Quiet Signal**, **The Cinder War** and **The Freeholder Ledger**, accept/turn-in story operations, make ending decisions, review war fronts, inspect station needs and deliver supplies, and read every recovered codex entry. |
 | **Shipyard** | Buy and switch between five detailed hulls with live model previews, install permanent upgrades, buy hull insurance, and check outpost / platform supplies. The owned-hull list shows only the current ship plus hulls stored at this station; hulls stored elsewhere stay there until you return. Hull upgrades live in a separate **Upgrades** sub-tab. |
 | **Upgrades** | Twelve tiered hull upgrade lines, from core cargo/mining/drive modules through hull plating, fuel injectors, salvage manipulators, shield capacitors, targeting arrays, deep scanners, weapon calibration, trade computers and reinforced frames. Higher tiers require skills, while some lines accept a researched blueprint alternative. |
@@ -221,12 +220,15 @@ galaxy seed, so different stations show different candidates. Hired officers are
 every local roster and listed separately under **Hired Officers** with their bonuses and a
 **DISMISS** button. Dismissing removes them from payroll; they can return in a future rotation.
 
-### Cargo manifest, jettison and transfers
+### Cargo manifest, station storage, jettison and transfers
 
-The **Cargo** page under Personal lists every item in your own hold with its tier, category,
-unit volume, total volume and appraised value. Each row can jettison one unit or the whole stack
-into space as a recoverable cargo canister; fly close and press **R** to recover it, subject to
-free cargo space.
+The combined **Cargo & Storage** page lists every item in your own hold with its tier, category,
+unit volume, total volume and appraised value, plus everything stored at the current station.
+Each hold row can deposit five units or the whole stack into station storage, or jettison one
+unit or the whole stack into space as a recoverable cargo canister; fly close and press **R** to
+recover it, subject to free cargo space. Station rows take five units or the whole stack back
+into the hold. Storage capacity grows with navigation, surveying, outposts and Storage Bay
+modules, and automated platform deliveries appear in the same page.
 
 In multiplayer, the page also offers a direct transfer form for another pilot in the same
 system. The sender's cargo is reserved immediately, the recipient accepts as much as fits, and

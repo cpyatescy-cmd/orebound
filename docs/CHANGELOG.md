@@ -15,6 +15,8 @@ Automated weekly build.
 - NPC-run stations charge a credit refining fee per run (8% of output value, minimum
   1 cr, tunable via `economy.refine_fee` in `data/balance.json`). Player outposts still
   refine for free. Refine rows show the fee, and batch sizes are capped by credits.
+- Station Storage and Cargo are now one **Cargo & Storage** page: both inventories,
+  deposit/take controls, jettison, platform deliveries and pilot transfers together.
 - Purchase costs raised to stretch Tier 0: market buys x1.6, hull licenses x1.8,
   ships and ship construction x1.6, modules x1.5, hull upgrades x1.5, skill point
   costs x1.5, blueprint research x1.75 credits and x1.5 points, and a research grant

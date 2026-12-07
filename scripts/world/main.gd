@@ -4690,6 +4690,8 @@ func _run_selftest() -> void:
 		"story page is exposed")
 	failures += _expect(test_ui._page_titles.has(Loc.t("tab.cargo", "Cargo")),
 		"cargo manifest page is exposed")
+	failures += _expect(not test_ui._page_titles.has(Loc.t("tab.storage", "Storage")),
+		"station storage folds into the cargo page")
 	failures += _expect(test_ui._page_titles.has(Loc.t("tab.upgrades", "Upgrades")),
 		"hull upgrades page is exposed")
 	var outfitting_index := test_ui._page_titles.find(Loc.t("tab.outfitting", "Outfitting"))

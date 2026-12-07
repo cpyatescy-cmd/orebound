@@ -544,7 +544,6 @@ func _rebuild() -> void:
 	_add_page(Loc.t("tab.market", "Market"), "MARKET", "💰", func(page): _build_market_tab(page))
 	_add_page(Loc.t("tab.contracts", "Contracts"), "MARKET", "📜", func(page): _build_contracts_tab(page))
 	_add_page(Loc.t("tab.trade", "Trade"), "MARKET", "📈", func(page): _build_trade_tab(page))
-	_add_page(Loc.t("tab.storage", "Storage"), "MARKET", "📦", func(page): _build_storage_tab(page))
 	_add_page(Loc.t("tab.skills", "Skills"), "PERSONAL", "🧠", func(page): _build_skills_tab(page))
 	_add_page(Loc.t("tab.research", "Research"), "PERSONAL", "🔬", func(page): _build_research_tab(page))
 	_add_page(Loc.t("tab.cargo", "Cargo"), "PERSONAL", "📋", func(page): _build_cargo_tab(page))
@@ -1181,12 +1180,16 @@ func _cancel_order(order_id: int) -> void:
 
 
 func _build_cargo_tab(v: VBoxContainer) -> void:
-	_section(v, "CARGO MANIFEST", "Inspect your own hold, jettison cargo into space, or hand it directly to another pilot in this system.")
-	_label(v, "CAPACITY  %d / %d     FREE  %d     UNITS  %d     VALUE  %d cr" % [
+	_section(v, "CARGO & STATION STORAGE", "Your ship hold and this station's storage in one view. Move cargo between them, jettison it into space, or hand it to another pilot in this system.")
+	_label(v, "SHIP  %d / %d   //   FREE %d   //   %d units   //   %d cr" % [
 		Game.cargo_used(), Game.cargo_capacity, Game.free_capacity(),
 		Game.cargo_total_units(), Game.cargo_total_value(),
 	], 14, GREEN if Game.free_capacity() > 0 else RED)
+	_label(v, "STATION  %d / %d   //   FREE %d" % [
+		Game.storage_used(), Game.storage_capacity(), Game.storage_free(),
+	], 14, GREEN if Game.storage_free() > 0 else RED)
 
+	_heading(v, "SHIP CARGO")
 	var manifest := Game.cargo_manifest()
 	if manifest.is_empty():
 		_label(v, "  Cargo hold is empty.", 13, MUTED)
@@ -1205,15 +1208,62 @@ func _build_cargo_tab(v: VBoxContainer) -> void:
 			_label(left, "%d units   //   %d vol each   //   %d cr total" % [
 				int(entry["count"]), int(entry["volume"]), int(entry["value"]),
 			], 12, MUTED)
-			var actions := HBoxContainer.new()
-			actions.add_theme_constant_override("separation", 6)
+			var actions := VBoxContainer.new()
+			actions.add_theme_constant_override("separation", 4)
 			h.add_child(actions)
-			var drop_one := _button(actions, "DROP 1", MUTED, 84)
+			var move_row := HBoxContainer.new()
+			move_row.add_theme_constant_override("separation", 6)
+			actions.add_child(move_row)
+			var deposit_five := _button(move_row, "DEPOSIT 5", ACCENT, 110)
+			deposit_five.tooltip_text = "Move five units into station storage"
+			deposit_five.pressed.connect(_deposit.bind(String(entry["id"]), 5))
+			var deposit_all := _button(move_row, "DEPOSIT ALL", ACCENT, 110)
+			deposit_all.tooltip_text = "Move the stack into station storage"
+			deposit_all.pressed.connect(_deposit.bind(String(entry["id"]), -1))
+			var drop_row := HBoxContainer.new()
+			drop_row.add_theme_constant_override("separation", 6)
+			actions.add_child(drop_row)
+			var drop_one := _button(drop_row, "DROP 1", MUTED, 84)
 			drop_one.tooltip_text = "Jettison one unit into space"
 			drop_one.pressed.connect(_drop_cargo.bind(String(entry["id"]), 1))
-			var drop_all := _button(actions, "DROP ALL", RED, 100)
+			var drop_all := _button(drop_row, "DROP ALL", RED, 100)
 			drop_all.tooltip_text = "Jettison the entire stack into space"
 			drop_all.pressed.connect(_drop_cargo.bind(String(entry["id"]), int(entry["count"])))
+
+	_heading(v, "STATION STORAGE")
+	var store_any := false
+	for id in Game.storage_items():
+		var count := Game.storage_count(id)
+		if count <= 0:
+			continue
+		store_any = true
+		var row := _market_row(v, DB.item_name(id), "vol %d" % DB.item_volume(id), count)
+		var take_five := _button(row, "TAKE 5", GOLD, 100)
+		take_five.tooltip_text = "Move five units into the ship hold"
+		take_five.pressed.connect(_withdraw.bind(id, 5))
+		var take_all := _button(row, "TAKE ALL", GOLD, 100)
+		take_all.tooltip_text = "Move the stack into the ship hold"
+		take_all.pressed.connect(_withdraw.bind(id, -1))
+	if not store_any:
+		_label(v, "  Nothing stored here yet.", 13, MUTED)
+
+	_heading(v, "PLATFORM DELIVERIES")
+	var sites: Dictionary = Game.platform_state.get(Game.current_system, {})
+	var any_platform := false
+	for id in sites:
+		var st: Dictionary = sites[id]
+		if not bool(st.get("deployed", false)):
+			continue
+		any_platform = true
+		var reserve := int(st.get("reserve", 0))
+		_label(v, "%s  //  %s  //  %d shipped  //  %s" % [
+			String(st.get("name", id)),
+			DB.item_name(String(st.get("ore", ""))),
+			int(st.get("delivered", 0)),
+			"%d reserve" % reserve if reserve > 0 else "EXHAUSTED",
+		], 12, GREEN if reserve > 0 else MUTED)
+	if not any_platform:
+		_label(v, "  No platforms online here. Anchor one on a large static asteroid to ship ore home.", 12, MUTED)
 
 	_heading(v, "TRANSFER TO PILOT")
 	var targets := _cargo_transfer_targets()
@@ -1307,60 +1357,6 @@ func _cargo_transfer_targets() -> Array:
 		})
 	out.sort_custom(func(a, b): return String(a["name"]).to_lower() < String(b["name"]).to_lower())
 	return out
-
-
-func _build_storage_tab(v: VBoxContainer) -> void:
-	_section(v, "STATION STORAGE", "Offload ore to make cargo room. Storage grows with navigation, surveying and outposts.")
-	_label(v, "CAPACITY  %d / %d     FREE  %d" % [
-		Game.storage_used(), Game.storage_capacity(), Game.storage_free()
-	], 14, GREEN if Game.storage_free() > 0 else RED)
-
-	_heading(v, "AUTOMATED PLATFORM DELIVERIES")
-	var sites: Dictionary = Game.platform_state.get(Game.current_system, {})
-	var any_platform := false
-	for id in sites:
-		var st: Dictionary = sites[id]
-		if not bool(st.get("deployed", false)):
-			continue
-		any_platform = true
-		var reserve := int(st.get("reserve", 0))
-		_label(v, "%s  //  %s  //  %d shipped  //  %s" % [
-			String(st.get("name", id)),
-			DB.item_name(String(st.get("ore", ""))),
-			int(st.get("delivered", 0)),
-			"%d reserve" % reserve if reserve > 0 else "EXHAUSTED",
-		], 12, GREEN if reserve > 0 else MUTED)
-	if not any_platform:
-		_label(v, "  No platforms online here. Anchor one on a large static asteroid to ship ore home.", 12, MUTED)
-
-	_heading(v, "CARGO  ->  STATION")
-	var cargo_any := false
-	for id in Game.items.keys():
-		if Game.item_count(id) <= 0:
-			continue
-		cargo_any = true
-		var row := _market_row(v, DB.item_name(id), "vol %d" % DB.item_volume(id), Game.item_count(id))
-		var d5 := _button(row, "DEPOSIT 5", ACCENT, 110)
-		d5.pressed.connect(_deposit.bind(id, 5))
-		var da := _button(row, "ALL", ACCENT, 76)
-		da.pressed.connect(_deposit.bind(id, -1))
-	if not cargo_any:
-		_label(v, "  Cargo hold is empty.", 13, MUTED)
-
-	_heading(v, "STATION  ->  CARGO")
-	var store_any := false
-	for id in Game.storage_items():
-		var count := Game.storage_count(id)
-		if count <= 0:
-			continue
-		store_any = true
-		var row := _market_row(v, DB.item_name(id), "vol %d" % DB.item_volume(id), count)
-		var w5 := _button(row, "TAKE 5", GOLD, 100)
-		w5.pressed.connect(_withdraw.bind(id, 5))
-		var wa := _button(row, "ALL", GOLD, 76)
-		wa.pressed.connect(_withdraw.bind(id, -1))
-	if not store_any:
-		_label(v, "  Nothing stored here yet.", 13, MUTED)
 
 
 func _build_shipyard_tab(v: VBoxContainer) -> void:
