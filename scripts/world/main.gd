@@ -3039,11 +3039,11 @@ func _run_selftest() -> void:
 	var hash_a := content_validator.content_hash({ "items": { "a": { "cat": "ore" } } })
 	var hash_b := content_validator.content_hash({ "items": { "a": { "cat": "refined" } } })
 	failures += _expect(hash_a != hash_b and hash_a.length() == 64, "content hash changes with data")
-	failures += _expect(Game.VERSION == "0.4alpha1"
-		and String(ProjectSettings.get_setting("application/config/version", "")) == "0.4alpha1",
-		"game version marker is 0.4alpha1")
-	failures += _expect(UpdateService.is_newer("v0.4alpha2", "0.4alpha1")
-		and not UpdateService.is_newer("0.4alpha1", "0.4alpha1")
+	failures += _expect(Game.VERSION == "0.4alpha2"
+		and String(ProjectSettings.get_setting("application/config/version", "")) == "0.4alpha2",
+		"game version marker is 0.4alpha2")
+	failures += _expect(UpdateService.is_newer("v0.4alpha2", "0.4alpha2")
+		and not UpdateService.is_newer("0.4alpha2", "0.4alpha2")
 		and UpdateService.is_newer("0.5beta1", "0.4alpha9"),
 		"update service compares alpha/beta release versions")
 	failures += _expect(UpdateService.asset_suffix("Windows") == "-windows.exe"
