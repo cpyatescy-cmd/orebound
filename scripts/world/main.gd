@@ -2920,6 +2920,18 @@ func _run_selftest() -> void:
 	var bad_warnings := content_validator.validate(bad_content)
 	failures += _expect(not bad_warnings.is_empty() and String(bad_warnings[0]).contains("missing"),
 		"content validator catches broken references")
+	var bad_starter_content := {
+		"items": { "ore_a": { "cat": "ore" }, "out": { "cat": "refined" } },
+		"systems": { "test_sol": { "starter": true, "belts": [{ "weights": { "ore_a": 1 } }] } },
+		"market": { "buy": [] },
+		"recipes": [{
+			"id": "t0_unreachable", "category": "refine", "tier": 0,
+			"inputs": { "missing_ore": 2 }, "outputs": { "out": 1 },
+		}],
+	}
+	var starter_warnings := content_validator.validate(bad_starter_content)
+	failures += _expect(starter_warnings.any(func(w): return String(w).contains("tier 0 refinery recipe")),
+		"content validator checks starter tier 0 refining")
 	var hash_a := content_validator.content_hash({ "items": { "a": { "cat": "ore" } } })
 	var hash_b := content_validator.content_hash({ "items": { "a": { "cat": "refined" } } })
 	failures += _expect(hash_a != hash_b and hash_a.length() == 64, "content hash changes with data")

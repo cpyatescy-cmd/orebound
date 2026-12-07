@@ -356,7 +356,67 @@ func validate(data: Dictionary) -> Array:
 		else:
 			_walk_dialogue(story_dialogue.get(key, []), "dialogue '%s'" % section, characters, warnings)
 
+	_validate_starter_refining(recipes, systems, market, warnings)
 	return warnings
+
+
+func _validate_starter_refining(recipes: Array, systems: Dictionary, market: Dictionary, warnings: Array) -> void:
+	## Every tier 0 refinery recipe must be reachable from starter-system ore,
+	## starter large asteroids and the starter market, using only tier 0 refining.
+	var starter_id := ""
+	for sid in systems.keys():
+		var sys := _dict(systems[sid])
+		if bool(sys.get("starter", false)):
+			starter_id = String(sid)
+			break
+	if starter_id.is_empty():
+		return
+	var available: Dictionary = {}
+	for entry in _array(market.get("buy", [])):
+		var iid := String(_dict(entry).get("id", ""))
+		if not iid.is_empty():
+			available[iid] = true
+	var starter := _dict(systems[starter_id])
+	for belt in _array(starter.get("belts", [])):
+		for iid in _dict(_dict(belt).get("weights", {})).keys():
+			available[String(iid)] = true
+	for site in _array(starter.get("large_asteroids", [])):
+		for key in ["ore", "secondary"]:
+			var iid := String(_dict(site).get(key, ""))
+			if not iid.is_empty():
+				available[iid] = true
+
+	var tier_zero: Array = []
+	for row in recipes:
+		var recipe := _dict(row)
+		if String(recipe.get("category", "")) == "refine" and int(recipe.get("tier", 0)) == 0:
+			tier_zero.append(recipe)
+
+	var changed := true
+	while changed:
+		changed = false
+		for recipe in tier_zero:
+			var reachable := true
+			for iid in _dict(recipe.get("inputs", {})).keys():
+				if not available.has(String(iid)):
+					reachable = false
+					break
+			if not reachable:
+				continue
+			for oid in _dict(recipe.get("outputs", {})).keys():
+				if not available.has(String(oid)):
+					available[String(oid)] = true
+					changed = true
+
+	for recipe in tier_zero:
+		var missing := PackedStringArray()
+		for iid in _dict(recipe.get("inputs", {})).keys():
+			if not available.has(String(iid)):
+				missing.append(String(iid))
+		if not missing.is_empty():
+			warnings.append("tier 0 refinery recipe '%s' is not reachable in starter system '%s': missing %s" % [
+				String(recipe.get("id", "")), starter_id, ", ".join(missing),
+			])
 
 
 func _walk_dialogue(value, owner: String, characters: Dictionary, warnings: Array) -> void:
