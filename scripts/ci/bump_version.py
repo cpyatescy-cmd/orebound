@@ -31,10 +31,14 @@ def main() -> int:
             return 1
     else:
         version_match = re.match(r"^(.*?)(\d+)$", old)
-        if not version_match:
+        if version_match:
+            new = f"{version_match.group(1)}{int(version_match.group(2)) + 1}"
+        elif re.match(r"^.*(alpha|beta|rc)$", old, re.IGNORECASE):
+            # Base milestones such as 0.4alpha start their numbered series.
+            new = f"{old}1"
+        else:
             print(f"Version '{old}' does not end in a number", file=sys.stderr)
             return 1
-        new = f"{version_match.group(1)}{int(version_match.group(2)) + 1}"
 
     for path in [
         "project.godot",
