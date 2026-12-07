@@ -2935,9 +2935,9 @@ func _run_selftest() -> void:
 	var hash_a := content_validator.content_hash({ "items": { "a": { "cat": "ore" } } })
 	var hash_b := content_validator.content_hash({ "items": { "a": { "cat": "refined" } } })
 	failures += _expect(hash_a != hash_b and hash_a.length() == 64, "content hash changes with data")
-	failures += _expect(Game.VERSION == "0.3alpha9"
-		and String(ProjectSettings.get_setting("application/config/version", "")) == "0.3alpha9",
-		"game version marker is 0.3alpha9")
+	failures += _expect(Game.VERSION == "0.3alpha10"
+		and String(ProjectSettings.get_setting("application/config/version", "")) == "0.3alpha10",
+		"game version marker is 0.3alpha10")
 
 	Game.reset_run()
 	var start_credits := int(DB.balance.get("economy", {}).get("starting_credits", 250))
