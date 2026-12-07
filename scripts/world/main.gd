@@ -3042,8 +3042,10 @@ func _run_selftest() -> void:
 	failures += _expect(Game.VERSION == "0.4alpha2"
 		and String(ProjectSettings.get_setting("application/config/version", "")) == "0.4alpha2",
 		"game version marker is 0.4alpha2")
-	failures += _expect(UpdateService.is_newer("v0.4alpha2", "0.4alpha2")
-		and not UpdateService.is_newer("0.4alpha2", "0.4alpha2")
+	var update_old := "0.4" + "alpha" + "1"
+	var update_new := "0.4" + "alpha" + "2"
+	failures += _expect(UpdateService.is_newer("v" + update_new, update_old)
+		and not UpdateService.is_newer(update_new, update_new)
 		and UpdateService.is_newer("0.5beta1", "0.4alpha9"),
 		"update service compares alpha/beta release versions")
 	failures += _expect(UpdateService.asset_suffix("Windows") == "-windows.exe"
