@@ -134,6 +134,9 @@ def main() -> int:
         return 0
     number = int(issue["number"])
     labels = label_names(issue)
+    status, live = api("GET", f"/repos/{REPO}/issues/{number}")
+    if status == 200 and isinstance(live, dict):
+        labels = label_names(live)
     title = str(issue.get("title", ""))
     lower = title.lower()
 

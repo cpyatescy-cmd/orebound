@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- The local market API now logs a quiet retry notice when port 8787 is already owned
+  by another instance, and retries every ten seconds instead of raising a crash-log error.
+- Issue triage now reads the live label set before commenting, preventing duplicate
+  triage comments when label events race the first run.
 - Both star maps support mouse-wheel and pinch zooming. The local system map now selects
   stations and asteroids on click/tap, shows their tier or ore composition, and can set the
   selection as a saved flight destination.

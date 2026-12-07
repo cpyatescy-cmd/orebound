@@ -9,18 +9,32 @@ const PORT := 8787
 
 var _server := TCPServer.new()
 var _clients: Array = []
+var _retry := 0.0
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	_listen()
+
+
+func _listen() -> void:
 	var err := _server.listen(PORT, "127.0.0.1")
 	if err == OK:
 		print("[MarketAPI] http://127.0.0.1:%d/api/markets" % PORT)
+		_retry = 0.0
 	else:
-		push_warning("[MarketAPI] listen failed: %s" % err)
+		# Another game or test process may already own the port. Keep the game
+		# quiet and retry later instead of logging a spurious engine error.
+		print("[MarketAPI] port %d busy; retrying in 10s" % PORT)
+		_retry = 10.0
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	if not _server.is_listening():
+		_retry -= delta
+		if _retry <= 0.0:
+			_listen()
+		return
 	while _server.is_connection_available():
 		_clients.append(_server.take_connection())
 	for client in _clients.duplicate():
