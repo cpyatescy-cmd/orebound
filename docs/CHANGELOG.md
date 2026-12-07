@@ -16,6 +16,9 @@ Automated weekly build.
   value, minimum 1 cr, tunable via `economy.refine_fee` and `economy.fabricate_fee` in
   `data/balance.json`). Player outposts still craft for free. Industry rows show the
   fee, and batch sizes are capped by credits.
+- Soda ash and sodium hydroxide are no longer purchased from the market. New
+  tier 0 refinery recipes produce them from limestone, coal and water, keeping the
+  Sol starter chain complete.
 - The content validator now checks that every **tier 0 refinery recipe** is
   reachable from the starter system (Sol) using only starter ore, large asteroids
   and market purchases plus tier 0 refining. The current Sol recipe set passes.

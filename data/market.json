@@ -2,8 +2,6 @@
   "buy": [
     { "id": "coal", "price": 10 },
     { "id": "limestone", "price": 6 },
-    { "id": "soda_ash", "price": 10 },
-    { "id": "sodium_hydroxide", "price": 16 },
     { "id": "chlorine", "price": 20 },
     { "id": "food", "price": 30 },
     { "id": "medicine", "price": 70 },

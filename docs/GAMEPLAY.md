@@ -58,6 +58,8 @@ Every recipe in `data/recipes.json` is annotated with the actual process it mode
 | Input | Process | Output |
 | --- | --- | --- |
 | Coal | Coking (destructive distillation) | Coke |
+| Limestone + Coal | Simplified Solvay calcination | Soda Ash |
+| Soda Ash + Limestone + Water | Causticization | Sodium Hydroxide |
 | Hematite + Coke | Blast furnace `Fe2O3 + 3CO → 2Fe + 3CO2` | Iron |
 | Iron + Coke | Basic oxygen steelmaking | Steel |
 | Steel + Chromite + Pentlandite | Alloying (>10.5% Cr, Ni-stabilised) | Stainless Steel |

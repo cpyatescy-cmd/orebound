@@ -3212,6 +3212,30 @@ func _run_selftest() -> void:
 	Game.current_station_key = ""
 	Game.current_station_npc = false
 
+	# soda ash and sodium hydroxide are refined, not market bought
+	failures += _expect(not DB.buy_prices.has("soda_ash")
+		and String(DB.recipe_by_id("soda_ash").get("id", "")) == "soda_ash",
+		"soda ash is refined rather than market bought")
+	failures += _expect(not DB.buy_prices.has("sodium_hydroxide")
+		and String(DB.recipe_by_id("sodium_hydroxide").get("id", "")) == "sodium_hydroxide",
+		"sodium hydroxide is refined rather than market bought")
+	Game.reset_run()
+	Game.current_station_npc = false
+	Game.add_item_force("limestone", 3)
+	Game.add_item_force("coal", 1)
+	Game.add_item_force("ice", 2)
+	var soda_plan := Game.craft_plan(DB.recipe_by_id("soda_ash"))
+	failures += _expect(bool(soda_plan.get("ok", false)) and Game.craft("soda_ash"),
+		"soda ash can be refined in Sol")
+	Game.finish_crafting()
+	failures += _expect(Game.item_count("soda_ash") == 2, "refining yields soda ash")
+	var lye_plan := Game.craft_plan(DB.recipe_by_id("sodium_hydroxide"))
+	failures += _expect(bool(lye_plan.get("ok", false)) and Game.craft("sodium_hydroxide"),
+		"sodium hydroxide can be refined in Sol")
+	Game.finish_crafting()
+	failures += _expect(Game.item_count("sodium_hydroxide") == 2,
+		"refining yields sodium hydroxide")
+
 	# combat bounties must not advance the "credits from sales" objective
 	Game.reset_run()
 	var sales_before := Game.sales_credits

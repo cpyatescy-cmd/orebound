@@ -793,5 +793,38 @@
     "outputs": {
       "station_core": 1
     }
+  },
+  {
+    "id": "soda_ash",
+    "category": "refine",
+    "tier": 0,
+    "name": "Calcined Soda Ash",
+    "process": "Limestone and coal calcination",
+    "desc": "A simplified Solvay-style burn: limestone and coal are calcined into crude soda ash. Real soda ash also uses salt and ammonia; this route keeps the starter chain self-contained.",
+    "time": 8,
+    "inputs": {
+      "limestone": 2,
+      "coal": 1
+    },
+    "outputs": {
+      "soda_ash": 2
+    }
+  },
+  {
+    "id": "sodium_hydroxide",
+    "category": "refine",
+    "tier": 0,
+    "name": "Caustic Soda",
+    "process": "Soda-ash causticization",
+    "desc": "Soda ash and limestone are boiled with water to causticize them into sodium hydroxide. The simplified route avoids importing salt.",
+    "time": 10,
+    "inputs": {
+      "soda_ash": 1,
+      "limestone": 1,
+      "water": 1
+    },
+    "outputs": {
+      "sodium_hydroxide": 2
+    }
   }
 ]
