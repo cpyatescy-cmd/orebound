@@ -38,6 +38,7 @@ var _platform_label: Label
 var _heat_label: Label
 var _event_label: Label
 var _contract_label: Label
+var _contract_slots_label: Label
 var _speed: Label
 var _prompt: Label
 var _warning: Label
@@ -45,6 +46,8 @@ var _objectives_box: VBoxContainer
 var _objectives_panel: Control
 var _last_log_viewport := Vector2.ZERO
 var _minimap: Minimap
+var _poi_arrow: Label
+var _poi_text: Label
 var _chat_panel: PanelContainer
 var _chat_label: Label
 var _chat_input: LineEdit
@@ -60,6 +63,8 @@ var _log_signature := ""
 var _objectives_tab: Button
 var _contracts_tab: Button
 var _campaign_tab: Button
+var _story_tab: Button
+var _log_progress_label: Label
 var _log_timer := 0.0
 var _contract_time_labels: Dictionary = {}
 
@@ -267,7 +272,8 @@ func _build_objectives_panel() -> void:
 	tab_shell.add_child(tabs)
 	_objectives_tab = _tab_button(tabs, "OBJECTIVES", "objectives")
 	_contracts_tab = _tab_button(tabs, "CONTRACTS", "contracts")
-	_campaign_tab = _tab_button(tabs, "STORY", "story")
+	_campaign_tab = _tab_button(tabs, "CAMPAIGN", "campaign")
+	_story_tab = _tab_button(tabs, "STORY", "story")
 
 	var scroll := ScrollContainer.new()
 	scroll.custom_minimum_size = Vector2(330, 236)
@@ -284,12 +290,23 @@ func _build_objectives_panel() -> void:
 	_objectives_box.add_theme_constant_override("separation", 7)
 	scroll.add_child(_objectives_box)
 
+	var progress_line := HSeparator.new()
+	progress_line.add_theme_constant_override("separation", 1)
+	progress_line.modulate = Color(1, 1, 1, 0.15)
+	progress_line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(progress_line)
+	_log_progress_label = _label(v, "IN PROGRESS", 10, GOLD)
+	_log_progress_label.tooltip_text = "Current campaign / mission progress. This line stays fixed while the log scrolls."
+
 	var footer := HSeparator.new()
 	footer.add_theme_constant_override("separation", 2)
 	footer.modulate = Color(1, 1, 1, 0.25)
 	footer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(footer)
-	_contract_label = _label(v, "REP 0  ·  SKILLS 0  ·  PTS 0  ·  CONTRACTS 0/0", 10, MUTED)
+	_contract_label = _label(v, "REP 0 reputation  ·  SKILLS 0 learned  ·  PTS 0 unspent", 10, MUTED)
+	_contract_label.tooltip_text = "REP = faction reputation. SKILLS = learned skills. PTS = unspent skill points."
+	_contract_slots_label = _label(v, "CONTRACTS 0 / 0 active slots", 10, GOLD)
+	_contract_slots_label.tooltip_text = "Active contracts / available contract slots. Turn-ins pay credits, reputation and skill points."
 	_style_log_tabs()
 
 
@@ -324,6 +341,10 @@ func _apply_log_visibility() -> void:
 	var body := _log_expanded or not mobile
 	if _contract_label != null:
 		_contract_label.visible = body
+	if _contract_slots_label != null:
+		_contract_slots_label.visible = body
+	if _log_progress_label != null:
+		_log_progress_label.visible = body
 	if _objectives_scroll != null:
 		_objectives_scroll.visible = body
 		_objectives_scroll.custom_minimum_size = Vector2(330, 320 if mobile else 236)
@@ -748,11 +769,76 @@ func _update_fuel_status() -> void:
 	var parts := PackedStringArray()
 	if Game.fuel <= 0.0:
 		parts.append("EMERGENCY ION DRIVE  //  10% MAX SPEED")
+	elif Game.fuel < Game.fuel_max * 0.5:
+		parts.append("LOW FUEL  //  %d%%  //  REFUEL AT STATION" % int(round(
+			Game.fuel / maxf(1.0, Game.fuel_max) * 100.0)))
 	if Game.fuel_regen_rate > 0.01:
 		parts.append("SOLAR COLLECTION  //  +%.1f FUEL/S" % Game.fuel_regen_rate)
 	_fuel_status_label.text = "   ".join(parts)
 	_fuel_status_label.add_theme_color_override("font_color",
-		GOLD if Game.fuel <= 0.0 else GREEN)
+		GOLD if Game.fuel <= 0.0 or Game.fuel < Game.fuel_max * 0.5 else GREEN)
+
+
+func _update_poi_direction() -> void:
+	if main == null or not is_instance_valid(main.ship) or _root == null:
+		return
+	if _poi_arrow == null:
+		_poi_arrow = Label.new()
+		_poi_arrow.text = "▲"
+		_poi_arrow.add_theme_font_size_override("font_size", 26)
+		_poi_arrow.add_theme_color_override("font_color", GOLD)
+		_poi_arrow.add_theme_constant_override("outline_size", 4)
+		_poi_arrow.add_theme_color_override("font_outline_color", Color(0.01, 0.02, 0.04, 0.95))
+		_poi_arrow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_root.add_child(_poi_arrow)
+		_poi_text = Label.new()
+		_poi_text.add_theme_font_size_override("font_size", 10)
+		_poi_text.add_theme_color_override("font_color", GOLD)
+		_poi_text.add_theme_constant_override("outline_size", 3)
+		_poi_text.add_theme_color_override("font_outline_color", Color(0.01, 0.02, 0.04, 0.95))
+		_poi_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_poi_text.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_root.add_child(_poi_text)
+	if not main.has_method("nearest_anomaly") or _minimap == null:
+		_poi_arrow.visible = false
+		_poi_text.visible = false
+		return
+	var reveal := float(_minimap.anomaly_reveal_range())
+	var poi = main.nearest_anomaly(reveal)
+	if poi == null or not is_instance_valid(poi):
+		_poi_arrow.visible = false
+		_poi_text.visible = false
+		return
+	var vp := get_viewport().get_visible_rect().size
+	var ship_pos: Vector2 = main.ship.get_global_transform_with_canvas().origin
+	var poi_pos: Vector2 = poi.get_global_transform_with_canvas().origin
+	if Rect2(Vector2(48, 48), vp - Vector2(96, 96)).has_point(poi_pos):
+		_poi_arrow.visible = false
+		_poi_text.visible = false
+		return
+	var dir := (poi_pos - ship_pos)
+	if dir.length() < 0.001:
+		return
+	dir = dir.normalized()
+	var half := vp * 0.5 - Vector2(96, 96)
+	var edge := minf(half.x / maxf(absf(dir.x), 0.001), half.y / maxf(absf(dir.y), 0.001))
+	var at := vp * 0.5 + dir * edge
+	_poi_arrow.visible = true
+	_poi_arrow.position = at - Vector2(13, 16)
+	_poi_arrow.rotation = dir.angle() + PI * 0.5
+	var dist := ship_pos.distance_to(poi_pos)
+	_poi_text.visible = true
+	_poi_text.text = "%s  //  %s" % [
+		String(poi.display_name).to_upper(), _compact_distance(dist)]
+	_poi_text.position = at - Vector2(110, -22)
+	_poi_text.size = Vector2(220, 16)
+
+
+func _compact_distance(pixels: float) -> String:
+	var metres := maxf(1.0, pixels)
+	if metres >= 1000.0:
+		return "%.1f km" % (metres / 1000.0)
+	return "%d m" % int(round(metres))
 
 
 func _update_combat_status() -> void:
@@ -912,6 +998,7 @@ func _process(delta: float) -> void:
 			_toast_panel.position = Vector2(_toast_home_x(), _toast_y)
 	_update_npc_offer_panel()
 	_update_fuel_status()
+	_update_poi_direction()
 	_update_combat_status()
 	if Net.active() and Input.is_action_just_pressed("chat") and _chat_input != null and not _chat_input.visible \
 			and Game.current_station_key.is_empty() and not Game.ui_menu_open \
@@ -1011,11 +1098,13 @@ func _refresh() -> void:
 	_heat_label.add_theme_color_override("font_color",
 		RED if Game.heat_for(Game.current_system) > 40.0 else MUTED)
 
-	_contract_label.text = "REP %d  ·  SKILLS %d  ·  PTS %d  ·  CONTRACTS %d/%d" % [
+	_contract_label.text = "REP %d reputation  ·  SKILLS %d learned  ·  PTS %d unspent" % [
 		Game.reputation, Game.skills.size(), Game.skill_points,
+	]
+	_contract_slots_label.text = "CONTRACTS %d / %d active slots" % [
 		Game.active_contracts.size(), Game.contract_slots(),
 	]
-	_contract_label.add_theme_color_override("font_color",
+	_contract_slots_label.add_theme_color_override("font_color",
 		GOLD if not Game.active_contracts.is_empty() else MUTED)
 
 	_refresh_tracked()
@@ -1079,7 +1168,8 @@ func _style_log_tabs() -> void:
 	var tabs := [
 		[_objectives_tab, "objectives"],
 		[_contracts_tab, "contracts"],
-		[_campaign_tab, "story"],
+		[_campaign_tab, "campaign"],
+		[_story_tab, "story"],
 	]
 	var remaining := 0
 	for o in DB.objectives:
@@ -1103,7 +1193,9 @@ func _style_log_tabs() -> void:
 	if _contracts_tab != null:
 		_contracts_tab.text = "%s %d" % [Loc.localize("CONTRACTS"), Game.active_contracts.size()]
 	if _campaign_tab != null:
-		_campaign_tab.text = Loc.localize("STORY")
+		_campaign_tab.text = Loc.localize("CAMPAIGN")
+	if _story_tab != null:
+		_story_tab.text = Loc.localize("STORY")
 
 
 func _update_log_panel_position() -> void:
@@ -1233,7 +1325,7 @@ func _update_docked_state() -> void:
 			_log_title.text = "MISSION LOG"
 		if _objectives_scroll != null:
 			_objectives_scroll.custom_minimum_size = Vector2(330, 320 if Game.is_mobile() else 236)
-	for tab in [_objectives_tab, _contracts_tab, _campaign_tab]:
+	for tab in [_objectives_tab, _contracts_tab, _campaign_tab, _story_tab]:
 		if tab != null:
 			tab.visible = not docked
 	_log_dirty = true
@@ -1271,26 +1363,20 @@ func _refresh_log(force: bool) -> void:
 			var c := DB.contract_by_id(String(cid))
 			var p := Game.contract_progress(c)
 			sig += "%s:%d/%d:%s," % [cid, int(p["have"]), int(p["need"]), str(Game.can_turn_in_contract(c))]
+	elif _log_mode == "campaign":
+		sig += "campaign:%d:%s," % [Game.campaign_index, str(Game.campaign_goal_met())]
 	elif _log_mode == "story":
-		sig += "campaign:%d|" % Game.campaign_index
-		for row in Game.story_overview():
-			var prog: Dictionary = row.get("progress", {})
-			sig += "%s:%d:%d/%d:%s:%s:%s," % [row.get("id", ""), int(row.get("index", 0)),
-				int(prog.get("have", 0)), int(prog.get("need", 0)), str(row.get("active", false)),
-				str(row.get("choice_made", "")), str(row.get("locked", false))]
-		sig += "war:%d|" % Game.story_war_phase()
+		var active_row := _next_story_mission()
+		if not active_row.is_empty():
+			var prog: Dictionary = active_row.get("progress", {})
+			sig += "%s:%d:%d/%d:%s:%s," % [active_row.get("id", ""),
+				int(active_row.get("index", 0)), int(prog.get("have", 0)),
+				int(prog.get("need", 0)), str(active_row.get("active", false)),
+				str(active_row.get("can_accept", false))]
 		for front in Game.war_fronts():
-			sig += "%s:%d:%s," % [front.get("system", ""), int(round(float(front.get("intensity", 0.0)) * 100.0)),
+			sig += "front:%s:%d:%s," % [front.get("system", ""),
+				int(round(float(front.get("intensity", 0.0)) * 100.0)),
 				str(front.get("active", false))]
-		var stn := Game.station_state()
-		var needs: Dictionary = stn.get("needs", {})
-		sig += "needs:%d,%d,%d,%d|" % [
-			int(round(float(needs.get("food", 0.0)) * 100.0)),
-			int(round(float(needs.get("water", 0.0)) * 100.0)),
-			int(round(float(needs.get("medicine", 0.0)) * 100.0)),
-			int(round(float(needs.get("fuel", 0.0)) * 100.0)),
-		]
-		sig += "codex:%d|" % Game.story_codex_entries().size()
 	else:
 		sig += "campaign:%d" % Game.campaign_index
 	if not force and sig == _log_signature:
@@ -1311,8 +1397,11 @@ func _refresh_log(force: bool) -> void:
 		_fill_docked_log()
 	elif _log_mode == "contracts":
 		_fill_contract_log()
+	elif _log_mode == "campaign":
+		_fill_campaign_log()
 	else:
 		_fill_story_log()
+	_update_log_progress_label()
 
 
 func _fill_docked_log() -> void:
@@ -1321,8 +1410,11 @@ func _fill_docked_log() -> void:
 		_log_label("All objectives complete.", 12, GREEN)
 	_log_label("CONTRACTS", 11, GOLD)
 	_fill_contract_log(true)
-	_log_label("STORY", 11, GOLD)
+	_log_label("CAMPAIGN", 11, GOLD)
+	_fill_campaign_log()
+	_log_label("STORY MISSION", 11, GOLD)
 	_fill_story_log()
+	_update_log_progress_label()
 
 
 func _fill_objective_log() -> int:
@@ -1381,69 +1473,107 @@ func _fill_contract_log(docked: bool = false) -> void:
 		note.custom_minimum_size = Vector2(318, 0)
 
 
+func _next_story_mission() -> Dictionary:
+	var rows := Game.story_overview()
+	for row in rows:
+		if bool(row.get("locked", false)) or bool(row.get("completed", false)):
+			continue
+		if bool(row.get("active", false)):
+			return row
+	for row in rows:
+		if bool(row.get("locked", false)) or bool(row.get("completed", false)):
+			continue
+		if bool(row.get("can_accept", false)):
+			return row
+	return {}
+
+
 func _fill_story_log() -> void:
-	_log_label("CAMPAIGN", 11, GOLD)
-	_fill_campaign_log()
-	_log_label("STORYLINES", 11, GOLD)
-	var shown_storylines := 0
-	for row in Game.story_overview():
-		if bool(row.get("locked", false)):
-			continue
-		shown_storylines += 1
-		var sid := String(row.get("id", ""))
-		var color := Color(String(row.get("color", "#c79cff")))
-		var status := "COMPLETE"
-		if not bool(row.get("completed", false)):
-			if not (row.get("choices", []) as Array).is_empty():
-				status = "DECISION READY"
-			else:
-				status = "CHAPTER %d/%d" % [int(row.get("index", 0)) + 1, int(row.get("total", 0))]
-		_log_label("%s  //  %s" % [String(row.get("name", sid)).to_upper(), status], 12, color)
-		var body := _log_label(String(row.get("chapter_text", "")), 10, TEXT)
-		body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		body.custom_minimum_size = Vector2(318, 0)
-		if bool(row.get("completed", false)):
-			_log_label("Archive complete. The ending is in the codex.", 10, MUTED)
-			continue
-		var prog: Dictionary = row.get("progress", {})
-		_log_label("%s   %d / %d" % [String(row.get("objective", "")), int(prog.get("have", 0)), int(prog.get("need", 0))], 10, GOLD)
-		if not (row.get("choices", []) as Array).is_empty():
-			_log_label("Decide at a station from the Story tab.", 10, GREEN)
-		elif bool(row.get("active", false)):
-			_log_label("MISSION ACTIVE  //  TURN IN AT A STATION", 10, GREEN if bool(prog.get("done", false)) else MUTED)
-		elif bool(row.get("can_accept", false)):
-			_log_label("MISSION AVAILABLE  //  STORY OR CONTRACT BOARD", 10, GOLD)
-	if shown_storylines == 0:
-		_log_label("No unlocked storylines yet.", 10, MUTED)
-	_log_label("WAR FRONTS", 11, GOLD)
-	var fronts := Game.war_fronts()
-	if fronts.is_empty():
-		_log_label("No active front. The Cinder War has not opened.", 10, MUTED)
+	var row := _next_story_mission()
+	if row.is_empty():
+		_log_label("No active story mission.", 12, MUTED)
+		_log_label("Unlocked storylines appear here once triggered.", 10, MUTED)
+		return
+	var color := Color(String(row.get("color", "#c79cff")))
+	var status := "AVAILABLE"
+	if bool(row.get("active", false)):
+		status = "ACTIVE"
+	_log_label("%s  //  %s" % [String(row.get("name", "")).to_upper(), status], 12, color)
+	_log_label("CHAPTER %d/%d  //  %s" % [
+		int(row.get("index", 0)) + 1, int(row.get("total", 0)),
+		String(row.get("chapter_name", "")),
+	], 10, MUTED)
+	var body := _log_label(String(row.get("chapter_text", "")), 10, TEXT)
+	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	body.custom_minimum_size = Vector2(318, 0)
+	var prog: Dictionary = row.get("progress", {})
+	_log_label("%s   %d / %d" % [String(row.get("objective", "")),
+		int(prog.get("have", 0)), int(prog.get("need", 0))], 10, GOLD)
+	if not (row.get("choices", []) as Array).is_empty():
+		_log_label("DECISION READY  //  choose at a station Story tab", 10, GREEN)
+	elif bool(row.get("active", false)):
+		_log_label("TURN IN AT A STATION" if bool(prog.get("done", false)) else "IN PROGRESS", 10,
+			GREEN if bool(prog.get("done", false)) else MUTED)
 	else:
-		for front in fronts:
-			var active := bool(front.get("active", false))
-			_log_label("%s  //  %s  //  %d%%%s" % [
+		_log_label("ACCEPT AT A STATION  //  STORY OR CONTRACT BOARD", 10, GOLD)
+	var fronts := Game.war_fronts()
+	var active_fronts: Array = fronts.filter(func(f): return bool(f.get("active", false)))
+	if not active_fronts.is_empty():
+		_log_label("WAR FRONTS", 11, GOLD)
+		for front in active_fronts:
+			_log_label("%s  //  %s  //  %d%%" % [
 				String(front.get("name", "")), String(front.get("controller", "contest")).to_upper(),
 				int(round(float(front.get("intensity", 0.0)) * 100.0)),
-				"" if active else "  (quiet)",
-			], 10, RED if active else MUTED)
-	_log_label("STATION  //  %s" % String(DB.system_data(Game.current_system).get("name", Game.current_system)).to_upper(), 11, GOLD)
-	var stn := Game.station_state()
-	if stn.is_empty():
-		_log_label("No station profile in this system.", 10, MUTED)
-	else:
-		_log_label("CHARTER %s   PROSPERITY %d   MORALE %d" % [
-			String(stn.get("charter", "freeholders")).to_upper(), int(stn.get("prosperity", 0.0)),
-			int(stn.get("morale", 0.0)),
-		], 10, TEXT)
-		var needs: Dictionary = stn.get("needs", {})
-		_log_label("NEEDS  food %d%%  water %d%%  medicine %d%%  fuel %d%%" % [
-			int(round(float(needs.get("food", 0.0)) * 100.0)),
-			int(round(float(needs.get("water", 0.0)) * 100.0)),
-			int(round(float(needs.get("medicine", 0.0)) * 100.0)),
-			int(round(float(needs.get("fuel", 0.0)) * 100.0)),
-		], 10, GOLD if float(needs.get("water", 0.0)) > 0.7 else MUTED)
-	_log_label("CODEX  //  %d entries recovered" % Game.story_codex_entries().size(), 10, MUTED)
+			], 10, RED)
+
+
+func _update_log_progress_label() -> void:
+	if _log_progress_label == null:
+		return
+	var text := ""
+	var color := GOLD
+	match _log_mode:
+		"story":
+			var row := _next_story_mission()
+			if row.is_empty():
+				text = "NO ACTIVE STORY MISSION"
+				color = MUTED
+			else:
+				var prog: Dictionary = row.get("progress", {})
+				text = "%s  //  %s  //  %d / %d" % [
+					"IN PROGRESS" if bool(row.get("active", false)) else "NEXT MISSION",
+					String(row.get("name", "")), int(prog.get("have", 0)), int(prog.get("need", 0)),
+				]
+		"contracts":
+			var ready := 0
+			for cid in Game.active_contracts:
+				if Game.can_turn_in_contract(DB.contract_by_id(String(cid))):
+					ready += 1
+			text = "IN PROGRESS  //  %d ACTIVE  //  %d READY" % [
+				Game.active_contracts.size(), ready]
+			color = GREEN if ready > 0 else (GOLD if not Game.active_contracts.is_empty() else MUTED)
+		"objectives":
+			var o := Game.next_objective()
+			if o.is_empty():
+				text = "ALL OBJECTIVES COMPLETE"
+				color = GREEN
+			else:
+				var p := Game.objective_progress(o)
+				text = "IN PROGRESS  //  %s  //  %d / %d" % [
+					String(o.get("text", "")), int(p.get("have", 0)), int(p.get("need", 0))]
+		_:
+			var step := Game.campaign_current()
+			if step.is_empty():
+				text = "CAMPAIGN COMPLETE"
+				color = GREEN
+			else:
+				text = "%s  //  %s" % [
+					"READY TO TURN IN" if Game.campaign_goal_met() else "IN PROGRESS",
+					String(step.get("name", "")),
+				]
+				color = GREEN if Game.campaign_goal_met() else GOLD
+	_log_progress_label.text = text
+	_log_progress_label.add_theme_color_override("font_color", color)
 
 
 func _fill_campaign_log() -> void:
@@ -1456,8 +1586,6 @@ func _fill_campaign_log() -> void:
 	var body := _log_label(String(step.get("text", "")), 11, TEXT)
 	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	body.custom_minimum_size = Vector2(318, 0)
-	var status := "IN PROGRESS" if not Game.campaign_goal_met() else "READY"
-	_log_label(status, 11, GREEN if Game.campaign_goal_met() else GOLD)
 	var reward: Dictionary = step.get("reward", {})
 	_log_label("Reward: %d cr   %d research   %d skill" % [
 		int(reward.get("credits", 0)), int(reward.get("research", 0)), int(reward.get("skill", 0)),

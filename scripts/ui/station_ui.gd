@@ -80,6 +80,7 @@ var _factory_machine_label: Label
 var _factory_expansion_label: Label
 var _factory_raid_label: Label
 var _rebinding_action := ""
+var _low_fuel_dialog: ConfirmationDialog
 var _skill_nav_style: StyleBoxFlat
 var _skill_nav_pulse := 0.0
 
@@ -208,7 +209,7 @@ func _input(event: InputEvent) -> void:
 		_resizing = false
 	elif event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_ESCAPE:
-			close()
+			_request_depart()
 			get_viewport().set_input_as_handled()
 
 
@@ -394,7 +395,51 @@ func open(station: Station) -> void:
 		_page_buttons[0].grab_focus()
 
 
+func _request_depart() -> void:
+	if _low_fuel_dialog != null and is_instance_valid(_low_fuel_dialog) and _low_fuel_dialog.visible:
+		return
+	if Game.fuel < Game.fuel_max * 0.5:
+		_open_low_fuel_dialog()
+		return
+	close()
+
+
+func _open_low_fuel_dialog() -> void:
+	var pct := int(round(Game.fuel / maxf(1.0, Game.fuel_max) * 100.0))
+	var cost := int(ceil((Game.fuel_max - Game.fuel) * float(DB.fuel_price)))
+	if _low_fuel_dialog == null:
+		_low_fuel_dialog = ConfirmationDialog.new()
+		_low_fuel_dialog.title = "LOW FUEL"
+		_low_fuel_dialog.ok_button_text = "REFUEL & DEPART"
+		_low_fuel_dialog.add_button("DEPART ANYWAY", true, "depart_anyway")
+		_low_fuel_dialog.confirmed.connect(_refuel_and_depart)
+		_low_fuel_dialog.custom_action.connect(_on_low_fuel_action)
+		add_child(_low_fuel_dialog)
+	_low_fuel_dialog.dialog_text = "Fuel at %d%%. A full refill costs %d cr.\n\nRefuel before departing?" % [
+		pct, cost,
+	]
+	_low_fuel_dialog.get_ok_button().disabled = Game.credits < cost
+	_low_fuel_dialog.popup_centered()
+
+
+func _refuel_and_depart() -> void:
+	if Game.credits < int(ceil((Game.fuel_max - Game.fuel) * float(DB.fuel_price))):
+		return
+	if Game.refuel(Game.fuel_max) or Game.fuel >= Game.fuel_max - 0.5:
+		close()
+
+
+func _on_low_fuel_action(action: String) -> void:
+	if action != "depart_anyway":
+		return
+	if _low_fuel_dialog != null and is_instance_valid(_low_fuel_dialog):
+		_low_fuel_dialog.hide()
+	close()
+
+
 func close() -> void:
+	if _low_fuel_dialog != null and is_instance_valid(_low_fuel_dialog):
+		_low_fuel_dialog.hide()
 	_open = false
 	_rebuild_pending = false
 	if _factory_mode:
@@ -629,6 +674,16 @@ func _header(v: VBoxContainer) -> void:
 	sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	h.add_child(sub)
 
+	if Game.fuel < Game.fuel_max * 0.5:
+		var low := Label.new()
+		low.text = "LOW FUEL %d%%  //  REFUEL" % int(round(Game.fuel / maxf(1.0, Game.fuel_max) * 100.0))
+		low.add_theme_font_size_override("font_size", 11 if mobile else 10)
+		low.add_theme_color_override("font_color", RED if Game.fuel < Game.fuel_max * 0.25 else GOLD)
+		low.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		low.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		low.tooltip_text = "Departing below 50% fuel triggers a refuel offer."
+		h.add_child(low)
+
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -651,7 +706,7 @@ func _header(v: VBoxContainer) -> void:
 	)
 
 	var close_btn := _button(h, "DEPART", ACCENT, 82)
-	close_btn.pressed.connect(close)
+	close_btn.pressed.connect(_request_depart)
 
 
 func _on_header_input(event: InputEvent) -> void:
@@ -1022,6 +1077,10 @@ func _job_panel(v: VBoxContainer, category: String) -> void:
 		Game.craft_job_runs(), int(round(Game.craft_progress() * 100.0)),
 		_duration_text(Game.craft_time_left()), fee_note, chain_note,
 	], 12, GOLD)
+	if Game.craft_queue_size() > 0:
+		_label(card, "QUEUE  //  %d job%s waiting  //  click a recipe again to add more" % [
+			Game.craft_queue_size(), "" if Game.craft_queue_size() == 1 else "s",
+		], 11, MUTED)
 	_job_visual = { "bar": bar, "fill": fill, "label": lbl }
 
 
@@ -3155,23 +3214,35 @@ func _recipe_row(v: VBoxContainer, recipe: Dictionary) -> Control:
 	var refine_mode := String(recipe.get("category", "")) == "refine"
 	var busy := Game.crafting_busy()
 	var active_here := busy and String(Game.craft_job.get("recipe_id", "")) == rid
+	var queued_here := Game.craft_queue_count(rid)
+	var queue_blocked := busy and Game.craft_queue_full()
 	var btns := HBoxContainer.new()
 	btns.add_theme_constant_override("separation", 6)
 	right.add_child(btns)
-	var btn := _button(btns, "WORKING" if active_here else ("REFINE" if refine_mode else "BUILD"),
-		ACCENT, 100 if mobile else 94)
-	btn.disabled = busy or not Game.can_craft(recipe)
+	var main_label := "REFINE" if refine_mode else "BUILD"
+	if active_here:
+		main_label = "ADD TO QUEUE"
+	elif busy:
+		main_label = "QUEUE"
+	var btn := _button(btns, main_label, ACCENT, 120 if mobile else 108)
+	btn.disabled = not Game.can_craft(recipe) or queue_blocked
 	if fee > 0 and Game.credits < fee:
 		btn.tooltip_text = "Crafting fee: need %d more credits" % (fee - Game.credits)
 	else:
 		btn.tooltip_text = ("Multistage: combines lower-tier steps at 90%% time and fee. " if chained else "") \
-			+ "Ctrl-click to repeat until inputs run out"
+			+ ("Adds another item to the queue" if busy else "Ctrl-click to repeat until inputs run out")
 	btn.pressed.connect(_craft.bind(rid))
-	var all_btn := _button(btns, "REFINE ALL" if refine_mode else "BUILD ALL",
-		GOLD, 112 if mobile else 100)
-	all_btn.disabled = busy or not Game.can_craft(recipe)
+	var all_label := "REFINE ALL" if refine_mode else "BUILD ALL"
+	if busy:
+		all_label = "QUEUE ALL"
+	var all_btn := _button(btns, all_label, GOLD, 112 if mobile else 100)
+	all_btn.disabled = not Game.can_craft(recipe) or queue_blocked
 	all_btn.tooltip_text = "Repeat until inputs, skill or cargo space run out" if fee <= 0 \
 		else "Repeat until inputs, skill, credits or cargo space run out"
+	if busy:
+		all_btn.tooltip_text = "Queue as many runs as the remaining materials allow"
+	if queued_here > 0:
+		all_btn.tooltip_text += "  (%d already queued)" % queued_here
 	all_btn.pressed.connect(_craft_all.bind(rid))
 	return panel
 

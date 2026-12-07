@@ -28,6 +28,7 @@ const MAX_UPGRADE := 6
 const OFFICER_ROTATION_INTERVAL := 300.0
 const OFFICER_ROTATION_SIZE := 3
 const BASE_STORAGE := 300
+const MAX_CRAFT_QUEUE := 6
 const STORAGE_EXPANSION_SIZE := 150
 const STORAGE_EXPANSION_BASE_COST := 400
 const STORAGE_EXPANSION_COST_STEP := 250
@@ -116,6 +117,7 @@ var tracked_recipe: String = ""
 
 # active build job: recipe_id, name, category, runs, elapsed, duration
 var craft_job: Dictionary = {}
+var craft_queue: Array = []
 
 # static asteroid mining platforms, system_id -> site_id -> platform state
 var platform_state: Dictionary = {}
@@ -1327,14 +1329,33 @@ func craft_job_category() -> String:
 	return String(craft_job.get("category", ""))
 
 
+func craft_queue_size() -> int:
+	return craft_queue.size()
+
+
+func craft_queue_full() -> bool:
+	return craft_queue.size() >= MAX_CRAFT_QUEUE
+
+
+func craft_queue_count(recipe_id: String = "") -> int:
+	if recipe_id.is_empty():
+		return craft_queue.size()
+	var count := 0
+	for job in craft_queue:
+		if String(job.get("recipe_id", "")) == recipe_id:
+			count += 1
+	return count
+
+
 func start_craft(recipe_id: String, runs: int = 1) -> bool:
-	if crafting_busy():
-		toast.emit("Finish the current build first", Color("#ffcf6b"))
-		return false
 	var recipe := DB.recipe_by_id(recipe_id)
 	var single := craft_plan(recipe)
 	if not bool(single.get("ok", false)):
 		toast.emit(String(single.get("reason", "Nothing to build")), Color("#ff6b6b"))
+		return false
+	var queued := crafting_busy()
+	if queued and craft_queue_full():
+		toast.emit("Craft queue is full", Color("#ffcf6b"))
 		return false
 	runs = clampi(runs, 1, maxi(1, max_craftable(recipe_id)))
 	var plan := craft_plan(recipe, runs)
@@ -1346,7 +1367,7 @@ func start_craft(recipe_id: String, runs: int = 1) -> bool:
 	for id in plan.get("inputs", {}):
 		_consume_crafting_item(String(id), int(plan["inputs"][id]))
 	var duration := float(plan.get("time", 0.0)) / maxf(0.2, craft_speed_multiplier(current_system))
-	craft_job = {
+	var job := {
 		"recipe_id": recipe_id,
 		"name": String(recipe.get("name", recipe_id)),
 		"category": String(recipe.get("category", "")),
@@ -1362,9 +1383,16 @@ func start_craft(recipe_id: String, runs: int = 1) -> bool:
 	}
 	var fee_note := "  //  fee %d cr" % int(plan.get("fee", 0)) if int(plan.get("fee", 0)) > 0 else ""
 	var chain_note := "  //  multistage" if bool(plan.get("chained", false)) else ""
-	toast.emit("Started %s x%d  (ETA %s%s%s)" % [
-		String(recipe.get("name", recipe_id)), runs, format_time(duration), fee_note, chain_note,
-	], Color("#4fd1ff"))
+	if queued:
+		craft_queue.append(job)
+		toast.emit("Queued %s x%d  (position %d%s%s)" % [
+			String(recipe.get("name", recipe_id)), runs, craft_queue.size(), fee_note, chain_note,
+		], Color("#4fd1ff"))
+	else:
+		craft_job = job
+		toast.emit("Started %s x%d  (ETA %s%s%s)" % [
+			String(recipe.get("name", recipe_id)), runs, format_time(duration), fee_note, chain_note,
+		], Color("#4fd1ff"))
 	_notify()
 	return true
 
@@ -1418,6 +1446,7 @@ func _finish_crafting() -> void:
 		var sold_any := not (delivery["sold"] as Dictionary).is_empty()
 		toast.emit("Refine complete  //  %s" % "  //  ".join(parts),
 			Color("#ffcf6b") if sold_any else Color("#6ee7a8"))
+		_advance_craft_queue()
 		_notify()
 		return
 	for id in produced:
@@ -1431,7 +1460,15 @@ func _finish_crafting() -> void:
 		toast.emit("Built %s x%d" % [name, runs], Color("#6ee7a8"))
 	else:
 		toast.emit("Built %s" % name, Color("#6ee7a8"))
+	_advance_craft_queue()
 	_notify()
+
+
+func _advance_craft_queue() -> void:
+	if craft_queue.is_empty():
+		return
+	craft_job = craft_queue.pop_front()
+	craft_job["elapsed"] = 0.0
 
 
 func _deliver_refined_outputs(produced: Dictionary, system_id: String) -> Dictionary:
@@ -5667,6 +5704,7 @@ func reset_run() -> void:
 	crafted_by_item = {}
 	tracked_recipe = ""
 	craft_job = {}
+	craft_queue = []
 	platform_state = {}
 	_platform_notice_at = {}
 	_platform_clock = 0.0
@@ -5970,6 +6008,7 @@ func from_dict(d: Dictionary) -> void:
 	craft_job = d.get("craft_job", {})
 	if not (craft_job is Dictionary):
 		craft_job = {}
+	craft_queue = []
 	platform_state = d.get("platform_state", {})
 	if not (platform_state is Dictionary):
 		platform_state = {}

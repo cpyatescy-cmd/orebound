@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- Refine and fabricate buttons now stay usable while a job runs: clicking again adds that
+  recipe to a six-slot craft queue, and the active panel shows how many jobs are waiting.
+- Pirates now choose the nearest target among the player, faction NPC ships, patrols and
+  escorts instead of always chasing the player. NPC ships can be damaged and destroyed.
+- The mission log is split into **Objectives**, **Contracts**, **Campaign** and **Story**
+  tabs. The Story tab shows only the next unlocked/active story mission and keeps the
+  Cinder War hidden until it triggers. A fixed progress line sits above the clearer
+  REP/SKILLS/PTS and contract-slot footer.
+- Derelict and wreck sites spawn in a closer search band as well as the deep band, with at
+  least one wreck guaranteed per system. A screen-edge arrow points to the nearest noticed
+  wreck that is still off-screen, with its name and distance.
+- Departing a station below 50% fuel opens a refuel offer showing the full-tank price, with
+  options to refuel and depart, depart anyway, or stay. The station header and HUD also
+  flag low fuel.
 - Refining that finishes after undocking now delivers its output to the origin system's
   station storage. If storage is full, the overflow is sold at the local market with a
   notification showing the item count and credits earned.

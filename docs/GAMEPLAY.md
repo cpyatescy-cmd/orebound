@@ -8,7 +8,7 @@ Orebound is a top-down space mining and factory sandbox. This page collects the 
 
 | Tab | What it does |
 | --- | --- |
-| **Refine** | Tiered metallurgy / chemistry chains: coke, iron, steel, aluminium, titanium, silicon, glass, water and methane, plus component refining into copper wire, ceramic insulators, carbon composite, rolled plate, aluminium sheet, magnet cores, optical lenses, titanium sheet, electrolyte, photonic wafers and superalloy billets. Every job is timed by recipe difficulty, with a live progress bar. Ready recipes sort to the top, and cargo plus station storage both count as inputs. Use **REFINE ALL** or Ctrl-click to batch. If you undock before a refine finishes, the output is delivered to that system's station storage; overflow beyond free volume is auto-sold at the local market with a notification. If you hold the raw ore for the lower tiers, the bay chains them automatically into the higher-tier item at **90% of the combined time and fee** (surplus intermediates are returned). NPC-run stations charge a credit fee per run; player outposts refine for free. |
+| **Refine** | Tiered metallurgy / chemistry chains: coke, iron, steel, aluminium, titanium, silicon, glass, water and methane, plus component refining into copper wire, ceramic insulators, carbon composite, rolled plate, aluminium sheet, magnet cores, optical lenses, titanium sheet, electrolyte, photonic wafers and superalloy billets. Every job is timed by recipe difficulty, with a live progress bar. Ready recipes sort to the top, and cargo plus station storage both count as inputs. Use **REFINE ALL** or Ctrl-click to batch. Clicking a recipe again while a job runs queues another item, up to six queued jobs; the same works for **Fabricate**. If you undock before a refine finishes, the output is delivered to that system's station storage; overflow beyond free volume is auto-sold at the local market with a notification. If you hold the raw ore for the lower tiers, the bay chains them automatically into the higher-tier item at **90% of the combined time and fee** (surplus intermediates are returned). NPC-run stations charge a credit fee per run; player outposts refine for free. |
 | **Fabricate** | Tier 0–3 fabrication consuming the refined components: wafers, circuits, hull plates, thrusters, batteries, superconductors, fuel cells, advanced circuits, sensor arrays, cargo pods, mining drones, shield emitters, reactor cores, automated miners, jump cores, station cores, ion drives, outpost kits and mining platforms. Timed builds, ready recipes first; **TRACK** pins a fabrication recipe's requirements to the flight HUD. NPC-run stations charge a credit fee per run; player outposts fabricate for free. |
 | **Market** | Buy and sell local goods. Prices react to your trades, NPC faction traffic and active system events. Faction standing adjusts the spread. A **Black Market** section trades contraband at a premium and raises system heat. Limit orders let you post bids/asks with escrow, broker fees and partial fills. |
 | **Cargo & Storage** | Ship hold and per-system station storage in one page: both capacities and values, deposit/take 5 or all, jettison one stack or a single unit into space (recover with `R` near the canister), platform deliveries, and direct cargo handoff to another pilot in the same system. Storage capacity grows with skills, discovered systems, outposts, Storage Bay modules and **purchased +150 expansions**. |
@@ -39,7 +39,7 @@ need intermediate steps show **MULTISTAGE** and combine those steps at a 10% dis
 any resource/consumable discovered or traded in known systems and charts its local price. The
 station header **MENU** button toggles the in-game menu while docked.
 
-The bottom **system news ticker** now scrolls continuously, keeps its position when event countdowns update, and shows a quiet “system news / no active events” feed instead of disappearing. On touch layouts it is hidden because the thumb controls own the bottom edge; the status panel and mission log still carry event and objective state. On desktop the right-side **MISSION LOG** stays above the station window and uses **Objectives / Contracts / Story** tabs with live counts; on phones it collapses to a header and is hidden while docked. While docked it switches to a combined panel showing current objectives, active contracts, the current campaign step and the three story arcs. The HUD carries a **PROPERTY** line with outpost slots, asteroid claims, online platforms and shipped ore, and player-owned outposts use gold markers on the minimap and star map.
+The bottom **system news ticker** now scrolls continuously, keeps its position when event countdowns update, and shows a quiet “system news / no active events” feed instead of disappearing. On touch layouts it is hidden because the thumb controls own the bottom edge; the status panel and mission log still carry event and objective state. On desktop the right-side **MISSION LOG** stays above the station window and splits into **Objectives / Contracts / Campaign / Story** tabs. The Story tab shows only the next unlocked or active story mission, so later arcs such as the Cinder War stay hidden until triggered. A fixed progress line sits above a clearer footer for REP, learned skills, unspent points and active contract slots. On phones it collapses to a header and is hidden while docked. While docked it switches to a combined panel showing current objectives, active contracts, the current campaign step and the active story mission. The HUD carries a **PROPERTY** line with outpost slots, asteroid claims, online platforms and shipped ore, and player-owned outposts use gold markers on the minimap and star map.
 
 The game opens on a main menu with **New Game**, **Continue**, **Load Saved Game**, **Options** (language, music, display mode, UI scale), a callsign/seed field, **HOST CO-OP**, **HOST VERSUS**, **JOIN** by invite code and **Quit**. In flight, **Esc** toggles an in-game menu with **Save Game**, **Load Saved Game**, **Clone Backup**, **Restore Backup**, options and **Quit to Title Screen**; the same menu is available from the station header while docked. Opening it globally pauses the simulation, including background build/economy/platform timers, and ship controls stay locked until it closes; closing it restores the previous paused state (flight resumes, or the station stays paused). A local HTTP API runs at `http://127.0.0.1:8787`; open `web/market.html` for live prices and `web/factory.html` for factory/outpost production and server data. Debug builds expose an **F10** developer context menu for invulnerability, funds, resources, system changes, ships, outposts and stations.
 
@@ -290,10 +290,13 @@ Offers have a cooldown and expire if ignored.
 
 ### Combat and piracy
 
-Pirate raiders now spawn in every system and will close and fire on you. Your ship has a
-regenerating **shield** and a forward weapon:
+Pirate raiders now spawn in every system and will close and fire on the nearest target: you,
+faction NPC ships, patrols or escorts. Your ship has a regenerating **shield** and a forward
+weapon:
 
 - press **Space** to fire at the nearest hostile inside weapon range;
+- raiders pick the closest target, so NPC traders, miners and patrols can be attacked and
+  destroyed instead of the player always drawing every shot;
 - shields absorb damage first and recharge after four seconds out of fire;
 - kills pay a credit bounty and count toward bounty contracts and war progress, but not
   toward the "earn credits from sales" objective;
@@ -489,12 +492,14 @@ superalloys/automation → ion drives/station cores → Sovereign.
 
 ### Exploration, anomalies and salvage
 
-Every system spawns two to five hidden **anomalies**: derelict freighters, unstable wrecks,
+Every system spawns three to six hidden **anomalies**: derelict freighters, unstable wrecks,
 xenoliths, ghost beacons and hulk clusters. Their type and position are randomised per galaxy
 seed, so an unstable wreck is not always in the same place in every run, while staying stable
-within a save. Anomalies stay off the minimap until the ship is within scanner range; fly close
-and press **R** to salvage. Each site has deterministic loot, credit and research payouts and a
-possible hull hazard, and is marked resolved permanently in the save.
+within a save. At least one wreck or derelict is guaranteed, and sites alternate between a
+nearer search band and the deep band. Anomalies stay off the minimap until the ship is within
+scanner range; once noticed, an off-screen site gets a gold screen-edge arrow with its name
+and distance. Fly close and press **R** to salvage. Each site has deterministic loot, credit
+and research payouts and a possible hull hazard, and is marked resolved permanently in the save.
 
 ### Narrative campaign
 

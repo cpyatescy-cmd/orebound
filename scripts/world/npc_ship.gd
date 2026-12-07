@@ -17,6 +17,9 @@ var cargo: Dictionary = {}
 var cargo_total := 0
 var capacity := 14
 var target = null
+var hp := 40.0
+var hp_max := 40.0
+var _flash := 0.0
 
 var _t := 0.0
 var _rng := RandomNumberGenerator.new()
@@ -38,6 +41,8 @@ func configure(p_main, p_faction: String, p_role: String, p_system: String) -> v
 	]
 	_rng.seed = hash("%s:%s:%s" % [p_system, p_faction, p_role])
 	capacity = _rng.randi_range(10, 20)
+	hp_max = 36.0 + float(capacity)
+	hp = hp_max
 	if role == "fabricator":
 		timer = _rng.randf_range(3.0, 7.0)
 	elif role == "trader":
@@ -63,6 +68,7 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_t += delta
+	_flash = maxf(0.0, _flash - delta)
 	if main == null:
 		return
 	if role == "miner":
@@ -227,8 +233,46 @@ func _fab_pulse() -> void:
 	tween.tween_property(self, "scale", Vector2.ONE, 0.32)
 
 
+func take_damage(amount: float) -> void:
+	if amount <= 0.0 or hp <= 0.0:
+		return
+	hp -= amount
+	_flash = 0.16
+	if hp <= 0.0:
+		if main != null and main is Node:
+			var list = main.get("npcs")
+			if list is Array:
+				list.erase(self)
+		Game.toast.emit("%s destroyed by raiders" % display_name, Color("#ff6b6b"))
+		_burst()
+		queue_free()
+
+
+func _burst() -> void:
+	var p := CPUParticles2D.new()
+	p.amount = 22
+	p.one_shot = true
+	p.emitting = true
+	p.lifetime = 0.7
+	p.spread = 180.0
+	p.initial_velocity_min = 20.0
+	p.initial_velocity_max = 130.0
+	p.gravity = Vector2.ZERO
+	p.scale_amount_min = 1.0
+	p.scale_amount_max = 3.0
+	p.color = Color(1.0, 0.55, 0.25, 0.9)
+	p.position = position
+	if main != null and main is Node:
+		main.add_child(p)
+		p.finished.connect(p.queue_free)
+	else:
+		p.queue_free()
+
+
 func _draw() -> void:
 	var hull := Color(0.11, 0.16, 0.22, 0.98)
+	if _flash > 0.0:
+		hull = Color(1.0, 0.85, 0.85, 0.98)
 	# engine glow
 	draw_circle(Vector2(-13, 0), 5, Color(color.r, color.g, color.b, 0.28))
 	# role-specific silhouette
@@ -251,6 +295,11 @@ func _draw() -> void:
 
 	draw_line(Vector2(8, 0), Vector2(18, 0), color.lightened(0.2), 1.2)
 	draw_arc(Vector2.ZERO, 17, 0.0, TAU, 20, Color(color.r, color.g, color.b, 0.18), 1.0)
+
+	var frac := clampf(hp / maxf(1.0, hp_max), 0.0, 1.0)
+	if frac < 0.999:
+		draw_rect(Rect2(Vector2(-15, 20), Vector2(30, 3)), Color(0.05, 0.07, 0.10, 0.9))
+		draw_rect(Rect2(Vector2(-15, 20), Vector2(30 * frac, 3)), Color("#ff6b6b"))
 
 	if _beam and target != null and is_instance_valid(target):
 		var to_target: Vector2 = target.global_position - global_position

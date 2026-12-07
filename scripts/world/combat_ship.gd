@@ -27,6 +27,7 @@ var size_id := "m"
 var power := 1.0
 var accuracy := 0.72
 var _beam_miss := false
+var _target = null
 
 var _t := 0.0
 var _flash := 0.0
@@ -118,36 +119,70 @@ func _process(delta: float) -> void:
 		_patrol_ai(delta)
 	else:
 		_escort_ai(delta)
-	rotation = lerp_angle(rotation, (main.ship.global_position - global_position).angle(), clampf(delta * 2.4, 0.0, 1.0))
+	var face = _target if _target != null and is_instance_valid(_target) else main.ship
+	rotation = lerp_angle(rotation, (face.global_position - global_position).angle(), clampf(delta * 2.4, 0.0, 1.0))
 	if _label != null and is_instance_valid(_label):
 		_label.position = Vector2(-40, -34).rotated(-rotation)
 		_label.rotation = -rotation
 	queue_redraw()
 
 
+func _hostile_target():
+	var best = null
+	var best_d := INF
+	if main != null and is_instance_valid(main.ship):
+		best = main.ship
+		best_d = global_position.distance_squared_to(main.ship.global_position)
+	for group in ["npc_ships", "patrols", "escorts"]:
+		for node in get_tree().get_nodes_in_group(group):
+			if node == self or not is_instance_valid(node):
+				continue
+			var node_system = node.get("system_id")
+			if node_system != null and String(node_system) != system_id:
+				continue
+			var d := global_position.distance_squared_to(node.global_position)
+			if d < best_d:
+				best = node
+				best_d = d
+	return best
+
+
 func _hostile_ai(delta: float) -> void:
-	var to_player: Vector2 = main.ship.global_position - global_position
-	var dist := to_player.length()
+	var target = _hostile_target()
+	_target = target
+	if target == null or not is_instance_valid(target):
+		return
+	var to_target: Vector2 = target.global_position - global_position
+	var dist := to_target.length()
 	if dist > 360.0:
-		global_position += to_player / maxf(1.0, dist) * speed * delta
+		global_position += to_target / maxf(1.0, dist) * speed * delta
 	else:
 		orbit_angle += delta * 1.1
-		var ring: Vector2 = main.ship.global_position + Vector2(cos(orbit_angle), sin(orbit_angle)) * 300.0
+		var ring: Vector2 = target.global_position + Vector2(cos(orbit_angle), sin(orbit_angle)) * 300.0
 		var to_ring := ring - global_position
 		global_position += to_ring.normalized() * speed * 0.7 * delta
 	fire_timer -= delta
 	if fire_timer <= 0.0 and dist < 470.0:
 		fire_timer = randf_range(1.3, 2.1)
-		var target_speed: float = main.ship.velocity.length() * Game.ship_evasion_factor()
+		var target_speed := 0.0
+		if target == main.ship:
+			target_speed = main.ship.velocity.length() * Game.ship_evasion_factor()
+		else:
+			var vel = target.get("velocity")
+			if vel is Vector2:
+				target_speed = vel.length() * 0.7
 		var roll := Game.attack_roll(accuracy, target_speed, dist, 470.0)
 		_beam_miss = not bool(roll.get("hit", true))
-		_beam_target = main.ship.global_position
+		_beam_target = target.global_position
 		if _beam_miss:
 			_beam_target += Vector2(randf_range(-60.0, 60.0), randf_range(-60.0, 60.0))
 		_beam_timer = 0.12
 		if not _beam_miss:
-			Game.damage_player(damage * float(roll.get("impact", 1.0)))
-			_apply_special()
+			if target == main.ship:
+				Game.damage_player(damage * float(roll.get("impact", 1.0)))
+				_apply_special()
+			elif target.has_method("take_damage"):
+				target.take_damage(damage * float(roll.get("impact", 1.0)))
 		if is_instance_valid(Audio):
 			Audio.play("hit" if not _beam_miss else "laser")
 

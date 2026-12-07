@@ -1365,11 +1365,16 @@ func _spawn_anomalies(data: Dictionary) -> void:
 	if DB.anomalies.is_empty():
 		return
 	var tier := int(data.get("tier", 0))
-	var count := clampi(2 + tier, 2, 5)
+	var count := clampi(3 + tier, 3, 6)
 	var rng := RandomNumberGenerator.new()
 	# Anomaly type and position are stable within a save but randomised per galaxy
 	# seed, so the unstable wreck is not always in the same place every new game.
 	rng.seed = anomaly_spawn_seed(Game.current_system)
+	var wreck_ids := ["derelict_freighter", "unstable_wreck", "hulk_cluster"]
+	var wreck_pool: Array = []
+	for entry in DB.anomalies:
+		if String(entry.get("id", "")) in wreck_ids:
+			wreck_pool.append(entry)
 	for i in range(count):
 		var site_id := "site_%d" % i
 		if Game.anomaly_scanned(Game.current_system, site_id):
@@ -1385,10 +1390,17 @@ func _spawn_anomalies(data: Dictionary) -> void:
 			if roll <= 0.0:
 				pick = entry
 				break
+		if i == 0 and not wreck_pool.is_empty():
+			pick = wreck_pool[rng.randi() % wreck_pool.size()]
 		var node: Variant = AnomalyScript.new()
 		node.configure(pick, Game.current_system, site_id)
 		var ang := rng.randf() * TAU
-		var dist := minf(rng.randf_range(2200.0, 5200.0) * world_scale, world_bound * 0.88)
+		# Alternate a nearer search band with a deep band so the first wreck is
+		# findable without a long empty sweep.
+		var near := i % 2 == 0
+		var dist := rng.randf_range(1700.0, 3000.0) if near \
+			else rng.randf_range(3200.0, 5400.0)
+		dist = minf(dist * world_scale, world_bound * 0.88)
 		node.position = Vector2(cos(ang), sin(ang)) * dist
 		anomalies.append(node)
 		world_root.add_child(node)
@@ -3101,14 +3113,18 @@ func _run_selftest() -> void:
 	Game.cargo_capacity = 60
 	Game.items.clear()
 
-	Game.add_item_force("coal", 4)
+	Game.add_item_force("coal", 6)
 	failures += _expect(Game.craft("coke"), "craft coke starts a timed job")
 	failures += _expect(Game.crafting_busy(), "crafting job is active")
 	failures += _expect(Game.item_count("coke") == 0, "output waits for the timer")
-	failures += _expect(Game.crafting_busy() and not Game.craft("coke"), "second job is rejected while busy")
+	failures += _expect(Game.craft("coke") and Game.craft_queue_size() == 1,
+		"second job queues while busy")
+	Game.finish_crafting()
+	failures += _expect(Game.crafting_busy(), "queued job starts after completion")
+	failures += _expect(Game.item_count("coke") == 1, "first job delivers before the queue")
 	Game.finish_crafting()
 	failures += _expect(not Game.crafting_busy(), "job clears on completion")
-	failures += _expect(Game.item_count("coke") == 1, "coke count is 1")
+	failures += _expect(Game.item_count("coke") == 2, "coke count is 2")
 	failures += _expect(Game.item_count("coal") == 2, "coal was consumed")
 
 	Game.add_item_force("hematite", 4)
@@ -4081,6 +4097,26 @@ func _run_selftest() -> void:
 		if bounty_salvage > 0:
 			break
 	failures += _expect(bounty_salvage > 0, "bounty kill drops resources")
+
+	# pirates pick nearby NPC traffic, not only the player
+	var pirate_test: Variant = CombatShipScript.new()
+	pirate_test.configure(self, "hostile", "", "sol", 0)
+	add_child(pirate_test)
+	var npc_target: Variant = NpcShipScript.new()
+	npc_target.configure(self, "concord", "trader", "sol")
+	add_child(npc_target)
+	if is_instance_valid(ship):
+		pirate_test.global_position = ship.global_position + Vector2(10, 0)
+		npc_target.global_position = ship.global_position + Vector2(90, 0)
+	var picked_target = pirate_test._hostile_target()
+	failures += _expect(picked_target == npc_target, "pirates target nearby NPC ships")
+	var npc_hp := float(npc_target.hp)
+	npc_target.take_damage(5.0)
+	failures += _expect(is_equal_approx(float(npc_target.hp), npc_hp - 5.0),
+		"NPC ships take pirate damage")
+	pirate_test.queue_free()
+	npc_target.queue_free()
+
 	Game.reset_run()
 	failures += _expect(is_equal_approx(Game.shield, Game.shield_max), "shield starts full")
 	Game.damage_player(10.0)
@@ -4180,7 +4216,12 @@ func _run_selftest() -> void:
 	var story_hud: Variant = HUD.new()
 	add_child(story_hud)
 	story_hud._set_log_mode("story")
-	var active_tab_sb := story_hud._campaign_tab.get_theme_stylebox("normal") as StyleBoxFlat
+	failures += _expect(story_hud._campaign_tab != null and story_hud._story_tab != null,
+		"mission log separates campaign and story tabs")
+	failures += _expect(story_hud._log_progress_label != null
+		and not story_hud._log_progress_label.text.is_empty(),
+		"mission log pins progress above the footer")
+	var active_tab_sb := story_hud._story_tab.get_theme_stylebox("normal") as StyleBoxFlat
 	var idle_tab_sb := story_hud._objectives_tab.get_theme_stylebox("normal") as StyleBoxFlat
 	failures += _expect(active_tab_sb != null and idle_tab_sb != null
 		and active_tab_sb.bg_color.a > idle_tab_sb.bg_color.a,
@@ -4900,6 +4941,18 @@ func _run_selftest() -> void:
 	var test_ui := StationUI.new()
 	add_child(test_ui)
 	test_ui.open(fake_station)
+	var fuel_saved := Game.fuel
+	var credits_saved := Game.credits
+	Game.fuel = Game.fuel_max * 0.2
+	Game.credits = 5000
+	test_ui._request_depart()
+	failures += _expect(test_ui._low_fuel_dialog != null
+		and test_ui._low_fuel_dialog.visible,
+		"low fuel prompts before departing")
+	if test_ui._low_fuel_dialog != null:
+		test_ui._low_fuel_dialog.hide()
+	Game.fuel = fuel_saved
+	Game.credits = credits_saved
 	test_ui._select_page(5)
 	test_ui._rebuild()
 	failures += _expect(test_ui._tab_index == 5, "station page survives rebuild")
@@ -5303,6 +5356,13 @@ func _run_selftest() -> void:
 
 	Game.current_system = "sol"
 	_build_world()
+	var wreck_ids := ["derelict_freighter", "unstable_wreck", "hulk_cluster"]
+	var has_wreck := false
+	for site in anomalies:
+		if is_instance_valid(site) and String(site.anomaly_id) in wreck_ids:
+			has_wreck = true
+	failures += _expect(anomalies.size() >= 3 and has_wreck,
+		"derelict and wreck sites spawn in a findable band")
 	var local_map: Variant = SystemMapScript.new()
 	local_map.main = self
 	local_map.system_id = "sol"
