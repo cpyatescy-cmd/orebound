@@ -770,12 +770,30 @@ func _build_sidebar() -> void:
 		btn.add_theme_font_size_override("font_size", 16 if mobile else 13)
 		btn.add_theme_color_override("font_color", TEXT)
 		btn.custom_minimum_size = Vector2(0, 44 if mobile else 30)
+		if String(_page_titles[i]) == Loc.t("tab.skills", "Skills") and Game.skill_points > 0:
+			btn.flat = false
+			var border := _skills_nav_style()
+			for state in ["normal", "hover", "pressed", "focus"]:
+				btn.add_theme_stylebox_override(state, border)
 		btn.pressed.connect(_select_page.bind(i))
 		_sidebar.add_child(btn)
 		_page_buttons.append(btn)
 	var spacer := Control.new()
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_sidebar.add_child(spacer)
+
+
+func _skills_nav_style() -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.0, 0.0, 0.0, 0.0)
+	sb.border_color = Color(1.0, 1.0, 1.0, 0.95)
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(4)
+	sb.content_margin_left = 6
+	sb.content_margin_right = 6
+	sb.content_margin_top = 3
+	sb.content_margin_bottom = 3
+	return sb
 
 
 func _icons_for(index: int) -> String:

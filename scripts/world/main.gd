@@ -4770,6 +4770,22 @@ func _run_selftest() -> void:
 	test_ui._select_page(5)
 	test_ui._rebuild()
 	failures += _expect(test_ui._tab_index == 5, "station page survives rebuild")
+	Game.skill_points = maxi(2, Game.skill_points)
+	test_ui._rebuild()
+	var skill_points_before := Game.skill_points
+	var skills_index := test_ui._page_titles.find(Loc.t("tab.skills", "Skills"))
+	var skills_btn: Button = test_ui._page_buttons[skills_index]
+	var skills_sb := skills_btn.get_theme_stylebox("normal") as StyleBoxFlat
+	failures += _expect(skills_sb != null and skills_sb.border_width_left >= 2,
+		"unspent skill points border the skills tab")
+	Game.skill_points = 0
+	test_ui._rebuild()
+	skills_btn = test_ui._page_buttons[skills_index]
+	var plain_sb := skills_btn.get_theme_stylebox("normal") as StyleBoxFlat
+	failures += _expect(plain_sb == null or plain_sb.border_width_left == 0,
+		"skills tab border clears when points are spent")
+	Game.skill_points = skill_points_before
+	test_ui._rebuild()
 	failures += _expect(test_ui._page_controls.size() >= 12, "station exposes category pages")
 	failures += _expect(test_ui._page_controls[0].has_method("_drag_by"),
 		"station pages accept background drag scrolling")
