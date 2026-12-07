@@ -16,6 +16,8 @@ Automated weekly build.
   value, minimum 1 cr, tunable via `economy.refine_fee` and `economy.fabricate_fee` in
   `data/balance.json`). Player outposts still craft for free. Industry rows show the
   fee, and batch sizes are capped by credits.
+- Locked storylines are hidden from the mission log until they unlock; only the
+  campaign and currently available/completed arcs are listed.
 - Refining now supports **multistage chains**: if you hold the raw ore for the lower
   tiers, a higher-tier refine runs those steps automatically at 90% of the combined
   time and credit fee, returning any surplus intermediates (e.g. coal + hematite to

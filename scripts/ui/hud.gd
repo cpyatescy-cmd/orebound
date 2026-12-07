@@ -1318,14 +1318,16 @@ func _fill_story_log() -> void:
 	_log_label("CAMPAIGN", 11, GOLD)
 	_fill_campaign_log()
 	_log_label("STORYLINES", 11, GOLD)
+	var shown_storylines := 0
 	for row in Game.story_overview():
+		if bool(row.get("locked", false)):
+			continue
+		shown_storylines += 1
 		var sid := String(row.get("id", ""))
 		var color := Color(String(row.get("color", "#c79cff")))
 		var status := "COMPLETE"
 		if not bool(row.get("completed", false)):
-			if bool(row.get("locked", false)):
-				status = "LOCKED"
-			elif not (row.get("choices", []) as Array).is_empty():
+			if not (row.get("choices", []) as Array).is_empty():
 				status = "DECISION READY"
 			else:
 				status = "CHAPTER %d/%d" % [int(row.get("index", 0)) + 1, int(row.get("total", 0))]
@@ -1336,9 +1338,6 @@ func _fill_story_log() -> void:
 		if bool(row.get("completed", false)):
 			_log_label("Archive complete. The ending is in the codex.", 10, MUTED)
 			continue
-		if bool(row.get("locked", false)):
-			_log_label("LOCKED  //  %s" % String(row.get("unlock_text", "")), 10, MUTED)
-			continue
 		var prog: Dictionary = row.get("progress", {})
 		_log_label("%s   %d / %d" % [String(row.get("objective", "")), int(prog.get("have", 0)), int(prog.get("need", 0))], 10, GOLD)
 		if not (row.get("choices", []) as Array).is_empty():
@@ -1347,6 +1346,8 @@ func _fill_story_log() -> void:
 			_log_label("MISSION ACTIVE  //  TURN IN AT A STATION", 10, GREEN if bool(prog.get("done", false)) else MUTED)
 		elif bool(row.get("can_accept", false)):
 			_log_label("MISSION AVAILABLE  //  STORY OR CONTRACT BOARD", 10, GOLD)
+	if shown_storylines == 0:
+		_log_label("No unlocked storylines yet.", 10, MUTED)
 	_log_label("WAR FRONTS", 11, GOLD)
 	var fronts := Game.war_fronts()
 	if fronts.is_empty():

@@ -4049,6 +4049,24 @@ func _run_selftest() -> void:
 		and bool(story_rows[2].get("locked", false))
 		and bool(story_rows[3].get("locked", false)),
 		"the three long arcs are locked behind First Light")
+	var story_hud: Variant = HUD.new()
+	add_child(story_hud)
+	story_hud._set_log_mode("story")
+	var locked_header_visible := false
+	var locked_name_visible := false
+	for node in story_hud._objectives_box.get_children():
+		if not node is Label:
+			continue
+		var text := String((node as Label).text)
+		if "LOCKED" in text:
+			locked_header_visible = true
+		for row in story_rows:
+			if bool(row.get("locked", false)) \
+					and String(row.get("name", "")).to_upper() in text:
+				locked_name_visible = true
+	failures += _expect(not locked_header_visible, "mission log hides locked storylines")
+	failures += _expect(not locked_name_visible, "mission log omits locked storyline names")
+	story_hud.queue_free()
 	Game.story_state.progress["intro_campaign"] = 4
 	failures += _expect(Game.story_choose("intro_campaign", "concord"), "First Light closing choice applies")
 	failures += _expect(Game.story_has_flag("intro_campaign_complete"), "First Light sets the completion flag")
