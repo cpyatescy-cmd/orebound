@@ -72,6 +72,20 @@ Useful test flags:
 .\play.ps1 --autostart -Touch
 ```
 
+## Visual quality
+
+`VISUALS` in the main or pause menu cycles **AUTO / HIGH / BALANCED / LOW**.
+
+| Tier | What it enables |
+| --- | --- |
+| `auto` (default) | HIGH on desktop, BALANCED on phones and tablets. |
+| `high` | Glow, colour grading, vignette, two nebula layers, practical lights. |
+| `balanced` | Glow, light grading, one nebula layer, practical lights. |
+| `low` | Flat renderer, no glow/vignette/nebula. Fastest on old phones. |
+
+The pass runs on the GL Compatibility renderer, so it does not require Vulkan.
+Gameplay, HUD layout and save data are unaffected by the setting.
+
 ## Touch input reliability
 
 The 0.1alpha overlay used child `Control` touch zones with `gui_input` handlers

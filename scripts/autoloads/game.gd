@@ -208,7 +208,14 @@ var debug_unlock_progression := false
 var force_mobile := false
 var current_station_key := ""
 var current_station_npc := false
-var settings: Dictionary = { "ui_scale": 1.0, "high_contrast": false, "captions": true, "music": true, "touch_controls": "auto" }
+var settings: Dictionary = {
+	"ui_scale": 1.0,
+	"high_contrast": false,
+	"captions": true,
+	"music": true,
+	"touch_controls": "auto",
+	"visual_quality": "auto",
+}
 var key_bindings: Dictionary = {}
 var ui_layout: Dictionary = { "win_rect": [18.0, 52.0, 1188.0, 792.0], "tab": 0, "contract_type": "extraction" }
 var factory_view: Dictionary = { "orbit": -0.75, "pitch": -0.9, "zoom": 0.0 }
@@ -5650,6 +5657,26 @@ func toggle_music() -> void:
 	_notify()
 
 
+func visual_quality_options() -> Array:
+	return ["auto", "high", "balanced", "low"]
+
+
+func resolved_visual_quality() -> String:
+	## `auto` targets the platform: phones get the cheaper tier, desktop the full
+	## stack. An explicit tier always wins.
+	var mode := String(settings.get("visual_quality", "auto"))
+	if mode in ["low", "balanced", "high"]:
+		return mode
+	return "balanced" if is_mobile() else "high"
+
+
+func cycle_visual_quality() -> void:
+	var order := visual_quality_options()
+	var index := order.find(String(settings.get("visual_quality", "auto")))
+	settings["visual_quality"] = order[(index + 1) % order.size()]
+	_notify()
+
+
 func reset_ui_layout() -> void:
 	ui_layout = { "win_rect": [18.0, 52.0, 1188.0, 792.0], "tab": 0, "contract_type": "extraction" }
 	_notify()
@@ -6169,7 +6196,16 @@ func from_dict(d: Dictionary) -> void:
 	ui_menu_open = false
 	settings = d.get("settings", settings)
 	if not (settings is Dictionary):
-		settings = { "ui_scale": 1.0, "high_contrast": false, "captions": true, "music": true, "touch_controls": "auto" }
+		settings = {
+			"ui_scale": 1.0,
+			"high_contrast": false,
+			"captions": true,
+			"music": true,
+			"touch_controls": "auto",
+			"visual_quality": "auto",
+		}
+	if not settings.has("visual_quality"):
+		settings["visual_quality"] = "auto"
 	key_bindings = d.get("key_bindings", {})
 	if not (key_bindings is Dictionary):
 		key_bindings = {}

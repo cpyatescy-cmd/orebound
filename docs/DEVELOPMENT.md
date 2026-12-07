@@ -32,6 +32,8 @@ scripts/
     net.gd                 Host/client invite codes, eight-player RPC relay, sector chat,
                            leaderboard, dedicated server, admin console and snapshots
     market_api.gd          Local HTTP API for markets, factories, orders, chat and server data
+    visuals.gd             Filmic presentation stack: glow, grading, vignette, procedural
+                           nebula and 2D practical lights, with auto/high/balanced/low tiers
   world/
     main.gd                Builds systems, flight loop, docking, outposts, faction ships,
                            pirates, escorts, anomalies and the selftest
@@ -46,7 +48,8 @@ scripts/
     anomaly.gd             Pulsing derelict / anomaly salvage sites
     logistics_ship.gd      Visible hauler, ore-barge and export freighter traffic
     station.gd             Modular industrial hub / outpost models and docking radius
-    starfield.gd           Parallax star layers
+    starfield.gd            Parallax star layers with colour temperature and halos
+    nebula_backdrop.gd      Procedural nebula backdrop (NoiseTexture2D + shader)
     cosmetics.gd           Star, planet and survey-beacon props
   ui/
     hud.gd                 Status, hull/shield/cargo/fuel, heat, platforms, events,
@@ -245,7 +248,7 @@ construction, and save/load round-tripping with the versioned schema:
 .\play.ps1 -Headless -Test
 ```
 
-The current suite is **823 checks, 0 failures**.
+The current suite is **827 checks, 0 failures**.
 
 You can also regenerate the preview images:
 

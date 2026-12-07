@@ -33,6 +33,7 @@ var _shot_time := 0.0
 var _shot_hit := true
 var _font: Font
 var _engine_particles: CPUParticles2D
+var engine_light: PointLight2D
 
 
 func configure(id: String) -> void:
@@ -99,6 +100,8 @@ func _physics_process(delta: float) -> void:
 		_beam.visible = false
 		if _engine_particles != null:
 			_engine_particles.emitting = false
+		if engine_light != null:
+			engine_light.enabled = false
 		velocity *= maxf(0.0, 1.0 - DRAG * delta)
 		move_and_slide()
 		queue_redraw()
@@ -135,6 +138,9 @@ func _physics_process(delta: float) -> void:
 	if _engine_particles != null:
 		_engine_particles.emitting = thrusting
 		_engine_particles.position = Vector2(_engine_back() - 5.0, 0)
+	if engine_light != null:
+		engine_light.enabled = thrusting
+		engine_light.position = Vector2(_engine_back() - 6.0, 0.0)
 
 	velocity *= maxf(0.0, 1.0 - DRAG * delta)
 	var speed_cap := max_speed * engine * Game.speed_multiplier()

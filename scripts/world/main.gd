@@ -461,6 +461,12 @@ func _refresh_menu_options() -> void:
 		Game.cycle_ui_scale()
 		_refresh_menu_options()
 	)
+	var visual_btn := _menu_button(_menu_options, "VISUALS: %s" % _visual_quality_label(), Color("#c79cff"))
+	visual_btn.pressed.connect(func():
+		Game.cycle_visual_quality()
+		Visuals.refresh()
+		_refresh_menu_options()
+	)
 	var updates_btn := _menu_button(_menu_options, "CHECK FOR UPDATES", Color("#6ee7a8"))
 	updates_btn.pressed.connect(func(): UpdateService.check_for_updates(true))
 	var crash_btn := _menu_button(_menu_options,
@@ -541,6 +547,13 @@ func _menu_button(parent: Node, text: String, color: Color) -> Button:
 	b.add_theme_color_override("font_color", color)
 	parent.add_child(b)
 	return b
+
+
+func _visual_quality_label() -> String:
+	var mode := String(Game.settings.get("visual_quality", "auto"))
+	if mode == "auto":
+		return "AUTO (%s)" % Game.resolved_visual_quality().to_upper()
+	return mode.to_upper()
 
 
 func _menu_label(parent: Node, text: String, size: int, color: Color) -> Label:
@@ -700,6 +713,12 @@ func _build_pause_options(v: VBoxContainer) -> void:
 	var scale_btn := _menu_button(_pause_options, "UI SCALE: %d%%" % int(float(Game.settings.get("ui_scale", 1.0)) * 100.0), Color("#ffcf6b"))
 	scale_btn.pressed.connect(func():
 		Game.cycle_ui_scale()
+		_refresh_pause_menu()
+	)
+	var visual_btn := _menu_button(_pause_options, "VISUALS: %s" % _visual_quality_label(), Color("#c79cff"))
+	visual_btn.pressed.connect(func():
+		Game.cycle_visual_quality()
+		Visuals.refresh()
 		_refresh_pause_menu()
 	)
 	var crash_btn := _menu_button(_pause_options,
@@ -1283,6 +1302,7 @@ func _build_world() -> void:
 	var data := DB.system_data(Game.current_system)
 	if data.is_empty():
 		data = DB.system_data("sol")
+	Visuals.attach(self)
 	_pirate_spawn_timer = _initial_pirate_delay()
 
 	world_scale = Game.system_scale()
@@ -1301,6 +1321,7 @@ func _build_world() -> void:
 	far.factor = 0.3
 	far.star_count = 420
 	far.tint = Color(0.7, 0.8, 1.0)
+	far.brightness = 1.35
 	far.seed_value = 7
 	world_root.add_child(far)
 
@@ -1308,6 +1329,7 @@ func _build_world() -> void:
 	near.factor = 0.65
 	near.star_count = 140
 	near.tint = Color(1.0, 0.96, 0.9)
+	near.brightness = 1.1
 	near.seed_value = 21
 	world_root.add_child(near)
 
@@ -1393,6 +1415,7 @@ func _build_world() -> void:
 	_spawn_patrols(data)
 	_spawn_escorts()
 	_spawn_logistics_ships()
+	Visuals.apply_system(Game.current_system, data)
 
 
 func hub_station() -> Station:
@@ -1981,6 +2004,7 @@ func _make_station(pos: Vector2, station_name: String, tier: String, system_id: 
 	s.position = pos
 	stations.append(s)
 	world_root.add_child(s)
+	Visuals.decorate_station(s)
 	return s
 
 
@@ -2177,6 +2201,7 @@ func _spawn_ship() -> void:
 	ship = Ship.new()
 	ship.configure(Game.current_ship)
 	add_child(ship)
+	Visuals.decorate_ship(ship)
 	_place_ship_near_station()
 
 	camera = Camera2D.new()
@@ -4081,6 +4106,14 @@ func _run_selftest() -> void:
 	failures += _expect(float(Game.settings.get("ui_scale", 1.0)) != scale_before, "UI scale setting changes")
 	Game.toggle_high_contrast()
 	failures += _expect(bool(Game.settings.get("high_contrast", false)), "high contrast setting toggles")
+	var visual_before := String(Game.settings.get("visual_quality", "auto"))
+	Game.settings["visual_quality"] = "high"
+	failures += _expect(Game.resolved_visual_quality() == "high", "visual quality honours explicit tier")
+	Game.cycle_visual_quality()
+	failures += _expect(String(Game.settings.get("visual_quality", "")) == "balanced", "visual quality cycles")
+	Game.settings["visual_quality"] = "auto"
+	failures += _expect(Game.resolved_visual_quality() in ["low", "balanced", "high"], "visual quality resolves automatic mode")
+	Game.settings["visual_quality"] = visual_before
 	Game.ui_layout["tab"] = 3
 	failures += _expect(int(Game.ui_layout.get("tab", -1)) == 3, "UI layout tab is tracked")
 
@@ -5002,6 +5035,11 @@ func _run_selftest() -> void:
 	failures += _expect(Game.credits == 777 and Game.item_count("coal") == 2
 		and Game.storage_expansions.is_empty() and Game.nav_destination.is_empty(),
 		"legacy saves migrate to current defaults")
+	var old_settings_save := Game.to_dict()
+	old_settings_save["settings"] = { "ui_scale": 1.0 }
+	Game.from_dict(old_settings_save)
+	failures += _expect(String(Game.settings.get("visual_quality", "")) == "auto",
+		"older saves backfill visual quality")
 	var future_save := Game.to_dict()
 	future_save["version"] = 99
 	future_save["future_marker"] = { "nested": 7 }

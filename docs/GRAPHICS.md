@@ -137,7 +137,7 @@ Keep the vector art, add layered gradients, glow, vignette, chromatic aberration
 Ship **C as phase 0**, then build **A** behind a visual policy. Treat **B** as a
 separate product decision, not an incremental step.
 
-### Phase 0 - Lighting and post stack (1-2 weeks)
+### Phase 0 - Lighting and post stack (1-2 weeks) - shipped in this fork
 
 1. Add a `VisualQuality` setting (Low / Balanced / High) with a `Quality` autoload,
    defaulting by platform, stored in `settings` only - never in saves.
@@ -175,6 +175,29 @@ separate product decision, not an incremental step.
 - Heat-haze and engine plume distortion via canvas shaders.
 - Screen-space dust, debris and light shafts.
 - If the project ever moves to desktop-first, evaluate Forward+ for TAA and DOF.
+
+## Phase 0 implemented in this fork
+
+Branch `graphics-phase0` in an isolated worktree ships the first slice. Production
+`main` is untouched.
+
+- `scripts/autoloads/visuals.gd` owns the presentation stack and the quality tiers.
+- A `WorldEnvironment` in canvas-background mode adds glow, tonemapping and colour
+  grading without HDR 2D, which the Compatibility renderer does not support.
+- `scripts/world/nebula_backdrop.gd` plus `assets/shaders/nebula.gdshader` draw a
+  noise-based nebula with camera parallax; no image assets are used.
+- `assets/shaders/vignette.gdshader` adds a soft cinema vignette below the HUD.
+- `starfield.gd` now varies stellar colours, brightens the field and gives bright
+  stars a soft halo.
+- `PointLight2D` practicals light stations and the ship engine plume.
+- `VISUALS: AUTO/HIGH/BALANCED/LOW` is available in the main and pause menus and
+  is stored in `Game.settings`. Auto resolves to high on desktop and balanced on
+  mobile; low restores the original flat look.
+- Headless runs skip the whole stack, so the test suite stays deterministic.
+
+This is still vector art: there are no textures, normal maps or pre-rendered
+models yet. The next step is Phase 1, splitting simulation from presentation so
+those assets can be dropped in without touching gameplay.
 
 ## Budgets to hold
 

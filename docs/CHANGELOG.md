@@ -18,6 +18,11 @@ Automated weekly build.
 
 ## Unreleased
 
+- (Fork `graphics-phase0`) Added an optional filmic presentation pass: a procedural
+  nebula backdrop, glow and colour grading, a soft vignette, brighter colour-varied
+  stars with halos, and 2D practical lights on stations and the ship engine. A
+  `VISUALS` setting cycles auto/high/balanced/low in the main and pause menus; auto
+  uses high on desktop and balanced on mobile, and low restores the flat renderer.
 - CI and release workflows use the Node 24 action majors (`checkout@v7`,
   `setup-python@v7`, `setup-node@v7`, `cache@v6`, `upload-artifact@v7`,
   `download-artifact@v8`, `setup-java@v6`), removing the Node 20 deprecation notices.

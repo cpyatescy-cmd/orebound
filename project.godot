@@ -24,6 +24,7 @@ Net="*res://scripts/autoloads/net.gd"
 MarketAPI="*res://scripts/autoloads/market_api.gd"
 Reports="*res://scripts/autoloads/report_service.gd"
 UpdateService="*res://scripts/autoloads/update_service.gd"
+Visuals="*res://scripts/autoloads/visuals.gd"
 
 [display]
 
