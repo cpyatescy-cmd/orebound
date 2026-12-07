@@ -170,7 +170,7 @@ def main() -> int:
         print(f"#{number} already triaged")
         return 0
 
-    add_labels(number, [kind, "needs-triage", "auto-triaged"])
+    add_labels(number, [kind, "needs-triage", "auto-triaged", "autofix"])
     comment(
         number,
         "\n".join(
