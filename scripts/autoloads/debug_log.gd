@@ -135,6 +135,7 @@ func _write_session() -> void:
 	var data := {
 		"started": started_at,
 		"clean": false,
+		"pid": OS.get_process_id(),
 		"last_heartbeat": Time.get_datetime_string_from_system(),
 		"heartbeat_count": _heartbeat_count,
 		"state": snapshot(),

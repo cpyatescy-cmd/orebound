@@ -75,6 +75,22 @@ export default {
 
     const repo = String(env.GITHUB_REPO);
     const branch = String(env.CRASH_BRANCH || DEFAULT_BRANCH);
+
+    // A retried upload must not open a second issue for the same report.
+    const reportId = String(payload.report?.id || "").trim();
+    const dedupeKey = reportId ? `issue:${reportId}` : "";
+    if (dedupeKey && env.REPORTS_KV) {
+      const existing = await env.REPORTS_KV.get(dedupeKey);
+      if (existing) {
+        return json({
+          ok: true,
+          url: existing,
+          html_url: existing,
+          duplicate: true,
+        }, 200, cors);
+      }
+    }
+
     let screenshotUrl = "";
     try {
       if (payload.screenshot_base64 && payload.screenshot_name) {
@@ -107,6 +123,9 @@ export default {
       return json({ ok: false, error: "GitHub issue creation failed" }, 502, cors);
     }
     const issue = await issueResponse.json();
+    if (dedupeKey && env.REPORTS_KV && issue.html_url) {
+      await env.REPORTS_KV.put(dedupeKey, issue.html_url, { expirationTtl: 604800 });
+    }
     return json({
       ok: true,
       html_url: issue.html_url,

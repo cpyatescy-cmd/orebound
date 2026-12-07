@@ -175,9 +175,7 @@ func clear_pending() -> void:
 
 
 func report_previous_session(session: Dictionary) -> String:
-	if _selftest or session.is_empty() or bool(session.get("clean", true)):
-		return ""
-	if not auto_crash_enabled():
+	if _selftest or not should_report_session(session):
 		return ""
 	var session_id := _session_id(session)
 	if session_id.is_empty() or session_id in _seen:
@@ -191,6 +189,27 @@ func report_previous_session(session: Dictionary) -> String:
 	if transport_mode() != "local":
 		flush_queue()
 	return String(report.get("id", ""))
+
+
+func should_report_session(session: Dictionary) -> bool:
+	if session.is_empty() or bool(session.get("clean", true)):
+		return false
+	if not auto_crash_enabled():
+		return false
+	# A second launch can read the session file of a game that is still running.
+	# Reporting that as a crash creates duplicate issues for one session.
+	if _session_is_live(session):
+		return false
+	return not _session_id(session).is_empty()
+
+
+func session_id(session: Dictionary) -> String:
+	return _session_id(session)
+
+
+func session_is_live(session: Dictionary) -> bool:
+	return _session_is_live(session)
+
 
 
 func build_crash_report(session: Dictionary) -> Dictionary:
@@ -791,13 +810,23 @@ func _save_seen() -> void:
 
 
 func _session_id(session: Dictionary) -> String:
-	var key := "%s|%s|%s|%s" % [
-		String(session.get("started", "")),
-		String(session.get("last_heartbeat", "")),
-		String(session.get("heartbeat_count", 0)),
-		String(session.get("state", {})),
-	]
-	return key.sha256_text()
+	# Identity must stay stable while a session runs. Heartbeat fields change
+	# every couple of seconds, so including them defeated duplicate detection.
+	var started := String(session.get("started", "")).strip_edges()
+	if started.is_empty():
+		started = "%s|%s" % [
+			String(session.get("last_heartbeat", "")),
+			String(session.get("heartbeat_count", 0)),
+		]
+	return started.sha256_text()
+
+
+func _session_is_live(session: Dictionary) -> bool:
+	var pid := int(session.get("pid", 0))
+	if pid <= 0 or pid == OS.get_process_id():
+		return false
+	return OS.is_process_running(pid)
+
 
 
 func _new_id(prefix: String) -> String:

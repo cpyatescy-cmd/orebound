@@ -2881,6 +2881,28 @@ func _run_selftest() -> void:
 	failures += _expect(crash_body.contains("Automatic crash report")
 		and crash_body.contains("Tech info") and crash_body.contains("Session snapshot"),
 		"crash report includes tech info and session snapshot")
+	var resampled := crash_session.duplicate(true)
+	resampled["heartbeat_count"] = 99
+	resampled["last_heartbeat"] = "2026-01-01 00:09:00"
+	failures += _expect(Reports.session_id(crash_session) == Reports.session_id(resampled),
+		"crash session identity ignores heartbeat churn")
+	var dead_session := crash_session.duplicate(true)
+	dead_session["pid"] = 2147483000
+	failures += _expect(not Reports.session_is_live(dead_session)
+		and Reports.should_report_session(dead_session),
+		"a crashed session with a dead process is reported")
+	var sleeper_pid := 0
+	if OS.get_name() == "Windows":
+		sleeper_pid = OS.create_process("cmd.exe", ["/c", "ping -n 8 127.0.0.1 > nul"])
+	else:
+		sleeper_pid = OS.create_process("/bin/sh", ["-c", "sleep 6"])
+	var live_session := crash_session.duplicate(true)
+	live_session["pid"] = sleeper_pid
+	failures += _expect(sleeper_pid > 0 and Reports.session_is_live(live_session)
+		and not Reports.should_report_session(live_session),
+		"a still-running session is not reported as a crash")
+	if sleeper_pid > 0:
+		OS.kill(sleeper_pid)
 	var shot_image := Image.create(48, 32, false, Image.FORMAT_RGBA8)
 	shot_image.fill(Color(0.1, 0.25, 0.4, 1.0))
 	var shot_path := Reports.save_screenshot(shot_image, "selftest")

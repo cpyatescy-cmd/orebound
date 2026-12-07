@@ -29,19 +29,24 @@ turned off before submitting a manual report.
 
 ## Automatic crash capture
 
-`DebugLog` writes a heartbeat every two seconds to `user://logs/orebound_session.json` and
-marks the file clean on normal exit. On the next launch, `Reports` reads the previous session
-from `DebugLog.previous_session`. If it is not marked clean:
+`DebugLog` writes a heartbeat every two seconds to `user://logs/orebound_session.json`,
+records its process id, and marks the file clean on normal exit. On the next launch,
+`Reports` reads the previous session from `DebugLog.previous_session`. If it is not marked
+clean:
 
+- a session whose recorded process is still alive is ignored, so launching a second copy
+  does not report the running game as a crash;
 - a `[Crash] <version> // <platform> on <system> // <ship>` report is built, including the
   last heartbeat state and the debug-log tail;
-- the session is hashed and recorded in `user://reports/seen_sessions.json` so it is filed
-  only once;
+- the stable session start time is hashed and recorded in
+  `user://reports/seen_sessions.json` so a session is filed only once, even though its
+  heartbeat keeps changing;
 - the report is written to `user://reports/pending/<id>.json` and uploaded if a transport is
   configured.
 
 `Reports` retries pending reports at startup and every 60 seconds, up to five attempts per
-report.
+report. The relay also remembers each report id for a week, so a retried upload returns the
+existing issue instead of creating a duplicate.
 
 ## Manual bug and feature reports
 
@@ -162,8 +167,8 @@ users can opt out. Manual reporting is never disabled.
 
 The headless suite exercises report titles, issue-body generation, tech-info/session blocks,
 screenshot capture, the local queue, queue cleanup, prerelease detection, the auto-crash
-toggle and the in-game report dialog. It never performs a network request or opens a real
-issue:
+toggle, stable crash-session identity, live-process suppression and the in-game report
+dialog. It never performs a network request or opens a real issue:
 
 ```powershell
 .\play.ps1 -Headless -Test

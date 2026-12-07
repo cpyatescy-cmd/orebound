@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Crash reports no longer create duplicate GitHub issues. A session is identified by its
+  start time instead of its changing heartbeat, and a session whose process is still alive
+  is not reported as a crash. The relay also keys issues by report id so a retried upload
+  returns the existing issue.
+
 ## 0.3alpha10 — weekly release
 
 Automated weekly build.
