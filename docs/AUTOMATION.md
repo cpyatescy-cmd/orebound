@@ -27,13 +27,16 @@ back to a local queue plus a prefilled issue URL.
 
 ## Issue triage
 
-`.github/workflows/issue-triage.yml` runs on new, reopened or edited issues:
+`.github/workflows/issue-triage.yml` runs on new, reopened, edited or labelled issues:
 
 - crash reports get `crash`; other reports get `bug`;
-- bugs get `needs-triage` and `auto-triaged`;
+- non-feature reports get `needs-triage`, `auto-triaged` and `autofix`, so the fixer is
+  queued immediately;
 - a bug stays a bug: no feature request is created automatically;
-- explicit feature requests get `feature-request`;
-- the original issue gets an automated triage comment.
+- explicit feature requests get `feature-request` and `auto-triaged`, receive a triage
+  comment and are closed because the tracker is the backlog;
+- the workflow uses a per-issue concurrency group so simultaneous reports cannot cancel
+  each other's triage.
 
 ## Feature request tracker
 
@@ -67,12 +70,13 @@ headless suite.
 
 `.github/workflows/autofix.yml` opens a fix PR when:
 
+- triage labels a non-feature report `autofix` (the default for bugs and crashes), or
 - a maintainer adds the `autofix` label, or
 - `AUTOFIX_ENABLED=true` and the issue author is `OWNER`, `MEMBER` or `COLLABORATOR`.
 
-Public anonymous reports are **not** auto-patched by the PR workflow. The scheduled sweep
-is the only path that can commit an anonymous report, and only after the patch passes the
-full suite in the sandbox. A maintainer can add `autofix` to retry a specific issue.
+Anonymous reports are labelled `autofix` like any other non-feature report, so the fixer
+opens a reviewable PR. The scheduled sweep remains the fallback for reports that the fixer
+cannot patch. A maintainer can remove and re-add `autofix` to retry a specific issue.
 
 The fixer:
 
@@ -132,8 +136,8 @@ signing credentials.
 
 `.github/workflows/feature-email.yml` runs daily at 07:00 UTC. It delivers
 `docs/FEATURE_REQUESTS.md`. If a bug report reads like a feature change, triage
-reclassifies it as `feature-request`, removes `bug`/`crash`, and the tracker/email
-include it.
+reclassifies it as `feature-request`, removes `bug`/`crash`, closes the issue, and the
+tracker/email keep it visible.
 
 Two transports are supported:
 
@@ -160,12 +164,15 @@ Without these secrets the digest issue is used instead.
 
 `.github/workflows/weekly-release.yml` runs Mondays at 04:00 UTC and on manual dispatch:
 
-1. runs `scripts/ci/bump_version.py` to increment the alpha number;
+1. runs `scripts/ci/bump_version.py` to increment the alpha number (or applies an exact
+   `version` input such as `0.4alpha`);
 2. updates `project.godot`, `Game.VERSION`, the selftest version check,
    `export_presets.cfg`, `README.md`, `docs/MOBILE.md` and `docs/CHANGELOG.md`;
 3. commits and pushes the bump to `main`;
 4. calls the reusable release build with the new tag and asset prefix;
-5. publishes `v0.3alphaN` with versioned Windows, Linux, Android and iOS assets.
+5. publishes the versioned Windows, Linux, Android and iOS assets. A dispatch can set
+   `make_latest` and clear the prerelease flag to publish it as the repository's latest
+   release.
 
 The nightly workflow remains daily; the weekly workflow is the versioned release.
 

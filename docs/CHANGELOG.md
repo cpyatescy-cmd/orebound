@@ -1,12 +1,13 @@
 # Changelog
 
-## 0.3alpha12 — weekly release
+## Unreleased
 
-Automated weekly build.
-
-## 0.3alpha11 — weekly release
-
-Automated weekly build.
+- Feature requests are closed automatically once triage adds `feature-request` and they
+  enter the feature tracker; reopening one resumes discussion.
+- Every non-feature report is now labelled `autofix` so the automated fixer is queued
+  immediately, in addition to `auto-triaged` and `needs-triage`.
+- The release workflow accepts an exact version and a `make_latest` flag, and weekly bumps
+  can start a numbered series from a base version such as `0.4alpha`.
 
 ## 0.4alpha — alpha release
 
