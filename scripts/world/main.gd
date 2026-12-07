@@ -3098,12 +3098,12 @@ func _run_selftest() -> void:
 	failures += _expect(earned == expected_sell, "sell price matches local modifier")
 	failures += _expect(Game.credits == before + earned, "credits increased on sale")
 
-	# NPC stations charge for refinery time; player outposts refine for free
+	# NPC stations charge for machine time; player outposts craft for free
 	Game.reset_run()
 	Game.current_station_key = "sol:Vesta Station"
 	Game.current_station_npc = true
 	var coke_recipe := DB.recipe_by_id("coke")
-	var refine_fee := Game.refine_fee(coke_recipe)
+	var refine_fee := Game.craft_fee(coke_recipe)
 	failures += _expect(refine_fee > 0, "NPC station quotes a refining fee")
 	Game.add_item_force("coal", 4)
 	var credits_before_fee := Game.credits
@@ -3125,6 +3125,28 @@ func _run_selftest() -> void:
 	Game.credits = refine_fee * 2
 	Game.add_item_force("coal", 10)
 	failures += _expect(Game.max_craftable("coke") == 2, "refine batch respects the fee budget")
+
+	Game.credits = 5000
+	var fab_recipe := DB.recipe_by_id("hull_plate")
+	var fabricate_fee := Game.craft_fee(fab_recipe)
+	failures += _expect(fabricate_fee > 0, "NPC station quotes a fabrication fee")
+	Game.add_item_force("steel", 4)
+	Game.add_item_force("aluminium", 2)
+	Game.add_item_force("ceramic_insulator", 1)
+	var credits_before_fab := Game.credits
+	failures += _expect(Game.craft("hull_plate"), "fabricate at an NPC station")
+	Game.finish_crafting()
+	failures += _expect(Game.credits == credits_before_fab - fabricate_fee,
+		"NPC fabrication charges the quoted fee")
+	Game.current_station_npc = false
+	Game.add_item_force("steel", 4)
+	Game.add_item_force("aluminium", 2)
+	Game.add_item_force("ceramic_insulator", 1)
+	credits_before_fab = Game.credits
+	failures += _expect(Game.craft("hull_plate"), "fabricate at a player station")
+	Game.finish_crafting()
+	failures += _expect(Game.credits == credits_before_fab,
+		"player station fabrication has no fee")
 	Game.current_station_key = ""
 	Game.current_station_npc = false
 
@@ -4777,6 +4799,12 @@ func _run_selftest() -> void:
 				fabricate_actions.append(String(action.text))
 	failures += _expect("BUILD" in fabricate_actions and "BUILD ALL" in fabricate_actions,
 		"fabricate rows keep build action labels")
+	var fabricate_shows_fee := false
+	if fabricate_row != null:
+		for node in fabricate_row.find_children("*", "Label", true, false):
+			if "FEE" in String((node as Label).text):
+				fabricate_shows_fee = true
+	failures += _expect(fabricate_shows_fee, "NPC fabricate rows show the credit fee")
 
 	var original_rect: Rect2 = test_ui._win_rect
 	test_ui._win_rect = Rect2(1500.0, 850.0, 1188.0, 792.0)

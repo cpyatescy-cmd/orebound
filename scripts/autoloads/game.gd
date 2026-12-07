@@ -1036,20 +1036,28 @@ func can_craft(recipe: Dictionary) -> bool:
 		return false
 	if not has_crafting_items(recipe.get("inputs", {})):
 		return false
-	var fee := refine_fee(recipe)
+	var fee := craft_fee(recipe)
 	if fee > 0 and credits < fee:
 		return false
 	return _net_volume(recipe) <= free_capacity() or _net_volume(recipe) <= 0
 
 
-func refine_fee(recipe: Dictionary, runs: int = 1) -> int:
-	## NPC stations charge for refinery time; player outposts refine for free.
-	if not current_station_npc or String(recipe.get("category", "")) != "refine":
+func craft_fee(recipe: Dictionary, runs: int = 1) -> int:
+	## NPC stations charge for machine time; player outposts craft for free.
+	if not current_station_npc:
+		return 0
+	var category := String(recipe.get("category", ""))
+	var key := ""
+	if category == "refine":
+		key = "refine_fee"
+	elif category == "fabricate":
+		key = "fabricate_fee"
+	else:
 		return 0
 	var value := 0
 	for id in recipe.get("outputs", {}):
 		value += DB.item_value(String(id)) * int(recipe["outputs"][id])
-	var rate := float(DB.balance.get("economy", {}).get("refine_fee", 0.08))
+	var rate := float(DB.balance.get("economy", {}).get(key, 0.08))
 	return maxi(1, int(round(float(value) * rate))) * maxi(1, runs)
 
 
@@ -1075,9 +1083,9 @@ func _craft_block_reason(recipe: Dictionary) -> String:
 		return "Skill required: %s" % String(skill.get("name", "unknown"))
 	if not has_crafting_items(recipe.get("inputs", {})):
 		return "Missing ingredients"
-	var fee := refine_fee(recipe)
+	var fee := craft_fee(recipe)
 	if fee > 0 and credits < fee:
-		return "Refining fee: %d cr required" % fee
+		return "Crafting fee: %d cr required" % fee
 	if _net_volume(recipe) > free_capacity():
 		return "Not enough cargo space"
 	return ""
@@ -1183,11 +1191,11 @@ func start_craft(recipe_id: String, runs: int = 1) -> bool:
 		toast.emit(reason, Color("#ff6b6b"))
 		return false
 	runs = clampi(runs, 1, maxi(1, max_craftable(recipe_id)))
-	var fee_per_run := refine_fee(recipe)
+	var fee_per_run := craft_fee(recipe)
 	if fee_per_run > 0:
 		runs = mini(runs, credits / fee_per_run)
 		if runs <= 0:
-			toast.emit("Refining fee: %d cr required" % fee_per_run, Color("#ff6b6b"))
+			toast.emit("Crafting fee: %d cr required" % fee_per_run, Color("#ff6b6b"))
 			return false
 
 	# Reserve the inputs now so they cannot be spent twice while the job runs.
@@ -1285,7 +1293,7 @@ func max_craftable(recipe_id: String) -> int:
 	var most := 999
 	for id in recipe.get("inputs", {}):
 		most = mini(most, int(crafting_item_count(String(id)) / maxi(1, int(recipe["inputs"][id]))))
-	var fee := refine_fee(recipe)
+	var fee := craft_fee(recipe)
 	if fee > 0:
 		most = mini(most, credits / fee)
 	return maxi(0, most)

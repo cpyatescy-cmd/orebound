@@ -12,9 +12,10 @@ Automated weekly build.
 - The Refine tab labels its actions **REFINE** and **REFINE ALL**; Fabricate keeps
   **BUILD** and **BUILD ALL**. The recipe **TRACK** control is now a high-contrast
   checkbox.
-- NPC-run stations charge a credit refining fee per run (8% of output value, minimum
-  1 cr, tunable via `economy.refine_fee` in `data/balance.json`). Player outposts still
-  refine for free. Refine rows show the fee, and batch sizes are capped by credits.
+- NPC-run stations charge a credit refining or fabrication fee per run (8% of output
+  value, minimum 1 cr, tunable via `economy.refine_fee` and `economy.fabricate_fee` in
+  `data/balance.json`). Player outposts still craft for free. Industry rows show the
+  fee, and batch sizes are capped by credits.
 - Station Storage and Cargo are now one **Cargo & Storage** page: both inventories,
   deposit/take controls, jettison, platform deliveries and pilot transfers together.
 - Purchase costs raised to stretch Tier 0: market buys x1.6, hull licenses x1.8,

@@ -2973,7 +2973,7 @@ func _recipe_row(v: VBoxContainer, recipe: Dictionary) -> Control:
 	var time_text := "TIME  %s" % _duration_text(Game.recipe_time(recipe))
 	if runs > 1:
 		time_text += "   ·   x%d" % runs
-	var fee := Game.refine_fee(recipe)
+	var fee := Game.craft_fee(recipe)
 	if fee > 0:
 		time_text += "   ·   FEE %d cr" % fee
 	_label(left, time_text, 11 if mobile else 10, GOLD)
@@ -3030,7 +3030,7 @@ func _recipe_row(v: VBoxContainer, recipe: Dictionary) -> Control:
 		ACCENT, 100 if mobile else 94)
 	btn.disabled = busy or not Game.can_craft(recipe)
 	if fee > 0 and Game.credits < fee:
-		btn.tooltip_text = "Refining fee: need %d more credits" % (fee - Game.credits)
+		btn.tooltip_text = "Crafting fee: need %d more credits" % (fee - Game.credits)
 	else:
 		btn.tooltip_text = "Ctrl-click to repeat until inputs run out"
 	btn.pressed.connect(_craft.bind(rid))
