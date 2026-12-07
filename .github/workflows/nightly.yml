@@ -21,6 +21,9 @@ on:
       prerelease:
         type: boolean
         default: true
+      make_latest:
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -187,6 +190,7 @@ jobs:
           RELEASE_TAG: ${{ inputs.release_tag }}
           RELEASE_TITLE: ${{ inputs.release_title }}
           PRERELEASE: ${{ inputs.prerelease }}
+          MAKE_LATEST: ${{ inputs.make_latest }}
           BUILD_SHA: ${{ inputs.checkout_ref || github.sha }}
         run: |
           set -euo pipefail
@@ -215,6 +219,9 @@ jobs:
           FLAGS=()
           if [ "${PRERELEASE:-true}" = "true" ]; then
             FLAGS+=(--prerelease)
+          fi
+          if [ "${MAKE_LATEST:-false}" = "true" ]; then
+            FLAGS+=(--latest)
           fi
           gh release create "$TAG" builds/nightly/* \
             --repo "${GITHUB_REPOSITORY}" \

@@ -4,6 +4,19 @@ on:
   schedule:
     - cron: "0 4 * * 1"
   workflow_dispatch:
+    inputs:
+      version:
+        description: "Exact version to release (blank bumps the trailing number)"
+        type: string
+        default: ""
+      prerelease:
+        description: "Publish as a prerelease"
+        type: boolean
+        default: true
+      make_latest:
+        description: "Mark the published release as latest"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -31,9 +44,15 @@ jobs:
           python-version: "3.12"
       - name: Bump, commit and push the version
         id: bump
+        env:
+          VERSION_INPUT: ${{ inputs.version }}
         run: |
           set -euo pipefail
-          VERSION="$(python scripts/ci/bump_version.py)"
+          if [ -n "${VERSION_INPUT}" ]; then
+            VERSION="$(python scripts/ci/bump_version.py "$VERSION_INPUT")"
+          else
+            VERSION="$(python scripts/ci/bump_version.py)"
+          fi
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
           echo "title=Orebound $VERSION" >> "$GITHUB_OUTPUT"
@@ -54,4 +73,5 @@ jobs:
       release_tag: ${{ needs.bump.outputs.tag }}
       release_title: ${{ needs.bump.outputs.title }}
       asset_prefix: ${{ needs.bump.outputs.prefix }}
-      prerelease: true
+      prerelease: ${{ inputs.prerelease }}
+      make_latest: ${{ inputs.make_latest }}

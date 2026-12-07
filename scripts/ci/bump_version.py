@@ -17,17 +17,24 @@ def write(path: str, text: str) -> None:
 
 
 def main() -> int:
+    explicit = len(sys.argv) > 1 and sys.argv[1].strip() != ""
     project = read("project.godot")
     match = re.search(r'config/version="([^"]+)"', project)
     if not match:
         print("Could not find config/version in project.godot", file=sys.stderr)
         return 1
     old = match.group(1)
-    version_match = re.match(r"^(.*?)(\d+)$", old)
-    if not version_match:
-        print(f"Version '{old}' does not end in a number", file=sys.stderr)
-        return 1
-    new = f"{version_match.group(1)}{int(version_match.group(2)) + 1}"
+    if explicit:
+        new = sys.argv[1].strip()
+        if not re.match(r"^\d+\.\d+[A-Za-z0-9.]*$", new):
+            print(f"Version '{new}' is not a valid version string", file=sys.stderr)
+            return 1
+    else:
+        version_match = re.match(r"^(.*?)(\d+)$", old)
+        if not version_match:
+            print(f"Version '{old}' does not end in a number", file=sys.stderr)
+            return 1
+        new = f"{version_match.group(1)}{int(version_match.group(2)) + 1}"
 
     for path in [
         "project.godot",
@@ -54,11 +61,18 @@ def main() -> int:
     changelog_path = "docs/CHANGELOG.md"
     changelog = read(changelog_path)
     marker = "# Changelog\n\n"
-    section = f"## {new} — weekly release\n\nAutomated weekly build.\n\n"
-    if marker in changelog:
-        changelog = changelog.replace(marker, marker + section, 1)
+    if explicit:
+        heading = f"## {new} — alpha release"
+        if "## Unreleased" in changelog:
+            changelog = changelog.replace("## Unreleased", heading, 1)
+        else:
+            changelog = changelog.replace(marker, marker + heading + "\n\n", 1)
     else:
-        changelog = section + changelog
+        section = f"## {new} — weekly release\n\nAutomated weekly build.\n\n"
+        if marker in changelog:
+            changelog = changelog.replace(marker, marker + section, 1)
+        else:
+            changelog = section + changelog
     write(changelog_path, changelog)
     print(new)
     return 0
