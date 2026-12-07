@@ -138,7 +138,16 @@ def main() -> int:
         return 0
 
     if "feature-request" in labels or lower.startswith("[feature]"):
-        add_labels(number, ["feature-request"])
+        add_labels(number, ["feature-request", "auto-triaged"])
+        if "auto-triaged" not in labels:
+            comment(
+                number,
+                "### Automated triage\n\n"
+                "This report was classified as a **feature request**. It is tracked in "
+                "`docs/FEATURE_REQUESTS.md` and appears in the daily feature digest.\n\n"
+                "No separate bug issue was opened. Add details or reactions here; the "
+                "tracker refreshes when this issue changes.",
+            )
         print(f"#{number} is a feature request")
         return 0
 
