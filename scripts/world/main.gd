@@ -3268,6 +3268,35 @@ func _run_selftest() -> void:
 	failures += _expect(Game.item_count("sodium_hydroxide") == 2,
 		"refining yields sodium hydroxide")
 
+	# refining away from the station routes output into station storage
+	Game.reset_run()
+	Game.current_station_key = "sol:selftest"
+	Game.add_item_force("limestone", 2)
+	Game.add_item_force("coal", 1)
+	failures += _expect(Game.craft("soda_ash"), "start an away refine")
+	Game.current_station_key = ""
+	Game.finish_crafting()
+	failures += _expect(Game.item_count("soda_ash") == 0, "away refine skips the cargo hold")
+	failures += _expect(Game.storage_count("soda_ash", "sol") == 2,
+		"away refine lands in station storage")
+
+	# full storage sells only the overflow
+	var soda_cap := Game.storage_capacity("sol")
+	Game.station_storage["sol"] = { "water": soda_cap - 1 }
+	Game.add_item_force("limestone", 2)
+	Game.add_item_force("coal", 1)
+	var away_credits := Game.credits
+	var away_sales := Game.sales_credits
+	Game.current_station_key = "sol:selftest"
+	failures += _expect(Game.craft("soda_ash"), "start an overflow refine")
+	Game.current_station_key = ""
+	Game.finish_crafting()
+	failures += _expect(Game.storage_count("soda_ash", "sol") == 1,
+		"overflow refine fills the remaining storage")
+	failures += _expect(Game.credits > away_credits and Game.sales_credits > away_sales,
+		"overflow refine auto-sells the remainder")
+	Game.station_storage.erase("sol")
+
 	# combat bounties must not advance the "credits from sales" objective
 	Game.reset_run()
 	var sales_before := Game.sales_credits
@@ -3439,6 +3468,26 @@ func _run_selftest() -> void:
 	Game.skill_points += 2
 	failures += _expect(Game.learn_skill("logistics2"), "learn station warehousing")
 	failures += _expect(Game.storage_capacity("sol") >= 600, "logistics2 grows storage capacity")
+	Game.credits = 30000
+	Game.current_station_key = "sol:selftest"
+	var expansion_cap := Game.storage_capacity("sol")
+	var expansion_cost := Game.storage_expansion_cost("sol")
+	var expansion_credits := Game.credits
+	failures += _expect(Game.buy_storage_expansion(), "buy station storage expansion")
+	failures += _expect(Game.storage_capacity("sol") == expansion_cap + 150,
+		"storage expansion adds capacity")
+	failures += _expect(Game.credits == expansion_credits - expansion_cost,
+		"storage expansion charges credits")
+	for i in range(Game.storage_expansion_limit()):
+		Game.buy_storage_expansion()
+	failures += _expect(Game.storage_expansion_maxed("sol")
+		and not Game.buy_storage_expansion(), "storage expansion caps out")
+	var expansion_save := Game.to_dict()
+	Game.reset_run()
+	Game.from_dict(expansion_save)
+	failures += _expect(Game.storage_expansion_count("sol") == Game.storage_expansion_limit(),
+		"save/load roundtrip storage expansions")
+	Game.current_station_key = ""
 
 	# cargo manifest, jettison and player transfers
 	Game.reset_run()

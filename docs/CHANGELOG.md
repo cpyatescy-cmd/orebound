@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Refining that finishes after undocking now delivers its output to the origin system's
+  station storage. If storage is full, the overflow is sold at the local market with a
+  notification showing the item count and credits earned.
+- Station storage can be expanded from the Cargo & Storage page: up to eight permanent
+  `+150` blocks per system, with the price rising for each block.
 - Feature requests are closed automatically once triage adds `feature-request` and they
   enter the feature tracker; reopening one resumes discussion.
 - Every non-feature report is now labelled `autofix` so the automated fixer is queued

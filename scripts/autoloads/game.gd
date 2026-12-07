@@ -28,6 +28,10 @@ const MAX_UPGRADE := 6
 const OFFICER_ROTATION_INTERVAL := 300.0
 const OFFICER_ROTATION_SIZE := 3
 const BASE_STORAGE := 300
+const STORAGE_EXPANSION_SIZE := 150
+const STORAGE_EXPANSION_BASE_COST := 400
+const STORAGE_EXPANSION_COST_STEP := 250
+const STORAGE_EXPANSION_MAX := 8
 const JUMP_FUEL := 12.0
 const SaveService := preload("res://scripts/services/save_service.gd")
 const FleetServiceScript := preload("res://scripts/services/fleet_service.gd")
@@ -82,6 +86,7 @@ var reputation: int = 0
 
 # persistent world / stations
 var station_storage: Dictionary = {}            # system_id -> { item_id -> count }
+var storage_expansions: Dictionary = {}         # system_id -> purchased +150 blocks
 var depleted_asteroids: Dictionary = {}         # system_id -> [stable asteroid ids]
 var asteroid_respawn: Dictionary = {}           # system_id -> { asteroid_id: base seconds left }
 var asteroid_scans: Dictionary = {}             # system_id -> { asteroid_id: scan snapshot }
@@ -1345,6 +1350,8 @@ func start_craft(recipe_id: String, runs: int = 1) -> bool:
 		"recipe_id": recipe_id,
 		"name": String(recipe.get("name", recipe_id)),
 		"category": String(recipe.get("category", "")),
+		"origin_system": current_system,
+		"origin_station": current_station_key,
 		"runs": runs,
 		"elapsed": 0.0,
 		"duration": duration,
@@ -1379,18 +1386,42 @@ func _finish_crafting() -> void:
 	var outputs: Dictionary = craft_job.get("outputs", {})
 	var leftovers: Dictionary = craft_job.get("leftovers", {})
 	var chained := bool(craft_job.get("chained", false))
+	var origin_system := String(craft_job.get("origin_system", current_system))
+	var origin_station := String(craft_job.get("origin_station", ""))
 	craft_job = {}
 	var recipe := DB.recipe_by_id(recipe_id)
 	if recipe.is_empty():
 		return
-	var first_laser := recipe_id == "mining_laser_mk2" and not researched_laser_mk2
+	var produced: Dictionary = {}
 	if outputs.is_empty():
-		_grant_outputs(recipe, runs)
+		for id in recipe.get("outputs", {}):
+			produced[String(id)] = int(recipe["outputs"][id]) * runs
 	else:
 		for id in outputs:
-			_grant_item(String(id), int(outputs[id]))
+			produced[String(id)] = int(outputs[id])
 	for id in leftovers:
-		_grant_item(String(id), int(leftovers[id]))
+		var key := String(id)
+		produced[key] = int(produced.get(key, 0)) + int(leftovers[id])
+	var first_laser := recipe_id == "mining_laser_mk2" and not researched_laser_mk2
+	var away_refining := String(recipe.get("category", "")) == "refine" \
+		and not origin_station.is_empty() and current_station_key.is_empty() \
+		and not produced.is_empty()
+	if away_refining:
+		var delivery := _deliver_refined_outputs(produced, origin_system)
+		var parts: Array[String] = []
+		if not (delivery["stored"] as Dictionary).is_empty():
+			parts.append("%s stored at %s" % [
+				_item_summary(delivery["stored"]), _system_name(origin_system)])
+		if not (delivery["sold"] as Dictionary).is_empty():
+			parts.append("%s auto-sold for %d cr" % [
+				_item_summary(delivery["sold"]), int(delivery["credits"])])
+		var sold_any := not (delivery["sold"] as Dictionary).is_empty()
+		toast.emit("Refine complete  //  %s" % "  //  ".join(parts),
+			Color("#ffcf6b") if sold_any else Color("#6ee7a8"))
+		_notify()
+		return
+	for id in produced:
+		_grant_item(String(id), int(produced[id]))
 	_apply_laser_unlock(recipe_id)
 	if first_laser:
 		toast.emit("Mining Laser Mk II installed", Color("#ff8a5c"))
@@ -1401,6 +1432,49 @@ func _finish_crafting() -> void:
 	else:
 		toast.emit("Built %s" % name, Color("#6ee7a8"))
 	_notify()
+
+
+func _deliver_refined_outputs(produced: Dictionary, system_id: String) -> Dictionary:
+	## Away from a station, refined goods land in that system's storage. Any
+	## overflow beyond free volume is sold at the local market so the job never
+	## silently disappears.
+	var stored: Dictionary = {}
+	var sold: Dictionary = {}
+	var sold_credits := 0
+	for id in produced:
+		var item_id := String(id)
+		var amount := int(produced[id])
+		if amount <= 0:
+			continue
+		crafted_by_item[item_id] = int(crafted_by_item.get(item_id, 0)) + amount
+		var volume := maxi(1, DB.item_volume(item_id))
+		var room := int(floor(float(storage_free(system_id)) / float(volume)))
+		var put := mini(amount, room)
+		if put > 0:
+			var store := _storage_for(system_id)
+			store[item_id] = int(store.get(item_id, 0)) + put
+			stored[item_id] = put
+		var rest := amount - put
+		if rest > 0:
+			var price := sell_price(item_id, rest, system_id)
+			credits += price
+			credits_earned += price
+			sales_credits += price
+			sold[item_id] = rest
+			sold_credits += price
+	return { "stored": stored, "sold": sold, "credits": sold_credits }
+
+
+func _item_summary(counts: Dictionary) -> String:
+	var parts: Array[String] = []
+	for id in counts:
+		parts.append("%s x%d" % [DB.item_name(String(id)), int(counts[id])])
+	return ", ".join(parts)
+
+
+func _system_name(system_id: String) -> String:
+	var data := DB.system_data(system_id)
+	return String(data.get("name", system_id))
 
 
 func finish_crafting() -> void:
@@ -4525,6 +4599,7 @@ func storage_capacity(system_id: String = "") -> int:
 	if system_id.is_empty():
 		system_id = current_system
 	var cap := BASE_STORAGE + 120 * discovered_systems.size()
+	cap += STORAGE_EXPANSION_SIZE * int(storage_expansions.get(system_id, 0))
 	cap += int(skill_effects().get("storage", 0))
 	cap += 300 * outposts
 	cap += 180 * int(outpost_levels.get(system_id, 0))
@@ -4543,6 +4618,49 @@ func storage_used(system_id: String = "") -> int:
 
 func storage_free(system_id: String = "") -> int:
 	return max(0, storage_capacity(system_id) - storage_used(system_id))
+
+
+func storage_expansion_count(system_id: String = "") -> int:
+	if system_id.is_empty():
+		system_id = current_system
+	return int(storage_expansions.get(system_id, 0))
+
+
+func storage_expansion_size() -> int:
+	return STORAGE_EXPANSION_SIZE
+
+
+func storage_expansion_limit() -> int:
+	return STORAGE_EXPANSION_MAX
+
+
+func storage_expansion_maxed(system_id: String = "") -> bool:
+	return storage_expansion_count(system_id) >= STORAGE_EXPANSION_MAX
+
+
+func storage_expansion_cost(system_id: String = "") -> int:
+	return STORAGE_EXPANSION_BASE_COST \
+		+ STORAGE_EXPANSION_COST_STEP * storage_expansion_count(system_id)
+
+
+func buy_storage_expansion() -> bool:
+	if current_station_key.is_empty():
+		toast.emit("Dock at a station to buy storage", Color("#ff6b6b"))
+		return false
+	if storage_expansion_maxed(current_system):
+		toast.emit("Station storage is already at maximum", Color("#ffcf6b"))
+		return false
+	var cost := storage_expansion_cost(current_system)
+	if credits < cost:
+		toast.emit("Need %d cr for the storage expansion" % cost, Color("#ff6b6b"))
+		return false
+	credits -= cost
+	storage_expansions[current_system] = storage_expansion_count(current_system) + 1
+	toast.emit("Station storage expanded  //  +%d capacity  //  -%d cr" % [
+		STORAGE_EXPANSION_SIZE, cost,
+	], Color("#6ee7a8"))
+	_notify()
+	return true
 
 
 func storage_count(id: String, system_id: String = "") -> int:
@@ -5526,6 +5644,7 @@ func reset_run() -> void:
 	skill_points = 1
 	reputation = 0
 	station_storage = {}
+	storage_expansions = {}
 	depleted_asteroids = {}
 	asteroid_respawn = {}
 	asteroid_scans = {}
@@ -5635,6 +5754,7 @@ func to_dict() -> Dictionary:
 		"skill_points": skill_points,
 		"reputation": reputation,
 		"station_storage": station_storage.duplicate(true),
+		"storage_expansions": storage_expansions.duplicate(),
 		"depleted_asteroids": depleted_asteroids.duplicate(true),
 		"asteroid_respawn": asteroid_respawn.duplicate(true),
 		"asteroid_scans": asteroid_scans.duplicate(true),
@@ -5780,6 +5900,9 @@ func from_dict(d: Dictionary) -> void:
 	reputation = int(d.get("reputation", 0))
 
 	station_storage = d.get("station_storage", {})
+	storage_expansions = d.get("storage_expansions", {})
+	if not (storage_expansions is Dictionary):
+		storage_expansions = {}
 	depleted_asteroids = d.get("depleted_asteroids", {})
 	if not (depleted_asteroids is Dictionary):
 		depleted_asteroids = {}

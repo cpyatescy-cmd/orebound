@@ -1227,6 +1227,25 @@ func _build_cargo_tab(v: VBoxContainer) -> void:
 		Game.storage_used(), Game.storage_capacity(), Game.storage_free(),
 	], 14, GREEN if Game.storage_free() > 0 else RED)
 
+	var expansions := Game.storage_expansion_count()
+	var maxed := Game.storage_expansion_maxed()
+	_heading(v, "STORAGE EXPANSION")
+	_label(v, "PURCHASED +%d  //  %d / %d blocks  //  %s" % [
+		expansions * Game.storage_expansion_size(), expansions, Game.storage_expansion_limit(),
+		"MAXIMUM" if maxed else "next +%d for %d cr" % [
+			Game.storage_expansion_size(), Game.storage_expansion_cost()],
+	], 12, GOLD if not maxed else MUTED)
+	var storage_row := HBoxContainer.new()
+	storage_row.add_theme_constant_override("separation", 8)
+	v.add_child(storage_row)
+	var storage_buy := _button(storage_row,
+		"MAX CAPACITY" if maxed else "BUY +%d STORAGE  (%d cr)" % [
+			Game.storage_expansion_size(), Game.storage_expansion_cost()],
+		GOLD if not maxed else MUTED, 280)
+	storage_buy.disabled = maxed or Game.credits < Game.storage_expansion_cost()
+	storage_buy.tooltip_text = "Add permanent capacity to this system's station storage"
+	storage_buy.pressed.connect(_buy_storage_expansion)
+
 	_heading(v, "SHIP CARGO")
 	var manifest := Game.cargo_manifest()
 	if manifest.is_empty():
@@ -3298,6 +3317,11 @@ func _refuel() -> void:
 
 func _repair() -> void:
 	Game.repair_hull()
+
+
+func _buy_storage_expansion() -> void:
+	if Game.buy_storage_expansion():
+		call_deferred("_rebuild")
 
 
 func _deposit(id: String, amount: int) -> void:
