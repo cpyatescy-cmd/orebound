@@ -182,7 +182,14 @@ The nightly workflow remains daily; the weekly workflow is the versioned release
 
 - compiles the Python automation scripts;
 - installs Godot headless;
-- runs the full 821-check suite.
+- runs the full 823-check suite.
+
+## Release download counts
+
+`.github/workflows/release-downloads.yml` runs every six hours and on manual dispatch. It
+reads `download_count` for every asset on every release and rewrites
+[`docs/RELEASE_DOWNLOADS.md`](RELEASE_DOWNLOADS.md), committing the table when counts change.
+This is the durable per-file download counter for installers, APKs and archives.
 
 ## Repository settings
 

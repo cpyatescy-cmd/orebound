@@ -146,6 +146,11 @@ contraband heat, enforcement fines and each
 system's factory grid, expansion size, per-building buffers, belt cargo, manual recipes, damage,
 raid timer/wave, build progress and output totals.
 
+`SaveService.VERSION` is **3**. Migrations fill missing fields for older saves, so a save
+from an earlier alpha keeps loading. Unknown fields from a newer save are retained in
+`Game._save_extras` and written back on the next save, so loading a newer save in an older
+build does not discard data it does not understand.
+
 ---
 
 ## Local data API and web pages
@@ -240,7 +245,7 @@ construction, and save/load round-tripping with the versioned schema:
 .\play.ps1 -Headless -Test
 ```
 
-The current suite is **821 checks, 0 failures**.
+The current suite is **823 checks, 0 failures**.
 
 You can also regenerate the preview images:
 

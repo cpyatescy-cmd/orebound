@@ -14,6 +14,11 @@ Automated weekly build.
 
 ## Unreleased
 
+- Save files now migrate explicitly through schema version 3. Older saves receive safe
+  defaults for newer fields, and unknown fields from a newer build are preserved and written
+  back instead of being dropped.
+- Release asset download counts are collected from the GitHub Releases API into
+  `docs/RELEASE_DOWNLOADS.md` every six hours.
 - Added a GitHub-release update checker and installer. The game checks the latest release
   at startup and from the main/pause menus; Windows and Linux download the matching binary,
   verify the release SHA256SUMS entry, then replace and relaunch through a small exit-waiting

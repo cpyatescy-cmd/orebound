@@ -24,6 +24,7 @@ const VERSION := "0.4alpha3"
 const VERSION_TAG := "v0.4alpha3"
 var save_path: String = DEFAULT_SAVE_PATH
 var backup_path: String = DEFAULT_BACKUP_PATH
+var _save_extras: Dictionary = {}
 const MAX_UPGRADE := 6
 const OFFICER_ROTATION_INTERVAL := 300.0
 const OFFICER_ROTATION_SIZE := 3
@@ -5682,6 +5683,7 @@ func apply_key_bindings() -> void:
 
 
 func reset_run() -> void:
+	_save_extras = {}
 	credits = int(DB.balance.get("economy", {}).get("starting_credits", 250))
 	items = {}
 	fuel = 100.0
@@ -5797,7 +5799,7 @@ func reset_run() -> void:
 
 
 func to_dict() -> Dictionary:
-	return {
+	var data := {
 		"credits": credits,
 		"items": items.duplicate(true),
 		"fuel": fuel,
@@ -5891,10 +5893,22 @@ func to_dict() -> Dictionary:
 		"factory_view": factory_view.duplicate(true),
 		"pending_cargo_transfers": pending_cargo_transfers.duplicate(true),
 	}
+	for key in _save_extras:
+		if not data.has(key):
+			var value = _save_extras[key]
+			data[key] = value.duplicate(true) if value is Dictionary or value is Array else value
+	return data
 
 
 func from_dict(d: Dictionary) -> void:
 	d = SaveService.migrate(d)
+	_save_extras = {}
+	var known := to_dict().keys()
+	for key in d:
+		if String(key) != "version" and String(key) not in known:
+			var value = d[key]
+			_save_extras[String(key)] = value.duplicate(true) \
+				if value is Dictionary or value is Array else value
 	galaxy_seed = int(d.get("galaxy_seed", DEFAULT_GALAXY_SEED))
 	var saved_generated = d.get("generated_systems", {})
 	if saved_generated is Dictionary and not saved_generated.is_empty():

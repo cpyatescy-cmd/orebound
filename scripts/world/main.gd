@@ -4996,7 +4996,21 @@ func _run_selftest() -> void:
 	failures += _expect(Game.shield < Game.shield_max, "save/load roundtrip shield")
 	failures += _expect(Game.unpaid_wages == 2, "save/load roundtrip unpaid wages")
 	failures += _expect(not Game.dynamic_contracts.is_empty(), "save/load roundtrip shortage contracts")
-	failures += _expect(int(Game.to_dict().get("version", 0)) >= 2, "save schema is versioned")
+	failures += _expect(int(Game.to_dict().get("version", 0)) >= 3, "save schema is versioned")
+	Game.reset_run()
+	Game.from_dict({ "version": 1, "credits": 777, "items": { "coal": 2 } })
+	failures += _expect(Game.credits == 777 and Game.item_count("coal") == 2
+		and Game.storage_expansions.is_empty() and Game.nav_destination.is_empty(),
+		"legacy saves migrate to current defaults")
+	var future_save := Game.to_dict()
+	future_save["version"] = 99
+	future_save["future_marker"] = { "nested": 7 }
+	Game.from_dict(future_save)
+	var future_marker = Game._save_extras.get("future_marker", {})
+	failures += _expect(future_marker is Dictionary
+		and int(future_marker.get("nested", 0)) == 7
+		and Game.to_dict().has("future_marker"),
+		"newer save fields survive an older build")
 	Game.reset_run()
 	Game.credits = 7777
 	failures += _expect(Game.clone_backup(), "clone backup is written")
