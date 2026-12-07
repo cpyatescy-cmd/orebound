@@ -2,7 +2,7 @@ name: Issue triage
 
 on:
   issues:
-    types: [opened, reopened, edited]
+    types: [opened, reopened, edited, labeled]
 
 permissions:
   contents: write

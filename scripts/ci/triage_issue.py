@@ -93,6 +93,10 @@ def remove_label(number: int, label: str):
     api("DELETE", f"/repos/{REPO}/issues/{number}/labels/{urllib.parse.quote(label, safe='')}")
 
 
+def close_issue(number: int):
+    api("PATCH", f"/repos/{REPO}/issues/{number}", {"state": "closed"})
+
+
 def load_event() -> dict:
     if not EVENT_PATH or not os.path.exists(EVENT_PATH):
         return {}
@@ -139,15 +143,18 @@ def main() -> int:
 
     if "feature-request" in labels or lower.startswith("[feature]"):
         add_labels(number, ["feature-request", "auto-triaged"])
-        if "auto-triaged" not in labels:
-            comment(
-                number,
-                "### Automated triage\n\n"
-                "This report was classified as a **feature request**. It is tracked in "
-                "`docs/FEATURE_REQUESTS.md` and appears in the daily feature digest.\n\n"
-                "No separate bug issue was opened. Add details or reactions here; the "
-                "tracker refreshes when this issue changes.",
-            )
+        if str(issue.get("state", "open")) != "closed":
+            if "auto-triaged" not in labels:
+                comment(
+                    number,
+                    "### Automated triage\n\n"
+                    "This report was classified as a **feature request**. It is tracked in "
+                    "`docs/FEATURE_REQUESTS.md` and appears in the daily feature digest, so "
+                    "this issue has been closed.\n\n"
+                    "Reopen it if the request needs further discussion; the tracker refreshes "
+                    "when the issue changes.",
+                )
+            close_issue(number)
         print(f"#{number} is a feature request")
         return 0
 
@@ -158,10 +165,12 @@ def main() -> int:
         comment(
             number,
             "### Reclassified as a feature request\n\n"
-            "This report reads like a feature change rather than a bug. It has been "
-            "added to the feature tracker and will appear in the daily feature digest.\n\n"
-            "No feature request was opened separately.",
+            "This report reads like a feature change rather than a bug. It has been added "
+            "to the feature tracker and will appear in the daily feature digest, so this "
+            "issue has been closed.\n\n"
+            "Reopen it if the request needs further discussion.",
         )
+        close_issue(number)
         print(f"#{number} reclassified as a feature request")
         return 0
 
