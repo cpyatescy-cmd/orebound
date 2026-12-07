@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3alpha11 — weekly release
+
+Automated weekly build.
+
 ## Unreleased
 
 - Skill points can no longer be spent in the Sol starter system; train after discovering
