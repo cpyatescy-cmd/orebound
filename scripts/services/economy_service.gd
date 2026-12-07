@@ -331,10 +331,10 @@ func buy_price(id: String, amount: int = 1, system_id: String = "") -> int:
 		return 0
 	if system_id.is_empty():
 		system_id = Game.current_system
-	var base := int(DB.buy_prices[id])
+	var base := float(DB.buy_prices[id]) * DB.balance_mult("economy", "market_buy", 1.0)
 	var impact := 0.002 * float(maxi(0, amount))
 	var mod := local_price_modifier(system_id, id, impact) * faction_buy_modifier(system_id)
-	return maxi(1, int(round(float(base) * mod))) * amount
+	return maxi(1, int(round(base * mod))) * amount
 
 
 func sell_price(id: String, amount: int = 1, system_id: String = "") -> int:
@@ -493,7 +493,8 @@ func contraband_count() -> int:
 
 
 func black_market_buy_price(id: String) -> int:
-	return maxi(1, int(round(float(DB.item_value(id)) * 1.35)))
+	var mult := DB.balance_mult("economy", "market_buy", 1.0)
+	return maxi(1, int(round(float(DB.item_value(id)) * 1.35 * mult)))
 
 
 func black_market_sell_price(id: String) -> int:

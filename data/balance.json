@@ -2,6 +2,7 @@
   "version": "0.3alpha-r1",
   "economy": {
     "starting_credits": 300,
+    "market_buy": 1.6,
     "contract_reward": 1.12,
     "contract_time": 1.12,
     "upkeep": 1.10,
@@ -10,10 +11,14 @@
     "refine_fee": 0.08
   },
   "progression": {
-    "ship_cost": 1.15,
-    "module_cost": 1.12,
-    "upgrade_cost": 1.18,
-    "factory_module_cost": 1.10
+    "ship_cost": 1.6,
+    "module_cost": 1.5,
+    "upgrade_cost": 1.5,
+    "factory_module_cost": 1.10,
+    "license_cost": 1.8,
+    "skill_cost": 1.5,
+    "research_cost": 1.75,
+    "research_points": 1.5
   },
   "combat": {
     "enemy_hp": 1.06,

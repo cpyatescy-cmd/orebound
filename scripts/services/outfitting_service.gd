@@ -33,7 +33,7 @@ func can_acquire_module(module_id: String) -> bool:
 	var data := DB.module_data(module_id)
 	if data.is_empty() or not module_requirements_met(module_id):
 		return false
-	if Game.credits < int(data.get("cost", 0)):
+	if Game.credits < Game.module_cost(module_id):
 		return false
 	return Game.module_fits_current_ship(module_id)
 
@@ -50,10 +50,10 @@ func acquire_module(module_id: String) -> bool:
 		Game.toast.emit("No free %s mount for %s-size module" % [slot, String(data.get("size", "s")).to_upper()],
 			Color("#ff6b6b"))
 		return false
-	if Game.credits < int(data.get("cost", 0)):
+	if Game.credits < Game.module_cost(module_id):
 		Game.toast.emit("Not enough credits", Color("#ff6b6b"))
 		return false
-	Game.credits -= int(data.get("cost", 0))
+	Game.credits -= Game.module_cost(module_id)
 	if not Game.loadout.has(slot):
 		Game.loadout[slot] = []
 	Game.loadout[slot].append(module_id)
@@ -107,10 +107,12 @@ func research_reason(id: String) -> String:
 		return Game.research_unlock_reason()
 	if id in Game.researched_blueprints:
 		return "Already researched"
-	if Game.research_points < int(bp.get("research", 1)):
-		return "Need %d research points" % int(bp.get("research", 1))
-	if Game.credits < int(bp.get("cost", 0)):
-		return "Need %d credits" % int(bp.get("cost", 0))
+	var point_cost := Game.research_point_cost(id)
+	if Game.research_points < point_cost:
+		return "Need %d research points" % point_cost
+	var credit_cost := Game.research_credit_cost(id)
+	if Game.credits < credit_cost:
+		return "Need %d credits" % credit_cost
 	for req in bp.get("requires", []):
 		if String(req) not in Game.researched_blueprints:
 			var parent := DB.blueprint_by_id(String(req))
@@ -124,8 +126,8 @@ func research_blueprint(id: String) -> bool:
 		Game.toast.emit(reason, Color("#ff6b6b"))
 		return false
 	var bp := DB.blueprint_by_id(id)
-	Game.research_points -= int(bp.get("research", 1))
-	Game.credits -= int(bp.get("cost", 0))
+	Game.research_points -= Game.research_point_cost(id)
+	Game.credits -= Game.research_credit_cost(id)
 	Game.researched_blueprints.append(id)
 	Game.recalculate_stats(false)
 	Game.toast.emit("Research complete: %s" % String(bp.get("name", id)), Color("#c79cff"))
@@ -137,7 +139,7 @@ func fund_research() -> bool:
 	if not Game.research_unlocked():
 		Game.toast.emit(Game.research_unlock_reason(), Color("#ff6b6b"))
 		return false
-	var cost := 1500
+	var cost := Game.fund_research_cost()
 	if Game.credits < cost:
 		Game.toast.emit("Not enough credits", Color("#ff6b6b"))
 		return false

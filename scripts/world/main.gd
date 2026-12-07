@@ -2930,6 +2930,21 @@ func _run_selftest() -> void:
 	var start_credits := int(DB.balance.get("economy", {}).get("starting_credits", 250))
 	failures += _expect(Game.credits == start_credits, "starting credits %d" % start_credits)
 	failures += _expect(Game.skill_points == 1, "starting skill point")
+	var raw_wayfarer := int(DB.ships.get("wayfarer", {}).get("cost", 0))
+	var raw_license := int(DB.hull_licenses.get("license_general_m", {}).get("cost", 0))
+	var raw_skill := int(DB.skill_by_id("mining1").get("cost", 1))
+	var raw_bp := DB.blueprint_by_id("bp_stainless")
+	failures += _expect(Game.ship_cost("wayfarer") > raw_wayfarer,
+		"shipyard purchase costs increased")
+	failures += _expect(Game.hull_license_cost("license_general_m") > raw_license,
+		"hull license costs increased")
+	failures += _expect(Game.skill_point_cost("mining1") > raw_skill,
+		"skill point costs increased")
+	failures += _expect(Game.research_credit_cost("bp_stainless") > int(raw_bp.get("cost", 0))
+		and Game.research_point_cost("bp_stainless") > int(raw_bp.get("research", 1)),
+		"blueprint research costs increased")
+	failures += _expect(Game.buy_price("coal", 1, "sol") > int(DB.buy_prices.get("coal", 0)),
+		"market buy costs increased")
 	failures += _expect(Game.current_system == "sol", "starts in Sol")
 	failures += _expect(Game.current_ship == "kestrel", "starts in Kestrel")
 	failures += _expect(is_equal_approx(Game.hull, 100.0), "starting hull 100")
@@ -2938,7 +2953,7 @@ func _run_selftest() -> void:
 	Game.debug_unlock_progression = false
 	Game.reset_run()
 	Game.skill_points = 5
-	Game.research_points = 5
+	Game.research_points = 10
 	Game.credits = 5000
 	failures += _expect(not Game.skills_unlocked(), "skills locked before First Light")
 	failures += _expect(not Game.research_unlocked(), "research locked before Foundations")
@@ -3773,15 +3788,15 @@ func _run_selftest() -> void:
 
 	Game.reset_run()
 	Game.credits = 50000
-	Game.research_points = 4
+	Game.research_points = 20
 	failures += _expect(Game.can_research("bp_stainless"), "blueprint is available with points")
 	failures += _expect(Game.research_blueprint("bp_stainless"), "research stainless process")
 	failures += _expect(Game.blueprint_researched("bp_stainless"), "blueprint is recorded")
 	failures += _expect(Game.recipe_unlocked(DB.recipe_by_id("stainless_steel")),
 		"blueprint unlocks the skill-gated recipe")
-	Game.research_points = 6
+	Game.research_points = 20
 	failures += _expect(Game.can_research("bp_battery"), "prerequisite blueprint unlocks the next tier")
-	Game.credits = 2000
+	Game.credits = 5000
 	var points_before := Game.research_points
 	failures += _expect(Game.fund_research(), "fund a research point")
 	failures += _expect(Game.research_points == points_before + 1, "funding adds a research point")

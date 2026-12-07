@@ -442,6 +442,34 @@ func hull_license_owned(license_id: String) -> bool:
 	return license_id.is_empty() or license_id in hull_licenses
 
 
+func hull_license_cost(license_id: String) -> int:
+	var data := DB.hull_license_data(license_id)
+	return int(round(float(data.get("cost", 0)) * DB.balance_mult("progression", "license_cost", 1.0)))
+
+
+func module_cost(module_id: String) -> int:
+	return int(DB.module_data(module_id).get("cost", 0))
+
+
+func skill_point_cost(skill_id: String) -> int:
+	var data := DB.skill_by_id(skill_id)
+	return maxi(1, int(ceil(float(data.get("cost", 1)) * DB.balance_mult("progression", "skill_cost", 1.0))))
+
+
+func research_credit_cost(blueprint_id: String) -> int:
+	var data := DB.blueprint_by_id(blueprint_id)
+	return int(round(float(data.get("cost", 0)) * DB.balance_mult("progression", "research_cost", 1.0)))
+
+
+func research_point_cost(blueprint_id: String) -> int:
+	var data := DB.blueprint_by_id(blueprint_id)
+	return maxi(1, int(ceil(float(data.get("research", 1)) * DB.balance_mult("progression", "research_points", 1.0))))
+
+
+func fund_research_cost() -> int:
+	return int(round(1500.0 * DB.balance_mult("progression", "research_cost", 1.0)))
+
+
 func hull_license_lock_reason(license_id: String) -> String:
 	if license_id.is_empty() or hull_license_owned(license_id):
 		return ""
@@ -455,7 +483,7 @@ func hull_license_lock_reason(license_id: String) -> String:
 			missing.append(_requirement_display_name(rid))
 	if not missing.is_empty():
 		return "Requires %s" % " and ".join(missing)
-	var cost := int(data.get("cost", 0))
+	var cost := hull_license_cost(license_id)
 	if credits < cost:
 		return "Need %d credits" % (cost - credits)
 	return ""
@@ -480,7 +508,7 @@ func buy_hull_license(license_id: String) -> bool:
 	var data := DB.hull_license_data(license_id)
 	if data.is_empty():
 		return false
-	credits -= int(data.get("cost", 0))
+	credits -= hull_license_cost(license_id)
 	hull_licenses.append(license_id)
 	toast.emit("Hull license purchased: %s" % String(data.get("name", license_id)), Color("#6ee7a8"))
 	_notify()
@@ -501,10 +529,15 @@ func ship_available_here(id: String = "") -> bool:
 	return true
 
 
+func ship_cost(id: String) -> int:
+	return int(DB.ship_data(id).get("cost", 0))
+
+
 func ship_build_credits(id: String = "") -> int:
 	var sid := id if not id.is_empty() else current_ship
 	var data := DB.ship_data(sid)
-	return int(data.get("build_credits", data.get("cost", 0)))
+	var raw := float(data.get("build_credits", data.get("cost", 0)))
+	return int(round(raw * DB.balance_mult("progression", "ship_cost", 1.0)))
 
 
 func ship_build_components(id: String = "") -> Dictionary:
@@ -1896,7 +1929,7 @@ func can_learn_skill(id: String) -> bool:
 	var s := DB.skill_by_id(id)
 	if s.is_empty() or has_skill(id):
 		return false
-	if skill_points < int(s.get("cost", 1)):
+	if skill_points < skill_point_cost(id):
 		return false
 	for req in s.get("requires", []):
 		if not has_skill(String(req)):
@@ -1912,7 +1945,7 @@ func learn_skill(id: String) -> bool:
 		toast.emit("Skill unavailable", Color("#ff6b6b"))
 		return false
 	var s := DB.skill_by_id(id)
-	skill_points -= int(s.get("cost", 1))
+	skill_points -= skill_point_cost(id)
 	skills.append(id)
 	recalculate_stats(false)
 	toast.emit("Skill learned: %s" % String(s.get("name", id)), Color("#c79cff"))
@@ -1926,7 +1959,7 @@ func can_buy_ship(id: String) -> bool:
 		return false
 	if not hull_license_owned(ship_license_id(id)) or not ship_available_here(id):
 		return false
-	if credits < int(data.get("cost", 0)):
+	if credits < ship_cost(id):
 		return false
 	for bp in DB.blueprints:
 		if String(bp.get("unlocks_ship", "")) == id and String(bp.get("id", "")) not in researched_blueprints:
@@ -1941,7 +1974,7 @@ func buy_ship(id: String) -> bool:
 	if not can_buy_ship(id):
 		toast.emit("Ship purchase unavailable", Color("#ff6b6b"))
 		return false
-	credits -= int(DB.ship_data(id).get("cost", 0))
+	credits -= ship_cost(id)
 	owned_ships.append(id)
 	var previous := current_ship
 	current_ship = id

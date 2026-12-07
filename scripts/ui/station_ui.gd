@@ -1448,7 +1448,7 @@ func _build_shipyard_tab(v: VBoxContainer) -> void:
 		if owned:
 			_label(lic_row, "LICENSED", 12, GREEN)
 		else:
-			var lic_btn := _cost_button(lic_row, "LICENSE", GOLD, 110, int(lic.get("cost", 0)))
+			var lic_btn := _cost_button(lic_row, "LICENSE", GOLD, 110, Game.hull_license_cost(lid))
 			lic_btn.disabled = not Game.can_buy_hull_license(lid)
 			lic_btn.tooltip_text = reason
 			lic_btn.pressed.connect(_buy_hull_license.bind(lid))
@@ -1474,7 +1474,7 @@ func _build_shipyard_tab(v: VBoxContainer) -> void:
 		var left := VBoxContainer.new()
 		left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row2.add_child(left)
-		_label(left, "%s  //  %d cr" % [String(data.get("name", id)), int(data.get("cost", 0))], 16, TEXT)
+		_label(left, "%s  //  %d cr" % [String(data.get("name", id)), Game.ship_cost(id)], 16, TEXT)
 		_label(left, "%s %s   Power %.1f   Cargo %d   Mining %.1f   Speed %d   Hull %d" % [
 			String(data.get("role", "general")).capitalize(), String(data.get("size", "s")).to_upper(),
 			float(data.get("power", 1.0)), int(data.get("cargo", 0)),
@@ -1494,7 +1494,7 @@ func _build_shipyard_tab(v: VBoxContainer) -> void:
 		var actions := HBoxContainer.new()
 		actions.add_theme_constant_override("separation", 8)
 		left.add_child(actions)
-		var btn := _cost_button(actions, "BUY", GREEN, 96, int(data.get("cost", 0)))
+		var btn := _cost_button(actions, "BUY", GREEN, 96, Game.ship_cost(id))
 		btn.disabled = not Game.can_buy_ship(id)
 		btn.tooltip_text = "" if licensed else "Purchase the %s first" % license_id
 		btn.pressed.connect(_buy_ship.bind(id))
@@ -1610,8 +1610,9 @@ func _build_skills_tab(v: VBoxContainer) -> void:
 			var left := VBoxContainer.new()
 			left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			h.add_child(left)
+			var skill_cost := Game.skill_point_cost(id)
 			_label(left, "%s   (%d pt%s)" % [
-				String(s.get("name", id)), int(s.get("cost", 1)), "" if int(s.get("cost", 1)) == 1 else "s",
+				String(s.get("name", id)), skill_cost, "" if skill_cost == 1 else "s",
 			], 16, TEXT if Game.has_skill(id) else ACCENT)
 			_label(left, String(s.get("effect", "")), 12, GREEN)
 			var d := _label(left, String(s.get("desc", "")), 12, MUTED)
@@ -2168,7 +2169,7 @@ func _build_outfitting_tab(v: VBoxContainer) -> void:
 		left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		h.add_child(left)
 		_label(left, "%s   //   %s   //   %d cr" % [
-			String(data.get("name", mid)), String(data.get("slot", "utility")).to_upper(), int(data.get("cost", 0)),
+			String(data.get("name", mid)), String(data.get("slot", "utility")).to_upper(), Game.module_cost(mid),
 		], 16, TEXT)
 		_label(left, _effects_text(data.get("effects", {})), 12, GREEN)
 		var d := _label(left, String(data.get("desc", "")), 12, MUTED)
@@ -2184,7 +2185,7 @@ func _build_outfitting_tab(v: VBoxContainer) -> void:
 		if Game.stored_module_count(mid) > 0:
 			var fit := _button(right, "FIT STORED", ACCENT, 128)
 			fit.pressed.connect(_equip_stored.bind(mid))
-		var buy := _cost_button(right, "BUY & FIT", GREEN, 128, int(data.get("cost", 0)))
+		var buy := _cost_button(right, "BUY & FIT", GREEN, 128, Game.module_cost(mid))
 		buy.disabled = not Game.can_acquire_module(mid)
 		buy.pressed.connect(_acquire_module.bind(mid))
 
@@ -2796,8 +2797,9 @@ func _build_research_tab(v: VBoxContainer) -> void:
 	_label(v, "RESEARCH POINTS  %d      COMPLETED  %d / %d" % [
 		Game.research_points, Game.researched_blueprints.size(), DB.blueprints.size(),
 	], 15, GOLD)
-	var fund := _button(v, "FUND RESEARCH  (1500 cr -> +1 point)", Color("#c79cff"), 320)
-	fund.disabled = Game.credits < 1500
+	var fund_cost := Game.fund_research_cost()
+	var fund := _button(v, "FUND RESEARCH  (%d cr -> +1 point)" % fund_cost, Color("#c79cff"), 320)
+	fund.disabled = Game.credits < fund_cost
 	fund.pressed.connect(_fund_research)
 
 	_heading(v, "BLUEPRINTS")
@@ -2812,7 +2814,7 @@ func _build_research_tab(v: VBoxContainer) -> void:
 		h.add_child(left)
 		var researched := Game.blueprint_researched(bid)
 		_label(left, "%s   //   %d research + %d cr" % [
-			String(b.get("name", bid)), int(b.get("research", 1)), int(b.get("cost", 0)),
+			String(b.get("name", bid)), Game.research_point_cost(bid), Game.research_credit_cost(bid),
 		], 16, GREEN if researched else TEXT)
 		_label(left, "Unlocks: %s" % _blueprint_unlock_text(b), 12, ACCENT)
 		var d := _label(left, String(b.get("desc", "")), 12, MUTED)
