@@ -4131,6 +4131,11 @@ func _run_selftest() -> void:
 	var story_hud: Variant = HUD.new()
 	add_child(story_hud)
 	story_hud._set_log_mode("story")
+	var active_tab_sb := story_hud._campaign_tab.get_theme_stylebox("normal") as StyleBoxFlat
+	var idle_tab_sb := story_hud._objectives_tab.get_theme_stylebox("normal") as StyleBoxFlat
+	failures += _expect(active_tab_sb != null and idle_tab_sb != null
+		and active_tab_sb.bg_color.a > idle_tab_sb.bg_color.a,
+		"mission log tabs highlight the open tab")
 	var locked_header_visible := false
 	var locked_name_visible := false
 	for node in story_hud._objectives_box.get_children():

@@ -38,7 +38,6 @@ var _platform_label: Label
 var _heat_label: Label
 var _event_label: Label
 var _contract_label: Label
-var _contract_summary_label: Label
 var _speed: Label
 var _prompt: Label
 var _warning: Label
@@ -223,6 +222,7 @@ func _build_status_panel() -> void:
 func _build_objectives_panel() -> void:
 	var mobile := Game.is_mobile()
 	var v := _panel(_log_root, Vector2(1224, 18), Vector2(358, 0))
+	v.add_theme_constant_override("separation", 7)
 	_objectives_panel = v.get_parent() as Control
 
 	var head := HBoxContainer.new()
@@ -237,10 +237,6 @@ func _build_objectives_panel() -> void:
 	space.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	head.add_child(space)
 
-	_objectives_tab = _tab_button(head, "OBJECTIVES", "objectives")
-	_contracts_tab = _tab_button(head, "CONTRACTS", "contracts")
-	_campaign_tab = _tab_button(head, "STORY", "story")
-
 	_log_toggle = Button.new()
 	_log_toggle.flat = true
 	_log_toggle.focus_mode = Control.FOCUS_NONE
@@ -252,9 +248,26 @@ func _build_objectives_panel() -> void:
 	_log_toggle.visible = mobile
 	head.add_child(_log_toggle)
 
-	_contract_label = _label(v, "REP 0   SKILLS 0   PTS 0", 11, MUTED)
-	_contract_summary_label = _label(v, "CONTRACTS 0/0   COMPLETED 0   FAILED 0", 10, GOLD)
-	v.add_child(_spacer(2))
+	var tab_shell := PanelContainer.new()
+	tab_shell.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var shell_sb := StyleBoxFlat.new()
+	shell_sb.bg_color = Color(0.02, 0.05, 0.09, 0.9)
+	shell_sb.border_color = Color(0.22, 0.4, 0.55, 0.5)
+	shell_sb.set_border_width_all(1)
+	shell_sb.set_corner_radius_all(6)
+	shell_sb.content_margin_left = 3
+	shell_sb.content_margin_right = 3
+	shell_sb.content_margin_top = 3
+	shell_sb.content_margin_bottom = 3
+	tab_shell.add_theme_stylebox_override("panel", shell_sb)
+	v.add_child(tab_shell)
+	var tabs := HBoxContainer.new()
+	tabs.add_theme_constant_override("separation", 3)
+	tabs.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tab_shell.add_child(tabs)
+	_objectives_tab = _tab_button(tabs, "OBJECTIVES", "objectives")
+	_contracts_tab = _tab_button(tabs, "CONTRACTS", "contracts")
+	_campaign_tab = _tab_button(tabs, "STORY", "story")
 
 	var scroll := ScrollContainer.new()
 	scroll.custom_minimum_size = Vector2(330, 236)
@@ -270,7 +283,35 @@ func _build_objectives_panel() -> void:
 	_objectives_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_objectives_box.add_theme_constant_override("separation", 7)
 	scroll.add_child(_objectives_box)
+
+	var footer := HSeparator.new()
+	footer.add_theme_constant_override("separation", 2)
+	footer.modulate = Color(1, 1, 1, 0.25)
+	footer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(footer)
+	_contract_label = _label(v, "REP 0  ·  SKILLS 0  ·  PTS 0  ·  CONTRACTS 0/0", 10, MUTED)
 	_style_log_tabs()
+
+
+func _log_tab_style(active: bool, hover: bool = false) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	if active:
+		sb.bg_color = Color(0.12, 0.25, 0.36, 0.95)
+		sb.border_color = ACCENT
+	elif hover:
+		sb.bg_color = Color(0.08, 0.15, 0.22, 0.9)
+		sb.border_color = Color(0.3, 0.5, 0.65, 0.5)
+	else:
+		sb.bg_color = Color(0, 0, 0, 0)
+		sb.border_color = Color(0, 0, 0, 0)
+	sb.set_border_width_all(1)
+	sb.border_width_bottom = 2 if active else 1
+	sb.set_corner_radius_all(5)
+	sb.content_margin_left = 6
+	sb.content_margin_right = 6
+	sb.content_margin_top = 5
+	sb.content_margin_bottom = 5
+	return sb
 
 
 func _toggle_log() -> void:
@@ -283,8 +324,6 @@ func _apply_log_visibility() -> void:
 	var body := _log_expanded or not mobile
 	if _contract_label != null:
 		_contract_label.visible = body
-	if _contract_summary_label != null:
-		_contract_summary_label.visible = body
 	if _objectives_scroll != null:
 		_objectives_scroll.visible = body
 		_objectives_scroll.custom_minimum_size = Vector2(330, 320 if mobile else 236)
@@ -972,14 +1011,11 @@ func _refresh() -> void:
 	_heat_label.add_theme_color_override("font_color",
 		RED if Game.heat_for(Game.current_system) > 40.0 else MUTED)
 
-	_contract_label.text = "REP %d   SKILLS %d   PTS %d" % [
+	_contract_label.text = "REP %d  ·  SKILLS %d  ·  PTS %d  ·  CONTRACTS %d/%d" % [
 		Game.reputation, Game.skills.size(), Game.skill_points,
-	]
-	_contract_summary_label.text = "CONTRACTS %d/%d   COMPLETED %d   FAILED %d" % [
 		Game.active_contracts.size(), Game.contract_slots(),
-		Game.completed_contracts.size(), Game.failed_contracts.size(),
 	]
-	_contract_summary_label.add_theme_color_override("font_color",
+	_contract_label.add_theme_color_override("font_color",
 		GOLD if not Game.active_contracts.is_empty() else MUTED)
 
 	_refresh_tracked()
@@ -1040,12 +1076,34 @@ func _set_log_mode(mode: String) -> void:
 
 
 func _style_log_tabs() -> void:
-	if _objectives_tab == null or _contracts_tab == null:
-		return
-	_objectives_tab.add_theme_color_override("font_color", ACCENT if _log_mode == "objectives" else MUTED)
-	_contracts_tab.add_theme_color_override("font_color", ACCENT if _log_mode == "contracts" else MUTED)
+	var tabs := [
+		[_objectives_tab, "objectives"],
+		[_contracts_tab, "contracts"],
+		[_campaign_tab, "story"],
+	]
+	var remaining := 0
+	for o in DB.objectives:
+		if String(o.get("id", "")) not in Game.completed:
+			remaining += 1
+	for pair in tabs:
+		var tab = pair[0]
+		if tab == null:
+			continue
+		var active := _log_mode == String(pair[1])
+		tab.add_theme_stylebox_override("normal", _log_tab_style(active, false))
+		tab.add_theme_stylebox_override("hover", _log_tab_style(active, true))
+		tab.add_theme_stylebox_override("pressed", _log_tab_style(true, false))
+		tab.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+		tab.add_theme_color_override("font_color", TEXT if active else MUTED)
+		tab.add_theme_color_override("font_hover_color", ACCENT)
+		tab.add_theme_color_override("font_pressed_color", TEXT)
+		tab.add_theme_color_override("font_focus_color", TEXT)
+	if _objectives_tab != null:
+		_objectives_tab.text = "%s %d" % [Loc.localize("OBJECTIVES"), remaining]
+	if _contracts_tab != null:
+		_contracts_tab.text = "%s %d" % [Loc.localize("CONTRACTS"), Game.active_contracts.size()]
 	if _campaign_tab != null:
-		_campaign_tab.add_theme_color_override("font_color", ACCENT if _log_mode == "story" else MUTED)
+		_campaign_tab.text = Loc.localize("STORY")
 
 
 func _update_log_panel_position() -> void:
@@ -1065,9 +1123,11 @@ func _update_log_panel_position() -> void:
 	var top := 18.0 + safe.y
 	var right := 18.0 + safe.z
 	var bottom := 18.0 + safe.w
-	var width := _objectives_panel.size.x
+	var width := maxf(_objectives_panel.size.x,
+		_objectives_panel.get_combined_minimum_size().x)
 	if width <= 1.0:
 		width = 358.0
+	width = maxf(width, 358.0)
 	# Top-left status, top-right mission log and the flight prompts.
 	if _status_panel != null and is_instance_valid(_status_panel):
 		_status_panel.position = Vector2(left, top)
@@ -1237,6 +1297,7 @@ func _refresh_log(force: bool) -> void:
 		return
 	_log_signature = sig
 	_log_dirty = false
+	_style_log_tabs()
 
 	for c in _objectives_box.get_children():
 		_objectives_box.remove_child(c)
@@ -1568,11 +1629,12 @@ func _tab_button(parent: Node, text: String, mode: String) -> Button:
 	var b := Button.new()
 	var mobile := Game.is_mobile()
 	b.text = Loc.localize(text)
-	b.flat = true
+	b.flat = false
 	b.focus_mode = Control.FOCUS_NONE
-	b.add_theme_font_size_override("font_size", 13 if mobile else 10)
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.add_theme_font_size_override("font_size", 11 if mobile else 9)
 	b.add_theme_color_override("font_color", MUTED)
-	b.custom_minimum_size = Vector2(0, 36 if mobile else 18)
+	b.custom_minimum_size = Vector2(0, 32 if mobile else 26)
 	b.pressed.connect(_set_log_mode.bind(mode))
 	parent.add_child(b)
 	return b
