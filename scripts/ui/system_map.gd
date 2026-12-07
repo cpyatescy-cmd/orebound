@@ -178,6 +178,8 @@ func entry_at(point: Vector2) -> Dictionary:
 	var best: Dictionary = {}
 	var best_d := INF
 	for entry in entries():
+		if not entry.has("pos"):
+			continue
 		var kind := String(entry.get("kind", ""))
 		if kind == "asteroid_summary":
 			continue
@@ -240,6 +242,8 @@ func _draw() -> void:
 		GRID, 1.0)
 
 	for entry in entries():
+		if not entry.has("pos"):
+			continue
 		var kind := String(entry.get("kind", ""))
 		if kind == "asteroid_summary":
 			continue

@@ -2427,8 +2427,11 @@ func _build_factory_floor_tab(v: VBoxContainer) -> void:
 	toggle.pressed.connect(_toggle_factory_view)
 	_label(view_row, "3D: wheel zoom / middle-drag orbit. 2D: gamepad cursor. View only: inspect the example layout.", 10, MUTED)
 
+	var iso = null
 	if _factory_iso:
-		var iso = FactoryIsoViewScript.new()
+		var iso_script: Script = FactoryIsoViewScript
+		iso = iso_script.new() if iso_script.can_instantiate() else null
+	if iso != null:
 		iso.main = main
 		iso.station_ui = self
 		iso.system_id = Game.current_system
@@ -2441,17 +2444,22 @@ func _build_factory_floor_tab(v: VBoxContainer) -> void:
 		_factory_grid = null
 		left.add_child(iso)
 	else:
-		var grid = FactoryGridScript.new()
-		grid.main = main
-		grid.station_ui = self
-		grid.system_id = Game.current_system
-		grid.preview_state = preview_state
-		grid.view_only = readonly
-		grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		_factory_grid = grid
-		_factory_iso_view = null
-		left.add_child(grid)
+		_factory_iso = false
+		var grid_script: Script = FactoryGridScript
+		var grid = grid_script.new() if grid_script.can_instantiate() else null
+		if grid != null:
+			grid.main = main
+			grid.station_ui = self
+			grid.system_id = Game.current_system
+			grid.preview_state = preview_state
+			grid.view_only = readonly
+			grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
+			_factory_grid = grid
+			_factory_iso_view = null
+			left.add_child(grid)
+		else:
+			_label(left, "FACTORY VIEW UNAVAILABLE  //  Reopen the station to reload the view.", 12, RED)
 
 	if not readonly and _factory_selected_cell.x >= 0:
 		_build_machine_config(left)

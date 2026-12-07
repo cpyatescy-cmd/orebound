@@ -5039,6 +5039,8 @@ func _run_selftest() -> void:
 	failures += _expect(test_ui._select_page_by_title(Loc.t("tab.factory", "Factory Floor")),
 		"factory floor is visible at a communal hub")
 	failures += _expect(test_ui._is_factory_readonly(), "communal factory floor is view only")
+	failures += _expect(test_ui._factory_iso_view != null or test_ui._factory_grid != null,
+		"factory floor view instantiates")
 	var preview_cells: Dictionary = Game.hub_factory_preview("sol").get("cells", {})
 	var sample_cell := Game.factory_parse_key(String(preview_cells.keys()[0]))
 	var iso_name := ""
@@ -5265,9 +5267,12 @@ func _run_selftest() -> void:
 	var has_unscanned := false
 	var has_scanned := false
 	var only_map_kinds := true
+	var all_have_pos := true
 	var allowed_kinds := ["star", "planet", "station", "large_asteroid", "asteroid", "asteroid_summary", "jump"]
 	for entry in local_entries:
 		var kind := String(entry.get("kind", ""))
+		if kind != "asteroid_summary" and not entry.has("pos"):
+			all_have_pos = false
 		if kind not in allowed_kinds:
 			only_map_kinds = false
 		match kind:
@@ -5288,6 +5293,7 @@ func _run_selftest() -> void:
 	failures += _expect(has_asteroid and has_scanned and has_unscanned,
 		"local system map covers scanned and unscanned asteroids")
 	failures += _expect(only_map_kinds, "local system map never lists ships")
+	failures += _expect(all_have_pos, "every drawable system-map entry has a position")
 	local_map.queue_free()
 	_clear_world()
 

@@ -12,6 +12,9 @@ Automated weekly build.
 - Asteroid ore patches are another 50% richer (`mining.patch_richness` 1.38 → 2.07).
 - The mission log shows live objective progress, such as `[200 / 400]`, instead of only the
   final target.
+- Crash reports are hardened against failed view scripts: the factory floor falls back to
+  the 2D grid instead of aborting the station, and the local system map skips entries
+  without a draw position.
 - Crash reports no longer create duplicate GitHub issues. A session is identified by its
   start time instead of its changing heartbeat, and a session whose process is still alive
   is not reported as a crash. The relay also keys issues by report id so a retried upload
