@@ -285,7 +285,8 @@ regenerating **shield** and a forward weapon:
 
 - press **Space** to fire at the nearest hostile inside weapon range;
 - shields absorb damage first and recharge after four seconds out of fire;
-- kills pay a credit bounty and count toward bounty contracts and the campaign;
+- kills pay a credit bounty and count toward bounty contracts and war progress, but not
+  toward the "earn credits from sales" objective;
 - destroyed raiders drop cargo scaled to hull size: small ships drop a few basic materials,
   medium ships drop refined components, and large wrecks drop multiple high-value components;
 - **starter and core systems** now have a calmer ambient cadence: Sol starts with at most

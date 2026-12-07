@@ -358,6 +358,7 @@ func sell(id: String, amount: int) -> int:
 	Game.remove_item(id, amount)
 	Game.credits += price
 	Game.credits_earned += price
+	Game.sales_credits += price
 	_market_stock_add(Game.current_system, id, amount)
 	record_market_action(Game.current_system, id, amount, false, "player")
 	record_price_snapshot()
@@ -528,6 +529,7 @@ func sell_contraband(id: String, amount: int = 1) -> int:
 	Game.remove_item(id, amount)
 	Game.credits += price
 	Game.credits_earned += price
+	Game.sales_credits += price
 	Game.contraband_heat[Game.current_system] = minf(100.0, heat_for(Game.current_system) + 6.0 * float(amount))
 	Game.toast.emit("Black market sale  +%d cr  (heat rising)" % price, Color("#c79cff"))
 	Game._notify()

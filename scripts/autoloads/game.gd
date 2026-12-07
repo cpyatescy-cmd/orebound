@@ -59,6 +59,7 @@ var pending_cargo_transfers: Array = []
 
 var mined_total: int = 0
 var credits_earned: int = 0
+var sales_credits: int = 0
 var outposts: int = 0
 var jumps: int = 0
 
@@ -1612,6 +1613,7 @@ func _fill_trade_order(order: Dictionary) -> bool:
 		order["filled"] = int(order.get("filled", 0)) + qty2
 		credits += fill_price2 * qty2
 		credits_earned += fill_price2 * qty2
+		sales_credits += fill_price2 * qty2
 		market_stock_add_at(station_key, item, qty2)
 		record_market_action(system_id, item, qty2, false, "order")
 		log_economy("LIMIT SELL FILLED %d %s @ %d cr" % [qty2, DB.item_name(item).to_upper(), fill_price2])
@@ -3096,6 +3098,7 @@ func _factory_sell_port(system_id: String, st: Dictionary, buf: Dictionary) -> b
 		_factory_buf_take(items, iid, count)
 		credits += price
 		credits_earned += price
+		sales_credits += price
 		st["sold"] = int(st.get("sold", 0)) + price
 		_economy._market_stock_add(system_id, iid, count)
 		record_market_action(system_id, iid, count, false, "factory")
@@ -4214,6 +4217,7 @@ func _accept_npc_trade_offer() -> bool:
 		remove_item(item_id, amount)
 		credits += total
 		credits_earned += total
+		sales_credits += total
 		npc_trade(current_system, item_id, amount, String(npc_offer.get("faction", "")), false)
 		var fid := String(npc_offer.get("faction", ""))
 		if not fid.is_empty():
@@ -5075,6 +5079,8 @@ func _check_objectives() -> void:
 				ok = item_count(String(goal.get("id", ""))) >= int(goal.get("amount", 0))
 			"credits_earned":
 				ok = credits_earned >= int(goal.get("amount", 0))
+			"sales_credits":
+				ok = sales_credits >= int(goal.get("amount", 0))
 			"outposts":
 				ok = outposts >= int(goal.get("amount", 0))
 			"skills":
@@ -5253,6 +5259,7 @@ func reset_run() -> void:
 	cargo_capacity = 60
 	mined_total = 0
 	credits_earned = 0
+	sales_credits = 0
 	outposts = 0
 	jumps = 0
 	upgrades = _default_upgrades()
@@ -5365,6 +5372,7 @@ func to_dict() -> Dictionary:
 		"cargo_capacity": cargo_capacity,
 		"mined_total": mined_total,
 		"credits_earned": credits_earned,
+		"sales_credits": sales_credits,
 		"outposts": outposts,
 		"jumps": jumps,
 		"upgrades": upgrades.duplicate(true),
@@ -5472,6 +5480,7 @@ func from_dict(d: Dictionary) -> void:
 	cargo_capacity = int(d.get("cargo_capacity", 60))
 	mined_total = int(d.get("mined_total", 0))
 	credits_earned = int(d.get("credits_earned", 0))
+	sales_credits = int(d.get("sales_credits", 0))
 	outposts = int(d.get("outposts", 0))
 	jumps = int(d.get("jumps", 0))
 	upgrades = d.get("upgrades", {})

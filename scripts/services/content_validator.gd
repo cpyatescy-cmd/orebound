@@ -7,8 +7,8 @@ extends RefCounted
 
 const ID_PATTERN := "^[a-z0-9_]+$"
 const ITEM_CATEGORIES := ["ore", "refined", "component", "chemical", "commodity", "contraband"]
-const GOAL_TYPES := ["mined", "item", "credits_earned", "outposts", "skills", "contracts",
-	"systems", "kills", "modules", "anomalies", "system"]
+const GOAL_TYPES := ["mined", "item", "credits_earned", "sales_credits", "outposts", "skills",
+	"contracts", "systems", "kills", "modules", "anomalies", "system"]
 const CONTRACT_TYPES := ["extraction", "processing", "delivery", "bounty"]
 const FACTORY_CATEGORIES := ["port", "belt", "power", "processor", "storage", "defense", "upgrade"]
 const FACTORY_MODES := ["delivery", "input", "store", "market", "ship", "refine", "fabricate"]

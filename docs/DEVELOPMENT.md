@@ -240,7 +240,7 @@ construction, and save/load round-tripping with the versioned schema:
 .\play.ps1 -Headless -Test
 ```
 
-The current suite is **724 checks, 0 failures**.
+The current suite is **727 checks, 0 failures**.
 
 You can also regenerate the preview images:
 
@@ -338,7 +338,8 @@ entries, credit/research ranges, hull-damage range and spawn `weight`.
 up. The HUD, station tabs and section headers already route through localisation keys.
 
 **Add an objective** — append to `data/objectives.json`. Goal types supported:
-`mined`, `item`, `credits_earned`, `outposts`, `skills`, `contracts`, `systems`.
+`mined`, `item`, `credits_earned` (all income), `sales_credits` (market sales only),
+`outposts`, `skills`, `contracts`, `systems`.
 
 
 ---

@@ -3083,6 +3083,17 @@ func _run_selftest() -> void:
 	failures += _expect(earned == expected_sell, "sell price matches local modifier")
 	failures += _expect(Game.credits == before + earned, "credits increased on sale")
 
+	# combat bounties must not advance the "credits from sales" objective
+	Game.reset_run()
+	var sales_before := Game.sales_credits
+	Game.register_kill("sol", "", 60.0)
+	failures += _expect(Game.sales_credits == sales_before,
+		"kill bounty does not count toward sales")
+	Game.add_item_force("steel", 1)
+	var sold_credits := Game.sell("steel", 1)
+	failures += _expect(Game.sales_credits == sold_credits,
+		"market sales count toward the sales objective")
+
 	var expected_buy := Game.buy_price("coal", 5)
 	var before_buy := Game.credits
 	failures += _expect(Game.buy("coal", 5), "buy coal")
@@ -4543,6 +4554,7 @@ func _run_selftest() -> void:
 	Game.record_price_snapshot()
 	Game.contraband_heat["vega"] = 12.0
 	Game.kills = 4
+	Game.sales_credits = 123
 	Game.shield = 20.0
 	Game.owned_ships = ["kestrel", "prospector"]
 	Game.current_ship = "prospector"
@@ -4589,6 +4601,7 @@ func _run_selftest() -> void:
 	failures += _expect(Game.campaign_index == 4, "save/load roundtrip campaign")
 	failures += _expect(Game.heat_for("vega") > 0.0, "save/load roundtrip contraband heat")
 	failures += _expect(Game.kills == 4, "save/load roundtrip kills")
+	failures += _expect(Game.sales_credits == 123, "save/load roundtrip sales")
 	failures += _expect(Game.shield < Game.shield_max, "save/load roundtrip shield")
 	failures += _expect(Game.unpaid_wages == 2, "save/load roundtrip unpaid wages")
 	failures += _expect(not Game.dynamic_contracts.is_empty(), "save/load roundtrip shortage contracts")

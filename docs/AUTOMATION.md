@@ -175,7 +175,7 @@ The nightly workflow remains daily; the weekly workflow is the versioned release
 
 - compiles the Python automation scripts;
 - installs Godot headless;
-- runs the full 724-check suite.
+- runs the full 727-check suite.
 
 ## Repository settings
 

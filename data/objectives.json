@@ -24,7 +24,7 @@
     "id": "market_presence",
     "text": "Earn 400 credits from sales",
     "hint": "Sell refined goods at the station Market.",
-    "goal": { "type": "credits_earned", "amount": 400 },
+    "goal": { "type": "sales_credits", "amount": 400 },
     "reward": 100
   },
   {
