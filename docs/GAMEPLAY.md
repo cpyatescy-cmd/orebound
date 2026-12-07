@@ -8,7 +8,7 @@ Orebound is a top-down space mining and factory sandbox. This page collects the 
 
 | Tab | What it does |
 | --- | --- |
-| **Refine** | Tiered metallurgy / chemistry chains: coke, iron, steel, aluminium, titanium, silicon, glass, water and methane, plus component refining into copper wire, ceramic insulators, carbon composite, rolled plate, aluminium sheet, magnet cores, optical lenses, titanium sheet, electrolyte, photonic wafers and superalloy billets. Every job is timed by recipe difficulty, with a live progress bar. Ready recipes sort to the top, and cargo plus station storage both count as inputs. Use **REFINE ALL** or Ctrl-click to batch. NPC-run stations charge a credit fee per run; player outposts refine for free. |
+| **Refine** | Tiered metallurgy / chemistry chains: coke, iron, steel, aluminium, titanium, silicon, glass, water and methane, plus component refining into copper wire, ceramic insulators, carbon composite, rolled plate, aluminium sheet, magnet cores, optical lenses, titanium sheet, electrolyte, photonic wafers and superalloy billets. Every job is timed by recipe difficulty, with a live progress bar. Ready recipes sort to the top, and cargo plus station storage both count as inputs. Use **REFINE ALL** or Ctrl-click to batch. If you hold the raw ore for the lower tiers, the bay chains them automatically into the higher-tier item at **90% of the combined time and fee** (surplus intermediates are returned). NPC-run stations charge a credit fee per run; player outposts refine for free. |
 | **Fabricate** | Tier 0–3 fabrication consuming the refined components: wafers, circuits, hull plates, thrusters, batteries, superconductors, fuel cells, advanced circuits, sensor arrays, cargo pods, mining drones, shield emitters, reactor cores, automated miners, jump cores, station cores, ion drives, outpost kits and mining platforms. Timed builds, ready recipes first; **TRACK** pins a fabrication recipe's requirements to the flight HUD. NPC-run stations charge a credit fee per run; player outposts fabricate for free. |
 | **Market** | Buy and sell local goods. Prices react to your trades, NPC faction traffic and active system events. Faction standing adjusts the spread. A **Black Market** section trades contraband at a premium and raises system heat. Limit orders let you post bids/asks with escrow, broker fees and partial fills. |
 | **Cargo & Storage** | Ship hold and per-system station storage in one page: both capacities and values, deposit/take 5 or all, jettison one stack or a single unit into space (recover with `R` near the canister), platform deliveries, and direct cargo handoff to another pilot in the same system. Storage capacity grows with skills, discovered systems, outposts and Storage Bay modules. |
@@ -34,7 +34,8 @@ recipe, so intermediate components such as hull plates, circuits and thrusters c
 directly to their manufacturing step. Each recipe has a **TRACK** checkbox that feeds its
 requirements into the mission-log tracked-build panel, and locked recipes link directly to the
 missing skill. Credit-gated buttons show a “need X more credits” tooltip; refinery and fabrication
-rows at NPC stations list their per-run fee, while player outposts are free. The Trade planner selects
+rows at NPC stations list their per-run fee, while player outposts are free. Refine rows that would
+need intermediate steps show **MULTISTAGE** and combine those steps at a 10% discount. The Trade planner selects
 any resource/consumable discovered or traded in known systems and charts its local price. The
 station header **MENU** button toggles the in-game menu while docked.
 

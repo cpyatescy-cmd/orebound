@@ -3147,6 +3147,55 @@ func _run_selftest() -> void:
 	Game.finish_crafting()
 	failures += _expect(Game.credits == credits_before_fab,
 		"player station fabrication has no fee")
+
+	# multistage refining: raw ore can drive a higher-tier recipe directly
+	Game.reset_run()
+	Game.current_station_key = "sol:Vesta Station"
+	Game.current_station_npc = false
+	Game.add_item_force("coal", 6)
+	Game.add_item_force("hematite", 4)
+	var steel_recipe := DB.recipe_by_id("steel")
+	var chain_quote := Game.craft_plan(steel_recipe)
+	failures += _expect(bool(chain_quote.get("chained", false)),
+		"steel can be refined in multiple stages")
+	failures += _expect(Game.can_craft(steel_recipe),
+		"multistage refine sees raw ore as craftable")
+	var chain_time := float(chain_quote.get("time", 0.0))
+	failures += _expect(is_equal_approx(chain_time, 46.8),
+		"multistage time combines lower tiers at 90%")
+	Game.credits = 500
+	failures += _expect(Game.craft("steel"), "start a multistage refine")
+	failures += _expect(is_equal_approx(float(Game.craft_job.get("duration", 0.0)),
+		chain_time / Game.craft_speed_multiplier("sol")), "multistage job uses combined time")
+	Game.finish_crafting()
+	failures += _expect(Game.item_count("steel") == 2 and Game.item_count("iron") == 1,
+		"multistage refine yields steel and surplus iron")
+	failures += _expect(Game.item_count("coal") == 0 and Game.item_count("hematite") == 0,
+		"multistage refine consumes the raw materials")
+	Game.reset_run()
+	Game.add_item_force("coal", 2)
+	failures += _expect(not Game.can_craft(steel_recipe), "multistage refine needs every raw material")
+	Game.reset_run()
+	Game.add_item_force("iron", 3)
+	Game.add_item_force("coke", 1)
+	var direct_quote := Game.craft_plan(steel_recipe)
+	failures += _expect(bool(direct_quote.get("direct", false))
+		and not bool(direct_quote.get("chained", false)), "direct steel keeps the direct path")
+	Game.reset_run()
+	Game.current_station_key = "sol:Vesta Station"
+	Game.current_station_npc = true
+	Game.credits = 500
+	Game.completed.append("steel_yourself")
+	Game.add_item_force("coal", 6)
+	Game.add_item_force("hematite", 4)
+	var npc_chain := Game.craft_plan(steel_recipe)
+	var chain_fee := int(npc_chain.get("fee", 0))
+	failures += _expect(chain_fee > 0, "multistage NPC refine quotes a combined fee")
+	var credits_before_chain := Game.credits
+	failures += _expect(Game.craft("steel"), "start a multistage NPC refine")
+	Game.finish_crafting()
+	failures += _expect(Game.credits == credits_before_chain - chain_fee,
+		"multistage NPC refine charges its combined fee")
 	Game.current_station_key = ""
 	Game.current_station_npc = false
 

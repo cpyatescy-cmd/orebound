@@ -16,6 +16,10 @@ Automated weekly build.
   value, minimum 1 cr, tunable via `economy.refine_fee` and `economy.fabricate_fee` in
   `data/balance.json`). Player outposts still craft for free. Industry rows show the
   fee, and batch sizes are capped by credits.
+- Refining now supports **multistage chains**: if you hold the raw ore for the lower
+  tiers, a higher-tier refine runs those steps automatically at 90% of the combined
+  time and credit fee, returning any surplus intermediates (e.g. coal + hematite to
+  steel). Direct inputs still take the normal direct path.
 - The desktop/PC star map is 25% taller (600 px instead of 480 px); phone layouts
   keep the compact height.
 - Station Storage and Cargo are now one **Cargo & Storage** page: both inventories,

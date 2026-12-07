@@ -1031,15 +1031,12 @@ func requirement_met(req: String) -> bool:
 	return false
 
 
+const CHAIN_DISCOUNT := 0.9
+const CHAIN_MAX_DEPTH := 8
+
+
 func can_craft(recipe: Dictionary) -> bool:
-	if recipe.is_empty() or not recipe_unlocked(recipe):
-		return false
-	if not has_crafting_items(recipe.get("inputs", {})):
-		return false
-	var fee := craft_fee(recipe)
-	if fee > 0 and credits < fee:
-		return false
-	return _net_volume(recipe) <= free_capacity() or _net_volume(recipe) <= 0
+	return bool(craft_plan(recipe).get("ok", false))
 
 
 func craft_fee(recipe: Dictionary, runs: int = 1) -> int:
@@ -1072,23 +1069,146 @@ func _net_volume(recipe: Dictionary) -> int:
 
 
 func _craft_block_reason(recipe: Dictionary) -> String:
+	var plan := craft_plan(recipe)
+	if bool(plan.get("ok", false)):
+		return ""
+	return String(plan.get("reason", "Missing ingredients"))
+
+
+func craft_plan(recipe: Dictionary, runs: int = 1) -> Dictionary:
+	## Quote a direct craft, or recursively combine lower-tier refining steps.
+	var plan := {
+		"ok": false, "reason": "", "direct": true, "chained": false,
+		"runs": maxi(1, runs), "inputs": {}, "outputs": {}, "leftovers": {},
+		"time": 0.0, "fee": 0,
+	}
 	if recipe.is_empty():
-		return "Unknown recipe"
+		plan["reason"] = "Unknown recipe"
+		return plan
+	if not recipe_unlocked(recipe):
+		plan["reason"] = _recipe_lock_reason(recipe)
+		return plan
+	var count := maxi(1, runs)
+	var direct_inputs: Dictionary = recipe.get("inputs", {})
+	if has_crafting_items(_scaled_costs(direct_inputs, count)):
+		plan["direct"] = true
+		plan["inputs"] = _scaled_costs(direct_inputs, count)
+		plan["outputs"] = _scaled_costs(recipe.get("outputs", {}), count)
+		plan["time"] = recipe_time(recipe, count)
+		plan["fee"] = craft_fee(recipe, count)
+		return _finalize_craft_plan(plan)
+	if String(recipe.get("category", "")) != "refine":
+		plan["reason"] = "Missing ingredients"
+		return plan
+	return _chain_plan(recipe, count)
+
+
+func _recipe_lock_reason(recipe: Dictionary) -> String:
 	var req_bp := String(recipe.get("requires_blueprint", ""))
 	if not req_bp.is_empty() and not blueprint_researched(req_bp):
 		var bp := DB.blueprint_by_id(req_bp)
 		return "Research required: %s" % String(bp.get("name", req_bp))
-	if not recipe_unlocked(recipe):
-		var skill := DB.skill_by_id(String(recipe.get("requires_skill", "")))
-		return "Skill required: %s" % String(skill.get("name", "unknown"))
-	if not has_crafting_items(recipe.get("inputs", {})):
-		return "Missing ingredients"
-	var fee := craft_fee(recipe)
-	if fee > 0 and credits < fee:
-		return "Crafting fee: %d cr required" % fee
-	if _net_volume(recipe) > free_capacity():
-		return "Not enough cargo space"
-	return ""
+	var skill := DB.skill_by_id(String(recipe.get("requires_skill", "")))
+	return "Skill required: %s" % String(skill.get("name", "unknown"))
+
+
+func _scaled_costs(costs, runs: int) -> Dictionary:
+	var out := {}
+	for id in costs:
+		out[String(id)] = int(costs[id]) * maxi(1, runs)
+	return out
+
+
+func _finalize_craft_plan(plan: Dictionary) -> Dictionary:
+	if int(plan.get("fee", 0)) > 0 and credits < int(plan["fee"]):
+		plan["reason"] = "Crafting fee: %d cr required" % int(plan["fee"])
+		return plan
+	if _plan_net_volume(plan) > free_capacity():
+		plan["reason"] = "Not enough cargo space"
+		return plan
+	plan["ok"] = true
+	return plan
+
+
+func _plan_net_volume(plan: Dictionary) -> int:
+	var in_v := 0
+	var out_v := 0
+	for id in plan.get("inputs", {}):
+		in_v += DB.item_volume(String(id)) * int(plan["inputs"][id])
+	for id in plan.get("outputs", {}):
+		out_v += DB.item_volume(String(id)) * int(plan["outputs"][id])
+	for id in plan.get("leftovers", {}):
+		out_v += DB.item_volume(String(id)) * int(plan["leftovers"][id])
+	return out_v - in_v
+
+
+func _chain_plan(recipe: Dictionary, runs: int) -> Dictionary:
+	var state := {
+		"ok": true, "reason": "", "inputs": {}, "leftovers": {},
+		"stock_used": {}, "time": 0.0, "fee": 0,
+	}
+	_expand_recipe(recipe, runs, state, 0)
+	var plan := {
+		"ok": bool(state["ok"]), "reason": String(state["reason"]),
+		"direct": false, "chained": true, "runs": runs,
+		"inputs": state["inputs"], "outputs": _scaled_costs(recipe.get("outputs", {}), runs),
+		"leftovers": state["leftovers"],
+		"time": float(state["time"]) * CHAIN_DISCOUNT,
+		"fee": int(round(float(state["fee"]) * CHAIN_DISCOUNT)),
+	}
+	if not bool(plan["ok"]):
+		return plan
+	return _finalize_craft_plan(plan)
+
+
+func _expand_recipe(recipe: Dictionary, runs: int, state: Dictionary, depth: int) -> void:
+	if not bool(state["ok"]):
+		return
+	if depth > CHAIN_MAX_DEPTH:
+		state["ok"] = false
+		state["reason"] = "Missing ingredients"
+		return
+	if depth > 0 and not recipe_unlocked(recipe):
+		state["ok"] = false
+		state["reason"] = _recipe_lock_reason(recipe)
+		return
+	state["time"] = float(state["time"]) + recipe_time(recipe, runs)
+	state["fee"] = int(state["fee"]) + craft_fee(recipe, runs)
+	for id in recipe.get("inputs", {}):
+		if not bool(state["ok"]):
+			return
+		_expand_ingredient(String(id), int(recipe["inputs"][id]) * runs, state, depth)
+
+
+func _expand_ingredient(id: String, need: int, state: Dictionary, depth: int) -> void:
+	if need <= 0 or not bool(state["ok"]):
+		return
+	var stock_used := int(state["stock_used"].get(id, 0))
+	var available := maxi(0, crafting_item_count(id) - stock_used)
+	var from_stock := mini(available, need)
+	if from_stock > 0:
+		state["stock_used"][id] = stock_used + from_stock
+		state["inputs"][id] = int(state["inputs"].get(id, 0)) + from_stock
+		need -= from_stock
+	if need <= 0:
+		return
+	var producer := DB.recipe_for_output(id)
+	if producer.is_empty() or String(producer.get("category", "")) != "refine":
+		state["ok"] = false
+		state["reason"] = "Missing ingredients"
+		return
+	var out_amount := int(producer.get("outputs", {}).get(id, 0))
+	if out_amount <= 0:
+		state["ok"] = false
+		state["reason"] = "Missing ingredients"
+		return
+	var sub_runs := int(ceil(float(need) / float(out_amount)))
+	_expand_recipe(producer, sub_runs, state, depth + 1)
+	if not bool(state["ok"]):
+		return
+	var surplus := out_amount * sub_runs - need
+	if surplus > 0:
+		state["leftovers"][id] = int(state["leftovers"].get(id, 0)) + surplus
 
 
 func _consume_crafting_item(id: String, amount: int) -> void:
@@ -1120,10 +1240,14 @@ func _apply_recipe(recipe: Dictionary) -> void:
 
 func _grant_outputs(recipe: Dictionary, runs: int = 1) -> void:
 	for id in recipe.get("outputs", {}):
-		var key := String(id)
-		var made := int(recipe["outputs"][id]) * runs
-		items[key] = item_count(key) + made
-		crafted_by_item[key] = int(crafted_by_item.get(key, 0)) + made
+		_grant_item(String(id), int(recipe["outputs"][id]) * runs)
+
+
+func _grant_item(id: String, amount: int) -> void:
+	if amount <= 0:
+		return
+	items[id] = item_count(id) + amount
+	crafted_by_item[id] = int(crafted_by_item.get(id, 0)) + amount
 
 
 func _apply_laser_unlock(recipe_id: String) -> void:
@@ -1186,47 +1310,36 @@ func start_craft(recipe_id: String, runs: int = 1) -> bool:
 		toast.emit("Finish the current build first", Color("#ffcf6b"))
 		return false
 	var recipe := DB.recipe_by_id(recipe_id)
-	var reason := _craft_block_reason(recipe)
-	if not reason.is_empty():
-		toast.emit(reason, Color("#ff6b6b"))
+	var single := craft_plan(recipe)
+	if not bool(single.get("ok", false)):
+		toast.emit(String(single.get("reason", "Nothing to build")), Color("#ff6b6b"))
 		return false
 	runs = clampi(runs, 1, maxi(1, max_craftable(recipe_id)))
-	var fee_per_run := craft_fee(recipe)
-	if fee_per_run > 0:
-		runs = mini(runs, credits / fee_per_run)
-		if runs <= 0:
-			toast.emit("Crafting fee: %d cr required" % fee_per_run, Color("#ff6b6b"))
-			return false
-
-	# Reserve the inputs now so they cannot be spent twice while the job runs.
-	var actual := 0
-	for i in range(runs):
-		if not _craft_block_reason(recipe).is_empty():
-			break
-		for id in recipe.get("inputs", {}):
-			_consume_crafting_item(String(id), int(recipe["inputs"][id]))
-		actual += 1
-	if actual <= 0:
-		toast.emit("Nothing to build", Color("#ff6b6b"))
-		return false
-
-	var total_fee := fee_per_run * actual
-	if total_fee > 0:
-		credits -= total_fee
-
-	var duration := recipe_time(recipe, actual) / maxf(0.2, craft_speed_multiplier(current_system))
+	var plan := craft_plan(recipe, runs)
+	if not bool(plan.get("ok", false)):
+		runs = 1
+		plan = single
+	if int(plan.get("fee", 0)) > 0:
+		credits -= int(plan["fee"])
+	for id in plan.get("inputs", {}):
+		_consume_crafting_item(String(id), int(plan["inputs"][id]))
+	var duration := float(plan.get("time", 0.0)) / maxf(0.2, craft_speed_multiplier(current_system))
 	craft_job = {
 		"recipe_id": recipe_id,
 		"name": String(recipe.get("name", recipe_id)),
 		"category": String(recipe.get("category", "")),
-		"runs": actual,
+		"runs": runs,
 		"elapsed": 0.0,
 		"duration": duration,
-		"fee": total_fee,
+		"fee": int(plan.get("fee", 0)),
+		"chained": bool(plan.get("chained", false)),
+		"outputs": plan.get("outputs", {}).duplicate(true),
+		"leftovers": plan.get("leftovers", {}).duplicate(true),
 	}
-	var fee_note := "  //  fee %d cr" % total_fee if total_fee > 0 else ""
-	toast.emit("Started %s x%d  (ETA %s%s)" % [
-		String(recipe.get("name", recipe_id)), actual, format_time(duration), fee_note,
+	var fee_note := "  //  fee %d cr" % int(plan.get("fee", 0)) if int(plan.get("fee", 0)) > 0 else ""
+	var chain_note := "  //  multistage" if bool(plan.get("chained", false)) else ""
+	toast.emit("Started %s x%d  (ETA %s%s%s)" % [
+		String(recipe.get("name", recipe_id)), runs, format_time(duration), fee_note, chain_note,
 	], Color("#4fd1ff"))
 	_notify()
 	return true
@@ -1246,15 +1359,26 @@ func _finish_crafting() -> void:
 	var recipe_id := String(craft_job.get("recipe_id", ""))
 	var runs := maxi(1, int(craft_job.get("runs", 1)))
 	var name := String(craft_job.get("name", recipe_id))
+	var outputs: Dictionary = craft_job.get("outputs", {})
+	var leftovers: Dictionary = craft_job.get("leftovers", {})
+	var chained := bool(craft_job.get("chained", false))
 	craft_job = {}
 	var recipe := DB.recipe_by_id(recipe_id)
 	if recipe.is_empty():
 		return
 	var first_laser := recipe_id == "mining_laser_mk2" and not researched_laser_mk2
-	_grant_outputs(recipe, runs)
+	if outputs.is_empty():
+		_grant_outputs(recipe, runs)
+	else:
+		for id in outputs:
+			_grant_item(String(id), int(outputs[id]))
+	for id in leftovers:
+		_grant_item(String(id), int(leftovers[id]))
 	_apply_laser_unlock(recipe_id)
 	if first_laser:
 		toast.emit("Mining Laser Mk II installed", Color("#ff8a5c"))
+	elif chained:
+		toast.emit("Multistage refined %s x%d" % [name, runs], Color("#6ee7a8"))
 	elif runs > 1:
 		toast.emit("Built %s x%d" % [name, runs], Color("#6ee7a8"))
 	else:
@@ -1290,6 +1414,21 @@ func max_craftable(recipe_id: String) -> int:
 	var recipe := DB.recipe_by_id(recipe_id)
 	if recipe.is_empty() or not recipe_unlocked(recipe):
 		return 0
+	if not has_crafting_items(recipe.get("inputs", {})):
+		if String(recipe.get("category", "")) != "refine" \
+				or not bool(craft_plan(recipe, 1).get("ok", false)):
+			return 0
+		var low := 1
+		var high := 999
+		var best := 0
+		while low <= high:
+			var mid := int((low + high) / 2.0)
+			if bool(craft_plan(recipe, mid).get("ok", false)):
+				best = mid
+				low = mid + 1
+			else:
+				high = mid - 1
+		return best
 	var most := 999
 	for id in recipe.get("inputs", {}):
 		most = mini(most, int(crafting_item_count(String(id)) / maxi(1, int(recipe["inputs"][id]))))

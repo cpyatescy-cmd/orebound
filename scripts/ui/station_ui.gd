@@ -981,9 +981,10 @@ func _job_panel(v: VBoxContainer, category: String) -> void:
 	card.add_child(bar)
 	var job_fee := int(Game.craft_job.get("fee", 0))
 	var fee_note := "  //  FEE %d cr" % job_fee if job_fee > 0 else ""
-	var lbl := _label(card, "RUN %d  //  %d%%  //  ETA %s%s" % [
+	var chain_note := "  //  MULTISTAGE" if bool(Game.craft_job.get("chained", false)) else ""
+	var lbl := _label(card, "RUN %d  //  %d%%  //  ETA %s%s%s" % [
 		Game.craft_job_runs(), int(round(Game.craft_progress() * 100.0)),
-		_duration_text(Game.craft_time_left()), fee_note,
+		_duration_text(Game.craft_time_left()), fee_note, chain_note,
 	], 12, GOLD)
 	_job_visual = { "bar": bar, "fill": fill, "label": lbl }
 
@@ -2976,10 +2977,19 @@ func _recipe_row(v: VBoxContainer, recipe: Dictionary) -> Control:
 			link.pressed.connect(_goto_recipe.bind(String(iid)))
 			source_row.add_child(link)
 	var runs := Game.max_craftable(String(recipe["id"]))
-	var time_text := "TIME  %s" % _duration_text(Game.recipe_time(recipe))
+	var quote := Game.craft_plan(recipe)
+	var chained := bool(quote.get("chained", false))
+	var quote_time := float(quote.get("time", 0.0))
+	if quote_time <= 0.0:
+		quote_time = Game.recipe_time(recipe)
+	var time_text := "TIME  %s" % _duration_text(quote_time)
+	if chained:
+		time_text += "   ·   MULTISTAGE"
 	if runs > 1:
 		time_text += "   ·   x%d" % runs
-	var fee := Game.craft_fee(recipe)
+	var fee := int(quote.get("fee", 0))
+	if not bool(quote.get("ok", false)) and fee <= 0:
+		fee = Game.craft_fee(recipe)
 	if fee > 0:
 		time_text += "   ·   FEE %d cr" % fee
 	_label(left, time_text, 11 if mobile else 10, GOLD)
@@ -3038,7 +3048,8 @@ func _recipe_row(v: VBoxContainer, recipe: Dictionary) -> Control:
 	if fee > 0 and Game.credits < fee:
 		btn.tooltip_text = "Crafting fee: need %d more credits" % (fee - Game.credits)
 	else:
-		btn.tooltip_text = "Ctrl-click to repeat until inputs run out"
+		btn.tooltip_text = ("Multistage: combines lower-tier steps at 90%% time and fee. " if chained else "") \
+			+ "Ctrl-click to repeat until inputs run out"
 	btn.pressed.connect(_craft.bind(rid))
 	var all_btn := _button(btns, "REFINE ALL" if refine_mode else "BUILD ALL",
 		GOLD, 112 if mobile else 100)
