@@ -16,6 +16,9 @@ Automated weekly build.
   value, minimum 1 cr, tunable via `economy.refine_fee` and `economy.fabricate_fee` in
   `data/balance.json`). Player outposts still craft for free. Industry rows show the
   fee, and batch sizes are capped by credits.
+- The **Star Map** now has **Galaxy** and **Local System** sub-tabs. The local view
+  maps the current star, planets, stations, large asteroids, scanned asteroids with
+  ore composition, unscanned asteroids and jump points — never ships.
 - Factory-floor modules now show their name on mouse hover in both the 3D and 2D
   views, and on touch hold (0.45 s) on mobile.
 - The station sidebar adds a white border around **Skills** whenever unspent skill

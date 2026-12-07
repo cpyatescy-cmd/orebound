@@ -22,6 +22,7 @@ const LogisticsShipScript := preload("res://scripts/world/logistics_ship.gd")
 const BeltRingScript := preload("res://scripts/world/belt_ring.gd")
 const RemoteShipScript := preload("res://scripts/world/remote_ship.gd")
 const StarMapScript := preload("res://scripts/ui/star_map.gd")
+const SystemMapScript := preload("res://scripts/ui/system_map.gd")
 const TouchControlsScript := preload("res://scripts/ui/touch_controls.gd")
 const MiningViewScript := preload("res://scripts/ui/mining_view.gd")
 const ModLoaderScript := preload("res://scripts/services/mod_loader.gd")
@@ -4806,6 +4807,12 @@ func _run_selftest() -> void:
 	failures += _expect(is_equal_approx(test_ui.starmap_height(), StationUI.STAR_MAP_HEIGHT),
 		"mobile star map keeps its compact height")
 	Game.force_mobile = false
+	test_ui._starmap_local = true
+	test_ui._rebuild()
+	failures += _expect(test_ui.find_children("*", "SystemMap", true, false).size() == 1,
+		"star map exposes a local system view")
+	test_ui._starmap_local = false
+	test_ui._rebuild()
 	var outfitting_index := test_ui._page_titles.find(Loc.t("tab.outfitting", "Outfitting"))
 	var shipyard_index := test_ui._page_titles.find(Loc.t("tab.shipyard", "Shipyard"))
 	failures += _expect(outfitting_index > shipyard_index
@@ -5152,6 +5159,52 @@ func _run_selftest() -> void:
 	add_child(map_view)
 	failures += _expect(is_instance_valid(map_view), "star map canvas instantiates")
 	map_view.queue_free()
+
+	Game.current_system = "sol"
+	_build_world()
+	var local_map: Variant = SystemMapScript.new()
+	local_map.main = self
+	local_map.system_id = "sol"
+	local_map.custom_minimum_size = Vector2(600, 420)
+	add_child(local_map)
+	if not Game.discovered_systems.has("proxima"):
+		Game.discovered_systems.append("proxima")
+	var scanned_rock: Variant = asteroids[0] if not asteroids.is_empty() else null
+	if scanned_rock != null:
+		scanned_rock.scanned = true
+	var local_entries: Array = local_map.entries()
+	var has_planet := false
+	var has_station := false
+	var has_asteroid := false
+	var has_jump := false
+	var has_unscanned := false
+	var has_scanned := false
+	var only_map_kinds := true
+	var allowed_kinds := ["star", "planet", "station", "large_asteroid", "asteroid", "asteroid_summary", "jump"]
+	for entry in local_entries:
+		var kind := String(entry.get("kind", ""))
+		if kind not in allowed_kinds:
+			only_map_kinds = false
+		match kind:
+			"planet":
+				has_planet = true
+			"station":
+				has_station = true
+			"asteroid":
+				has_asteroid = true
+				if bool(entry.get("scanned", false)):
+					has_scanned = true
+				else:
+					has_unscanned = true
+			"jump":
+				has_jump = true
+	failures += _expect(has_planet and has_station and has_jump,
+		"local system map covers planets, stations and jump points")
+	failures += _expect(has_asteroid and has_scanned and has_unscanned,
+		"local system map covers scanned and unscanned asteroids")
+	failures += _expect(only_map_kinds, "local system map never lists ships")
+	local_map.queue_free()
+	_clear_world()
 
 	# economy sanity: every transformation must add value
 	var negative_recipes := 0

@@ -23,6 +23,7 @@ const FactoryIsoViewScript := preload("res://scripts/ui/factory_iso_view.gd")
 const PriceChartScript := preload("res://scripts/ui/price_chart.gd")
 const DragScrollScript := preload("res://scripts/ui/drag_scroll.gd")
 const StarMapScript := preload("res://scripts/ui/star_map.gd")
+const SystemMapScript := preload("res://scripts/ui/system_map.gd")
 const StationVistaScript := preload("res://scripts/ui/station_vista.gd")
 
 var main
@@ -38,6 +39,7 @@ var _header_bar: Control
 var _footer_label: Label
 var _factory_mode := false
 var _starmap_selected := ""
+var _starmap_local := false
 var _page_controls: Array = []
 var _page_titles: Array = []
 var _page_categories: Array = []
@@ -1981,7 +1983,49 @@ func starmap_height() -> float:
 
 
 func _build_starmap_tab(v: VBoxContainer) -> void:
-	_section(v, "STAR MAP", "Galaxy seed %d. Discovered systems reveal their name, faction, ores, prices and hazard level. Dim contacts are uncharted until a jump reveals them." % Game.galaxy_seed)
+	if _starmap_local:
+		_section(v, "LOCAL SYSTEM", "%s. Stations, planets, asteroid fields and jump points. Scanned rocks carry ore data; no ships are shown." % String(DB.system_data(Game.current_system).get("name", Game.current_system)))
+	else:
+		_section(v, "STAR MAP", "Galaxy seed %d. Discovered systems reveal their name, faction, ores, prices and hazard level. Dim contacts are uncharted until a jump reveals them." % Game.galaxy_seed)
+	var map_tabs := HBoxContainer.new()
+	map_tabs.add_theme_constant_override("separation", 8)
+	v.add_child(map_tabs)
+	var galaxy_tab := _button(map_tabs, "GALAXY", ACCENT if not _starmap_local else MUTED, 110)
+	galaxy_tab.pressed.connect(_set_starmap_local.bind(false))
+	var local_tab := _button(map_tabs, "LOCAL SYSTEM", ACCENT if _starmap_local else MUTED, 154)
+	local_tab.pressed.connect(_set_starmap_local.bind(true))
+	if _starmap_local:
+		var local_map: Variant = SystemMapScript.new()
+		local_map.main = main
+		local_map.system_id = Game.current_system
+		local_map.custom_minimum_size = Vector2(0, starmap_height())
+		local_map.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		v.add_child(local_map)
+		var local_entries: Array = local_map.entries()
+		var planets := 0
+		var stations := 0
+		var asteroids := 0
+		var unscanned := 0
+		var jumps := 0
+		for entry in local_entries:
+			match String(entry.get("kind", "")):
+				"planet":
+					planets += 1
+				"station":
+					stations += 1
+				"asteroid":
+					asteroids += 1
+					if not bool(entry.get("scanned", false)):
+						unscanned += 1
+				"jump":
+					jumps += 1
+		var legend := _card(v)
+		_label(legend, "PLANETS %d   //   STATIONS %d   //   ASTEROIDS %d (%d unscanned)   //   JUMP POINTS %d" % [
+			planets, stations, asteroids, unscanned, jumps,
+		], 13, GREEN)
+		_label(legend, "STAR  //  PLANET  //  STATION  //  LARGE ASTEROID  //  SCANNED ASTEROID (ore colour)  //  UNSCANNED ASTEROID (grey ring)  //  JUMP POINT", 11, MUTED)
+		_label(legend, "Hover a marker (or hold on touch) for its name, ore composition and jump status.", 10, MUTED)
+		return
 	var selected := _starmap_selected
 	if selected.is_empty() or DB.system_data(selected).is_empty():
 		selected = Game.current_system
@@ -2147,6 +2191,13 @@ func _build_starmap_tab(v: VBoxContainer) -> void:
 
 func _pick_starmap(system_id: String) -> void:
 	_starmap_selected = system_id
+	call_deferred("_rebuild")
+
+
+func _set_starmap_local(value: bool) -> void:
+	if _starmap_local == value:
+		return
+	_starmap_local = value
 	call_deferred("_rebuild")
 
 
