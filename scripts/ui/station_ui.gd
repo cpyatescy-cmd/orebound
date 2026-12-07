@@ -3002,7 +3002,11 @@ func _recipe_row(v: VBoxContainer, recipe: Dictionary) -> Control:
 	track.button_pressed = Game.tracked_recipe == rid
 	track.tooltip_text = "Show this recipe's required items in the mission log."
 	track.add_theme_font_size_override("font_size", 14 if mobile else 12)
-	track.custom_minimum_size = Vector2(0, 36 if mobile else 18)
+	track.add_theme_color_override("font_color", TEXT)
+	track.add_theme_constant_override("h_separation", 6)
+	track.add_theme_icon_override("checked", _checkbox_icon(true))
+	track.add_theme_icon_override("unchecked", _checkbox_icon(false))
+	track.custom_minimum_size = Vector2(0, 36 if mobile else 22)
 	track.toggled.connect(func(on):
 		if on and Game.tracked_recipe != rid:
 			Game.set_tracked_recipe(rid)
@@ -3011,16 +3015,19 @@ func _recipe_row(v: VBoxContainer, recipe: Dictionary) -> Control:
 	)
 	right.add_child(track)
 
+	var refine_mode := String(recipe.get("category", "")) == "refine"
 	var busy := Game.crafting_busy()
 	var active_here := busy and String(Game.craft_job.get("recipe_id", "")) == rid
 	var btns := HBoxContainer.new()
 	btns.add_theme_constant_override("separation", 6)
 	right.add_child(btns)
-	var btn := _button(btns, "WORKING" if active_here else "BUILD", ACCENT, 100 if mobile else 94)
+	var btn := _button(btns, "WORKING" if active_here else ("REFINE" if refine_mode else "BUILD"),
+		ACCENT, 100 if mobile else 94)
 	btn.disabled = busy or not Game.can_craft(recipe)
 	btn.tooltip_text = "Ctrl-click to repeat until inputs run out"
 	btn.pressed.connect(_craft.bind(rid))
-	var all_btn := _button(btns, "ALL", GOLD, 70 if mobile else 58)
+	var all_btn := _button(btns, "REFINE ALL" if refine_mode else "BUILD ALL",
+		GOLD, 112 if mobile else 100)
 	all_btn.disabled = busy or not Game.can_craft(recipe)
 	all_btn.tooltip_text = "Repeat until inputs, skill or cargo space run out"
 	all_btn.pressed.connect(_craft_all.bind(rid))
@@ -3348,6 +3355,38 @@ func _label(parent: Node, text: String, size: int, color: Color) -> Label:
 		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	parent.add_child(l)
 	return l
+
+
+func _checkbox_icon(checked: bool) -> ImageTexture:
+	var px := 18 if _mobile() else 16
+	var img := Image.create(px, px, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0.0, 0.0, 0.0, 0.0))
+	var fill := Color(0.02, 0.05, 0.09, 0.95)
+	var edge := Color("#93a6bd")
+	var mark := Color("#6ee7a8")
+	img.fill_rect(Rect2i(1, 1, px - 2, px - 2), fill)
+	img.fill_rect(Rect2i(1, 1, px - 2, 1), edge)
+	img.fill_rect(Rect2i(1, px - 2, px - 2, 1), edge)
+	img.fill_rect(Rect2i(1, 1, 1, px - 2), edge)
+	img.fill_rect(Rect2i(px - 2, 1, 1, px - 2), edge)
+	if checked:
+		_pixel_line(img, Vector2i(3, int(px * 0.55)), Vector2i(int(px * 0.45), px - 4), mark)
+		_pixel_line(img, Vector2i(int(px * 0.45), px - 4), Vector2i(px - 3, 3), mark)
+	return ImageTexture.create_from_image(img)
+
+
+func _pixel_line(img: Image, a: Vector2i, b: Vector2i, color: Color) -> void:
+	var steps := maxi(absi(b.x - a.x), absi(b.y - a.y))
+	for i in range(steps + 1):
+		var t := float(i) / float(maxi(1, steps))
+		var p := Vector2i(
+			roundi(lerpf(float(a.x), float(b.x), t)),
+			roundi(lerpf(float(a.y), float(b.y), t)))
+		for dx in range(2):
+			for dy in range(2):
+				var x := clampi(p.x + dx, 0, img.get_width() - 1)
+				var y := clampi(p.y + dy, 0, img.get_height() - 1)
+				img.set_pixel(x, y, color)
 
 
 func _button(parent: Node, text: String, color: Color, width: int = 96) -> Button:

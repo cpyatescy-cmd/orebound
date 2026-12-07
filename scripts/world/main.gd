@@ -4688,6 +4688,43 @@ func _run_selftest() -> void:
 	failures += _expect(test_ui._tab_index == tab_before, "search focus blocks station tab shortcuts")
 	search_focus.queue_free()
 	test_ui._set_recipe_search("refine", "")
+
+	# refine rows use a checkbox to track and refine-specific action labels
+	var refine_row: Control = null
+	for entry in test_ui._recipe_rows.get("refine", []):
+		var candidate: Control = entry.get("control")
+		if candidate != null and is_instance_valid(candidate):
+			refine_row = candidate
+			break
+	var track_is_checkbox := false
+	var refine_actions: Array[String] = []
+	if refine_row != null:
+		for node in refine_row.find_children("*", "CheckBox", true, false):
+			if String((node as CheckBox).text) == "TRACK":
+				track_is_checkbox = true
+		for node in refine_row.find_children("*", "Button", true, false):
+			var action := node as Button
+			if not (action is CheckBox):
+				refine_actions.append(String(action.text))
+	failures += _expect(track_is_checkbox, "refine track control is a checkbox")
+	failures += _expect("REFINE" in refine_actions and "REFINE ALL" in refine_actions,
+		"refine rows use refine action labels")
+
+	var fabricate_row: Control = null
+	for entry in test_ui._recipe_rows.get("fabricate", []):
+		var candidate: Control = entry.get("control")
+		if candidate != null and is_instance_valid(candidate):
+			fabricate_row = candidate
+			break
+	var fabricate_actions: Array[String] = []
+	if fabricate_row != null:
+		for node in fabricate_row.find_children("*", "Button", true, false):
+			var action := node as Button
+			if not (action is CheckBox):
+				fabricate_actions.append(String(action.text))
+	failures += _expect("BUILD" in fabricate_actions and "BUILD ALL" in fabricate_actions,
+		"fabricate rows keep build action labels")
+
 	var original_rect: Rect2 = test_ui._win_rect
 	test_ui._win_rect = Rect2(1500.0, 850.0, 1188.0, 792.0)
 	test_ui._on_window_changed()

@@ -9,6 +9,9 @@ Automated weekly build.
 - Pirate kill bounties no longer count toward the "earn 400 credits from sales"
   objective. Market sales, limit orders, factory exports and NPC sales use their own
   `sales_credits` counter, so combat income cannot finish the objective.
+- The Refine tab labels its actions **REFINE** and **REFINE ALL**; Fabricate keeps
+  **BUILD** and **BUILD ALL**. The recipe **TRACK** control is now a high-contrast
+  checkbox.
 
 Release notes for Orebound. Older entries are kept for context; forward-looking plans live in [ROADMAP.md](ROADMAP.md).
 
