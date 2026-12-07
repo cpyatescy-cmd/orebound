@@ -8,7 +8,7 @@ Automated weekly build.
 
 Automated weekly build.
 
-## Unreleased
+## 0.4alpha — alpha release
 
 - Skill points can no longer be spent in the Sol starter system; train after discovering
   another system, with Jump Navigation I kept available to chart the first route. The
