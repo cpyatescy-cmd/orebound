@@ -6,6 +6,7 @@ extends SubViewportContainer
 
 const ACCENT := Color("#4fd1ff")
 const GOLD := Color("#ffcf6b")
+const FactoryTooltipScript := preload("res://scripts/ui/factory_tooltip.gd")
 
 var main
 var station_ui
@@ -26,6 +27,11 @@ var _pitch := -0.9
 var _zoom := 0.0
 var preview_state: Dictionary = {}
 var view_only := false
+var _module_tip
+var _touch_hold_time := 0.0
+var _touch_cell := Vector2i(-1, -1)
+var _touch_pos := Vector2.ZERO
+var _touch_holding := false
 
 
 func _cells() -> Dictionary:
@@ -117,6 +123,8 @@ func _ready() -> void:
 	_sync_floor()
 	_rebuild_modules()
 	_update_camera()
+	_module_tip = FactoryTooltipScript.new()
+	add_child(_module_tip)
 
 
 func _process(delta: float) -> void:
@@ -127,6 +135,12 @@ func _process(delta: float) -> void:
 	if sig != _signature:
 		_sync_floor()
 		_rebuild_modules()
+	if _touch_holding and _module_tip != null and not _module_tip.visible:
+		_touch_hold_time += delta
+		if _touch_hold_time >= 0.45:
+			var name := module_name(_touch_cell)
+			if not name.is_empty():
+				_module_tip.show_name(name, _touch_pos)
 	_animate_cargo()
 
 
@@ -329,7 +343,39 @@ func _animate_cargo() -> void:
 			_cargo_root.add_child(sphere)
 
 
+func module_name(at: Vector2i) -> String:
+	if at.x < 0 or at.y < 0:
+		return ""
+	var id := _module_at(at)
+	if id.is_empty():
+		return ""
+	var data := DB.factory_module_data(id)
+	return String(data.get("name", id))
+
+
 func _gui_input(event: InputEvent) -> void:
+	if event is InputEventScreenTouch:
+		if event.pressed:
+			_touch_cell = _cell_from_screen(event.position)
+			_touch_pos = event.position
+			_touch_hold_time = 0.0
+			_touch_holding = not module_name(_touch_cell).is_empty()
+			if _module_tip != null:
+				_module_tip.hide_tip()
+		else:
+			_touch_holding = false
+			if _module_tip != null:
+				_module_tip.hide_tip()
+		return
+	if event is InputEventScreenDrag and _touch_holding:
+		var drag_cell := _cell_from_screen(event.position)
+		if drag_cell != _touch_cell:
+			_touch_cell = drag_cell
+			_touch_hold_time = 0.0
+			if _module_tip != null:
+				_module_tip.hide_tip()
+		_touch_pos = event.position
+		return
 	if event is InputEventMouseButton:
 		if event.button_index == MOUSE_BUTTON_WHEEL_UP and event.pressed:
 			_camera.size = maxf(10.0, _camera.size * 0.9)
@@ -364,12 +410,15 @@ func _gui_input(event: InputEvent) -> void:
 			else:
 				Game.place_factory_module(system_id, at.x, at.y, tool)
 			accept_event()
-	elif event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_MIDDLE:
-		_orbit += event.relative.x * 0.008
-		_pitch = clampf(_pitch + event.relative.y * 0.006, -1.35, -0.35)
-		Game.factory_view["orbit"] = _orbit
-		Game.factory_view["pitch"] = _pitch
-		_update_camera()
+	elif event is InputEventMouseMotion:
+		if event.button_mask & MOUSE_BUTTON_MASK_MIDDLE:
+			_orbit += event.relative.x * 0.008
+			_pitch = clampf(_pitch + event.relative.y * 0.006, -1.35, -0.35)
+			Game.factory_view["orbit"] = _orbit
+			Game.factory_view["pitch"] = _pitch
+			_update_camera()
+		else:
+			tooltip_text = module_name(_cell_from_screen(event.position))
 
 
 func _cell_from_screen(point: Vector2) -> Vector2i:

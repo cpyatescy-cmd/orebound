@@ -4947,6 +4947,28 @@ func _run_selftest() -> void:
 	failures += _expect(test_ui._select_page_by_title(Loc.t("tab.factory", "Factory Floor")),
 		"factory floor is visible at a communal hub")
 	failures += _expect(test_ui._is_factory_readonly(), "communal factory floor is view only")
+	var preview_cells: Dictionary = Game.hub_factory_preview("sol").get("cells", {})
+	var sample_cell := Game.factory_parse_key(String(preview_cells.keys()[0]))
+	var iso_name := ""
+	if test_ui._factory_iso_view != null:
+		iso_name = String(test_ui._factory_iso_view.module_name(sample_cell))
+	failures += _expect(not iso_name.is_empty(),
+		"3D factory floor modules expose names for tooltips")
+	test_ui._factory_iso = false
+	test_ui._rebuild()
+	var grid_name := ""
+	if test_ui._factory_grid != null:
+		grid_name = String(test_ui._factory_grid.module_name(sample_cell))
+	failures += _expect(grid_name == iso_name,
+		"2D factory floor modules expose the same names")
+	if test_ui._factory_grid != null and test_ui._factory_grid._module_tip != null:
+		var tip = test_ui._factory_grid._module_tip
+		tip.show_name(iso_name, Vector2(10, 10))
+		failures += _expect(tip.visible and String(tip._label.text) == iso_name,
+			"factory touch tooltip shows the module name")
+		tip.hide_tip()
+	test_ui._factory_iso = true
+	test_ui._rebuild()
 	test_ui._select_page_by_title(Loc.t("tab.refine", "Refine"))
 	var after_factory_vp := test_ui._viewport_size()
 	var after_factory_width := test_ui._available_window_width(after_factory_vp)

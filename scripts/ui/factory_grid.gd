@@ -10,6 +10,7 @@ const COL_HOVER := Color(0.31, 0.82, 1.0, 0.35)
 const COL_BAD := Color(1.0, 0.35, 0.35, 0.30)
 const COL_CURSOR := Color(1.0, 0.85, 0.45, 0.95)
 const TEXT := Color("#dbe7f3")
+const FactoryTooltipScript := preload("res://scripts/ui/factory_tooltip.gd")
 
 var main
 var station_ui
@@ -25,6 +26,11 @@ var _hover := Vector2i(-1, -1)
 var _cursor := Vector2i(0, 0)
 var _cursor_active := false
 var _t := 0.0
+var _module_tip
+var _touch_hold_time := 0.0
+var _touch_cell := Vector2i(-1, -1)
+var _touch_pos := Vector2.ZERO
+var _touch_holding := false
 
 
 func _cols() -> int:
@@ -81,6 +87,8 @@ func _ready() -> void:
 	cols = _cols()
 	rows = _rows()
 	custom_minimum_size = Vector2(float(cols) * cell_size, float(rows) * cell_size)
+	_module_tip = FactoryTooltipScript.new()
+	add_child(_module_tip)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	focus_mode = Control.FOCUS_ALL
@@ -103,6 +111,12 @@ func _process(delta: float) -> void:
 		cols = next_cols
 		rows = next_rows
 		custom_minimum_size = Vector2(float(cols) * cell_size, float(rows) * cell_size)
+	if _touch_holding and _module_tip != null and not _module_tip.visible:
+		_touch_hold_time += delta
+		if _touch_hold_time >= 0.45:
+			var name := module_name(_touch_cell)
+			if not name.is_empty():
+				_module_tip.show_name(name, _touch_pos)
 	queue_redraw()
 
 
@@ -134,10 +148,33 @@ func _input(event: InputEvent) -> void:
 
 
 func _gui_input(event: InputEvent) -> void:
+	if event is InputEventScreenTouch:
+		if event.pressed:
+			_touch_cell = _cell_at(event.position)
+			_touch_pos = event.position
+			_touch_hold_time = 0.0
+			_touch_holding = not module_name(_touch_cell).is_empty()
+			if _module_tip != null:
+				_module_tip.hide_tip()
+		else:
+			_touch_holding = false
+			if _module_tip != null:
+				_module_tip.hide_tip()
+		return
+	if event is InputEventScreenDrag and _touch_holding:
+		var drag_cell := _cell_at(event.position)
+		if drag_cell != _touch_cell:
+			_touch_cell = drag_cell
+			_touch_hold_time = 0.0
+			if _module_tip != null:
+				_module_tip.hide_tip()
+		_touch_pos = event.position
+		return
 	if event is InputEventMouseMotion:
 		var next := _cell_at(event.position)
 		if next != _hover:
 			_hover = next
+			tooltip_text = module_name(next)
 			queue_redraw()
 		return
 	if event is InputEventMouseButton and event.pressed:
@@ -175,6 +212,16 @@ func _activate_cell(at: Vector2i) -> void:
 	else:
 		Game.place_factory_module(system_id, at.x, at.y, tool)
 	queue_redraw()
+
+
+func module_name(at: Vector2i) -> String:
+	if at.x < 0 or at.y < 0:
+		return ""
+	var id := _module_at(at)
+	if id.is_empty():
+		return ""
+	var data := DB.factory_module_data(id)
+	return String(data.get("name", id))
 
 
 func _cell_at(point: Vector2) -> Vector2i:

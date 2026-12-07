@@ -16,6 +16,8 @@ Automated weekly build.
   value, minimum 1 cr, tunable via `economy.refine_fee` and `economy.fabricate_fee` in
   `data/balance.json`). Player outposts still craft for free. Industry rows show the
   fee, and batch sizes are capped by credits.
+- Factory-floor modules now show their name on mouse hover in both the 3D and 2D
+  views, and on touch hold (0.45 s) on mobile.
 - The station sidebar adds a white border around **Skills** whenever unspent skill
   points are available, and clears it once they are spent.
 - Locked storylines are hidden from the mission log until they unlock; only the
