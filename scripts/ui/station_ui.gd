@@ -380,6 +380,7 @@ func open(station: Station) -> void:
 		_vista.accent = station.accent
 		_vista.station_name = station.station_name
 	Game.current_station_key = "%s:%s" % [Game.current_system, station.station_name]
+	Game.current_station_npc = not _is_player_station()
 	_open = true
 	_root.visible = true
 	_rebuild()
@@ -393,6 +394,7 @@ func close() -> void:
 	if _factory_mode:
 		_set_factory_mode(false)
 	Game.current_station_key = ""
+	Game.current_station_npc = false
 	_root.visible = false
 	if main != null:
 		main.on_station_closed()
@@ -977,9 +979,11 @@ func _job_panel(v: VBoxContainer, category: String) -> void:
 	bg.set_corner_radius_all(4)
 	bar.add_theme_stylebox_override("background", bg)
 	card.add_child(bar)
-	var lbl := _label(card, "RUN %d  //  %d%%  //  ETA %s" % [
+	var job_fee := int(Game.craft_job.get("fee", 0))
+	var fee_note := "  //  FEE %d cr" % job_fee if job_fee > 0 else ""
+	var lbl := _label(card, "RUN %d  //  %d%%  //  ETA %s%s" % [
 		Game.craft_job_runs(), int(round(Game.craft_progress() * 100.0)),
-		_duration_text(Game.craft_time_left()),
+		_duration_text(Game.craft_time_left()), fee_note,
 	], 12, GOLD)
 	_job_visual = { "bar": bar, "fill": fill, "label": lbl }
 
@@ -2971,6 +2975,9 @@ func _recipe_row(v: VBoxContainer, recipe: Dictionary) -> Control:
 	var time_text := "TIME  %s" % _duration_text(Game.recipe_time(recipe))
 	if runs > 1:
 		time_text += "   ·   x%d" % runs
+	var fee := Game.refine_fee(recipe)
+	if fee > 0:
+		time_text += "   ·   FEE %d cr" % fee
 	_label(left, time_text, 11 if mobile else 10, GOLD)
 	if not Game.recipe_unlocked(recipe):
 		var req_bp := String(recipe.get("requires_blueprint", ""))
@@ -3024,12 +3031,16 @@ func _recipe_row(v: VBoxContainer, recipe: Dictionary) -> Control:
 	var btn := _button(btns, "WORKING" if active_here else ("REFINE" if refine_mode else "BUILD"),
 		ACCENT, 100 if mobile else 94)
 	btn.disabled = busy or not Game.can_craft(recipe)
-	btn.tooltip_text = "Ctrl-click to repeat until inputs run out"
+	if fee > 0 and Game.credits < fee:
+		btn.tooltip_text = "Refining fee: need %d more credits" % (fee - Game.credits)
+	else:
+		btn.tooltip_text = "Ctrl-click to repeat until inputs run out"
 	btn.pressed.connect(_craft.bind(rid))
 	var all_btn := _button(btns, "REFINE ALL" if refine_mode else "BUILD ALL",
 		GOLD, 112 if mobile else 100)
 	all_btn.disabled = busy or not Game.can_craft(recipe)
-	all_btn.tooltip_text = "Repeat until inputs, skill or cargo space run out"
+	all_btn.tooltip_text = "Repeat until inputs, skill or cargo space run out" if fee <= 0 \
+		else "Repeat until inputs, skill, credits or cargo space run out"
 	all_btn.pressed.connect(_craft_all.bind(rid))
 	return panel
 

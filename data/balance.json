@@ -6,7 +6,8 @@
     "contract_time": 1.12,
     "upkeep": 1.10,
     "bounty": 1.12,
-    "salvage": 1.06
+    "salvage": 1.06,
+    "refine_fee": 0.08
   },
   "progression": {
     "ship_cost": 1.15,

@@ -12,6 +12,9 @@ Automated weekly build.
 - The Refine tab labels its actions **REFINE** and **REFINE ALL**; Fabricate keeps
   **BUILD** and **BUILD ALL**. The recipe **TRACK** control is now a high-contrast
   checkbox.
+- NPC-run stations charge a credit refining fee per run (8% of output value, minimum
+  1 cr, tunable via `economy.refine_fee` in `data/balance.json`). Player outposts still
+  refine for free. Refine rows show the fee, and batch sizes are capped by credits.
 
 Release notes for Orebound. Older entries are kept for context; forward-looking plans live in [ROADMAP.md](ROADMAP.md).
 

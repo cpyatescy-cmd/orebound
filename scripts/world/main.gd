@@ -3083,6 +3083,36 @@ func _run_selftest() -> void:
 	failures += _expect(earned == expected_sell, "sell price matches local modifier")
 	failures += _expect(Game.credits == before + earned, "credits increased on sale")
 
+	# NPC stations charge for refinery time; player outposts refine for free
+	Game.reset_run()
+	Game.current_station_key = "sol:Vesta Station"
+	Game.current_station_npc = true
+	var coke_recipe := DB.recipe_by_id("coke")
+	var refine_fee := Game.refine_fee(coke_recipe)
+	failures += _expect(refine_fee > 0, "NPC station quotes a refining fee")
+	Game.add_item_force("coal", 4)
+	var credits_before_fee := Game.credits
+	failures += _expect(Game.craft("coke"), "craft at an NPC station")
+	Game.finish_crafting()
+	failures += _expect(Game.credits == credits_before_fee - refine_fee,
+		"NPC refining charges the quoted fee")
+	Game.current_station_npc = false
+	credits_before_fee = Game.credits
+	Game.add_item_force("coal", 2)
+	failures += _expect(Game.craft("coke"), "craft at a player station")
+	Game.finish_crafting()
+	failures += _expect(Game.credits == credits_before_fee,
+		"player station refining has no fee")
+	Game.current_station_npc = true
+	Game.credits = 0
+	Game.add_item_force("coal", 2)
+	failures += _expect(not Game.craft("coke"), "NPC refining blocks when the fee is unaffordable")
+	Game.credits = refine_fee * 2
+	Game.add_item_force("coal", 10)
+	failures += _expect(Game.max_craftable("coke") == 2, "refine batch respects the fee budget")
+	Game.current_station_key = ""
+	Game.current_station_npc = false
+
 	# combat bounties must not advance the "credits from sales" objective
 	Game.reset_run()
 	var sales_before := Game.sales_credits
@@ -4709,6 +4739,12 @@ func _run_selftest() -> void:
 	failures += _expect(track_is_checkbox, "refine track control is a checkbox")
 	failures += _expect("REFINE" in refine_actions and "REFINE ALL" in refine_actions,
 		"refine rows use refine action labels")
+	var refine_shows_fee := false
+	if refine_row != null:
+		for node in refine_row.find_children("*", "Label", true, false):
+			if "FEE" in String((node as Label).text):
+				refine_shows_fee = true
+	failures += _expect(refine_shows_fee, "NPC refine rows show the credit fee")
 
 	var fabricate_row: Control = null
 	for entry in test_ui._recipe_rows.get("fabricate", []):
