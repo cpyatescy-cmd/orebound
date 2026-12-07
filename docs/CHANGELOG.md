@@ -18,6 +18,9 @@ Automated weekly build.
 
 ## Unreleased
 
+- CI and release workflows use the Node 24 action majors (`checkout@v7`,
+  `setup-python@v7`, `setup-node@v7`, `cache@v6`, `upload-artifact@v7`,
+  `download-artifact@v8`, `setup-java@v6`), removing the Node 20 deprecation notices.
 - Save files now migrate explicitly through schema version 3. Older saves receive safe
   defaults for newer fields, and unknown fields from a newer build are preserved and written
   back instead of being dropped.

@@ -38,11 +38,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.checkout_ref || github.ref }}
       - name: Cache Godot and export templates
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: |
             /tmp/orebound-godot
@@ -63,10 +63,10 @@ jobs:
       ANDROID_HOME: /usr/local/lib/android/sdk
       ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.checkout_ref || github.ref }}
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "17"
@@ -76,7 +76,7 @@ jobs:
           yes | "$SDKMANAGER" --licenses > /dev/null || true
           "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.1" > /dev/null
       - name: Cache Godot and export templates
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: |
             /tmp/orebound-godot
@@ -118,7 +118,7 @@ jobs:
             godot --headless --path . --export-debug "Android" "builds/nightly/${ASSET_PREFIX}-android-debug.apk"
           fi
       - name: Upload desktop and Android artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: nightly-desktop
           path: builds/nightly/*
@@ -129,11 +129,11 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.checkout_ref || github.ref }}
       - name: Cache Godot and export templates
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: |
             /tmp/orebound-godot
@@ -163,7 +163,7 @@ jobs:
           cd ../..
           mv "builds/${ASSET_PREFIX}-ios-xcode.zip" builds/nightly/
       - name: Upload iOS project
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: nightly-ios
           path: builds/nightly/*ios-xcode.zip
@@ -173,7 +173,7 @@ jobs:
     needs: [build-desktop, build-ios]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           path: artifacts
       - name: Collect and hash artifacts
