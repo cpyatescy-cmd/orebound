@@ -16,6 +16,7 @@ Automated weekly build.
   value, minimum 1 cr, tunable via `economy.refine_fee` and `economy.fabricate_fee` in
   `data/balance.json`). Player outposts still craft for free. Industry rows show the
   fee, and batch sizes are capped by credits.
+- Asteroid ore levels are 50% richer (`mining.patch_richness` 0.92 → 1.38).
 - The **Star Map** now has **Galaxy** and **Local System** sub-tabs. The local view
   maps the current star, planets, stations, large asteroids, scanned asteroids with
   ore composition, unscanned asteroids and jump points — never ships.

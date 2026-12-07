@@ -44,7 +44,7 @@
     "cap_per_power": 0.35
   },
   "mining": {
-    "patch_richness": 0.92,
+    "patch_richness": 1.38,
     "extract_rate": 1.00,
     "volatile_heat": 0.95
   }
