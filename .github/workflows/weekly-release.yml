@@ -48,6 +48,7 @@ jobs:
   release:
     needs: bump
     uses: ./.github/workflows/nightly.yml
+    secrets: inherit
     with:
       checkout_ref: ${{ needs.bump.outputs.sha }}
       release_tag: ${{ needs.bump.outputs.tag }}
