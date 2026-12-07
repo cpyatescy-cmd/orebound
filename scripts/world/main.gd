@@ -2983,6 +2983,8 @@ func _run_selftest() -> void:
 	failures += _expect(Game.current_system == "sol", "starts in Sol")
 	failures += _expect(Game.current_ship == "kestrel", "starts in Kestrel")
 	failures += _expect(is_equal_approx(Game.hull, 100.0), "starting hull 100")
+	failures += _expect(DB.balance_mult("mining", "patch_richness", 1.0) >= 2.0,
+		"asteroid patches are 50% richer than before")
 
 	# campaign-gated progression
 	Game.debug_unlock_progression = false
@@ -2998,8 +3000,16 @@ func _run_selftest() -> void:
 	failures += _expect(not Game.fund_research(), "research funding blocked before Foundations")
 	Game.campaign_completed.append("ch_first_light")
 	Game.campaign_index = 1
-	failures += _expect(Game.skills_unlocked() and Game.can_learn_skill("mining1"),
-		"skills unlock after First Light")
+	failures += _expect(Game.skills_unlocked() and not Game.can_learn_skill("mining1"),
+		"skills unlock after First Light but wait for the frontier")
+	failures += _expect(not Game.learn_skill("mining1"),
+		"skill allocation waits until outside the starter system")
+	failures += _expect(Game.can_learn_skill("astrogation1"),
+		"the first jump chart stays trainable in the starter system")
+	Game.current_system = "proxima"
+	failures += _expect(Game.can_learn_skill("mining1"),
+		"leaving the starter system unlocks skill training")
+	Game.current_system = "sol"
 	failures += _expect(not Game.research_unlocked(), "research stays locked after First Light")
 	Game.campaign_completed.append("ch_foundations")
 	Game.campaign_index = 2
@@ -3268,6 +3278,16 @@ func _run_selftest() -> void:
 	var sold_credits := Game.sell("steel", 1)
 	failures += _expect(Game.sales_credits == sold_credits,
 		"market sales count toward the sales objective")
+	Game.sales_credits = 123
+	var market_goal := {}
+	for o in DB.objectives:
+		if String(o.get("id", "")) == "market_presence":
+			market_goal = o
+	var market_progress := Game.objective_progress(market_goal)
+	failures += _expect(int(market_progress.get("have", -1)) == 123
+		and int(market_progress.get("need", 0)) == 400,
+		"objective progress reports the live sales amount")
+	Game.sales_credits = sold_credits
 
 	var expected_buy := Game.buy_price("coal", 5)
 	var before_buy := Game.credits
@@ -4837,6 +4857,13 @@ func _run_selftest() -> void:
 	var skills_sb := skills_btn.get_theme_stylebox("normal") as StyleBoxFlat
 	failures += _expect(skills_sb != null and skills_sb.border_width_left >= 2,
 		"unspent skill points border the skills tab")
+	test_ui._skill_nav_pulse = 0.0
+	test_ui._animate_skill_nav(0.0)
+	var pulse_low := test_ui._skill_nav_style.border_color.a
+	test_ui._animate_skill_nav(0.26)
+	var pulse_high := test_ui._skill_nav_style.border_color.a
+	failures += _expect(test_ui._skill_nav_style != null and pulse_high > pulse_low + 0.2,
+		"skills tab border throbs while points are unspent")
 	Game.skill_points = 0
 	test_ui._rebuild()
 	skills_btn = test_ui._page_buttons[skills_index]

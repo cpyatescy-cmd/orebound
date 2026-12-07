@@ -1192,13 +1192,15 @@ func _refresh_log(force: bool) -> void:
 			sig += String(id) + ","
 		for o in DB.objectives:
 			if String(o["id"]) not in Game.completed:
-				sig += String(o["id"]) + ","
+				var p := Game.objective_progress(o)
+				sig += "%s:%d/%d," % [String(o["id"]), int(p["have"]), int(p["need"])]
 	elif _log_mode == "docked":
 		for id in _recent_completed:
 			sig += String(id) + ","
 		for o in DB.objectives:
 			if String(o["id"]) not in Game.completed:
-				sig += String(o["id"]) + ","
+				var p := Game.objective_progress(o)
+				sig += "%s:%d/%d," % [String(o["id"]), int(p["have"]), int(p["need"])]
 		for cid in Game.active_contracts:
 			var c := DB.contract_by_id(String(cid))
 			var p := Game.contract_progress(c)
@@ -1276,7 +1278,11 @@ func _fill_objective_log() -> int:
 		if done:
 			lbl = _log_label("OK  " + String(o["text"]), 12, GREEN)
 		else:
-			lbl = _log_label("> " + String(o["text"]), 12, TEXT if shown == 0 else MUTED)
+			var text := "> " + String(o["text"])
+			var progress := Game.objective_progress(o)
+			if int(progress["need"]) > 0:
+				text += "   [%d / %d]" % [int(progress["have"]), int(progress["need"])]
+			lbl = _log_label(text, 12, TEXT if shown == 0 else MUTED)
 			shown += 1
 		lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		lbl.custom_minimum_size = Vector2(318, 0)

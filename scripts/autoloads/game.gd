@@ -19,6 +19,7 @@ signal dialogue_finished(source: String)
 
 const DEFAULT_SAVE_PATH := "user://orebound_save.json"
 const DEFAULT_BACKUP_PATH := "user://orebound_clone_backup.json"
+const STARTER_SYSTEM := "sol"
 const VERSION := "0.3alpha10"
 const VERSION_TAG := "v0.3alpha10"
 var save_path: String = DEFAULT_SAVE_PATH
@@ -990,6 +991,22 @@ func skills_unlock_reason() -> String:
 	if skills_unlocked():
 		return ""
 	return "Complete campaign step First Light (mine 25 units of ore)."
+
+
+func skill_training_unlocked(id: String = "") -> bool:
+	if debug_unlock_progression or current_system != STARTER_SYSTEM \
+		or discovered_systems.size() > 1:
+		return true
+	# The first jump chart has to be learnable in Sol or the player could never
+	# reach the frontier and the skill tree would deadlock.
+	return id == "astrogation1"
+
+
+func skill_training_reason(id: String = "") -> String:
+	if skill_training_unlocked(id):
+		return ""
+	return "Learn Jump Navigation I to chart the first route; other skills unlock after leaving Sol."
+
 
 
 func research_unlocked() -> bool:
@@ -2073,6 +2090,8 @@ func max_upgrade_level(key: String = "") -> int:
 func can_learn_skill(id: String) -> bool:
 	if not skills_unlocked():
 		return false
+	if not skill_training_unlocked(id):
+		return false
 	var s := DB.skill_by_id(id)
 	if s.is_empty() or has_skill(id):
 		return false
@@ -2087,6 +2106,9 @@ func can_learn_skill(id: String) -> bool:
 func learn_skill(id: String) -> bool:
 	if not skills_unlocked():
 		toast.emit(skills_unlock_reason(), Color("#ff6b6b"))
+		return false
+	if not skill_training_unlocked(id):
+		toast.emit(skill_training_reason(id), Color("#ff6b6b"))
 		return false
 	if not can_learn_skill(id):
 		toast.emit("Skill unavailable", Color("#ff6b6b"))
@@ -5276,6 +5298,32 @@ func _deliver_platform_output(system_id: String, st: Dictionary) -> int:
 
 # ---------------------------------------------------------------- objectives
 
+func objective_progress(o: Dictionary) -> Dictionary:
+	var goal: Dictionary = o.get("goal", {})
+	var need := int(goal.get("amount", 0))
+	var have := 0
+	match String(goal.get("type", "")):
+		"mined":
+			have = mined_total
+		"item":
+			have = item_count(String(goal.get("id", "")))
+		"credits_earned":
+			have = credits_earned
+		"sales_credits":
+			have = sales_credits
+		"outposts":
+			have = outposts
+		"skills":
+			have = skills.size()
+		"contracts":
+			have = completed_contracts.size()
+		"systems":
+			have = discovered_systems.size()
+	if need > 0:
+		have = mini(have, need)
+	return { "have": have, "need": need }
+
+
 func _check_objectives() -> void:
 	if DB.objectives.is_empty():
 		return
@@ -5283,25 +5331,9 @@ func _check_objectives() -> void:
 		var id := String(o["id"])
 		if id in completed:
 			continue
-		var goal: Dictionary = o.get("goal", {})
-		var ok := false
-		match String(goal.get("type", "")):
-			"mined":
-				ok = mined_total >= int(goal.get("amount", 0))
-			"item":
-				ok = item_count(String(goal.get("id", ""))) >= int(goal.get("amount", 0))
-			"credits_earned":
-				ok = credits_earned >= int(goal.get("amount", 0))
-			"sales_credits":
-				ok = sales_credits >= int(goal.get("amount", 0))
-			"outposts":
-				ok = outposts >= int(goal.get("amount", 0))
-			"skills":
-				ok = skills.size() >= int(goal.get("amount", 0))
-			"contracts":
-				ok = completed_contracts.size() >= int(goal.get("amount", 0))
-			"systems":
-				ok = discovered_systems.size() >= int(goal.get("amount", 0))
+		var progress := objective_progress(o)
+		var ok := int(progress["need"]) > 0 \
+			and int(progress["have"]) >= int(progress["need"])
 		if ok:
 			completed.append(id)
 			var reward := int(o.get("reward", 0))

@@ -80,6 +80,8 @@ var _factory_machine_label: Label
 var _factory_expansion_label: Label
 var _factory_raid_label: Label
 var _rebinding_action := ""
+var _skill_nav_style: StyleBoxFlat
+var _skill_nav_pulse := 0.0
 
 var _win_rect := Rect2(18, 52, 1188, 792)
 var _tab_index := 0
@@ -211,6 +213,7 @@ func _input(event: InputEvent) -> void:
 
 
 func _process(delta: float) -> void:
+	_animate_skill_nav(delta)
 	_window_check -= delta
 	if _window_check <= 0.0:
 		_window_check = 0.5
@@ -754,6 +757,7 @@ func _build_sidebar() -> void:
 	for child in _sidebar.get_children():
 		child.queue_free()
 	_page_buttons.clear()
+	_skill_nav_style = null
 	var last_category := ""
 	for i in range(_page_titles.size()):
 		var category := String(_page_categories[i])
@@ -774,9 +778,9 @@ func _build_sidebar() -> void:
 		btn.custom_minimum_size = Vector2(0, 44 if mobile else 30)
 		if String(_page_titles[i]) == Loc.t("tab.skills", "Skills") and Game.skill_points > 0:
 			btn.flat = false
-			var border := _skills_nav_style()
+			_skill_nav_style = _skills_nav_style()
 			for state in ["normal", "hover", "pressed", "focus"]:
-				btn.add_theme_stylebox_override(state, border)
+				btn.add_theme_stylebox_override(state, _skill_nav_style)
 		btn.pressed.connect(_select_page.bind(i))
 		_sidebar.add_child(btn)
 		_page_buttons.append(btn)
@@ -787,15 +791,27 @@ func _build_sidebar() -> void:
 
 func _skills_nav_style() -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.0, 0.0, 0.0, 0.0)
-	sb.border_color = Color(1.0, 1.0, 1.0, 0.95)
-	sb.set_border_width_all(2)
+	sb.bg_color = Color(0.95, 0.7, 0.2, 0.16)
+	sb.border_color = Color(1.0, 0.86, 0.3, 0.9)
+	sb.set_border_width_all(3)
 	sb.set_corner_radius_all(4)
 	sb.content_margin_left = 6
 	sb.content_margin_right = 6
 	sb.content_margin_top = 3
 	sb.content_margin_bottom = 3
 	return sb
+
+
+func _animate_skill_nav(delta: float) -> void:
+	if _skill_nav_style == null:
+		return
+	if Game.skill_points <= 0:
+		_skill_nav_style = null
+		return
+	_skill_nav_pulse += delta
+	var t := 0.5 + 0.5 * sin(_skill_nav_pulse * 6.0)
+	_skill_nav_style.border_color = Color(1.0, 0.86, 0.3, 0.35 + 0.65 * t)
+	_skill_nav_style.bg_color = Color(0.95, 0.7, 0.2, 0.06 + 0.20 * t)
 
 
 func _icons_for(index: int) -> String:
@@ -1610,6 +1626,10 @@ func _build_skills_tab(v: VBoxContainer) -> void:
 	_label(v, "SKILL POINTS  %d      REPUTATION  %d      LEARNED  %d" % [
 		Game.skill_points, Game.reputation, Game.skills.size()
 	], 15, GOLD)
+	if Game.skills_unlocked() and not Game.skill_training_unlocked():
+		var notice := _label(v, "TRAINING LOCKED  //  %s" % Game.skill_training_reason(), 13, GOLD)
+		notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		notice.custom_minimum_size = Vector2(0, 0)
 
 	if not Game.skills_unlocked():
 		_locked_progression_card(v, "SKILL TREE LOCKED", Game.skills_unlock_reason(),
