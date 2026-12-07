@@ -1,0 +1,204 @@
+# Graphics direction investigation: toward photorealism
+
+An engineering and production assessment of moving Orebound's look closer to
+photorealism. This is a feasibility study, not a commitment: the recommended path
+is staged so the game stays playable and shippable after every step.
+
+## Verdict in one paragraph
+
+Orebound currently renders **nothing but unshaded 2D vector primitives drawn in
+GDScript**. There are no gameplay textures, no shaders, no 2D lights and no 3D
+flight view. Photorealism is therefore not an engine setting to switch on; it is a
+new art pipeline plus a new presentation layer. The realistic target for this
+codebase is **"filmic 2.5D"** - pre-rendered 3D assets shown as 2D sprites with
+PBR-derived normal/specular maps, real 2D lighting, and a post-processing pass.
+That can look convincingly physical at the game's gameplay zoom while keeping the
+existing 2D simulation, saves and mobile builds. True 3D photorealism is possible
+but is a different production effort and conflicts with the current
+low-end-Android support target.
+
+## What the game renders today
+
+| Area | Current state | Evidence |
+| --- | --- | --- |
+| Renderer | GL Compatibility on desktop and mobile | `project.godot` `renderer/rendering_method` |
+| World view | `Node2D` + `Camera2D`, zoom 0.62, 1600x900 design surface | `scripts/world/main.gd` `_spawn_ship` |
+| Visuals | 648 `draw_*` calls across 22 scripts, all procedural | `ship.gd` 107, `station.gd` 90, `mining_view.gd` 66 |
+| Materials | Flat color fills, lines and polygons; no textures | `asteroid.gd`, `station.gd`, `ship.gd` |
+| Lighting | None. Face shading is faked with darkened/lightened colors | `cosmetics.gd`, `station.gd` |
+| Shaders | None in the repository | no `*.gdshader` files |
+| Textures | Only 16 dialogue SVGs (`assets/portraits`, `assets/scenes`) | `assets/` |
+| 3D | One isolated isometric factory view (orthographic `Camera3D`, box meshes) | `scripts/ui/factory_iso_view.gd` |
+| Post-processing | None; MSAA 2D is disabled and unsupported under Compatibility | `project.godot` `msaa_2d=0` |
+| Scale | 8 systems, 416 catalogued asteroids (~50-60 per system) + generated frontier | `data/systems.json` |
+| Targets | Windows, Linux, Android (`armeabi-v7a` + `arm64`), iOS | `export_presets.cfg`, `docs/MOBILE.md` |
+
+Two facts matter most:
+
+1. **The mobile renderer choice is deliberate.** `docs/MOBILE.md` states GL
+   Compatibility is used for the widest phone range and iOS Simulator support.
+   Forcing Forward+ or Mobile globally would drop that.
+2. **There is already a working 3D subsystem** (`factory_iso_view.gd`), so 3D in
+   this project is proven, just not used for the flight view.
+
+## What "photorealistic" actually requires
+
+Five pillars, in order of cost:
+
+1. **Surface detail** - albedo, normal, roughness, metalness and AO maps, or
+   equivalent 3D PBR materials. This is where photorealism is won or lost.
+2. **Lighting** - one dominant directional light, ambient fill, local practicals
+   (station, engines, weapons) and contact shadows.
+3. **Post-processing** - bloom/glow, tone mapping, color grading, depth of field,
+   temporal or multisample anti-aliasing, subtle lens/aberration effects.
+4. **Asset fidelity** - high-resolution meshes or pre-renders with correct
+   silhouettes, greebles and material breakup. Procedural geometry cannot fake
+   this past a certain size on screen.
+5. **Composition** - nebula backdrops, atmosphere, parallax and scale cues.
+
+Pillars 1 and 4 are **art production**, not programming. The engine work is
+comparatively small. Budget accordingly.
+
+## Hard constraints
+
+- **Compatibility renderer limits**: no 2D MSAA, no HDR 2D viewport, no depth of
+  field, no decals, no debanding, no compositor post-effects, no SDFGI/SSIL. Glow,
+  tonemapping, 2D lights, normal/specular maps and 3D SSAO *are* available.
+- **Android reach**: the APK still ships a 32-bit `armeabi-v7a` slice, so the
+  baseline includes older low-end GPUs and limited VRAM.
+- **Canvas-stretch UI**: visuals are authored on a 1600x900 surface and scaled, so
+  texture density has to be set for that reference, not native 4K.
+- **Current file sizes**: Windows build 105.5 MB, APK 51.2 MB. A 4K PBR texture set
+  per hero asset would multiply this quickly.
+- **Headless tests**: the suite never renders. Any visual change must keep the
+  procedural path available as a fallback so tests and low-end tiers still run.
+
+## Options
+
+### Option A - Filmic 2.5D (recommended)
+
+Keep the 2D simulation and camera. Replace the `_draw` visuals of hero objects
+with pre-rendered top-down sprite sets (albedo + normal + specular/roughness)
+generated from 3D models in Blender, then light them with real 2D lights.
+
+- **Ceiling**: convincing "physical" 2.5D - close to photoreal at gameplay zoom,
+  not at a static screenshot's full resolution.
+- **Engineering**: ~3-5 weeks. A visual abstraction layer, sprite/CanvasTexture
+  loading with fallback, a lighting rig, quality tiers and settings UI.
+- **Art**: ~2-4 months for a coherent set (every player hull, the station types,
+  3-4 asteroid families, props, nebula backdrops, weapon/engine FX). This dominates
+  the cost.
+- **Performance**: likely *better* CPU-side than today. Replacing hundreds of
+  per-frame `draw_*` calls with textured quads cuts draw submission cost; 2D
+  lights and larger textures add GPU cost.
+- **Mobile**: works under Compatibility. Normal/specular maps, `CanvasModulate`
+  and `PointLight2D` are all supported, so one art set serves desktop and phones.
+- **Risks**: art direction consistency, texture memory on low-end phones, APK size.
+
+### Option B - Full 3D flight view
+
+Port the world to `Node3D`: PBR ship/station/asteroid models, tilted top-down or
+chase camera, HDR environment, SSAO/SSIL and volumetric fog on Forward+.
+
+- **Ceiling**: true photorealism.
+- **Engineering**: ~3-6 months. World positions, ranges, collisions, mining view,
+  minimap, star map and every visual script are 2D today.
+- **Art**: a full 3D production, plus rigging and LOD work.
+- **Platforms**: Forward+ is desktop-only in practice; mobile would need the Mobile
+  renderer and Vulkan, which ends support for the current 32-bit/low-end slice.
+- **Risks**: highest. Readability of a top-down 3D space game is a real design
+  problem, and the port is invasive enough to destabilise saves and tests.
+
+### Option C - Cinematic vector upgrade (no photorealism)
+
+Keep the vector art, add layered gradients, glow, vignette, chromatic aberration,
+2D lights, a nebula backdrop and better palettes.
+
+- **Ceiling**: stylish and atmospheric, explicitly *not* photorealistic.
+- **Engineering**: ~1-2 weeks.
+- **Art**: minimal, procedural.
+- **Value**: large perceived improvement per hour, and a good phase 0 that de-risks
+  the lighting and post stack Option A needs.
+
+## Comparison
+
+| | C: cinematic vector | A: filmic 2.5D | B: full 3D |
+| --- | --- | --- | --- |
+| Photoreal ceiling | None | Moderate-high | High |
+| Engineering | 1-2 weeks | 3-5 weeks | 3-6 months |
+| Art production | Days | Months | Many months |
+| Keeps 2D simulation/saves | Yes | Yes | No |
+| Keeps low-end Android | Yes | Yes | No |
+| Reversible | Yes | Yes (asset fallback) | Hard |
+| Risk | Low | Medium | High |
+
+## Recommended plan
+
+Ship **C as phase 0**, then build **A** behind a visual policy. Treat **B** as a
+separate product decision, not an incremental step.
+
+### Phase 0 - Lighting and post stack (1-2 weeks)
+
+1. Add a `VisualQuality` setting (Low / Balanced / High) with a `Quality` autoload,
+   defaulting by platform, stored in `settings` only - never in saves.
+2. Add a `CanvasModulate` ambient base and one `DirectionalLight2D` per system,
+   tinted by the star. Add `PointLight2D` for stations and engine plumes.
+3. Add glow and tonemapping through a `WorldEnvironment`; verify under
+   Compatibility on Android before enabling by default.
+4. Add parallax nebula/planet layers behind the existing `Starfield` so the
+   background is no longer flat black.
+5. Acceptance: 60 fps desktop / 30 fps minimum on the reference phone, no change to
+   headless tests.
+
+### Phase 1 - Visual seam (2-3 weeks)
+
+1. Split simulation from presentation: keep `ship.gd` physics/state, extract
+   `ShipView` with `apply_state()`, `set_thrust()`, `flash_hit()`.
+   Do the same for stations and asteroids.
+2. Add `assets/visuals/<id>/` with `albedo.png`, `normal.png`, `specular.png`.
+   Load through one resolver that **falls back to the procedural `_draw` path when
+   an asset is missing or the quality tier is Low**. This keeps tests, web and
+   low-end devices working.
+3. Add a screenshot capture script for manual visual regression per release.
+4. Acceptance: identical gameplay and suite results with assets present or absent.
+
+### Phase 2 - Hero asset pass (art-bound)
+
+1. Model and pre-render each player hull top-down at 2x the on-screen size.
+2. Add normal and specular maps (Blender bake or Laigter).
+3. Cover stations, then 3-4 asteroid families, then props and FX.
+4. Acceptance: hero ships and stations read as solid objects under a moving light,
+   with contact shadows and specular highlights.
+
+### Phase 3 - Optional realism polish
+
+- Heat-haze and engine plume distortion via canvas shaders.
+- Screen-space dust, debris and light shafts.
+- If the project ever moves to desktop-first, evaluate Forward+ for TAA and DOF.
+
+## Budgets to hold
+
+| Budget | Target |
+| --- | --- |
+| Desktop frame rate | 60 fps at 1600x900 |
+| Mobile frame rate | 30 fps minimum, 60 where possible |
+| APK size | stay under ~150 MB |
+| Texture memory | under ~256 MB on the low tier |
+| Hero sprite density | 2x final on-screen pixels, mipmapped |
+| Draw calls | no regression versus current 648 primitives |
+
+## What would change the recommendation
+
+- **If desktop-only becomes acceptable**, Option B's mobile constraint disappears
+  and full 3D becomes viable.
+- **If an artist/model source is available** (commissioned or a licensed pack),
+  Option A's timeline collapses and the ceiling rises.
+- **If the visual identity must stay vector**, Phase 0 alone is the correct answer
+  and photorealism should be dropped as a goal.
+
+## Decision points
+
+1. Is the goal *photorealistic* specifically, or *more atmospheric and premium*?
+2. Must low-end Android stay supported?
+3. Is there an art budget or asset source, or must everything stay procedural?
+4. Is a 2.5D look acceptable, or is 3D required regardless of platform cost?

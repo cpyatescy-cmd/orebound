@@ -9,6 +9,7 @@ go deeper without turning the front page into a specification dump.
 | --- | --- |
 | [GAMEPLAY.md](GAMEPLAY.md) | Mining, refining, industry, economy, ships, stations, contracts, combat, story, factory floor and exploration |
 | [ROADMAP.md](ROADMAP.md) | Pacing targets, reference-game comparison and current design scope |
+| [GRAPHICS.md](GRAPHICS.md) | Graphics pipeline audit and the options for a photorealistic direction |
 | [CHANGELOG.md](CHANGELOG.md) | Release notes from the current alpha back through earlier passes |
 | [feature_comparison.md](feature_comparison.md) | Feature matrix against comparable games |
 | [FEATURE_REQUESTS.md](FEATURE_REQUESTS.md) | Auto-generated feature tracker and backlog |
