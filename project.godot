@@ -23,6 +23,7 @@ ServerLog="*res://scripts/autoloads/server_log.gd"
 Net="*res://scripts/autoloads/net.gd"
 MarketAPI="*res://scripts/autoloads/market_api.gd"
 Reports="*res://scripts/autoloads/report_service.gd"
+UpdateService="*res://scripts/autoloads/update_service.gd"
 
 [display]
 

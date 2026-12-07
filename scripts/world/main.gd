@@ -117,6 +117,8 @@ var _report_pending_shot := ""
 var _report_issue_url := ""
 var _report_submitted := false
 var _report_prev_capture := false
+var _update_dialog: AcceptDialog
+var _update_info: Dictionary = {}
 
 
 func _ready() -> void:
@@ -170,6 +172,11 @@ func _ready() -> void:
 	Game.pirate_clearance_requested.connect(_on_pirate_clearance_requested)
 	Game.asteroid_respawned.connect(_on_asteroid_respawned)
 	Game.dialogue_finished.connect(_on_dialogue_finished)
+	UpdateService.update_available.connect(_on_update_available)
+	UpdateService.update_none.connect(_on_update_none)
+	UpdateService.update_ready.connect(_on_update_ready)
+	UpdateService.update_error.connect(_on_update_error)
+	UpdateService.download_progress.connect(_on_update_progress)
 
 	if _shot_mode and _shot_menu:
 		_build_main_menu()
@@ -181,6 +188,8 @@ func _ready() -> void:
 	else:
 		_build_main_menu()
 	_setup_dev_menu()
+	if not _shot_mode and not OS.has_feature("editor"):
+		UpdateService.check_for_updates.call_deferred()
 
 
 func _notification(what: int) -> void:
@@ -452,6 +461,8 @@ func _refresh_menu_options() -> void:
 		Game.cycle_ui_scale()
 		_refresh_menu_options()
 	)
+	var updates_btn := _menu_button(_menu_options, "CHECK FOR UPDATES", Color("#6ee7a8"))
+	updates_btn.pressed.connect(func(): UpdateService.check_for_updates(true))
 	var crash_btn := _menu_button(_menu_options,
 		"AUTO CRASH REPORTS: %s" % ("ON" if Reports.auto_crash_enabled() else "OFF"),
 		Color("#ffcf6b") if Reports.auto_crash_enabled() else Color("#7f90a8"))
@@ -466,6 +477,60 @@ func _refresh_menu_options() -> void:
 		Reports.set_include_logs(not Reports.include_logs_default())
 		_refresh_menu_options()
 	)
+
+
+func _on_update_available(info: Dictionary) -> void:
+	_update_info = info
+	if _update_dialog == null or not is_instance_valid(_update_dialog):
+		_update_dialog = AcceptDialog.new()
+		_update_dialog.title = "UPDATE AVAILABLE"
+		_update_dialog.ok_button_text = "INSTALL UPDATE"
+		_update_dialog.add_button("RELEASE PAGE", true, "release")
+		_update_dialog.confirmed.connect(func(): UpdateService.download_and_install())
+		_update_dialog.custom_action.connect(func(action):
+			if action == "release":
+				OS.shell_open(String(_update_info.get("release_url", "")))
+		)
+		add_child(_update_dialog)
+	var platform := String(info.get("platform", OS.get_name()))
+	_update_dialog.ok_button_text = "DOWNLOAD" if platform == "Android" or platform == "iOS" else "INSTALL UPDATE"
+	_update_dialog.get_ok_button().disabled = String(info.get("asset_url", "")).is_empty()
+	var notes := String(info.get("notes", "")).strip_edges()
+	if notes.length() > 1400:
+		notes = notes.substr(0, 1400) + "\n[...]"
+	_update_dialog.dialog_text = "Orebound %s is available.\nYou have %s.\n\n%s\n\n%s" % [
+		String(info.get("version", "?")), Game.VERSION, notes,
+		"Android/iOS: the download opens in your browser." if platform == "Android" or platform == "iOS" else "The update is verified against the release checksum.",
+	]
+	_update_dialog.popup_centered(Vector2i(680, 480))
+
+
+func _on_update_none(message: String) -> void:
+	Game.toast.emit(message, Color("#6ee7a8"))
+
+
+func _on_update_ready(message: String) -> void:
+	Game.toast.emit(message, Color("#4fd1ff"))
+	if _update_dialog != null and is_instance_valid(_update_dialog):
+		_update_dialog.dialog_text = message
+
+
+func _on_update_error(message: String) -> void:
+	Game.toast.emit(message, Color("#ff6b6b"))
+	if _update_dialog != null and is_instance_valid(_update_dialog):
+		_update_dialog.dialog_text = "Update failed.\n\n%s" % message
+
+
+func _on_update_progress(downloaded: int, total: int) -> void:
+	if _update_dialog == null or not is_instance_valid(_update_dialog):
+		return
+	var pct := 0
+	if total > 0:
+		pct = clampi(int(round(float(downloaded) / float(total) * 100.0)), 0, 100)
+	_update_dialog.dialog_text = "Downloading %s...\n\n%d%%  //  %.1f / %.1f MB" % [
+		String(_update_info.get("asset_name", "update")), pct,
+		float(downloaded) / 1048576.0, float(total) / 1048576.0,
+	]
 
 
 func _menu_button(parent: Node, text: String, color: Color) -> Button:
@@ -620,6 +685,8 @@ func _build_pause_options(v: VBoxContainer) -> void:
 		Game.toggle_music()
 		_refresh_pause_menu()
 	)
+	var update_btn := _menu_button(_pause_options, "CHECK FOR UPDATES", Color("#4fd1ff"))
+	update_btn.pressed.connect(func(): UpdateService.check_for_updates(true))
 	var language := _menu_button(_pause_options, "LANGUAGE: %s" % Loc.language.to_upper(), Color("#c79cff"))
 	language.pressed.connect(func():
 		Loc.set_language("es" if Loc.language == "en" else "en")
@@ -2975,6 +3042,17 @@ func _run_selftest() -> void:
 	failures += _expect(Game.VERSION == "0.4alpha1"
 		and String(ProjectSettings.get_setting("application/config/version", "")) == "0.4alpha1",
 		"game version marker is 0.4alpha1")
+	failures += _expect(UpdateService.is_newer("v0.4alpha2", "0.4alpha1")
+		and not UpdateService.is_newer("0.4alpha1", "0.4alpha1")
+		and UpdateService.is_newer("0.5beta1", "0.4alpha9"),
+		"update service compares alpha/beta release versions")
+	failures += _expect(UpdateService.asset_suffix("Windows") == "-windows.exe"
+		and UpdateService.asset_suffix("Android") == "-android.apk",
+		"update service selects a platform asset")
+	var checksum := "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+	var sums_text := "%s  Orebound-test-windows.exe\n" % checksum
+	failures += _expect(UpdateService.checksum_for(sums_text, "Orebound-test-windows.exe") == checksum,
+		"update service parses SHA256SUMS")
 
 	Game.reset_run()
 	var start_credits := int(DB.balance.get("economy", {}).get("starting_credits", 250))

@@ -6,6 +6,11 @@ Automated weekly build.
 
 ## Unreleased
 
+- Added a GitHub-release update checker and installer. The game checks the latest release
+  at startup and from the main/pause menus; Windows and Linux download the matching binary,
+  verify the release SHA256SUMS entry, then replace and relaunch through a small exit-waiting
+  helper. Android opens the APK download for the system installer and iOS opens the release
+  page.
 - The ambient score was rebuilt: slow four-chord pads with detuned stereo voices, a sparse
   bell arpeggio and a low pulse replace the old single tonal drone. Combat adds a heartbeat
   bass and tightens the arpeggio; the music toggle still controls it.

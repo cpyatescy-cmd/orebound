@@ -519,6 +519,16 @@ Each transaction raises local **heat**. Jumping into a system with contraband ca
 customs scan; failure confiscates the goods and levies a fine. Defense Grid modules reduce the
 chance. Heat decays over time.
 
+### Updates
+
+The game checks the public GitHub releases feed on startup and from **CHECK FOR UPDATES**
+in the main and pause menus. When a newer version is available it shows the release notes
+and can download the matching artifact. Windows and Linux verify the downloaded binary
+against the release `SHA256SUMS.txt`, then a helper waits for the game to exit, replaces the
+executable and relaunches it. Android opens the APK download for the system package
+installer; iOS opens the release page because apps cannot self-install outside the App
+Store. Editor builds open the release page instead of replacing the Godot executable.
+
 ### Audio, controller and localisation
 
 A procedural audio autoload synthesises short UI, laser, hit, jump and alarm tones without
