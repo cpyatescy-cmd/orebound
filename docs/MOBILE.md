@@ -250,10 +250,10 @@ package (the `.ipa` itself must be built on macOS with Xcode).
 
 Release artifacts are collected in `builds/release/`:
 
-- `Orebound-0.3alpha8-windows.exe`
-- `Orebound-0.3alpha8-linux.x86_64`
-- `Orebound-0.3alpha8-android.apk`
-- `Orebound-0.3alpha8-ios-xcode.zip` (open the `.xcodeproj`, set Team/provisioning, archive)
+- `Orebound-0.3alpha9-windows.exe`
+- `Orebound-0.3alpha9-linux.x86_64`
+- `Orebound-0.3alpha9-android.apk`
+- `Orebound-0.3alpha9-ios-xcode.zip` (open the `.xcodeproj`, set Team/provisioning, archive)
 - `SHA256SUMS.txt`
 
 Run `.\build_mobile.ps1 -Target android` on a configured Android SDK/JDK machine,
