@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- The ambient score was rebuilt: slow four-chord pads with detuned stereo voices, a sparse
+  bell arpeggio and a low pulse replace the old single tonal drone. Combat adds a heartbeat
+  bass and tightens the arpeggio; the music toggle still controls it.
 - The local market API now logs a quiet retry notice when port 8787 is already owned
   by another instance, and retries every ten seconds instead of raising a crash-log error.
 - Issue triage now reads the live label set before commenting, preventing duplicate

@@ -522,7 +522,9 @@ chance. Heat decays over time.
 ### Audio, controller and localisation
 
 A procedural audio autoload synthesises short UI, laser, hit, jump and alarm tones without
-binary assets (skipped under the headless server). Movement, mining, docking, scanning,
+binary assets (skipped under the headless server). The ambient score is generated live as
+slow four-chord pads with detuned stereo voices, a sparse bell arpeggio and a low pulse;
+combat tightens the arpeggio and adds a heartbeat bass. Movement, mining, docking, scanning,
 deploying and firing all have keyboard and gamepad bindings. `data/locale.json` ships English
 and Spanish strings for HUD labels, station tabs and section headers, with `Loc.t(key, fallback)`
 providing English fallback.

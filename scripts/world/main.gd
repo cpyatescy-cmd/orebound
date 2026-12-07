@@ -2860,6 +2860,9 @@ func _run_selftest() -> void:
 		"hull upgrades are rated for every hull size")
 	failures += _expect(DB.content_valid() and DB.content_hash.length() == 64,
 		"content registry validates and hashes")
+	var music_sample: Vector2 = Audio._music_sample()
+	failures += _expect(absf(music_sample.x) < 1.0 and absf(music_sample.y) < 1.0,
+		"ambient score produces bounded stereo samples")
 	failures += _expect(DebugLog.log_path.ends_with("orebound_debug.log"),
 		"debug log path is configured")
 	DebugLog.log_debug("selftest debug marker")

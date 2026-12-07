@@ -11,8 +11,17 @@ var _players: Array = []
 var _voice := 0
 var _music_player: AudioStreamPlayer
 var _music_playback
-var _music_phase := 0.0
+var _music_time := 0.0
+var _music_intensity := 0.0
 var music_enabled := true
+
+const MUSIC_CHORDS := [
+	[55.00, 65.41, 82.41, 110.00],
+	[65.41, 77.78, 98.00, 130.81],
+	[49.00, 58.27, 73.42, 98.00],
+	[58.27, 69.30, 87.31, 116.54],
+]
+const MUSIC_CHORD_SECONDS := 8.0
 
 
 func _ready() -> void:
@@ -48,14 +57,52 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if not _enabled or not music_enabled or _music_playback == null:
 		return
+	var target := 1.0 if (is_instance_valid(Game) and Game.in_combat) else 0.0
+	_music_intensity = lerpf(_music_intensity, target, clampf(delta * 0.8, 0.0, 1.0))
 	var frames := mini(2048, int(_music_playback.get_frames_available()))
 	for i in range(frames):
-		_music_phase += TAU * (55.0 + 12.0 * sin(_music_phase * 0.0007)) / MIX_RATE
-		var a := sin(_music_phase) * 0.10
-		var b := sin(_music_phase * 1.5) * 0.05
-		var c := sin(_music_phase * 2.0 + 1.2) * 0.035
-		var sample := (a + b + c) * (0.7 + 0.3 * sin(_music_phase * 0.02))
-		_music_playback.push_frame(Vector2(sample, sample * 0.9))
+		var sample := _music_sample()
+		_music_playback.push_frame(Vector2(sample.x, sample.y))
+
+
+func _music_sample() -> Vector2:
+	## Slow four-chord pad, a sparse bell arpeggio and a sub pulse. Combat adds
+	## a heartbeat bass and tightens the arp without changing the chord bed.
+	_music_time += 1.0 / MIX_RATE
+	var t := _music_time
+	var chord_index := int(t / MUSIC_CHORD_SECONDS) % MUSIC_CHORDS.size()
+	var chord: Array = MUSIC_CHORDS[chord_index]
+	var chord_t := fmod(t, MUSIC_CHORD_SECONDS) / MUSIC_CHORD_SECONDS
+	var fade := clampf(chord_t / 0.12, 0.0, 1.0) * clampf((1.0 - chord_t) / 0.18, 0.0, 1.0)
+	var left := 0.0
+	var right := 0.0
+	for voice in range(chord.size()):
+		var freq := float(chord[voice])
+		var detune := 0.08 * float(voice + 1)
+		var amp := 0.045 / (1.0 + float(voice) * 0.35)
+		var slide := 1.0 + 0.0012 * sin(t * 0.11 + float(voice))
+		left += sin(TAU * (freq - detune) * slide * t) * amp * fade
+		right += sin(TAU * (freq + detune) * slide * t) * amp * fade
+	var root := float(chord[0])
+	left += sin(TAU * root * 0.5 * t) * 0.035 * fade
+	right += sin(TAU * root * 0.5 * t) * 0.035 * fade
+
+	var arp_step := 1.5 - 0.55 * _music_intensity
+	var note_t := fmod(t, arp_step)
+	var note_index := int(t / arp_step)
+	var arp_freq := float(chord[(note_index + 1) % chord.size()]) * 2.0
+	var bell := sin(TAU * arp_freq * note_t) * exp(-note_t * 3.4) * 0.05
+	bell += sin(TAU * arp_freq * 2.0 * note_t) * exp(-note_t * 6.0) * 0.018
+	left += bell * 0.85
+	right += bell
+
+	if _music_intensity > 0.01:
+		var beat := fmod(t, 0.5)
+		var thump := sin(TAU * 54.0 * beat) * exp(-beat * 9.0) * 0.075 * _music_intensity
+		left += thump
+		right += thump
+	var swell := 0.82 + 0.18 * sin(t * 0.06)
+	return Vector2(left * swell, right * swell)
 
 
 func play(kind: String) -> void:
