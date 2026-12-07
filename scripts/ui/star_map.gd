@@ -23,6 +23,7 @@ var filters: Dictionary = {
 var _pulse := 0.0
 var _hover_id := ""
 var _legend_rows: Array = []
+var _zoom := 1.0
 
 
 func _ready() -> void:
@@ -40,6 +41,14 @@ func _process(delta: float) -> void:
 
 
 func _gui_input(event: InputEvent) -> void:
+	if event is InputEventMagnifyGesture:
+		_zoom_by(event.factor)
+		accept_event()
+		return
+	if event is InputEventPanGesture:
+		_zoom_by(1.0 - event.delta.y * 0.004)
+		accept_event()
+		return
 	if event is InputEventMouseMotion:
 		var hit := _hit_test(event.position)
 		if hit != _hover_id:
@@ -47,6 +56,14 @@ func _gui_input(event: InputEvent) -> void:
 			mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if not hit.is_empty() else Control.CURSOR_ARROW
 			queue_redraw()
 	elif event is InputEventMouseButton and event.pressed:
+		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
+			_zoom_by(1.15)
+			accept_event()
+			return
+		if event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			_zoom_by(1.0 / 1.15)
+			accept_event()
+			return
 		if event.button_index == MOUSE_BUTTON_LEFT:
 			grab_focus()
 			if _toggle_legend_at(event.position):
@@ -71,6 +88,11 @@ func _gui_input(event: InputEvent) -> void:
 			if not selected_id.is_empty():
 				system_picked.emit(selected_id)
 			accept_event()
+
+
+func _zoom_by(factor: float) -> void:
+	_zoom = clampf(_zoom * factor, 0.6, 2.6)
+	queue_redraw()
 
 
 func _cycle_selection(step: int) -> void:
@@ -138,7 +160,7 @@ func _screen_transform() -> Dictionary:
 	var margin := 56.0
 	var usable := Vector2(maxf(10.0, size.x - margin * 2.0), maxf(10.0, size.y - margin * 2.0))
 	var span := maxv - minv
-	var scale_v := minf(usable.x / span.x, usable.y / span.y)
+	var scale_v := minf(usable.x / span.x, usable.y / span.y) * _zoom
 	var center_map := (minv + maxv) * 0.5
 	var center_screen := size * 0.5
 	return {"scale": scale_v, "center": center_map, "screen": center_screen}
@@ -229,7 +251,7 @@ func _draw() -> void:
 	_draw_legend()
 
 	draw_string(get_theme_default_font(), Vector2(16, size.y - 16),
-		"LEFT CLICK INSPECT / TOGGLE LEGEND  //  RIGHT CLICK DROP OR REMOVE NAV PIN  //  DIM ? = UNCHARTED",
+		"LEFT CLICK INSPECT / TOGGLE LEGEND  //  WHEEL OR PINCH TO ZOOM  //  RIGHT CLICK NAV PIN  //  DIM ? = UNCHARTED",
 		HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(0.45, 0.6, 0.75, 0.8))
 
 

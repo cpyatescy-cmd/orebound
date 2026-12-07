@@ -48,6 +48,8 @@ var _last_log_viewport := Vector2.ZERO
 var _minimap: Minimap
 var _poi_arrow: Label
 var _poi_text: Label
+var _nav_arrow: Label
+var _nav_text: Label
 var _chat_panel: PanelContainer
 var _chat_label: Label
 var _chat_input: LineEdit
@@ -841,6 +843,72 @@ func _compact_distance(pixels: float) -> String:
 	return "%d m" % int(round(metres))
 
 
+func _update_nav_destination() -> void:
+	if main == null or _root == null:
+		return
+	if _nav_arrow == null:
+		_nav_arrow = Label.new()
+		_nav_arrow.text = "▲"
+		_nav_arrow.add_theme_font_size_override("font_size", 28)
+		_nav_arrow.add_theme_color_override("font_color", ACCENT)
+		_nav_arrow.add_theme_constant_override("outline_size", 4)
+		_nav_arrow.add_theme_color_override("font_outline_color", Color(0.01, 0.02, 0.04, 0.95))
+		_nav_arrow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_root.add_child(_nav_arrow)
+		_nav_text = Label.new()
+		_nav_text.add_theme_font_size_override("font_size", 11)
+		_nav_text.add_theme_color_override("font_color", ACCENT)
+		_nav_text.add_theme_constant_override("outline_size", 3)
+		_nav_text.add_theme_color_override("font_outline_color", Color(0.01, 0.02, 0.04, 0.95))
+		_nav_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_nav_text.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_root.add_child(_nav_text)
+	if Game.nav_destination.is_empty() or not is_instance_valid(main.ship):
+		_nav_arrow.visible = false
+		_nav_text.visible = false
+		return
+	var vp := get_viewport().get_visible_rect().size
+	var name := Game.nav_destination_name()
+	var system := String(Game.nav_destination.get("system", ""))
+	if system != Game.current_system:
+		_nav_arrow.visible = false
+		_nav_text.visible = true
+		_nav_text.text = "DESTINATION  //  %s  //  OTHER SYSTEM" % name.to_upper()
+		_nav_text.position = Vector2(vp.x * 0.5 - 180.0, 22.0)
+		_nav_text.size = Vector2(360, 18)
+		return
+	var world = main.get("world_root")
+	if not (world is CanvasItem):
+		_nav_arrow.visible = false
+		_nav_text.visible = false
+		return
+	var target: Vector2 = (world as CanvasItem).get_global_transform_with_canvas() * Game.nav_destination_pos()
+	var ship_pos: Vector2 = main.ship.get_global_transform_with_canvas().origin
+	if Rect2(Vector2(48, 48), vp - Vector2(96, 96)).has_point(target):
+		_nav_arrow.visible = false
+		_nav_text.visible = true
+		_nav_text.text = "DESTINATION  //  %s  //  %s" % [
+			name.to_upper(), _compact_distance(ship_pos.distance_to(target))]
+		_nav_text.position = target - Vector2(180, 46)
+		_nav_text.size = Vector2(360, 18)
+		return
+	var dir := (target - ship_pos)
+	if dir.length() < 0.001:
+		return
+	dir = dir.normalized()
+	var half := vp * 0.5 - Vector2(96, 96)
+	var edge := minf(half.x / maxf(absf(dir.x), 0.001), half.y / maxf(absf(dir.y), 0.001))
+	var at := vp * 0.5 + dir * edge
+	_nav_arrow.visible = true
+	_nav_arrow.position = at - Vector2(14, 18)
+	_nav_arrow.rotation = dir.angle() + PI * 0.5
+	_nav_text.visible = true
+	_nav_text.text = "DESTINATION  //  %s  //  %s" % [
+		name.to_upper(), _compact_distance(ship_pos.distance_to(target))]
+	_nav_text.position = at - Vector2(180, -26)
+	_nav_text.size = Vector2(360, 18)
+
+
 func _update_combat_status() -> void:
 	if _combat_status_label == null:
 		return
@@ -999,6 +1067,7 @@ func _process(delta: float) -> void:
 	_update_npc_offer_panel()
 	_update_fuel_status()
 	_update_poi_direction()
+	_update_nav_destination()
 	_update_combat_status()
 	if Net.active() and Input.is_action_just_pressed("chat") and _chat_input != null and not _chat_input.visible \
 			and Game.current_station_key.is_empty() and not Game.ui_menu_open \

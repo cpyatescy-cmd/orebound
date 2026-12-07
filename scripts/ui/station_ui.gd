@@ -40,6 +40,8 @@ var _footer_label: Label
 var _factory_mode := false
 var _starmap_selected := ""
 var _starmap_local := false
+var _local_pick_key := ""
+var _local_pick: Dictionary = {}
 var _page_controls: Array = []
 var _page_titles: Array = []
 var _page_categories: Array = []
@@ -2098,6 +2100,8 @@ func _build_starmap_tab(v: VBoxContainer) -> void:
 		local_map.system_id = Game.current_system
 		local_map.custom_minimum_size = Vector2(0, starmap_height())
 		local_map.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		local_map.selected_key = _local_pick_key
+		local_map.entry_picked.connect(_pick_local_entry)
 		v.add_child(local_map)
 		var local_entries: Array = local_map.entries()
 		var planets := 0
@@ -2123,6 +2127,45 @@ func _build_starmap_tab(v: VBoxContainer) -> void:
 		], 13, GREEN)
 		_label(legend, "STAR  //  PLANET  //  STATION  //  LARGE ASTEROID  //  SCANNED ASTEROID (ore colour)  //  UNSCANNED ASTEROID (grey ring)  //  JUMP POINT", 11, MUTED)
 		_label(legend, "Hover a marker (or hold on touch) for its name, ore composition and jump status.", 10, MUTED)
+		var picked: Dictionary = {}
+		for entry in local_entries:
+			if String(entry.get("key", "")) == _local_pick_key:
+				picked = entry
+		var info := _card(v)
+		if picked.is_empty():
+			_label(info, "SELECT A STATION OR ASTEROID", 13, GOLD)
+			_label(info, "Click a station or asteroid marker to inspect it, then set it as your flight destination.", 11, MUTED)
+		else:
+			var kind := String(picked.get("kind", ""))
+			_label(info, "%s  //  %s" % [String(picked.get("name", "")).to_upper(),
+				kind.replace("_", " ").to_upper()], 15, GOLD)
+			var detail := ""
+			if kind == "station":
+				detail = "Tier %s  //  dock here with F" % String(picked.get("tier", "hub")).to_upper()
+			elif kind == "large_asteroid" or kind == "asteroid":
+				var ores := PackedStringArray()
+				if picked.has("patches"):
+					for patch in picked.get("patches", []):
+						ores.append("%s %d" % [DB.item_name(String(patch.get("ore", ""))),
+							int(round(float(patch.get("amount", 0.0))))])
+				if ores.is_empty() and not String(picked.get("ore", "")).is_empty():
+					ores.append(DB.item_name(String(picked.get("ore", ""))))
+				detail = "Ore: %s  //  %s" % [
+					"  ".join(ores) if not ores.is_empty() else "UNSCANNED",
+					"SCANNED" if bool(picked.get("scanned", true)) else "SCAN WITH R",
+				]
+			else:
+				detail = String(picked.get("name", ""))
+			_label(info, detail, 11, MUTED)
+			var set_btn := _button(info, "SET DESTINATION", ACCENT, 190)
+			set_btn.pressed.connect(_set_local_destination.bind(picked))
+			var is_dest := String(Game.nav_destination.get("id", "")) == String(picked.get("key", ""))
+			if is_dest:
+				set_btn.text = "DESTINATION SET"
+				set_btn.disabled = true
+			var clear_btn := _button(info, "CLEAR DESTINATION", MUTED, 190)
+			clear_btn.disabled = Game.nav_destination.is_empty()
+			clear_btn.pressed.connect(_clear_destination)
 		return
 	var selected := _starmap_selected
 	if selected.is_empty() or DB.system_data(selected).is_empty():
@@ -2221,6 +2264,16 @@ func _build_starmap_tab(v: VBoxContainer) -> void:
 	jump_btn.disabled = not Game.can_jump(selected)
 	jump_btn.tooltip_text = "Jump drive ready" if reason.is_empty() else reason
 	jump_btn.pressed.connect(_jump.bind(selected))
+	if discovered:
+		var dest_btn := _button(h,
+			"DESTINATION SET" if String(Game.nav_destination.get("system", "")) == selected else "SET DESTINATION",
+			GOLD, 160)
+		dest_btn.disabled = String(Game.nav_destination.get("system", "")) == selected
+		dest_btn.tooltip_text = "Mark this system as your travel destination"
+		dest_btn.pressed.connect(_set_system_destination.bind(selected))
+	var clear_nav := _button(h, "CLEAR", MUTED, 82)
+	clear_nav.disabled = Game.nav_destination.is_empty()
+	clear_nav.pressed.connect(_clear_destination)
 	if not reason.is_empty() and selected != Game.current_system:
 		var note := _label(left, reason, 11, RED)
 		note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -2285,6 +2338,31 @@ func _build_starmap_tab(v: VBoxContainer) -> void:
 			String(summary["status"]), int(summary["modules"]), float(summary["power_produced"]),
 			float(summary["power_used"]), int(summary["ops_per_min"]),
 		], 11, MUTED)
+
+
+func _pick_local_entry(entry: Dictionary) -> void:
+	_local_pick_key = String(entry.get("key", ""))
+	_local_pick = entry
+	call_deferred("_rebuild")
+
+
+func _set_local_destination(entry: Dictionary) -> void:
+	var pos: Array = entry.get("pos", [0.0, 0.0])
+	Game.set_nav_destination(Game.current_system, String(entry.get("kind", "poi")),
+		String(entry.get("key", "")), String(entry.get("name", "")),
+		Vector2(float(pos[0]), float(pos[1])))
+	call_deferred("_rebuild")
+
+
+func _clear_destination() -> void:
+	Game.clear_nav_destination()
+	call_deferred("_rebuild")
+
+
+func _set_system_destination(system_id: String) -> void:
+	Game.set_nav_destination(system_id, "system", system_id,
+		String(DB.system_data(system_id).get("name", system_id)))
+	call_deferred("_rebuild")
 
 
 func _pick_starmap(system_id: String) -> void:

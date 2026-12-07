@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Both star maps support mouse-wheel and pinch zooming. The local system map now selects
+  stations and asteroids on click/tap, shows their tier or ore composition, and can set the
+  selection as a saved flight destination.
+- A destination marker points toward the selected station or asteroid in flight, showing
+  its name and distance; destinations in another system display a jump prompt instead.
 - Refine and fabricate buttons now stay usable while a job runs: clicking again adds that
   recipe to a six-slot craft queue, and the active panel shows how many jobs are waiting.
 - Pirates now choose the nearest target among the player, faction NPC ships, patrols and

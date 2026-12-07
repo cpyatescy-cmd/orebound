@@ -98,6 +98,7 @@ var asteroid_claims: Dictionary = {}            # system_id -> { site_id: true }
 var galaxy_seed: int = DEFAULT_GALAXY_SEED
 var generated_systems: Dictionary = {}          # generated system_id -> data
 var starmap_pins: Array = []                    # [{ pos: [x,y], label }] custom nav pins
+var nav_destination: Dictionary = {}            # player-selected system/station/asteroid target
 var starmap_filters: Dictionary = {
 	"core": true, "deep": true, "claims": true, "property": true, "pins": true,
 }
@@ -4700,6 +4701,36 @@ func buy_storage_expansion() -> bool:
 	return true
 
 
+func set_nav_destination(system_id: String, kind: String, id: String, name: String,
+		pos: Vector2 = Vector2.ZERO) -> void:
+	nav_destination = {
+		"system": system_id,
+		"kind": kind,
+		"id": id,
+		"name": name,
+		"pos": [pos.x, pos.y],
+	}
+	toast.emit("Destination set: %s" % name, Color("#4fd1ff"))
+	_notify()
+
+
+func clear_nav_destination() -> void:
+	if nav_destination.is_empty():
+		return
+	nav_destination = {}
+	toast.emit("Destination cleared", Color("#7f90a8"))
+	_notify()
+
+
+func nav_destination_name() -> String:
+	return String(nav_destination.get("name", ""))
+
+
+func nav_destination_pos() -> Vector2:
+	var p: Array = nav_destination.get("pos", [0.0, 0.0])
+	return Vector2(float(p[0]), float(p[1]))
+
+
 func storage_count(id: String, system_id: String = "") -> int:
 	var store := _storage_read(system_id if not system_id.is_empty() else current_system)
 	return int(store.get(id, 0))
@@ -5690,6 +5721,7 @@ func reset_run() -> void:
 	outpost_levels = {}
 	asteroid_claims = {}
 	starmap_pins = []
+	nav_destination = {}
 	starmap_filters = { "core": true, "deep": true, "claims": true, "property": true, "pins": true }
 	active_contracts = []
 	completed_contracts = []
@@ -5802,6 +5834,7 @@ func to_dict() -> Dictionary:
 		"galaxy_seed": galaxy_seed,
 		"generated_systems": generated_systems.duplicate(true),
 		"starmap_pins": starmap_pins.duplicate(true),
+		"nav_destination": nav_destination.duplicate(true),
 		"starmap_filters": starmap_filters.duplicate(true),
 		"active_contracts": active_contracts.duplicate(),
 		"completed_contracts": completed_contracts.duplicate(),
@@ -5966,6 +5999,9 @@ func from_dict(d: Dictionary) -> void:
 	starmap_pins = d.get("starmap_pins", [])
 	if not (starmap_pins is Array):
 		starmap_pins = []
+	nav_destination = d.get("nav_destination", {})
+	if not (nav_destination is Dictionary):
+		nav_destination = {}
 	var saved_filters = d.get("starmap_filters", {})
 	starmap_filters = { "core": true, "deep": true, "claims": true, "property": true, "pins": true }
 	if saved_filters is Dictionary:

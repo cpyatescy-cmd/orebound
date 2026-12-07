@@ -22,6 +22,10 @@ var _touch_hold_time := 0.0
 var _touch_entry: Dictionary = {}
 var _touch_pos := Vector2.ZERO
 var _touch_holding := false
+var _zoom := 1.0
+var selected_key := ""
+
+signal entry_picked(entry: Dictionary)
 
 
 func _ready() -> void:
@@ -44,6 +48,30 @@ func _process(delta: float) -> void:
 
 
 func _gui_input(event: InputEvent) -> void:
+	if event is InputEventMagnifyGesture:
+		_zoom_by(event.factor)
+		accept_event()
+		return
+	if event is InputEventPanGesture:
+		_zoom_by(1.0 - event.delta.y * 0.004)
+		accept_event()
+		return
+	if event is InputEventMouseButton and event.pressed:
+		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
+			_zoom_by(1.15)
+			accept_event()
+			return
+		if event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			_zoom_by(1.0 / 1.15)
+			accept_event()
+			return
+		if event.button_index == MOUSE_BUTTON_LEFT:
+			var pick := entry_at(event.position)
+			if not pick.is_empty():
+				selected_key = String(pick.get("key", ""))
+				entry_picked.emit(pick)
+				accept_event()
+			return
 	if event is InputEventScreenTouch:
 		if event.pressed:
 			_touch_entry = entry_at(event.position)
@@ -56,6 +84,10 @@ func _gui_input(event: InputEvent) -> void:
 			_touch_holding = false
 			if _tip != null:
 				_tip.hide_tip()
+			var pick := entry_at(event.position)
+			if not pick.is_empty():
+				selected_key = String(pick.get("key", ""))
+				entry_picked.emit(pick)
 		return
 	if event is InputEventScreenDrag and _touch_holding:
 		var next := entry_at(event.position)
@@ -68,6 +100,11 @@ func _gui_input(event: InputEvent) -> void:
 		return
 	if event is InputEventMouseMotion:
 		tooltip_text = entry_text(entry_at(event.position))
+
+
+func _zoom_by(factor: float) -> void:
+	_zoom = clampf(_zoom * factor, 0.7, 2.8)
+	queue_redraw()
 
 
 func entries() -> Array:
@@ -249,6 +286,11 @@ func _draw() -> void:
 			continue
 		var screen := center + (Vector2(entry["pos"]) - Vector2(t["zero"])) * scale
 		var color := Color(entry.get("color", TEXT))
+		if String(entry.get("key", "")) == selected_key:
+			draw_arc(screen, maxf(10.0, _screen_radius(entry) + 6.0), 0.0, TAU, 32,
+				Color(1.0, 0.81, 0.42, 0.95), 2.0)
+			draw_circle(screen, maxf(4.0, _screen_radius(entry) + 2.0),
+				Color(1.0, 0.81, 0.42, 0.12))
 		match kind:
 			"jump":
 				var tip := screen + (screen - center).normalized() * 6.0
@@ -326,5 +368,5 @@ func _transform() -> Dictionary:
 	var margin := 34.0
 	var extent := _extent()
 	var usable := Vector2(maxf(10.0, size.x - margin * 2.0), maxf(10.0, size.y - margin * 2.0))
-	var scale := minf(usable.x, usable.y) / maxf(1.0, extent * 2.0)
+	var scale := minf(usable.x, usable.y) / maxf(1.0, extent * 2.0) * _zoom
 	return {"center": size * 0.5, "zero": Vector2.ZERO, "scale": scale, "extent": extent}

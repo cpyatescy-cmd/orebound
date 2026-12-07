@@ -5352,6 +5352,8 @@ func _run_selftest() -> void:
 	map_view.custom_minimum_size = Vector2(400, 300)
 	add_child(map_view)
 	failures += _expect(is_instance_valid(map_view), "star map canvas instantiates")
+	map_view._zoom_by(1.4)
+	failures += _expect(map_view._zoom > 1.0, "galaxy map zooms with the wheel or pinch")
 	map_view.queue_free()
 
 	Game.current_system = "sol"
@@ -5408,6 +5410,32 @@ func _run_selftest() -> void:
 		"local system map covers scanned and unscanned asteroids")
 	failures += _expect(only_map_kinds, "local system map never lists ships")
 	failures += _expect(all_have_pos, "every drawable system-map entry has a position")
+	local_map._zoom_by(1.4)
+	failures += _expect(local_map._zoom > 1.0, "local system map zooms with the wheel or pinch")
+	var dest_entry := {}
+	for entry in local_entries:
+		var k := String(entry.get("kind", ""))
+		if k == "station" or k == "asteroid" or k == "large_asteroid":
+			dest_entry = entry
+			break
+	if not dest_entry.is_empty():
+		var raw_pos = dest_entry.get("pos", Vector2.ZERO)
+		var dest_pos := Vector2.ZERO
+		if raw_pos is Vector2:
+			dest_pos = raw_pos
+		elif raw_pos is Array and raw_pos.size() >= 2:
+			dest_pos = Vector2(float(raw_pos[0]), float(raw_pos[1]))
+		Game.set_nav_destination("sol", String(dest_entry.get("kind", "")),
+			String(dest_entry.get("key", "")), String(dest_entry.get("name", "")),
+			dest_pos)
+		failures += _expect(not Game.nav_destination.is_empty()
+			and Game.nav_destination_name() == String(dest_entry.get("name", "")),
+			"selected asteroid or station becomes the destination")
+		var nav_save := Game.to_dict()
+		Game.reset_run()
+		Game.from_dict(nav_save)
+		failures += _expect(String(Game.nav_destination.get("id", "")) == String(dest_entry.get("key", "")),
+			"save/load roundtrip nav destination")
 	local_map.queue_free()
 	_clear_world()
 
