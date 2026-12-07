@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4alpha1 — weekly release
+
+Automated weekly build.
+
 ## Unreleased
 
 - The ambient score was rebuilt: slow four-chord pads with detuned stereo voices, a sparse
