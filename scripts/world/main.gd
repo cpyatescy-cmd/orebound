@@ -4716,6 +4716,13 @@ func _run_selftest() -> void:
 		"station storage folds into the cargo page")
 	failures += _expect(test_ui._page_titles.has(Loc.t("tab.upgrades", "Upgrades")),
 		"hull upgrades page is exposed")
+	failures += _expect(is_equal_approx(test_ui.starmap_height(),
+		StationUI.STAR_MAP_HEIGHT * StationUI.DESKTOP_MAP_SCALE),
+		"desktop star map is 25% taller")
+	Game.force_mobile = true
+	failures += _expect(is_equal_approx(test_ui.starmap_height(), StationUI.STAR_MAP_HEIGHT),
+		"mobile star map keeps its compact height")
+	Game.force_mobile = false
 	var outfitting_index := test_ui._page_titles.find(Loc.t("tab.outfitting", "Outfitting"))
 	var shipyard_index := test_ui._page_titles.find(Loc.t("tab.shipyard", "Shipyard"))
 	failures += _expect(outfitting_index > shipyard_index

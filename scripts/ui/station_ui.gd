@@ -15,6 +15,7 @@ const MIN_WINDOW := Vector2(980, 580)
 const VIEWPORT_SIZE := Vector2(1600, 900)
 const MISSION_LOG_RESERVE := 394.0
 const STAR_MAP_HEIGHT := 480.0
+const DESKTOP_MAP_SCALE := 1.25
 const FACTORY_TAB_INDEX := 6
 const CONTRACT_TYPES := ["extraction", "processing", "delivery", "bounty", "story"]
 const FactoryGridScript := preload("res://scripts/ui/factory_grid.gd")
@@ -1955,6 +1956,11 @@ func _deliver_station_supply(item_id: String) -> void:
 	Game.deliver_station_supply(Game.current_system, item_id, 1)
 
 
+func starmap_height() -> float:
+	## Desktop gets a taller galaxy map; phones keep the compact height.
+	return STAR_MAP_HEIGHT * (DESKTOP_MAP_SCALE if not Game.is_mobile() else 1.0)
+
+
 func _build_starmap_tab(v: VBoxContainer) -> void:
 	_section(v, "STAR MAP", "Galaxy seed %d. Discovered systems reveal their name, faction, ores, prices and hazard level. Dim contacts are uncharted until a jump reveals them." % Game.galaxy_seed)
 	var selected := _starmap_selected
@@ -1991,7 +1997,7 @@ func _build_starmap_tab(v: VBoxContainer) -> void:
 	canvas.current_id = Game.current_system
 	canvas.pins = Game.starmap_pins
 	canvas.filters = Game.starmap_filters
-	canvas.custom_minimum_size = Vector2(0, STAR_MAP_HEIGHT)
+	canvas.custom_minimum_size = Vector2(0, starmap_height())
 	canvas.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	canvas.system_picked.connect(_pick_starmap)
 	v.add_child(canvas)

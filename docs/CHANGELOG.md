@@ -16,6 +16,8 @@ Automated weekly build.
   value, minimum 1 cr, tunable via `economy.refine_fee` and `economy.fabricate_fee` in
   `data/balance.json`). Player outposts still craft for free. Industry rows show the
   fee, and batch sizes are capped by credits.
+- The desktop/PC star map is 25% taller (600 px instead of 480 px); phone layouts
+  keep the compact height.
 - Station Storage and Cargo are now one **Cargo & Storage** page: both inventories,
   deposit/take controls, jettison, platform deliveries and pilot transfers together.
 - Purchase costs raised to stretch Tier 0: market buys x1.6, hull licenses x1.8,
