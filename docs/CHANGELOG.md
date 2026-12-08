@@ -36,6 +36,8 @@ Automated weekly build.
   scale while the docking radius stays exact. Hull class scale now spans S 0.78,
   M 1.18, L 1.72 and XL 2.25-2.35, roughly doubling the old S-to-XL spread.
   Added a `--ships` screenshot lineup.
+- Tracked refining recipes now resolve their inputs back to base ores and show gold direction
+  markers to asteroids carrying those ores. The minimap pulses the same rocks.
 - Redesigned early refining and fabrication around four ore roles: **metal**, **mineral**,
   **catalyst** and **special**. Every recipe now has at most four ingredients, one per role,
   and all recipe ores are abundant in tier-0 systems.

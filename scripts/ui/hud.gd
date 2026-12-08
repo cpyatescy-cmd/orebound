@@ -48,6 +48,7 @@ var _last_log_viewport := Vector2.ZERO
 var _minimap: Minimap
 var _poi_arrow: Label
 var _poi_text: Label
+var _ore_markers: Array = []
 var _nav_arrow: Label
 var _nav_text: Label
 var _chat_panel: PanelContainer
@@ -911,6 +912,124 @@ func _update_nav_destination() -> void:
 	_nav_text.size = Vector2(360, 18)
 
 
+func _update_tracked_ore_markers() -> void:
+	if main == null or not is_instance_valid(main.ship) or _root == null:
+		return
+	var recipe := Game.tracked_recipe_data()
+	if recipe.is_empty() or String(recipe.get("category", "")) != "refine":
+		_hide_ore_markers()
+		return
+	var wanted := Game.tracked_recipe_base_ores()
+	if wanted.is_empty():
+		_hide_ore_markers()
+		return
+	var matches := _tracked_ore_matches(wanted)
+	if matches.is_empty():
+		_hide_ore_markers()
+		return
+	while _ore_markers.size() < 3:
+		var arrow := Label.new()
+		arrow.text = "▲"
+		arrow.add_theme_font_size_override("font_size", 22)
+		arrow.add_theme_color_override("font_color", GOLD)
+		arrow.add_theme_constant_override("outline_size", 4)
+		arrow.add_theme_color_override("font_outline_color", Color(0.01, 0.02, 0.04, 0.95))
+		arrow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_root.add_child(arrow)
+		var text := Label.new()
+		text.add_theme_font_size_override("font_size", 10)
+		text.add_theme_color_override("font_color", GOLD)
+		text.add_theme_constant_override("outline_size", 3)
+		text.add_theme_color_override("font_outline_color", Color(0.01, 0.02, 0.04, 0.95))
+		text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		text.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_root.add_child(text)
+		_ore_markers.append({ "arrow": arrow, "text": text })
+	var vp := get_viewport().get_visible_rect().size
+	var ship_screen: Vector2 = main.ship.get_global_transform_with_canvas().origin
+	for i in range(_ore_markers.size()):
+		var marker: Dictionary = _ore_markers[i]
+		var arrow: Label = marker.get("arrow")
+		var text: Label = marker.get("text")
+		if i >= matches.size():
+			arrow.visible = false
+			text.visible = false
+			continue
+		var match: Dictionary = matches[i]
+		var node = match.get("node")
+		var ore := String(match.get("ore", ""))
+		if node == null or not is_instance_valid(node):
+			arrow.visible = false
+			text.visible = false
+			continue
+		var target: Vector2 = node.get_global_transform_with_canvas().origin
+		var dist := ship_screen.distance_to(target)
+		var label_text := "TRACKED  %s  //  %s" % [DB.item_name(ore).to_upper(), _compact_distance(dist)]
+		if Rect2(Vector2(48, 48), vp - Vector2(96, 96)).has_point(target):
+			arrow.visible = false
+			text.visible = true
+			text.text = label_text
+			text.position = target - Vector2(110, 44)
+			text.size = Vector2(220, 16)
+			continue
+		var dir := target - ship_screen
+		if dir.length() < 0.001:
+			arrow.visible = false
+			text.visible = false
+			continue
+		dir = dir.normalized()
+		var half := vp * 0.5 - Vector2(96, 96)
+		var edge := minf(half.x / maxf(absf(dir.x), 0.001), half.y / maxf(absf(dir.y), 0.001))
+		var at := vp * 0.5 + dir * edge
+		arrow.visible = true
+		arrow.position = at - Vector2(11, 14)
+		arrow.rotation = dir.angle() + PI * 0.5
+		text.visible = true
+		text.text = label_text
+		text.position = at - Vector2(110, -20)
+		text.size = Vector2(220, 16)
+
+
+func _tracked_ore_matches(wanted: Array) -> Array:
+	var out: Array = []
+	for a in get_tree().get_nodes_in_group("asteroids"):
+		if not is_instance_valid(a):
+			continue
+		var ore := ""
+		for patch in a.patches:
+			var pid := String((patch as Dictionary).get("ore", ""))
+			if float(patch.get("remaining", 0.0)) > 0.01 and wanted.has(pid):
+				ore = pid
+				break
+		if not ore.is_empty():
+			out.append({ "node": a, "ore": ore })
+	for rock in get_tree().get_nodes_in_group("large_asteroids"):
+		if not is_instance_valid(rock):
+			continue
+		if wanted.has(String(rock.ore_id)):
+			out.append({ "node": rock, "ore": String(rock.ore_id) })
+		elif wanted.has(String(rock.secondary_id)):
+			out.append({ "node": rock, "ore": String(rock.secondary_id) })
+	if main != null and is_instance_valid(main.ship):
+		var ship_pos: Vector2 = main.ship.global_position
+		out.sort_custom(func(a, b):
+			var na = a.get("node")
+			var nb = b.get("node")
+			return ship_pos.distance_squared_to(na.global_position) < ship_pos.distance_squared_to(nb.global_position)
+		)
+	return out
+
+
+func _hide_ore_markers() -> void:
+	for marker in _ore_markers:
+		var arrow = marker.get("arrow")
+		var text = marker.get("text")
+		if arrow != null and is_instance_valid(arrow):
+			arrow.visible = false
+		if text != null and is_instance_valid(text):
+			text.visible = false
+
+
 func _update_combat_status() -> void:
 	if _combat_status_label == null:
 		return
@@ -1070,6 +1189,7 @@ func _process(delta: float) -> void:
 	_update_fuel_status()
 	_update_poi_direction()
 	_update_nav_destination()
+	_update_tracked_ore_markers()
 	_update_combat_status()
 	if Net.active() and Input.is_action_just_pressed("chat") and _chat_input != null and not _chat_input.visible \
 			and Game.current_station_key.is_empty() and not Game.ui_menu_open \
@@ -1199,6 +1319,11 @@ func _refresh_tracked() -> void:
 	for id in recipe.get("outputs", {}):
 		outputs.append("%s x%d" % [DB.item_name(String(id)), int(recipe["outputs"][id])])
 	_track_detail.text = "IN\n%s\nOUT  %s" % ["\n".join(lines), "   ".join(outputs)]
+	var ore_names := PackedStringArray()
+	for ore in Game.tracked_recipe_base_ores():
+		ore_names.append(DB.item_name(String(ore)).to_upper())
+	if not ore_names.is_empty():
+		_track_detail.text += "\nORES  %s" % "   ".join(ore_names)
 	if not unlocked:
 		var skill := DB.skill_by_id(String(recipe.get("requires_skill", "")))
 		_track_status.text = "LOCKED  //  %s" % String(skill.get("name", "skill required"))

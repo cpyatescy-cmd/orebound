@@ -33,7 +33,8 @@ a no-match state. Recipe rows also show **CRAFT INPUTS** links for any ingredien
 recipe, so intermediate components such as hull plates, circuits and thrusters can be traced
 directly to their manufacturing step. Each recipe has a **TRACK** checkbox that feeds its
 requirements into the mission-log tracked-build panel, and locked recipes link directly to the
-missing skill. Credit-gated buttons show a “need X more credits” tooltip; refinery and fabrication
+missing skill. Tracking a refining recipe also resolves its inputs to base ores and shows gold
+direction arrows to asteroids carrying them, with matching pulses on the minimap. Credit-gated buttons show a “need X more credits” tooltip; refinery and fabrication
 rows at NPC stations list their per-run fee, while player outposts are free. Refine rows that would
 need intermediate steps show **MULTISTAGE** and combine those steps at a 10% discount. The Trade planner selects
 any resource/consumable discovered or traded in known systems and charts its local price. The

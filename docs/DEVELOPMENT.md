@@ -257,7 +257,7 @@ construction, and save/load round-tripping with the versioned schema:
 .\play.ps1 -Headless -Test
 ```
 
-The current suite is **882 checks, 0 failures**.461aea67a0311ce12648c60dcd4a7b6dd
+The current suite is **883 checks, 0 failures**.
 
 You can also regenerate the preview images:
 

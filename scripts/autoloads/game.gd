@@ -1841,6 +1841,25 @@ func tracked_recipe_data() -> Dictionary:
 	return DB.recipe_by_id(tracked_recipe)
 
 
+func tracked_recipe_base_ores() -> Array:
+	var out: Dictionary = {}
+	_collect_base_ores(tracked_recipe_data(), out, 0)
+	return out.keys()
+
+
+func _collect_base_ores(recipe: Dictionary, out: Dictionary, depth: int) -> void:
+	if depth > 6 or recipe.is_empty():
+		return
+	for iid in recipe.get("inputs", {}):
+		var id := String(iid)
+		if DB.item_category(id) == "ore":
+			out[id] = true
+			continue
+		var source := DB.recipe_for_output(id)
+		if not source.is_empty():
+			_collect_base_ores(source, out, depth + 1)
+
+
 # ---------------------------------------------------------------- dynamic economy
 
 func market_pressure_for(system_id: String, item_id: String) -> float:
