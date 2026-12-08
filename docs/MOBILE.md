@@ -222,10 +222,10 @@ This repository was prepared on Windows. The Android release APK and Linux
 
 Release artifacts are collected in `builds/release/`:
 
-- `Orebound-0.4alpha7-windows.exe`
-- `Orebound-0.4alpha7-linux.x86_64`
-- `Orebound-0.4alpha7-android.apk`
-- `Orebound-0.4alpha7-android.apk`
+- `Orebound-0.4alpha8-windows.exe`
+- `Orebound-0.4alpha8-linux.x86_64`
+- `Orebound-0.4alpha8-android.apk`
+- `Orebound-0.4alpha8-android.apk`
 - `SHA256SUMS.txt`
 
 Run `.\build_mobile.ps1 -Target android` on a configured Android SDK/JDK machine.
