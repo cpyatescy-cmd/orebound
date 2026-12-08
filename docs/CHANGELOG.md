@@ -24,7 +24,7 @@ Automated weekly build.
 
 Automated weekly build.
 
-## Unreleased
+## 0.4alpha8 — alpha release
 
 - Tracked refining recipes now resolve their inputs back to base ores and show gold direction
   markers to asteroids carrying those ores. The minimap pulses the same rocks.
