@@ -2915,6 +2915,13 @@ func _run_selftest() -> void:
 			seen_roles[role] = true
 	failures += _expect(recipe_cap_ok, "every recipe has at most four ingredients")
 	failures += _expect(recipe_roles_ok, "every recipe uses one metal, mineral, catalyst and special slot")
+	failures += _expect(int(DB.recipe_by_id("hull_plate").get("tier", -1)) == 0
+		and int(DB.recipe_by_id("circuit").get("tier", -1)) == 0
+		and int(DB.recipe_by_id("thruster").get("tier", -1)) == 0,
+		"tier 0 ends with the larger-ship component chain")
+	failures += _expect(int(DB.recipe_by_id("outpost_kit").get("tier", -1)) == 1
+		and String(DB.recipe_by_id("outpost_kit").get("requires_skill", "")) == "fabrication1",
+		"outpost kits sit in the middle of tier 1")
 	var t0_role_set: Dictionary = {}
 	for ore in Game.T0_BASE_ORES:
 		t0_role_set[DB.item_role(String(ore))] = true
@@ -2925,7 +2932,7 @@ func _run_selftest() -> void:
 		"coal_first", "hematite_first", "first_haul", "coke_first", "iron_will",
 		"steel_yourself", "market_presence", "alumina_first", "aluminium_first",
 		"ceramic_first", "hull_plate_first", "circuit_first", "thruster_first",
-		"first_contract", "flat_pack", "frontier",
+		"shipwright", "first_contract", "flat_pack", "frontier",
 	]
 	var intro_ids: Array = []
 	for o in DB.objectives:

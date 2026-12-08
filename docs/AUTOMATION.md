@@ -178,7 +178,7 @@ The nightly workflow remains daily; the weekly workflow is the versioned release
 
 - compiles the Python automation scripts;
 - installs Godot headless;
-- runs the full 866-check suite.
+- runs the full 868-check suite.
 
 ## Release download counts
 

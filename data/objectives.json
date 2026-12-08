@@ -107,7 +107,7 @@
   {
     "id": "flat_pack",
     "text": "Fabricate an Outpost Kit",
-    "hint": "Open Fabricate. Six hull plates, four circuits, ceramic insulators and carbon composite fold into one kit.",
+    "hint": "Learn Precision Fabrication, then fold six hull plates, four circuits, ceramic insulators and carbon composite into one kit.",
     "goal": { "type": "item", "id": "outpost_kit", "amount": 1 },
     "reward": 300
   },

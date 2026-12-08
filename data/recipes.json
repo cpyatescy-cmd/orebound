@@ -299,7 +299,8 @@
     "outputs": {
       "outpost_kit": 1
     },
-    "tier": 1
+    "tier": 1,
+    "requires_skill": "fabrication1"
   },
   {
     "id": "mining_platform",
