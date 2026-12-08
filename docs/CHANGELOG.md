@@ -26,7 +26,7 @@ Automated weekly build.
 
 ## Unreleased
 
-- Expanded the opening objective chain from six steps before deployment to sixteen. New
+- Expanded the opening objective chain from six steps before deployment to fifteen. New
   pilots are now walked through coal and hematite, coking, iron and steel, the Bayer and
   aluminium chain, ceramic insulators, hull plates, circuits, thrusters, a first station
   contract and the Outpost Kit before they deploy a platform. Every step names the station
