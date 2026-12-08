@@ -4240,6 +4240,28 @@ func _run_selftest() -> void:
 	failures += _expect(Game.can_turn_in_contract(DB.contract_by_id("c_bounty_pirates")), "bounty is ready")
 	failures += _expect(Game.turn_in_contract("c_bounty_pirates"), "turn in the bounty")
 
+	# Dynamic NPC bounty: progress must be tied to the accepted contract, not
+	# unrelated lifetime kill totals or stale save metadata.
+	Game.reset_run()
+	var npc_bounty := {
+		"id": "dyn_kills_test", "type": "bounty", "tier": 0,
+		"title": "NPC Pirate Sweep", "item": "kills", "amount": 2,
+		"reward": 500, "rep": 2, "time_limit": 600,
+		"requires": [], "dynamic": true, "npc_offer": true,
+	}
+	Game.dynamic_contracts.append(npc_bounty)
+	DB.contracts.append(npc_bounty)
+	DB._contract_index["dyn_kills_test"] = npc_bounty
+	failures += _expect(Game.accept_contract("dyn_kills_test"), "accept a dynamic NPC bounty")
+	Game.register_kill("sol", "")
+	Game.register_kill("sol", "")
+	failures += _expect(int(Game.contract_progress(npc_bounty).get("have", 0)) == 2,
+		"dynamic NPC bounty tracks pirate kills")
+	failures += _expect(Game.can_turn_in_contract(npc_bounty),
+		"dynamic NPC bounty completes after two kills")
+	failures += _expect(Game.turn_in_contract("dyn_kills_test"),
+		"turn in the dynamic NPC bounty")
+
 	# price history / trade planner
 	Game.reset_run()
 	Game.record_price_snapshot()

@@ -6184,17 +6184,31 @@ func from_dict(d: Dictionary) -> void:
 	# Backfill timers for contracts saved by builds before deadlines existed.
 	for cid in active_contracts:
 		var key := String(cid)
-		if contract_meta.has(key):
-			continue
 		var c := DB.contract_by_id(key)
 		if c.is_empty():
 			continue
+		var saved_meta: Variant = contract_meta.get(key, {})
+		var meta: Dictionary = saved_meta if saved_meta is Dictionary else {}
+		if String(c.get("type", "")) == "bounty":
+			if meta.has("kills_base"):
+				if not meta.has("kills_progress"):
+					meta["kills_progress"] = maxi(0, kills - int(meta.get("kills_base", kills)))
+			else:
+				meta["kills_base"] = kills
+				if not meta.has("kills_progress"):
+					meta["kills_progress"] = 0
+		if contract_meta.has(key) and meta.has("deadline") and meta.has("bonus_deadline"):
+			if meta != contract_meta[key]:
+				contract_meta[key] = meta
+			continue
 		var limit := contract_time_limit(c)
-		contract_meta[key] = {
-			"deadline": playtime + limit,
-			"bonus": int(round(float(c.get("reward", 0)) * 0.25)),
-			"bonus_deadline": playtime + limit * 0.5,
-		}
+		if not meta.has("deadline"):
+			meta["deadline"] = playtime + limit
+		if not meta.has("bonus"):
+			meta["bonus"] = int(round(float(c.get("reward", 0)) * 0.25))
+		if not meta.has("bonus_deadline"):
+			meta["bonus_deadline"] = playtime + limit * 0.5
+		contract_meta[key] = meta
 
 	_prune_orphan_system_state()
 	recalculate_stats(hull < 0.0)

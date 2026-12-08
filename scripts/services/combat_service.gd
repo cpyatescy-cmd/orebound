@@ -18,6 +18,13 @@ func damage_player(amount: float) -> void:
 
 func register_kill(system_id: String, faction_id: String = "", hp_max: float = 60.0) -> void:
 	Game.kills += 1
+	for cid in Game.active_contracts:
+		var contract := DB.contract_by_id(String(cid))
+		if String(contract.get("type", "")) == "bounty":
+			var saved_meta: Variant = Game.contract_meta.get(String(cid), {})
+			var meta: Dictionary = saved_meta if saved_meta is Dictionary else {}
+			meta["kills_progress"] = int(meta.get("kills_progress", 0)) + 1
+			Game.contract_meta[String(cid)] = meta
 	var bounty := (140 + int(DB.system_data(system_id).get("tier", 0)) * 60) * DB.balance_mult("economy", "bounty")
 	bounty = int(round(bounty))
 	Game.bounty_credits += bounty
