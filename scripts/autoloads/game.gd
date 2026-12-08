@@ -1727,6 +1727,33 @@ func sell(id: String, amount: int) -> int:
 	return _economy.sell(id, amount)
 
 
+func sell_from_storage(id: String, amount: int) -> int:
+	## Sells directly out of this station's storage. Units are moved into the
+	## hold only for the sale call, then anything the market refuses goes back.
+	var store := _storage_for(current_system)
+	var available := int(store.get(id, 0))
+	if amount <= 0:
+		amount = available
+	amount = mini(amount, available)
+	if amount <= 0:
+		return 0
+	store[id] = available - amount
+	if int(store[id]) <= 0:
+		store.erase(id)
+	items[id] = item_count(id) + amount
+	var proceeds := _economy.sell(id, amount)
+	if proceeds <= 0:
+		# The market refused the sale (for example contraband); put it back.
+		store[id] = int(store.get(id, 0)) + amount
+		items[id] = item_count(id) - amount
+		if int(items[id]) <= 0:
+			items.erase(id)
+		_notify()
+		return 0
+	_notify()
+	return amount
+
+
 func buy(id: String, amount: int) -> bool:
 	return _economy.buy(id, amount)
 

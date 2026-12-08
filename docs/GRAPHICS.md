@@ -278,9 +278,13 @@ status lights and damage markers stay procedural on top of every layout.
 
 ### Capture presets
 
-`--hub` frames a station, `--combat` spawns one of each pirate size class, and
-`--gallery` stages all six station archetypes in one frame. All three are wired
-into `tools/capture_visuals.ps1`.
+`--hub` frames a station, `--combat` spawns one of each pirate size class,
+`--gallery` stages all six station archetypes, and `--ships` lines up one hull
+per size class. All four are wired into `tools/capture_visuals.ps1`.
+
+Station views render at **110%** of their original art size for scale; the
+docking envelope is compensated so the gameplay docking radius is unchanged.
+Hull data scales now span S 0.78 to XL 2.25-2.35.
 
 ## Budgets to hold
 

@@ -14,6 +14,7 @@ builds/
 *.mobileprovision
 
 # Generated preview captures
+docs/visuals/
 _shot*.png
 _shot*.png.import
 

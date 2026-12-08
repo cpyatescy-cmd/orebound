@@ -23,6 +23,7 @@ $presets = @(
     @{ Name = "hub";     Args = @("-Screenshot", "-Hub") },
     @{ Name = "combat";  Args = @("-Screenshot", "-Combat") },
     @{ Name = "gallery"; Args = @("-Screenshot", "-Gallery") },
+    @{ Name = "ships";   Args = @("-Screenshot", "-Ships") },
     @{ Name = "station"; Args = @("-Screenshot", "-Dock") },
     @{ Name = "factory"; Args = @("-Screenshot", "-Dock", "-Factory") },
     @{ Name = "menu";    Args = @("-Screenshot", "-Menu") }
@@ -34,6 +35,7 @@ $files = @{
     hub = "_shot_hub.png"
     combat = "_shot_combat.png"
     gallery = "_shot_gallery.png"
+    ships = "_shot_ships.png"
     station = "_shot_station.png"
     factory = "_shot_factory.png"
     menu = "_shot_menu.png"

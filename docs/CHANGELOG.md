@@ -18,6 +18,18 @@ Automated weekly build.
 
 ## Unreleased
 
+- (Fork `graphics-phase1`) Stations render 10% larger for a stronger sense of
+  scale while the docking radius stays exact. Hull class scale now spans S 0.78,
+  M 1.18, L 1.72 and XL 2.25-2.35, roughly doubling the old S-to-XL spread.
+  Added a `--ships` screenshot lineup.
+- Docked stations keep the tabbed mission log instead of switching to a single
+  combined log, so objectives/contracts/campaign/story tabs remain usable.
+- Limestone is now guaranteed in every core system and every generated frontier
+  belt, keeping tier-0 recipes craftable.
+- Saving from the pause menu now prints `SAVE FILE // SAVED <time>` in the menu,
+  so the confirmation is visible above the pause shade.
+- The market has separate BUY and SELL tabs. The SELL tab lists both ship cargo
+  and station storage, and storage stacks can be sold directly.
 - (Fork `graphics-phase1`) Rebuilt the procedural art from the supplied reference
   boards: six asteroid ore families, six player/NPC hull silhouettes plus six
   pirate silhouettes (`hull_art.gd`), and six station archetypes (transit,

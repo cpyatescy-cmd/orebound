@@ -14,6 +14,13 @@ var _factory_modules := 0
 var _factory_damaged := 0
 
 
+func _ready() -> void:
+	# Hull art is 10% larger than the original models for a stronger sense of
+	# scale. The docking envelope compensates in _draw_docking_envelope so the
+	# gameplay docking radius stays exact.
+	scale = Vector2(1.1, 1.1)
+
+
 func apply_state(state: Dictionary) -> void:
 	tier = String(state.get("tier", tier))
 	visual = String(state.get("visual", visual))
@@ -54,12 +61,13 @@ func _draw() -> void:
 
 
 func _draw_docking_envelope() -> void:
-	draw_arc(Vector2.ZERO, docking_radius, 0.0, TAU, 96, Color(accent.r, accent.g, accent.b, 0.09), 2.0)
-	draw_arc(Vector2.ZERO, docking_radius * 0.72, 0.0, TAU, 64, Color(accent.r, accent.g, accent.b, 0.05), 1.0)
+	var ring := docking_radius / 1.1
+	draw_arc(Vector2.ZERO, ring, 0.0, TAU, 96, Color(accent.r, accent.g, accent.b, 0.09), 2.0)
+	draw_arc(Vector2.ZERO, ring * 0.72, 0.0, TAU, 64, Color(accent.r, accent.g, accent.b, 0.05), 1.0)
 	var blink := 0.35 + 0.65 * (0.5 + 0.5 * sin(_t * 3.0))
 	for i in range(6):
 		var a := TAU * float(i) / 6.0 + _t * 0.15
-		draw_circle(Vector2(cos(a), sin(a)) * docking_radius, 4.0, Color(accent.r, accent.g, accent.b, blink))
+		draw_circle(Vector2(cos(a), sin(a)) * ring, 4.0, Color(accent.r, accent.g, accent.b, blink))
 
 
 func _draw_hub() -> void:

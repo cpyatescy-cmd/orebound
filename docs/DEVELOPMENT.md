@@ -14,7 +14,7 @@ tools/report_relay/        Cloudflare Worker for anonymous client reports
 docs/MOBILE.md             Android Studio/JDK 17 and macOS/Xcode build guide
 docs/REPORTING.md          Crash-report payload, queue and transport guide
 docs/AUTOMATION.md         Public reporting, triage, autofix and nightly pipelines
-tools/capture_visuals.ps1  Captures flight/belt/station/factory/menu screenshots
+tools/capture_visuals.ps1  Captures flight/belt/hub/combat/gallery/ships/station/factory/menu
 assets/visuals/            Optional pre-rendered art sets (see its README)
 scenes/main.tscn           Single root node; the world is built in code
 scripts/
@@ -257,7 +257,7 @@ construction, and save/load round-tripping with the versioned schema:
 .\play.ps1 -Headless -Test
 ```
 
-The current suite is **837 checks, 0 failures**.
+The current suite is **842 checks, 0 failures**.
 
 You can also regenerate the preview images:
 

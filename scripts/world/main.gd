@@ -85,6 +85,7 @@ var _shot_belt := false
 var _shot_hub := false
 var _shot_combat := false
 var _shot_gallery := false
+var _shot_ships := false
 var _shot_frames := 0
 var _shot_saved := false
 var _game_started := false
@@ -167,6 +168,7 @@ func _ready() -> void:
 	_shot_hub = _has_flag("--hub")
 	_shot_combat = _has_flag("--combat")
 	_shot_gallery = _has_flag("--gallery")
+	_shot_ships = _has_flag("--ships")
 	if _shot_mode:
 		process_mode = Node.PROCESS_MODE_ALWAYS
 
@@ -658,8 +660,11 @@ func _refresh_pause_menu() -> void:
 
 	var save := _menu_button(v, "SAVE GAME", Color("#4fd1ff"))
 	save.pressed.connect(func():
-		Game.save_game()
+		var saved := Game.save_game()
 		_refresh_pause_menu()
+		if saved and _pause_status != null:
+			_pause_status.text = "SAVE FILE  //  SAVED %s" % Time.get_time_string_from_system()
+			_pause_status.add_theme_color_override("font_color", Color("#6ee7a8"))
 	)
 	var load_saved := _menu_button(v, "LOAD SAVED GAME", Color("#ffcf6b") if FileAccess.file_exists(Game.save_path) else Color("#7f90a8"))
 	load_saved.disabled = not FileAccess.file_exists(Game.save_path)
@@ -2222,6 +2227,8 @@ func _spawn_ship() -> void:
 		_place_ship_near_combat()
 	elif _shot_mode and _shot_gallery:
 		_place_ship_in_station_gallery()
+	elif _shot_mode and _shot_ships:
+		_place_ship_lineup()
 
 	camera = Camera2D.new()
 	camera.ignore_rotation = true
@@ -2318,6 +2325,50 @@ func _place_ship_in_station_gallery() -> void:
 	ship.velocity = Vector2.ZERO
 	if camera != null:
 		camera.zoom = Vector2(0.75, 0.75)
+
+
+func _place_ship_lineup() -> void:
+	## Screenshot preset: one hull of each size class, at its data scale.
+	if not is_instance_valid(ship):
+		return
+	var anchor := Vector2(-5200, 3400)
+	ship.global_position = anchor
+	ship.velocity = Vector2.ZERO
+	if camera != null:
+		camera.zoom = Vector2(0.65, 0.65)
+	var specs := [
+		{ "id": "kestrel", "label": "S  //  KESTREL-7 SURVEYOR" },
+		{ "id": "wayfarer", "label": "M  //  WAYFARER COURIER" },
+		{ "id": "odyssey", "label": "L  //  ODYSSEY EXPLORER" },
+		{ "id": "sovereign", "label": "XL  //  SOVEREIGN CAPITAL" },
+	]
+	var lineup := anchor + Vector2(100, -240)
+	var spacing := 310.0
+	for i in range(specs.size()):
+		var ship_key := String(specs[i]["id"])
+		var data := DB.ship_data(ship_key)
+		var view := ShipView.new()
+		view.position = lineup + Vector2((float(i) - 1.5) * spacing, 0)
+		view.scale = Vector2.ONE * float(data.get("scale", 1.0))
+		world_root.add_child(view)
+		view.apply_state({
+			"ship_id": ship_key,
+			"visual": String(data.get("visual", "")),
+			"hull_color": Color(String(data.get("hull_color", "#dbe7f3"))),
+			"accent": Color(String(data.get("accent", "#4fd1ff"))),
+			"thrusting": false,
+			"t": 0.0,
+		})
+		var label := Label.new()
+		label.text = String(specs[i]["label"])
+		label.position = lineup + Vector2((float(i) - 1.5) * spacing - 150.0, -150.0)
+		label.size = Vector2(300, 20)
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		label.add_theme_font_size_override("font_size", 12)
+		label.add_theme_color_override("font_color", Color("#dbe7f3"))
+		label.add_theme_constant_override("outline_size", 3)
+		label.add_theme_color_override("font_outline_color", Color(0.01, 0.02, 0.04, 0.95))
+		world_root.add_child(label)
 
 
 func _on_system_changed(_system_id: String) -> void:
@@ -2960,6 +3011,8 @@ func _capture() -> void:
 		target = "res://_shot_combat.png"
 	elif _shot_gallery:
 		target = "res://_shot_gallery.png"
+	elif _shot_ships:
+		target = "res://_shot_ships.png"
 	elif _shot_dock:
 		target = "res://_shot_station.png"
 	var path := ProjectSettings.globalize_path(target)
@@ -3371,6 +3424,14 @@ func _run_selftest() -> void:
 	var earned := Game.sell("steel", 1)
 	failures += _expect(earned == expected_sell, "sell price matches local modifier")
 	failures += _expect(Game.credits == before + earned, "credits increased on sale")
+	Game.reset_run()
+	Game.add_item_force("hematite", 12)
+	Game.deposit_item("hematite", 10)
+	var credits_before_storage := Game.credits
+	var storage_sold := Game.sell_from_storage("hematite", -1)
+	failures += _expect(storage_sold == 10 and Game.storage_count("hematite") == 0,
+		"station storage sells directly")
+	failures += _expect(Game.credits > credits_before_storage, "storage sale pays credits")
 
 	# NPC stations charge for machine time; player outposts craft for free
 	Game.reset_run()
@@ -5133,7 +5194,13 @@ func _run_selftest() -> void:
 	Game.current_ship = "prospector"
 	Game.hull_licenses = ["license_general_s", "license_mining_s"]
 	Game.ship_storage = { "sol:Vesta Station": ["kestrel"] }
-	failures += _expect(Game.save_game(), "save game")
+	var saved_toasts: Array = []
+	var save_listener := func(text: String, _color: Color): saved_toasts.append(text)
+	Game.toast.connect(save_listener)
+	var saved_ok := Game.save_game()
+	Game.toast.disconnect(save_listener)
+	failures += _expect(saved_ok, "save game")
+	failures += _expect("Game saved" in saved_toasts, "save announces success")
 	var saved_credits := Game.credits
 	Game.reset_run()
 	failures += _expect(Game.credits == int(DB.balance.get("economy", {}).get("starting_credits", 250)),
@@ -5530,6 +5597,25 @@ func _run_selftest() -> void:
 	Game.new_galaxy(24681)
 	failures += _expect(Game.generated_systems.keys() != seed_a, "a new seed changes the frontier")
 	failures += _expect(Game.generated_systems.size() >= 8, "deep-space frontier generates systems")
+	var frontier_limestone := true
+	for generated_key in Game.generated_systems.keys():
+		var generated_data: Dictionary = Game.generated_systems[generated_key]
+		for belt in generated_data.get("belts", []):
+			if not (belt as Dictionary).get("weights", {}).has("limestone"):
+				frontier_limestone = false
+	failures += _expect(frontier_limestone, "frontier belts include limestone")
+	var core_limestone := true
+	for core_key in DB.systems.keys():
+		var core_data: Dictionary = DB.system_data(String(core_key))
+		if (core_data.get("belts", []) as Array).is_empty():
+			continue
+		var found_limestone := false
+		for belt in core_data.get("belts", []):
+			if (belt as Dictionary).get("weights", {}).has("limestone"):
+				found_limestone = true
+		if not found_limestone:
+			core_limestone = false
+	failures += _expect(core_limestone, "every core system has limestone")
 	var frontier_id := String(Game.generated_systems.keys()[0])
 	failures += _expect(not Game.station_state(frontier_id).is_empty(),
 		"new galaxies initialize story station state")

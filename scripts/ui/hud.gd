@@ -1378,25 +1378,22 @@ func _update_docked_state() -> void:
 	if _objectives_panel != null and is_instance_valid(_objectives_panel):
 		_objectives_panel.visible = not (docked and Game.is_mobile())
 	if docked:
-		_pre_dock_mode = _log_mode if _log_mode != "docked" else "objectives"
-		_log_mode = "docked"
 		_log_expanded = not Game.is_mobile()
 		if _log_title != null:
 			_log_title.text = "MISSION LOG  //  DOCKED"
 		if _objectives_scroll != null:
 			_objectives_scroll.custom_minimum_size = Vector2(330, 430)
 	else:
-		_log_mode = _pre_dock_mode
-		if _log_mode == "docked":
-			_log_mode = "objectives"
 		_log_expanded = not Game.is_mobile()
 		if _log_title != null:
 			_log_title.text = "MISSION LOG"
 		if _objectives_scroll != null:
 			_objectives_scroll.custom_minimum_size = Vector2(330, 320 if Game.is_mobile() else 236)
+	if _log_mode == "docked":
+		_log_mode = "objectives"
 	for tab in [_objectives_tab, _contracts_tab, _campaign_tab, _story_tab]:
 		if tab != null:
-			tab.visible = not docked
+			tab.visible = true
 	_log_dirty = true
 	_style_log_tabs()
 	_apply_log_visibility()
