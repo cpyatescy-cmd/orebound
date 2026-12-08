@@ -4,6 +4,25 @@ on:
   schedule:
     - cron: "0 3 * * *"
   workflow_dispatch:
+    inputs:
+      checkout_ref:
+        type: string
+        default: ""
+      release_tag:
+        type: string
+        default: ""
+      release_title:
+        type: string
+        default: ""
+      asset_prefix:
+        type: string
+        default: "Orebound-nightly"
+      prerelease:
+        type: boolean
+        default: true
+      make_latest:
+        type: boolean
+        default: false
   workflow_call:
     inputs:
       checkout_ref:

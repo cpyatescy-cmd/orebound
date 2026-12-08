@@ -1,6 +1,12 @@
 # Changelog
 
-## 0.4alpha4 — weekly release
+## 0.4alpha5 graphics preview
+
+Graphics-preview build from the `graphics-phase1` branch. Adds the filmic
+presentation stack, the reference-sheet art pass, station/hull scale changes,
+and the backlog fixes listed under Unreleased.
+
+## 0.4alpha4 - weekly release
 
 Automated weekly build.
 
