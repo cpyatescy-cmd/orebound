@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4alpha6 — weekly release
+
+Automated weekly build.
+
 ## 0.4alpha5 — weekly release
 
 Automated weekly build.
