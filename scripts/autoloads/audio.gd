@@ -170,7 +170,7 @@ func _play_kind(kind: String, volume_db: float, pan: float) -> void:
 			_tone(440.0, 0.07, 0.16, false, volume_db, pan)
 
 
-func _take_playback(volume_db: float, pan: float):
+func _take_playback(volume_db: float, _pan: float):
 	if _players.is_empty():
 		return null
 	var voice: Dictionary = _players[_voice % _players.size()]
@@ -180,7 +180,6 @@ func _take_playback(volume_db: float, pan: float):
 	if player == null or playback == null:
 		return null
 	player.volume_db = volume_db
-	player.panning = pan
 	return playback
 
 
@@ -197,7 +196,9 @@ func _tone(freq: float, duration: float, volume: float, square: bool,
 		if square:
 			wave = 1.0 if wave >= 0.0 else -1.0
 		var sample := wave * envelope * volume
-		playback.push_frame(Vector2(sample, sample))
+		var left := sample * sqrt(maxf(0.0, 0.5 * (1.0 - pan)))
+		var right := sample * sqrt(maxf(0.0, 0.5 * (1.0 + pan)))
+		playback.push_frame(Vector2(left, right))
 
 
 func _sweep(start_freq: float, end_freq: float, duration: float, volume: float,
@@ -215,7 +216,9 @@ func _sweep(start_freq: float, end_freq: float, duration: float, volume: float,
 		if square:
 			wave = 1.0 if wave >= 0.0 else -1.0
 		var sample := wave * envelope * volume
-		playback.push_frame(Vector2(sample, sample))
+		var left := sample * sqrt(maxf(0.0, 0.5 * (1.0 - pan)))
+		var right := sample * sqrt(maxf(0.0, 0.5 * (1.0 + pan)))
+		playback.push_frame(Vector2(left, right))
 
 
 func _noise(duration: float, volume: float, decay: float,
@@ -227,4 +230,6 @@ func _noise(duration: float, volume: float, decay: float,
 	for i in range(frames):
 		var envelope := pow(1.0 - float(i) / float(maxi(1, frames)), decay)
 		var sample := randf_range(-1.0, 1.0) * envelope * volume
-		playback.push_frame(Vector2(sample, sample))
+		var left := sample * sqrt(maxf(0.0, 0.5 * (1.0 - pan)))
+		var right := sample * sqrt(maxf(0.0, 0.5 * (1.0 + pan)))
+		playback.push_frame(Vector2(left, right))
