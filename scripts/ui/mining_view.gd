@@ -111,15 +111,21 @@ func _refresh_touch_firing() -> void:
 
 func _update_mining(delta: float) -> void:
 	var hit := _patch_at(_aim)
+	var stone := false
 	if hit < 0:
-		_extract_acc = 0.0
-		_heat = move_toward(_heat, 0.0, delta * 0.55)
-		return
-	var patch: Dictionary = asteroid.patches[hit]
-	var ore := String(patch.get("ore", "hematite"))
-	var remaining := float(patch.get("remaining", 0.0))
-	if remaining <= 0.0:
-		return
+		if not _inside_asteroid(_aim):
+			_extract_acc = 0.0
+			_heat = move_toward(_heat, 0.0, delta * 0.55)
+			return
+		stone = true
+	var ore := ""
+	var patch: Dictionary = {}
+	if not stone:
+		patch = asteroid.patches[hit]
+		ore = String(patch.get("ore", "hematite"))
+		var remaining := float(patch.get("remaining", 0.0))
+		if remaining <= 0.0:
+			return
 	var rate := EXTRACT_RATE * Game.mining_multiplier() / maxf(0.5, asteroid.hardness)
 	rate *= DB.balance_mult("mining", "extract_rate", 1.0)
 	rate *= 1.0 + 0.10 * float(Game.mining_drone_count())
@@ -134,6 +140,23 @@ func _update_mining(delta: float) -> void:
 			if _full_warn <= 0.0:
 				_full_warn = 1.5
 				Game.toast.emit("Cargo hold is full", Color("#ff6b6b"))
+		elif stone:
+			var result := asteroid.mine_stone(mini(want, free))
+			var got := int(result.get("mined", 0))
+			if got > 0:
+				Game.add_item("stone", got)
+				_extract_acc -= float(got)
+				_extract_pulse = 1.0
+				_impact_flash = maxf(_impact_flash, 0.7)
+				if bool(result.get("warning", false)):
+					Game.toast.emit("WARNING: asteroid instability 75%  //  stop cutting stone",
+						Color("#ffcf6b"))
+				if bool(result.get("collapsed", false)):
+					Game.toast.emit("CORE COLLAPSE IMMINENT  //  the rock is breaking up",
+						Color("#ff6b6b"))
+					_start_implode()
+			_heat = move_toward(_heat, 0.0, delta * 0.75)
+			return
 		else:
 			var got := asteroid.mine_patch(hit, mini(want, free), false)
 			if got > 0:
@@ -209,6 +232,12 @@ func _patch_at(pos: Vector2) -> int:
 		if local.distance_to(p) <= float(patch.get("radius", 0.3)) + 0.07:
 			return i
 	return -1
+
+
+func _inside_asteroid(pos: Vector2) -> bool:
+	if asteroid == null or not is_instance_valid(asteroid):
+		return false
+	return pos.distance_to(_asteroid_center()) <= _asteroid_radius() * 0.98
 
 
 func _asteroid_center() -> Vector2:
@@ -356,6 +385,17 @@ func _draw_asteroid(vp: Vector2) -> void:
 		var d := (0.18 + 0.10 * float(i % 3)) * radius
 		var cp := center + Vector2(cos(a), sin(a)) * d
 		draw_circle(cp, radius * (0.06 + 0.02 * float(i % 2)), body.darkened(0.36))
+	# fractures from cutting barren stone
+	if asteroid != null and is_instance_valid(asteroid) and asteroid.instability > 0.0:
+		var cracks := maxi(1, int(ceil(asteroid.instability * 8.0)))
+		var crack_alpha := 0.22 + 0.55 * asteroid.instability
+		if asteroid.instability >= 0.75:
+			crack_alpha *= 0.72 + 0.28 * (0.5 + 0.5 * sin(_elapsed * 7.0))
+		for i in range(cracks):
+			var a := _spin * 0.5 + float(i) * 2.399
+			var from := center + Vector2(cos(a), sin(a)) * radius * 0.18
+			var to := center + Vector2(cos(a + 0.18), sin(a + 0.18)) * radius * 0.94
+			draw_line(from, to, Color(1.0, 0.55, 0.28, crack_alpha), 1.6)
 	# patches
 	if asteroid != null and is_instance_valid(asteroid):
 		var active_hit := _patch_at(_aim)
@@ -488,6 +528,21 @@ func _draw_status(vp: Vector2) -> void:
 	draw_string(_font, Vector2(24 + safe.x, vp.y - 72 - safe.w),
 		"MINE: hold MINE button, left mouse or touch  •  R: scan  •  ESC: leave",
 		HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("#7f90a8"))
+	if asteroid != null and is_instance_valid(asteroid) and asteroid.instability > 0.0:
+		var x := 24.0 + safe.x
+		var y := vp.y - 172.0 - safe.w
+		draw_rect(Rect2(x, y, 300, 14), Color(0.08, 0.08, 0.10, 0.95))
+		var crack_color := Color("#ffcf6b").lerp(Color("#ff6b6b"),
+			clampf(asteroid.instability / 0.75, 0.0, 1.0))
+		draw_rect(Rect2(x, y, 300.0 * clampf(asteroid.instability, 0.0, 1.0), 14), crack_color)
+		draw_string(_font, Vector2(x, y - 8),
+			"STRUCTURAL INSTABILITY  %d%%  //  STONE CUT %d" % [
+				int(round(asteroid.instability * 100.0)), int(asteroid.stone_mined)],
+			HORIZONTAL_ALIGNMENT_LEFT, -1, 10,
+			Color("#ff6b6b") if asteroid.instability >= 0.75 else Color("#ffcf6b"))
+	if asteroid != null and is_instance_valid(asteroid) and asteroid.instability >= 0.75:
+		draw_string(_font, Vector2(vp.x * 0.5 - 220, 120), "!! COLLAPSE WARNING  //  STOP CUTTING STONE !!",
+			HORIZONTAL_ALIGNMENT_CENTER, 440, 16, Color("#ff6b6b"))
 	if asteroid != null and is_instance_valid(asteroid) and asteroid.has_volatile():
 		var x := 24.0 + safe.x
 		var y := vp.y - 148.0 - safe.w

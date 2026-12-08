@@ -104,6 +104,12 @@ Press **E** near a rock to enter the **Mining View**: a rotating asteroid with v
 a mouse/touch-aimed laser, live cargo and patch depletion. Extract every patch and the rock
 implodes and is cleared from the world.
 
+Aiming outside the coloured ore patches cuts **stone** from the asteroid body. Stone is a bulk
+resource: refine three units into two **limestone** at a station, giving a second supply route
+for flux, glass and ceramics. Cutting stone is risky. Every unit can start a fracture, and
+structural instability accumulates on that asteroid. At **75%** the mining view shows a collapse
+warning and the cracks glow red; at **100%** the rock collapses even if ore patches remain.
+
 **Volatile asteroids** (ice, coal, methane clathrate) build pressure while the beam cuts a
 volatile patch. The red pressure gauge warns you; release fire to vent safely. If you keep the
 beam on too long the pocket bursts, damaging the hull and sometimes yielding bonus gas. The old

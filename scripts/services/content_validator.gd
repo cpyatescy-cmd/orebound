@@ -385,6 +385,9 @@ func _validate_starter_refining(recipes: Array, systems: Dictionary, market: Dic
 			var iid := String(_dict(site).get(key, ""))
 			if not iid.is_empty():
 				available[iid] = true
+	# Every asteroid body yields stone outside its ore patches, so it is always
+	# available in the starter system even though it has no belt weight.
+	available["stone"] = true
 
 	var tier_zero: Array = []
 	for row in recipes:

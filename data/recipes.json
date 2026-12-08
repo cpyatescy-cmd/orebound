@@ -826,5 +826,20 @@
     "outputs": {
       "sodium_hydroxide": 2
     }
+  },
+  {
+    "id": "limestone",
+    "category": "refine",
+    "tier": 0,
+    "name": "Calcine Stone",
+    "process": "Lime kiln",
+    "desc": "Crush the barren rock cut from an asteroid body and calcine it in a kiln. The carbonate fraction burns off, leaving usable limestone for flux, glass and ceramics.",
+    "time": 7,
+    "inputs": {
+      "stone": 3
+    },
+    "outputs": {
+      "limestone": 2
+    }
   }
 ]

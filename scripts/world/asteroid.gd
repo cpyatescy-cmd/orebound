@@ -8,6 +8,10 @@ signal depleted(asteroid: Asteroid)
 
 const VOLATILE_DEFAULT_RADIUS := 260.0
 const VOLATILE_MIN_SCALE := 0.25
+const STONE_INSTABILITY_CHANCE := 0.16
+const STONE_INSTABILITY_MIN := 0.06
+const STONE_INSTABILITY_MAX := 0.14
+const COLLAPSE_WARNING_AT := 0.75
 
 var ore_id := "hematite"
 var asteroid_id: int = -1
@@ -18,6 +22,8 @@ var hardness := 1.0
 var patches: Array = []
 var scanned := false
 var last_mined_ore := "hematite"
+var stone_mined := 0.0
+var instability := 0.0
 
 var _points := PackedVector2Array()
 var _craters: Array = []
@@ -366,6 +372,40 @@ func mine_patch(index: int, amount: int, by_player: bool = false, source_positio
 		implode()
 	queue_redraw()
 	return got
+
+
+func mine_stone(amount: int) -> Dictionary:
+	## Cuts barren rock from the asteroid body, outside the ore patches. Each
+	## unit can propagate a fracture; instability accumulates until the rock
+	## breaks up regardless of how much ore is left.
+	var result := {
+		"mined": 0,
+		"warning": false,
+		"collapsed": instability >= 1.0,
+	}
+	if _vanishing or amount <= 0:
+		return result
+	stone_mined += float(amount)
+	var before := instability
+	for _i in range(amount):
+		if randf() < STONE_INSTABILITY_CHANCE:
+			instability = minf(1.0, instability + randf_range(STONE_INSTABILITY_MIN, STONE_INSTABILITY_MAX))
+			if instability >= 1.0:
+				break
+	result["mined"] = amount
+	result["warning"] = before < COLLAPSE_WARNING_AT and instability >= COLLAPSE_WARNING_AT
+	result["collapsed"] = instability >= 1.0
+	queue_redraw()
+	return result
+
+
+func add_instability(amount: float) -> bool:
+	## Direct hook for scripted collapses and tests. Returns true when the
+	## rock crosses the warning threshold on this call.
+	var before := instability
+	instability = clampf(instability + amount, 0.0, 1.0)
+	queue_redraw()
+	return before < COLLAPSE_WARNING_AT and instability >= COLLAPSE_WARNING_AT
 
 
 func burst_damage_at(distance: float) -> float:
