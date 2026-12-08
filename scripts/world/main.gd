@@ -3385,6 +3385,7 @@ func _run_selftest() -> void:
 	failures += _expect(int(stone_cut.get("mined", 0)) == 4
 		and is_equal_approx(stone_rock.stone_mined, 4.0),
 		"stone cutting records barren rock")
+	stone_rock.instability = 0.0
 	failures += _expect(not stone_rock.add_instability(0.5),
 		"instability below 75% stays quiet")
 	failures += _expect(stone_rock.add_instability(0.25),
