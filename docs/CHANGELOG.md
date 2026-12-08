@@ -30,7 +30,7 @@ Automated weekly build.
 
 Automated weekly build.
 
-## Unreleased
+## 0.4alpha7 — alpha release
 
 - (Fork `graphics-phase1`) Stations render 10% larger for a stronger sense of
   scale while the docking radius stays exact. Hull class scale now spans S 0.78,
