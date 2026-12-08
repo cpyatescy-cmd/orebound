@@ -36,6 +36,11 @@ Automated weekly build.
   scale while the docking radius stays exact. Hull class scale now spans S 0.78,
   M 1.18, L 1.72 and XL 2.25-2.35, roughly doubling the old S-to-XL spread.
   Added a `--ships` screenshot lineup.
+- Expanded the opening objective chain from six steps before deployment to sixteen. New
+  pilots are now walked through coal and hematite, coking, iron and steel, the Bayer and
+  aluminium chain, ceramic insulators, hull plates, circuits, thrusters, a first station
+  contract and the Outpost Kit before they deploy a platform. Every step names the station
+  tab and inputs in its hint.
 - Added four weapon classes: guns, missiles, plasma and drones. Each class has
   S/M/L/XL mounts whose damage, range, salvo, splash and cost scale with the
   hull class. Missiles travel and hit on arrival, plasma splashes nearby

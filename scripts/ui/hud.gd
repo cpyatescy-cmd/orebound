@@ -1504,6 +1504,12 @@ func _fill_objective_log() -> int:
 			if int(progress["need"]) > 0:
 				text += "   [%d / %d]" % [int(progress["have"]), int(progress["need"])]
 			lbl = _log_label(text, 12, TEXT if shown == 0 else MUTED)
+			if shown == 0:
+				var hint := String(o.get("hint", ""))
+				if not hint.is_empty():
+					var hint_lbl := _log_label("   " + hint, 10, MUTED)
+					hint_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+					hint_lbl.custom_minimum_size = Vector2(318, 0)
 			shown += 1
 		lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		lbl.custom_minimum_size = Vector2(318, 0)
