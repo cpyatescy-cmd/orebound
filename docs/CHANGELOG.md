@@ -18,6 +18,12 @@ Automated weekly build.
 
 ## Unreleased
 
+- (Fork `graphics-phase1`) Presentation is split from simulation for ships,
+  stations and asteroids. Drawing lives in `scripts/world/views/`, optional
+  `assets/visuals/<kind>/<id>/` albedo/normal/specular sets are resolved by
+  `VisualAssets`, and every object falls back to the existing procedural art when
+  a set is missing or the visual tier is low. Added a `--belt` screenshot preset
+  and `tools/capture_visuals.ps1` for manual visual regression.
 - (Fork `graphics-phase0`) Added an optional filmic presentation pass: a procedural
   nebula backdrop, glow and colour grading, a soft vignette, brighter colour-varied
   stars with halos, and 2D practical lights on stations and the ship engine. A

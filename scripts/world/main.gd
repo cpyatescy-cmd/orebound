@@ -81,6 +81,7 @@ var _shot_npc_offer := false
 var _shot_intro := false
 var _shot_story := false
 var _shot_mining := false
+var _shot_belt := false
 var _shot_frames := 0
 var _shot_saved := false
 var _game_started := false
@@ -159,6 +160,7 @@ func _ready() -> void:
 	_shot_intro = _has_flag("--intro")
 	_shot_story = _has_flag("--story")
 	_shot_mining = _has_flag("--mining")
+	_shot_belt = _has_flag("--belt")
 	if _shot_mode:
 		process_mode = Node.PROCESS_MODE_ALWAYS
 
@@ -2203,6 +2205,8 @@ func _spawn_ship() -> void:
 	add_child(ship)
 	Visuals.decorate_ship(ship)
 	_place_ship_near_station()
+	if _shot_mode and _shot_belt:
+		_place_ship_near_belt()
 
 	camera = Camera2D.new()
 	camera.ignore_rotation = true
@@ -2220,6 +2224,22 @@ func _place_ship_near_station() -> void:
 	if _hub != null:
 		pos = _hub.position + Vector2(-340, 60) * world_scale
 	ship.global_position = pos
+	ship.velocity = Vector2.ZERO
+
+
+func _place_ship_near_belt() -> void:
+	## Screenshot preset: park inside the first belt so rocks fill the frame.
+	if not is_instance_valid(ship):
+		return
+	var data := DB.system_data(Game.current_system)
+	var belts: Array = data.get("belts", [])
+	if belts.is_empty():
+		return
+	var belt: Dictionary = belts[0]
+	var center := _vec(belt.get("center", [0, 0])) * world_scale
+	var inner := float(belt.get("inner", 1300.0)) * world_scale
+	var outer := float(belt.get("outer", 1900.0)) * world_scale
+	ship.global_position = center + Vector2((inner + outer) * 0.5, 0.0)
 	ship.velocity = Vector2.ZERO
 
 
@@ -2855,6 +2875,8 @@ func _capture() -> void:
 		target = "res://_shot_upgrades.png"
 	elif _shot_fleet and _shot_dock:
 		target = "res://_shot_fleet.png"
+	elif _shot_belt:
+		target = "res://_shot_belt.png"
 	elif _shot_dock:
 		target = "res://_shot_station.png"
 	var path := ProjectSettings.globalize_path(target)
@@ -4114,6 +4136,27 @@ func _run_selftest() -> void:
 	Game.settings["visual_quality"] = "auto"
 	failures += _expect(Game.resolved_visual_quality() in ["low", "balanced", "high"], "visual quality resolves automatic mode")
 	Game.settings["visual_quality"] = visual_before
+	failures += _expect(not VisualAssets.has("ships/__missing__"), "missing visual assets fall back")
+	var probe := GradientTexture2D.new()
+	probe.width = 4
+	probe.height = 4
+	VisualAssets.put_for_test("ships/__probe__", {
+		"albedo": probe, "normal": probe, "specular": probe,
+	})
+	failures += _expect(VisualAssets.has("ships/__probe__"), "visual asset resolver finds a set")
+	var canvas := VisualAssets.canvas_texture("ships/__probe__")
+	failures += _expect(canvas is CanvasTexture and canvas.normal_texture != null,
+		"visual asset set builds a normal-mapped texture")
+	var probe_view := ShipView.new()
+	probe_view.apply_state({ "ship_id": "__probe__" })
+	failures += _expect(probe_view.uses_sprite(), "ship view switches to sprite art when assets exist")
+	VisualAssets.forget("ships/__probe__")
+	var fallback_view := ShipView.new()
+	fallback_view.apply_state({ "ship_id": "__probe__" })
+	failures += _expect(not fallback_view.uses_sprite(), "ship view falls back without assets")
+	failures += _expect(fallback_view.sprite == null, "missing assets create no sprite node")
+	fallback_view.free()
+	probe_view.free()
 	Game.ui_layout["tab"] = 3
 	failures += _expect(int(Game.ui_layout.get("tab", -1)) == 3, "UI layout tab is tracked")
 

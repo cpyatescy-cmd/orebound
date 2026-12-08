@@ -162,6 +162,7 @@ for ($i = 0; $i -lt $args.Count; $i++) {
         "touch"      { $user += "--touch" }
         "mobile"     { $user += "--mobile" }
         "mining"     { $user += "--mining" }
+        "belt"       { $user += "--belt" }
         "dev"        { $user += "--dev" }
         "menu"       { $user += "--menu" }
         "pausemenu"  { $user += "--pausemenu" }

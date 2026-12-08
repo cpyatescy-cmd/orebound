@@ -105,6 +105,7 @@ func is_exhausted() -> bool:
 func _ready() -> void:
 	add_to_group("asteroids")
 	_build_shape()
+	_ensure_view()
 
 	var shape := CollisionShape2D.new()
 	var circle := CircleShape2D.new()
@@ -124,7 +125,7 @@ func _ready() -> void:
 
 	_refresh_visuals()
 	set_process(_volatile)
-	queue_redraw()
+	_push_view()
 
 
 func _refresh_visuals() -> void:
@@ -136,7 +137,7 @@ func _refresh_visuals() -> void:
 	if _label != null:
 		_label.text = _tag_text()
 		_label.add_theme_color_override("font_color", _body.lightened(0.35))
-	queue_redraw()
+	_push_view()
 
 
 func _tag_text() -> String:
@@ -227,7 +228,7 @@ func _process(delta: float) -> void:
 		_burst_t += delta
 		if _burst_t > 0.6:
 			_burst_t = -1.0
-	queue_redraw()
+	_push_view()
 
 
 func _build_shape() -> void:
@@ -269,61 +270,35 @@ func _light_direction() -> Vector2:
 	return light.normalized()
 
 
-func _draw() -> void:
-	if _points.is_empty():
+var _view: AsteroidView
+
+
+func _ensure_view() -> void:
+	if _view != null:
 		return
-	var light := _light_direction()
-	var center := Vector2.ZERO
+	_view = AsteroidView.new()
+	add_child(_view)
 
-	# Individual facets: each gets its own Lambert-style shade from the light.
-	for i in range(_points.size()):
-		var p0: Vector2 = _points[i]
-		var p1: Vector2 = _points[(i + 1) % _points.size()]
-		var mid := (p0 + p1) * 0.5
-		var normal := (mid - center).normalized()
-		var lit := clampf(normal.dot(light), -1.0, 1.0)
-		var face := _body.darkened(0.22)
-		if lit > 0.0:
-			face = _body.lightened(0.10 + 0.34 * lit)
-		else:
-			face = face.darkened(0.16 * -lit)
-		draw_colored_polygon(PackedVector2Array([center, p0, p1]), face)
 
-	var outline := _points.duplicate()
-	outline.append(_points[0])
-	draw_polyline(outline, _body.lightened(0.42), 1.6, true)
+func visual_state() -> Dictionary:
+	return {
+		"radius": radius,
+		"points": _points,
+		"craters": _craters,
+		"body": _body,
+		"patches": patches,
+		"scanned": scanned,
+		"volatile": _volatile,
+		"ore_id": ore_id,
+		"t": _t,
+		"burst_t": _burst_t,
+	}
 
-	for c in _craters:
-		var pos: Vector2 = c["pos"]
-		var cr: float = c["r"]
-		draw_circle(pos, cr, _body.darkened(0.35))
-		draw_circle(pos + light * cr * 0.18, cr * 0.62, _body.darkened(0.22))
-		draw_arc(pos, cr, 0.0, TAU, 16, Color(1, 1, 1, 0.10), 1.0)
 
-	# Ore patches: hidden seams until the rock is scanned, then coloured deposits.
-	for patch in patches:
-		var pp: Vector2 = patch.get("pos", Vector2.ZERO) * radius * 0.78
-		var pr := maxf(3.0, float(patch.get("radius", 0.35)) * radius * 0.62)
-		if float(patch.get("remaining", 0.0)) <= 0.01:
-			continue
-		if scanned:
-			var pc := DB.item_color(String(patch.get("ore", "hematite")))
-			draw_circle(pp, pr, Color(pc.r, pc.g, pc.b, 0.45))
-			draw_circle(pp + light * pr * 0.12, pr * 0.58, Color(pc.r, pc.g, pc.b, 0.75))
-			draw_arc(pp, pr, 0.0, TAU, 18, Color(pc.r, pc.g, pc.b, 0.95), 1.2)
-		else:
-			draw_circle(pp, pr, Color(0.16, 0.16, 0.17, 0.45))
-			draw_arc(pp, pr, 0.0, TAU, 18, Color(0.55, 0.55, 0.56, 0.25), 1.0)
-
-	if _volatile:
-		var pulse := 0.28 + 0.24 * (0.5 + 0.5 * sin(_t * 4.0))
-		draw_arc(Vector2.ZERO, radius * 1.2, 0.0, TAU, 32, Color(1.0, 0.52, 0.28, pulse), 2.0)
-		draw_circle(Vector2(radius * 0.45, -radius * 0.62), 3.0, Color(1.0, 0.55, 0.25, 0.85))
-
-	if _burst_t >= 0.0:
-		var p := clampf(_burst_t / 0.6, 0.0, 1.0)
-		draw_arc(Vector2.ZERO, radius * (1.1 + p * 2.2), 0.0, TAU, 32, Color(1.0, 0.72, 0.35, 1.0 - p), 3.0)
-		draw_circle(Vector2.ZERO, radius * p * 1.4, Color(1.0, 0.85, 0.6, (1.0 - p) * 0.35))
+func _push_view() -> void:
+	if _view == null:
+		return
+	_view.apply_state(visual_state())
 
 
 func mine(amount: int, by_player: bool = true, source_position = null) -> int:
@@ -364,7 +339,7 @@ func mine_patch(index: int, amount: int, by_player: bool = false, source_positio
 		_try_burst(source_position, patch)
 	if is_exhausted():
 		implode()
-	queue_redraw()
+	_push_view()
 	return got
 
 

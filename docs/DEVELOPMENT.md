@@ -14,6 +14,8 @@ tools/report_relay/        Cloudflare Worker for anonymous client reports
 docs/MOBILE.md             Android Studio/JDK 17 and macOS/Xcode build guide
 docs/REPORTING.md          Crash-report payload, queue and transport guide
 docs/AUTOMATION.md         Public reporting, triage, autofix and nightly pipelines
+tools/capture_visuals.ps1  Captures flight/belt/station/factory/menu screenshots
+assets/visuals/            Optional pre-rendered art sets (see its README)
 scenes/main.tscn           Single root node; the world is built in code
 scripts/
   autoloads/
@@ -34,6 +36,11 @@ scripts/
     market_api.gd          Local HTTP API for markets, factories, orders, chat and server data
     visuals.gd             Filmic presentation stack: glow, grading, vignette, procedural
                            nebula and 2D practical lights, with auto/high/balanced/low tiers
+  world/views/
+    unit_view.gd           Shared optional sprite layer (albedo/normal/specular) + fallback rules
+    ship_view.gd           Player hull, shield ring and weapon feedback
+    station_view.gd        Station hull and docking envelope
+    asteroid_view.gd       Faceted rock, ore patches, volatile warning and burst rings
   world/
     main.gd                Builds systems, flight loop, docking, outposts, faction ships,
                            pirates, escorts, anomalies and the selftest
@@ -75,6 +82,7 @@ scripts/
     contract_service.gd    Timed and bounty contracts
     outfitting_service.gd  Loadouts and blueprint research
     economy_service.gd     Prices, factions, events, trade, smuggling and shortages
+    visual_assets.gd       Optional albedo/normal/specular resolver for presentation views
     game_crash_logger.gd   Godot Logger bridge for engine errors and stack traces
     mod_loader.gd          Data-only mod discovery and JSON merge rules
 data/
@@ -248,7 +256,7 @@ construction, and save/load round-tripping with the versioned schema:
 .\play.ps1 -Headless -Test
 ```
 
-The current suite is **827 checks, 0 failures**.
+The current suite is **833 checks, 0 failures**.
 
 You can also regenerate the preview images:
 

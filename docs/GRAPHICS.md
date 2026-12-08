@@ -150,7 +150,7 @@ separate product decision, not an incremental step.
 5. Acceptance: 60 fps desktop / 30 fps minimum on the reference phone, no change to
    headless tests.
 
-### Phase 1 - Visual seam (2-3 weeks)
+### Phase 1 - Visual seam (2-3 weeks) - shipped in this fork
 
 1. Split simulation from presentation: keep `ship.gd` physics/state, extract
    `ShipView` with `apply_state()`, `set_thrust()`, `flash_hit()`.
@@ -198,6 +198,33 @@ Branch `graphics-phase0` in an isolated worktree ships the first slice. Producti
 This is still vector art: there are no textures, normal maps or pre-rendered
 models yet. The next step is Phase 1, splitting simulation from presentation so
 those assets can be dropped in without touching gameplay.
+
+## Phase 1 implemented in this fork
+
+Branch `graphics-phase1` (same isolated worktree) splits presentation from
+simulation for the three hero object types and adds the asset seam.
+
+- `scripts/world/views/unit_view.gd` owns the optional `Sprite2D` and
+  `CanvasTexture` (albedo + normal + specular).
+- `ship_view.gd`, `station_view.gd` and `asteroid_view.gd` now hold all drawing
+  code. `Ship`, `Station` and `Asteroid` keep physics, economy, mining and save
+  state and push a small state dictionary to their view.
+- `scripts/services/visual_assets.gd` resolves
+  `res://assets/visuals/<kind>/<id>/{albedo,normal,specular}.png`, caches sets and
+  returns an empty set when art is absent. No art is shipped, so sprite mode is
+  currently inactive and every object draws exactly as before.
+- Sprites are enabled on `balanced` and `high`; `low` always uses procedural art.
+- Gameplay overlays stay procedural: shield ring, weapon flash, ore patches,
+  volatile warnings, burst rings and the station docking envelope.
+- `--belt` joins the screenshot presets, and
+  `tools/capture_visuals.ps1` captures flight/belt/station/factory/menu into
+  `docs/visuals/` for manual regression checks.
+- Tests cover resolver fallback, CanvasTexture construction and the ship view
+  switching to sprite art when a set is present, then falling back without it.
+
+Authoring conventions and folder layout live in `assets/visuals/README.md`.
+What remains is art production: model and pre-render each hull, station and rock
+family, bake normal/specular maps, and drop the folders in.
 
 ## Budgets to hold
 
