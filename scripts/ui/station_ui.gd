@@ -97,6 +97,7 @@ var _drag_origin := Vector2.ZERO
 var _drag_size := Vector2.ZERO
 
 var _job_visual: Dictionary = {}
+var _job_visuals: Array = []
 var _job_pulse := 0.0
 var _vista
 var _last_viewport := Vector2.ZERO
@@ -237,25 +238,27 @@ func _process(delta: float) -> void:
 				_rebuild_pending = false
 				_rebuild()
 				return
-	if not _open or _job_visual.is_empty():
-		return
-	var bar = _job_visual.get("bar")
-	if bar == null or not is_instance_valid(bar):
+	if not _open or (_job_visual.is_empty() and _job_visuals.is_empty()):
 		return
 	if not Game.crafting_busy():
 		_job_visual = {}
+		_job_visuals.clear()
 		return
 	_job_pulse += delta
-	bar.value = Game.craft_progress() * 100.0
-	var fill = _job_visual.get("fill")
-	if fill is StyleBoxFlat:
-		fill.bg_color = ACCENT.lerp(GREEN, 0.5 + 0.5 * sin(_job_pulse * 4.0))
-	var lbl = _job_visual.get("label")
-	if lbl != null and is_instance_valid(lbl):
-		lbl.text = "RUN %d  //  %d%%  //  ETA %s" % [
-			Game.craft_job_runs(), int(round(Game.craft_progress() * 100.0)),
-			_duration_text(Game.craft_time_left()),
-		]
+	for visual in _job_visuals:
+		var bar = visual.get("bar")
+		if bar == null or not is_instance_valid(bar):
+			continue
+		bar.value = Game.craft_progress() * 100.0
+		var fill = visual.get("fill")
+		if fill is StyleBoxFlat:
+			fill.bg_color = ACCENT.lerp(GREEN, 0.5 + 0.5 * sin(_job_pulse * 4.0))
+		var lbl = visual.get("label")
+		if lbl != null and is_instance_valid(lbl):
+			lbl.text = "RUN %d  //  %d%%  //  ETA %s" % [
+				Game.craft_job_runs(), int(round(Game.craft_progress() * 100.0)),
+				_duration_text(Game.craft_time_left()),
+			]
 
 
 func _viewport_size() -> Vector2:
@@ -500,6 +503,7 @@ func _rebuild() -> void:
 	_sidebar = null
 	_grip = null
 	_job_visual = {}
+	_job_visuals.clear()
 	_page_controls.clear()
 	_page_titles.clear()
 	_page_categories.clear()
@@ -966,8 +970,9 @@ func _select_page_by_title(title: String) -> bool:
 # ------------------------------------------------------------------ tabs
 
 func _build_refine_tab(v: VBoxContainer) -> void:
-	_section(v, "REFINING BAY", "Raw ore in, refined material out. Harder chemistry takes longer; watch the live progress bar while the bay runs. Cargo and station storage are both used.")
-	_job_panel(v, "refine")
+	_section(v, "PRODUCTION", "A single queue services both refining and fabrication. The active job runs above while the next five requests wait below; click a recipe again to add runs to the same queued request.")
+	_production_queue_view(v)
+	_production_mode_tabs(v, "refine")
 	_recipe_search_bar(v, "refine")
 	_recipe_rows["refine"] = []
 	for recipe in Game.recipes_sorted_for_station("refine"):
@@ -980,8 +985,9 @@ func _build_refine_tab(v: VBoxContainer) -> void:
 
 
 func _build_fabricate_tab(v: VBoxContainer) -> void:
-	_section(v, "FABRICATION BAY", "Combine refined materials into components, tools and ship parts. Builds are timed by recipe complexity; tracked builds pin their requirements on the flight HUD.")
-	_job_panel(v, "fabricate")
+	_section(v, "PRODUCTION", "A single queue services both refining and fabrication. The active job runs above while the next five requests wait below; click a recipe again to add runs to the same queued request.")
+	_production_queue_view(v)
+	_production_mode_tabs(v, "fabricate")
 	_recipe_search_bar(v, "fabricate")
 	_recipe_rows["fabricate"] = []
 	for recipe in Game.recipes_sorted_for_station("fabricate"):
@@ -991,6 +997,77 @@ func _build_fabricate_tab(v: VBoxContainer) -> void:
 	empty.visible = false
 	_recipe_empty["fabricate"] = empty
 	_apply_recipe_filter("fabricate")
+
+
+func _production_mode_tabs(v: VBoxContainer, active: String) -> void:
+	var tabs := HBoxContainer.new()
+	tabs.add_theme_constant_override("separation", 8)
+	v.add_child(tabs)
+	for mode in ["refine", "fabricate"]:
+		var caption := "REFINE" if mode == "refine" else "FABRICATE"
+		var btn := _button(tabs, caption, ACCENT if active == mode else MUTED, 160)
+		var target := Loc.t("tab.refine", "Refine") if mode == "refine" else Loc.t("tab.fabricate", "Fabricate")
+		btn.pressed.connect(func(): _select_page_by_title(target))
+
+
+func _production_queue_view(v: VBoxContainer) -> void:
+	var card := _card(v)
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 10)
+	card.add_child(head)
+	var title := _label(head, "PRODUCTION QUEUE", 13, GOLD)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_label(head, "%d / %d WAITING" % [Game.craft_queue_size(), Game.MAX_CRAFT_QUEUE], 11, MUTED)
+	if Game.crafting_busy():
+		var job_recipe := DB.recipe_by_id(String(Game.craft_job.get("recipe_id", "")))
+		var job_cat := "REFINERY" if Game.craft_job_category() == "refine" else "FABRICATION"
+		_label(card, "ACTIVE  //  %s  //  %s  x%d" % [
+			job_cat, Game.craft_job_name().to_upper(), Game.craft_job_runs(),
+		], 15, GREEN)
+		if not job_recipe.is_empty():
+			_label(card, "OUTPUT  →  %s" % _outputs_text(job_recipe), 12, GREEN)
+		var bar := ProgressBar.new()
+		bar.min_value = 0.0
+		bar.max_value = 100.0
+		bar.value = Game.craft_progress() * 100.0
+		bar.show_percentage = false
+		bar.custom_minimum_size = Vector2(0, 22 if _mobile() else 18)
+		var fill := StyleBoxFlat.new()
+		fill.bg_color = ACCENT
+		fill.set_corner_radius_all(4)
+		bar.add_theme_stylebox_override("fill", fill)
+		var bg := StyleBoxFlat.new()
+		bg.bg_color = Color(0.02, 0.05, 0.09, 0.95)
+		bg.set_corner_radius_all(4)
+		bar.add_theme_stylebox_override("background", bg)
+		card.add_child(bar)
+		var job_fee := int(Game.craft_job.get("fee", 0))
+		var fee_note := "  //  FEE %d cr" % job_fee if job_fee > 0 else ""
+		var chain_note := "  //  MULTISTAGE" if bool(Game.craft_job.get("chained", false)) else ""
+		var status := _label(card, "RUN %d  //  %d%%  //  ETA %s%s%s" % [
+			Game.craft_job_runs(), int(round(Game.craft_progress() * 100.0)),
+			_duration_text(Game.craft_time_left()), fee_note, chain_note,
+		], 12, GOLD)
+		_job_visuals.append({ "bar": bar, "fill": fill, "label": status })
+	else:
+		_label(card, "No active job. Queue a recipe below.", 12, MUTED)
+	_label(card, "NEXT UP  //  click a recipe twice to add runs to its queued request", 11, MUTED)
+	var queue_row := HBoxContainer.new()
+	queue_row.add_theme_constant_override("separation", 6)
+	card.add_child(queue_row)
+	if Game.craft_queue.is_empty():
+		_label(queue_row, "Empty.", 12, MUTED)
+	else:
+		for job in Game.craft_queue:
+			var cell := VBoxContainer.new()
+			cell.custom_minimum_size = Vector2(150 if not _mobile() else 120, 0)
+			cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			cell.add_theme_constant_override("separation", 2)
+			queue_row.add_child(cell)
+			_label(cell, "%s x%d" % [String((job as Dictionary).get("name", "?")), int(job.get("runs", 1))], 12, TEXT)
+			var cat := "REFINE" if String(job.get("category", "")) == "refine" else "FABRICATE"
+			_label(cell, "%s  //  QUEUED" % cat, 10, MUTED)
+
 
 
 func _recipe_search_bar(v: VBoxContainer, category: String) -> void:
@@ -1048,44 +1125,6 @@ func _recipe_search_text(recipe: Dictionary) -> String:
 		_outputs_text(recipe),
 	]
 	return " ".join(parts).to_lower()
-
-
-func _job_panel(v: VBoxContainer, category: String) -> void:
-	if not Game.crafting_busy() or Game.craft_job_category() != category:
-		return
-	var card := _card(v)
-	var job_title := "REFINERY RUN" if category == "refine" else "FABRICATION RUN"
-	_label(card, "%s  //  %s" % [job_title, Game.craft_job_name().to_upper()], 16, GREEN)
-	var job_recipe := DB.recipe_by_id(String(Game.craft_job.get("recipe_id", "")))
-	if not job_recipe.is_empty():
-		_label(card, "OUTPUT  →  %s" % _outputs_text(job_recipe), 17 if _mobile() else 14, GREEN)
-	var bar := ProgressBar.new()
-	bar.min_value = 0.0
-	bar.max_value = 100.0
-	bar.value = Game.craft_progress() * 100.0
-	bar.show_percentage = false
-	bar.custom_minimum_size = Vector2(0, 22 if _mobile() else 18)
-	var fill := StyleBoxFlat.new()
-	fill.bg_color = ACCENT
-	fill.set_corner_radius_all(4)
-	bar.add_theme_stylebox_override("fill", fill)
-	var bg := StyleBoxFlat.new()
-	bg.bg_color = Color(0.02, 0.05, 0.09, 0.95)
-	bg.set_corner_radius_all(4)
-	bar.add_theme_stylebox_override("background", bg)
-	card.add_child(bar)
-	var job_fee := int(Game.craft_job.get("fee", 0))
-	var fee_note := "  //  FEE %d cr" % job_fee if job_fee > 0 else ""
-	var chain_note := "  //  MULTISTAGE" if bool(Game.craft_job.get("chained", false)) else ""
-	var lbl := _label(card, "RUN %d  //  %d%%  //  ETA %s%s%s" % [
-		Game.craft_job_runs(), int(round(Game.craft_progress() * 100.0)),
-		_duration_text(Game.craft_time_left()), fee_note, chain_note,
-	], 12, GOLD)
-	if Game.craft_queue_size() > 0:
-		_label(card, "QUEUE  //  %d job%s waiting  //  click a recipe again to add more" % [
-			Game.craft_queue_size(), "" if Game.craft_queue_size() == 1 else "s",
-		], 11, MUTED)
-	_job_visual = { "bar": bar, "fill": fill, "label": lbl }
 
 
 func _build_market_tab(v: VBoxContainer) -> void:
@@ -3393,13 +3432,13 @@ func _recipe_row(v: VBoxContainer, recipe: Dictionary) -> Control:
 	var busy := Game.crafting_busy()
 	var active_here := busy and String(Game.craft_job.get("recipe_id", "")) == rid
 	var queued_here := Game.craft_queue_count(rid)
-	var queue_blocked := busy and Game.craft_queue_full()
+	var queue_blocked := busy and Game.craft_queue_full() and queued_here <= 0
 	var btns := HBoxContainer.new()
 	btns.add_theme_constant_override("separation", 6)
 	right.add_child(btns)
 	var main_label := "REFINE" if refine_mode else "BUILD"
-	if active_here:
-		main_label = "ADD TO QUEUE"
+	if queued_here > 0:
+		main_label = "ADD RUN"
 	elif busy:
 		main_label = "QUEUE"
 	var btn := _button(btns, main_label, ACCENT, 120 if mobile else 108)
@@ -3817,8 +3856,10 @@ func _cost_button(parent: Node, text: String, color: Color, width: int, cost: in
 func _inputs_text(recipe: Dictionary) -> String:
 	var parts := PackedStringArray()
 	for id in recipe["inputs"]:
-		parts.append("%s %d/%d" % [
-			DB.item_name(id),
+		var role := DB.item_role(String(id)).to_upper()
+		var tag := "[%s] " % role if not role.is_empty() else ""
+		parts.append("%s%s %d/%d" % [
+			tag, DB.item_name(id),
 			mini(Game.crafting_item_count(String(id)), int(recipe["inputs"][id])),
 			int(recipe["inputs"][id]),
 		])

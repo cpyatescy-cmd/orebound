@@ -244,6 +244,10 @@ func item_category(id: String) -> String:
 	return String(items.get(id, {}).get("cat", ""))
 
 
+func item_role(id: String) -> String:
+	return String(items.get(id, {}).get("role", ""))
+
+
 func item_volatile(id: String) -> Dictionary:
 	var d: Dictionary = items.get(id, {})
 	if not bool(d.get("volatile", false)):

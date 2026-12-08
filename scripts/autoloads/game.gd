@@ -22,7 +22,7 @@ const DEFAULT_BACKUP_PATH := "user://orebound_clone_backup.json"
 const STARTER_SYSTEM := "sol"
 const VERSION := "0.4alpha7"
 const VERSION_TAG := "v0.4alpha7"
-const T0_BASE_ORES := ["coal", "hematite", "chalcopyrite", "bauxite", "quartz", "limestone", "ice"]
+const T0_BASE_ORES := ["coal", "hematite", "chalcopyrite", "bauxite", "quartz", "limestone", "ice", "rutile", "ilmenite", "chromite", "pentlandite", "cobalt", "lithium", "methane_ice", "rare_earth", "platinum", "iridium"]
 var save_path: String = DEFAULT_SAVE_PATH
 var backup_path: String = DEFAULT_BACKUP_PATH
 var _save_extras: Dictionary = {}
@@ -30,7 +30,7 @@ const MAX_UPGRADE := 6
 const OFFICER_ROTATION_INTERVAL := 300.0
 const OFFICER_ROTATION_SIZE := 3
 const BASE_STORAGE := 300
-const MAX_CRAFT_QUEUE := 6
+const MAX_CRAFT_QUEUE := 5
 const STORAGE_EXPANSION_SIZE := 150
 const STORAGE_EXPANSION_BASE_COST := 400
 const STORAGE_EXPANSION_COST_STEP := 250
@@ -82,6 +82,7 @@ var mined_total: int = 0
 var credits_earned: int = 0
 var sales_credits: int = 0
 var outposts: int = 0
+var ships_built: int = 0
 var jumps: int = 0
 
 var upgrades: Dictionary = {}
@@ -598,6 +599,7 @@ func construct_ship(id: String) -> bool:
 	for iid in components:
 		_consume_crafting_item(String(iid), int(components[iid]))
 	owned_ships.append(id)
+	ships_built += 1
 	var previous := current_ship
 	current_ship = id
 	var station_key := _active_station_key()
@@ -1547,9 +1549,15 @@ func start_craft(recipe_id: String, runs: int = 1) -> bool:
 		toast.emit(String(single.get("reason", "Nothing to build")), Color("#ff6b6b"))
 		return false
 	var queued := crafting_busy()
-	if queued and craft_queue_full():
-		toast.emit("Craft queue is full", Color("#ffcf6b"))
-		return false
+	var existing_index := -1
+	if queued:
+		for i in range(craft_queue.size()):
+			if String((craft_queue[i] as Dictionary).get("recipe_id", "")) == recipe_id:
+				existing_index = i
+				break
+		if existing_index < 0 and craft_queue_full():
+			toast.emit("Craft queue is full", Color("#ffcf6b"))
+			return false
 	runs = clampi(runs, 1, maxi(1, max_craftable(recipe_id)))
 	var plan := craft_plan(recipe, runs)
 	if not bool(plan.get("ok", false)):
@@ -1560,6 +1568,20 @@ func start_craft(recipe_id: String, runs: int = 1) -> bool:
 	for id in plan.get("inputs", {}):
 		_consume_crafting_item(String(id), int(plan["inputs"][id]))
 	var duration := float(plan.get("time", 0.0)) / maxf(0.2, craft_speed_multiplier(current_system))
+	if existing_index >= 0:
+		var existing: Dictionary = craft_queue[existing_index]
+		existing["runs"] = int(existing.get("runs", 1)) + runs
+		existing["duration"] = float(existing.get("duration", 0.0)) + duration
+		existing["fee"] = int(existing.get("fee", 0)) + int(plan.get("fee", 0))
+		existing["chained"] = bool(existing.get("chained", false)) or bool(plan.get("chained", false))
+		existing["outputs"] = _merge_counts(existing.get("outputs", {}), plan.get("outputs", {}))
+		existing["leftovers"] = _merge_counts(existing.get("leftovers", {}), plan.get("leftovers", {}))
+		craft_queue[existing_index] = existing
+		toast.emit("Added %d to queued %s  //  now x%d" % [
+			runs, String(recipe.get("name", recipe_id)), int(existing.get("runs", runs)),
+		], Color("#4fd1ff"))
+		_notify()
+		return true
 	var job := {
 		"recipe_id": recipe_id,
 		"name": String(recipe.get("name", recipe_id)),
@@ -1588,6 +1610,13 @@ func start_craft(recipe_id: String, runs: int = 1) -> bool:
 		], Color("#4fd1ff"))
 	_notify()
 	return true
+
+
+func _merge_counts(a: Dictionary, b: Dictionary) -> Dictionary:
+	var out: Dictionary = a.duplicate()
+	for id in b:
+		out[String(id)] = int(out.get(String(id), 0)) + int(b[id])
+	return out
 
 
 func _tick_crafting(delta: float) -> void:
@@ -5742,6 +5771,8 @@ func objective_progress(o: Dictionary) -> Dictionary:
 			have = sales_credits
 		"outposts":
 			have = outposts
+		"ships_built":
+			have = ships_built
 		"skills":
 			have = skills.size()
 		"contracts":
@@ -5937,6 +5968,7 @@ func reset_run() -> void:
 	credits_earned = 0
 	sales_credits = 0
 	outposts = 0
+	ships_built = 0
 	jumps = 0
 	upgrades = _default_upgrades()
 	completed = []
@@ -6054,6 +6086,7 @@ func to_dict() -> Dictionary:
 		"credits_earned": credits_earned,
 		"sales_credits": sales_credits,
 		"outposts": outposts,
+		"ships_built": ships_built,
 		"jumps": jumps,
 		"upgrades": upgrades.duplicate(true),
 		"completed": completed.duplicate(),
@@ -6176,6 +6209,7 @@ func from_dict(d: Dictionary) -> void:
 	credits_earned = int(d.get("credits_earned", 0))
 	sales_credits = int(d.get("sales_credits", 0))
 	outposts = int(d.get("outposts", 0))
+	ships_built = int(d.get("ships_built", 0))
 	jumps = int(d.get("jumps", 0))
 	upgrades = d.get("upgrades", {})
 	if not (upgrades is Dictionary):

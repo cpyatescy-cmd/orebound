@@ -8,7 +8,8 @@ extends RefCounted
 const ID_PATTERN := "^[a-z0-9_]+$"
 const ITEM_CATEGORIES := ["ore", "refined", "component", "chemical", "commodity", "contraband"]
 const GOAL_TYPES := ["mined", "item", "credits_earned", "sales_credits", "outposts", "skills",
-	"contracts", "systems", "kills", "modules", "anomalies", "system"]
+	"contracts", "systems", "kills", "modules", "anomalies", "system", "ships_built"]
+const ORE_ROLES := ["metal", "mineral", "catalyst", "special"]
 const CONTRACT_TYPES := ["extraction", "processing", "delivery", "bounty"]
 const FACTORY_CATEGORIES := ["port", "belt", "power", "processor", "storage", "defense", "upgrade"]
 const FACTORY_MODES := ["delivery", "input", "store", "market", "ship", "refine", "fabricate"]
@@ -94,8 +95,22 @@ func validate(data: Dictionary) -> Array:
 		var owner := _owner("recipe", row)
 		if row.has("tier") and not (row["tier"] is int or row["tier"] is float):
 			warnings.append("%s tier must be numeric" % owner)
-		for iid in _dict(row.get("inputs", {})).keys():
+		var inputs := _dict(row.get("inputs", {}))
+		if inputs.size() > 4:
+			warnings.append("%s has %d ingredients; the cap is 4" % [owner, inputs.size()])
+		var used_roles: Dictionary = {}
+		for iid in inputs.keys():
 			_check_ref(String(iid), items, owner, "input", "item", warnings)
+			var role := String(_dict(items.get(String(iid), {})).get("role", ""))
+			if role.is_empty():
+				warnings.append("%s ingredient '%s' has no ore role" % [owner, String(iid)])
+				continue
+			if role not in ORE_ROLES:
+				warnings.append("%s ingredient '%s' has unknown role '%s'" % [owner, String(iid), role])
+				continue
+			if used_roles.has(role):
+				warnings.append("%s uses more than one %s ingredient" % [owner, role])
+			used_roles[role] = true
 		for iid in _dict(row.get("outputs", {})).keys():
 			_check_ref(String(iid), items, owner, "output", "item", warnings)
 		_check_ref(String(row.get("requires_skill", "")), skill_ids, owner, "requires_skill", "skill", warnings)

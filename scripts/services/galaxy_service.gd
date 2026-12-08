@@ -22,7 +22,7 @@ const ORE_POOL := [
 	"rutile", "chromite", "pentlandite", "cobalt", "lithium", "methane_ice",
 	"rare_earth", "platinum", "iridium", "ilmenite",
 ]
-const T0_ORES := ["coal", "hematite", "chalcopyrite", "bauxite", "quartz", "limestone", "ice"]
+const T0_ORES := ["coal", "hematite", "chalcopyrite", "bauxite", "quartz", "limestone", "ice", "rutile", "ilmenite", "chromite", "pentlandite", "cobalt", "lithium", "methane_ice", "rare_earth", "platinum", "iridium"]
 const RISK_SKILLS := ["astrogation4", "astrogation4", "astrogation5", "astrogation6", "astrogation7"]
 
 
