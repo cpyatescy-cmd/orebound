@@ -122,6 +122,7 @@ func _update_mining(delta: float) -> void:
 		return
 	var rate := EXTRACT_RATE * Game.mining_multiplier() / maxf(0.5, asteroid.hardness)
 	rate *= DB.balance_mult("mining", "extract_rate", 1.0)
+	rate *= 1.0 + 0.10 * float(Game.mining_drone_count())
 	if main != null and is_instance_valid(main.ship):
 		rate *= maxf(0.5, float(main.ship.mining_rate) / 9.0)
 	_extract_acc += rate * delta
@@ -325,6 +326,7 @@ func _draw() -> void:
 	draw_string(_font, Vector2(24 + safe.x, 64 + safe.y), "TARGET LOCK  //  %s" % String(DB.system_data(Game.current_system).get("name", Game.current_system)).to_upper(),
 		HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("#7f90a8"))
 	_draw_asteroid(vp)
+	_draw_drones(vp)
 	_draw_patch_list(vp)
 	_draw_status(vp)
 	_draw_close(vp)
@@ -420,6 +422,26 @@ func _draw_asteroid(vp: Vector2) -> void:
 	draw_line(target + Vector2(0, 8), target + Vector2(0, 20), Color(1, 1, 1, 0.8), 1.2)
 
 
+func _draw_drones(_vp: Vector2) -> void:
+	var count := Game.mining_drone_count()
+	if count <= 0:
+		return
+	var center := _asteroid_center()
+	var radius := _asteroid_radius() + 34.0
+	for i in range(count):
+		var angle := _elapsed * 0.9 + TAU * float(i) / float(count)
+		var drone := center + Vector2(cos(angle), sin(angle)) * radius
+		var toward := (center - drone).normalized()
+		var side := toward.orthogonal() * 4.0
+		var forward := toward * 7.0
+		draw_colored_polygon(PackedVector2Array([
+			drone + forward, drone + side - toward * 3.0, drone - side - toward * 3.0,
+		]), Color(0.35, 0.85, 1.0, 0.85))
+		draw_line(drone - toward * 4.0, drone - toward * 10.0, Color(1.0, 0.72, 0.35, 0.6), 1.4)
+		draw_line(drone, center + toward.orthogonal() * 10.0,
+			Color(0.45, 0.92, 1.0, 0.16), 1.0)
+
+
 func _draw_patch_list(vp: Vector2) -> void:
 	var safe := Game.display_safe_insets(vp)
 	var x := 24.0 + safe.x
@@ -459,6 +481,10 @@ func _draw_status(vp: Vector2) -> void:
 	var safe := Game.display_safe_insets(vp)
 	var cargo := "%d / %d" % [Game.cargo_capacity - Game.free_capacity(), Game.cargo_capacity]
 	draw_string(_font, Vector2(24 + safe.x, vp.y - 96 - safe.w), "CARGO  %s" % cargo, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("#7f90a8"))
+	if Game.drone_count() > 0:
+		draw_string(_font, Vector2(24 + safe.x, vp.y - 120 - safe.w),
+			"DRONES  %d combat / %d mining" % [Game.combat_drone_count(), Game.mining_drone_count()],
+			HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("#4fd1ff"))
 	draw_string(_font, Vector2(24 + safe.x, vp.y - 72 - safe.w),
 		"MINE: hold MINE button, left mouse or touch  •  R: scan  •  ESC: leave",
 		HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("#7f90a8"))

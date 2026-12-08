@@ -70,6 +70,7 @@ var _credits_label: Label
 var _content_width := 900.0
 var _contract_type := "extraction"
 var _hull_role := "general"
+var _module_preview := ""
 var _contract_tab_buttons: Dictionary = {}
 var _cargo_item_option: OptionButton
 var _cargo_target_option: OptionButton
@@ -2426,14 +2427,21 @@ func _claim_asteroid(system_id: String, site_id: String) -> void:
 # ------------------------------------------------------------------ new tabs
 
 func _build_outfitting_tab(v: VBoxContainer) -> void:
-	_section(v, "SHIP OUTFITTING", "Modules slot into weapon, shield, engine and utility mounts. Every fitted module changes your live stats; removed modules stay in storage and can be refitted for free.")
-	_label(v, "DAMAGE %.1f   RANGE %d   SHIELD %d   CARGO %d   SPEED x%.2f   SALVAGE x%.2f" % [
-		Game.weapon_damage(), int(Game.weapon_range()), int(Game.shield_max),
+	_section(v, "SHIP OUTFITTING", "Modules slot into weapon, shield, engine and utility mounts. Guns, missiles, plasma and drones scale by mount size; every fitted module changes your live stats.")
+	_label(v, "WEAPON %s   DAMAGE %.1f   RANGE %d   SHIELD %d   CARGO %d   SPEED x%.2f   SALVAGE x%.2f" % [
+		Game.weapon_class_label(), Game.weapon_damage(), int(Game.weapon_range()), int(Game.shield_max),
 		Game.cargo_capacity, Game.engine_multiplier(), Game.salvage_multiplier(),
 	], 13, GREEN)
+	_label(v, "FIRE INTERVAL %.2fs   SALVO %d   SPLASH %.0f   DRONES %d combat / %d mining" % [
+		Game.fire_interval(), Game.weapon_salvo(), Game.weapon_splash(),
+		Game.combat_drone_count(), Game.mining_drone_count(),
+	], 12, MUTED)
 	var auto_btn := _button(v, "AUTOPILOT  %s" % ("ON" if Game.autopilot_enabled else "OFF"), ACCENT, 200)
 	auto_btn.disabled = not Game.autopilot_available()
 	auto_btn.pressed.connect(Game.toggle_autopilot)
+
+	if not _module_preview.is_empty():
+		_build_module_preview(v)
 
 	for slot in ["weapon", "shield", "engine", "utility"]:
 		_heading(v, "%s SLOTS  %d / %d" % [slot.to_upper(), Game.slot_used(slot), Game.slot_capacity(slot)])
@@ -2450,6 +2458,7 @@ func _build_outfitting_tab(v: VBoxContainer) -> void:
 	for id in DB.module_ids():
 		var mid := String(id)
 		var data := DB.module_data(mid)
+		var cls := String(data.get("weapon_class", ""))
 		var card := _card(v)
 		var h := HBoxContainer.new()
 		h.add_theme_constant_override("separation", 14)
@@ -2457,9 +2466,13 @@ func _build_outfitting_tab(v: VBoxContainer) -> void:
 		var left := VBoxContainer.new()
 		left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		h.add_child(left)
-		_label(left, "%s   //   %s   //   %d cr" % [
-			String(data.get("name", mid)), String(data.get("slot", "utility")).to_upper(), Game.module_cost(mid),
-		], 16, TEXT)
+		var title := "%s   //   %s %s   //   %d cr" % [
+			String(data.get("name", mid)), String(data.get("slot", "utility")).to_upper(),
+			String(data.get("size", "s")).to_upper(), Game.module_cost(mid),
+		]
+		if not cls.is_empty():
+			title += "   //   %s" % String(Game.WEAPON_CLASS_LABELS.get(cls, cls.capitalize()))
+		_label(left, title, 16, TEXT)
 		_label(left, _effects_text(data.get("effects", {})), 12, GREEN)
 		var d := _label(left, String(data.get("desc", "")), 12, MUTED)
 		d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -2471,12 +2484,58 @@ func _build_outfitting_tab(v: VBoxContainer) -> void:
 		var right := VBoxContainer.new()
 		right.add_theme_constant_override("separation", 4)
 		h.add_child(right)
+		var prev := _button(right, "HIDE PREVIEW" if _module_preview == mid else "PREVIEW", MUTED, 128)
+		prev.pressed.connect(_preview_module.bind(mid))
 		if Game.stored_module_count(mid) > 0:
 			var fit := _button(right, "FIT STORED", ACCENT, 128)
 			fit.pressed.connect(_equip_stored.bind(mid))
 		var buy := _cost_button(right, "BUY & FIT", GREEN, 128, Game.module_cost(mid))
 		buy.disabled = not Game.can_acquire_module(mid)
 		buy.pressed.connect(_acquire_module.bind(mid))
+
+
+func _build_module_preview(v: VBoxContainer) -> void:
+	var data := DB.module_data(_module_preview)
+	if data.is_empty():
+		_module_preview = ""
+		return
+	_heading(v, "MODULE PREVIEW  //  %s" % String(data.get("name", _module_preview)).to_upper())
+	var card := _card(v)
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", 10)
+	card.add_child(top)
+	var title := _label(top, "BEFORE  ->  AFTER FITTING", 12, MUTED)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var clear := _button(top, "CLEAR", MUTED, 96)
+	clear.pressed.connect(_clear_module_preview)
+	var rows := Game.module_preview(_module_preview)
+	for row in rows:
+		var line := HBoxContainer.new()
+		line.add_theme_constant_override("separation", 10)
+		card.add_child(line)
+		var name_label := _label(line, String(row.get("label", "")), 12, TEXT)
+		name_label.custom_minimum_size = Vector2(140, 0)
+		var values := _label(line, "%s  ->  %s" % [row.get("before", ""), row.get("after", "")], 13, TEXT)
+		values.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var tone := int(row.get("tone", 0))
+		var delta := String(row.get("delta", ""))
+		if tone > 0:
+			_label(line, "%s   BENEFIT" % delta, 11, GREEN)
+		elif tone < 0:
+			_label(line, "%s   DRAWBACK" % delta, 11, RED)
+		else:
+			_label(line, "no change" if delta.is_empty() else delta, 11, MUTED)
+	_label(card, "Green rows improve the ship; red rows are the trade-off. Values assume the module is added on top of the current fit.", 11, MUTED)
+
+
+func _preview_module(id: String) -> void:
+	_module_preview = "" if _module_preview == id else id
+	call_deferred("_rebuild")
+
+
+func _clear_module_preview() -> void:
+	_module_preview = ""
+	call_deferred("_rebuild")
 
 
 func _preview_factory_summary(state: Dictionary) -> Dictionary:
@@ -3784,28 +3843,40 @@ func _effects_text(effects: Dictionary) -> String:
 		return "no stat change"
 	var parts := PackedStringArray()
 	var labels := {
-		"weapon_damage": "damage +%.1f",
-		"weapon_range": "range +%.0f",
-		"fire_rate": "fire rate +%.0f%%",
-		"weapon": "damage +%.1f",
-		"mining": "mining +%.0f%%",
-		"cargo": "cargo +%.0f",
-		"shield": "shield +%.0f",
-		"speed": "speed +%.0f%%",
-		"fuel": "fuel +%.0f",
-		"salvage": "salvage +%.0f%%",
-		"trade": "trade +%.0f%%",
-		"scan_range": "scan range +%.0f",
-		"craft_speed": "build speed +%.0f%%",
-		"storage": "storage +%.0f",
-		"platform_yield": "platform yield +%.0f%%",
-		"defense": "scan defence +%.0f%%",
-		"repair": "repair cost -50%%",
-		"auto_repair": "auto-repair +%.1f%%/s",
+		"weapon_damage": "damage",
+		"weapon_range": "range",
+		"fire_rate": "fire rate",
+		"weapon": "damage",
+		"weapon_slow": "cycle time",
+		"salvo": "salvo",
+		"splash": "splash",
+		"drone_count": "drones",
+		"projectile_speed": "projectile speed",
+		"mining": "mining",
+		"cargo": "cargo",
+		"shield": "shield",
+		"speed": "speed",
+		"fuel": "fuel",
+		"salvage": "salvage",
+		"trade": "trade",
+		"scan_range": "scan range",
+		"craft_speed": "build speed",
+		"storage": "storage",
+		"platform_yield": "platform yield",
+		"defense": "scan defence",
+		"repair": "repair cost",
+		"auto_repair": "auto-repair",
+		"accuracy": "accuracy",
 	}
+	var percent_keys := ["mining", "speed", "salvage", "trade", "craft_speed",
+		"platform_yield", "defense", "fire_rate", "weapon_slow", "accuracy"]
+	var integer_keys := ["cargo", "fuel", "salvo", "splash", "drone_count",
+		"projectile_speed", "scan_range", "storage"]
 	for key in effects:
 		var k := String(key)
 		var val := float(effects[key])
+		if k == "drone_kind":
+			continue
 		if k == "repair":
 			parts.append("repair cost -50%")
 			continue
@@ -3814,12 +3885,16 @@ func _effects_text(effects: Dictionary) -> String:
 			continue
 		if k == "auto_repair":
 			val *= 100.0
-		if k in ["mining", "speed", "salvage", "trade", "craft_speed", "platform_yield", "defense", "fire_rate"]:
+		if k in percent_keys:
 			val *= 100.0
+		var suffix := "%" if k in percent_keys else ""
+		var value_text := "%+.0f%s" % [val, suffix]
+		if k not in percent_keys and k not in integer_keys:
+			value_text = "%+.1f" % val
 		if labels.has(k):
-			parts.append(String(labels[k]) % val)
+			parts.append("%s %s" % [String(labels[k]), value_text])
 		else:
-			parts.append("%s %+0.1f" % [k, val])
+			parts.append("%s %s" % [k, value_text])
 	return "   ".join(parts)
 
 

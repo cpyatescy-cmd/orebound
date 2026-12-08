@@ -28,9 +28,12 @@ var _mine_acc := 0.0
 var _full_warn := 0.0
 var _t := 0.0
 var _fire_cd := 0.0
+var _drone_cd := 0.0
 var _shot_target := Vector2.ZERO
 var _shot_time := 0.0
 var _shot_hit := true
+var _shot_class := "gun"
+var _projectiles: Array = []
 var _font: Font
 var _engine_particles: CPUParticles2D
 
@@ -150,27 +153,128 @@ func _physics_process(delta: float) -> void:
 
 func _update_weapons(delta: float) -> void:
 	_fire_cd = maxf(0.0, _fire_cd - delta)
+	_drone_cd = maxf(0.0, _drone_cd - delta)
 	_shot_time = maxf(0.0, _shot_time - delta)
+	_update_projectiles(delta)
 	var parent := get_parent()
 	if parent == null or not parent.has_method("nearest_hostile"):
 		return
-	var hostile = parent.nearest_hostile(Game.weapon_range())
+	var range := Game.weapon_range()
+	var hostile = parent.nearest_hostile(range)
+	# Combat drones engage on their own; the fire trigger only adds direct fire.
+	if hostile != null and is_instance_valid(hostile) and Game.combat_drone_count() > 0 and _drone_cd <= 0.0:
+		_drone_cd = maxf(0.55, Game.fire_interval())
+		_fire_weapon(hostile, true)
 	if hostile == null or not is_instance_valid(hostile):
 		return
 	if Input.is_action_pressed("fire") and _fire_cd <= 0.0:
 		_fire_cd = Game.fire_interval()
-		var dist := global_position.distance_to(hostile.global_position)
-		var roll := Game.attack_roll(Game.targeting_accuracy(), float(hostile.speed), dist, Game.weapon_range())
-		_shot_hit = bool(roll.get("hit", true))
-		if _shot_hit:
-			_shot_target = hostile.global_position
-			hostile.take_damage(Game.weapon_damage() * float(roll.get("impact", 1.0)))
+		_fire_weapon(hostile, false)
+
+
+func _fire_weapon(hostile, autonomous: bool) -> void:
+	var cls := Game.weapon_class()
+	var dist := global_position.distance_to(hostile.global_position)
+	var accuracy := Game.targeting_accuracy()
+	match cls:
+		"missile":
+			accuracy += 0.08
+		"plasma":
+			accuracy -= 0.05
+		"drone":
+			accuracy += 0.10
+	accuracy = clampf(accuracy, 0.20, 0.98)
+	var target_speed := float(hostile.get("speed")) if hostile.get("speed") != null else 0.0
+	var roll := Game.attack_roll(accuracy, target_speed, dist, Game.weapon_range())
+	var hit := bool(roll.get("hit", true))
+	var damage := Game.weapon_damage() * float(roll.get("impact", 1.0))
+	if autonomous:
+		damage *= 0.55
+	_shot_class = cls
+	_shot_hit = hit
+	_shot_target = hostile.global_position
+	if not hit:
+		_shot_target += Vector2(randf_range(-70.0, 70.0), randf_range(-70.0, 70.0))
+	match cls:
+		"missile":
+			_shot_time = 0.18
+			_launch_missile(hostile, damage, hit)
+		"plasma":
+			_shot_time = 0.24
+			if hit:
+				hostile.take_damage(damage)
+				_apply_splash(hostile.global_position, Game.weapon_splash(), damage, hostile)
+		"drone":
+			_shot_time = 0.16
+			if hit:
+				hostile.take_damage(damage)
+		_:
+			_shot_time = 0.10
+			if hit:
+				hostile.take_damage(damage)
+	Game.enter_combat("weapon fire")
+	if is_instance_valid(Audio):
+		var sound := "pulse"
+		match cls:
+			"missile":
+				sound = "missile"
+			"plasma":
+				sound = "plasma"
+			"drone":
+				sound = "drone"
+		Audio.play_at(sound, global_position, 900.0)
+		if hit:
+			Audio.play_at("hit", hostile.global_position, 750.0)
+
+
+func _launch_missile(hostile, damage: float, hit: bool) -> void:
+	_projectiles.append({
+		"pos": global_position + Vector2(16, 0).rotated(rotation),
+		"aim": hostile.global_position,
+		"target": hostile,
+		"damage": damage,
+		"hit": hit,
+		"speed": Game.weapon_projectile_speed(),
+		"life": 3.0,
+		"salvo": Game.weapon_salvo(),
+	})
+
+
+func _update_projectiles(delta: float) -> void:
+	for i in range(_projectiles.size() - 1, -1, -1):
+		var p: Dictionary = _projectiles[i]
+		p["life"] = float(p["life"]) - delta
+		var target = p.get("target")
+		var aim: Vector2 = p.get("aim", Vector2.ZERO)
+		if target != null and is_instance_valid(target):
+			aim = target.global_position
+			p["aim"] = aim
+		var pos: Vector2 = p.get("pos", Vector2.ZERO)
+		var step := float(p.get("speed", 800.0)) * delta
+		if pos.distance_to(aim) <= step:
+			pos = aim
+			p["pos"] = pos
+			if bool(p.get("hit", false)) and target != null and is_instance_valid(target):
+				target.take_damage(float(p.get("damage", 0.0)))
+				_apply_splash(pos, Game.weapon_splash() * 0.5, float(p.get("damage", 0.0)) * 0.35, target)
+				if is_instance_valid(Audio):
+					Audio.play_at("hit", pos, 750.0)
+			_projectiles.remove_at(i)
+		elif float(p.get("life", 0.0)) <= 0.0:
+			_projectiles.remove_at(i)
 		else:
-			_shot_target = hostile.global_position + Vector2(randf_range(-70.0, 70.0), randf_range(-70.0, 70.0))
-		_shot_time = 0.10
-		Game.enter_combat("weapon fire")
-		if is_instance_valid(Audio):
-			Audio.play("pulse")
+			p["pos"] = pos.move_toward(aim, step)
+
+
+func _apply_splash(point: Vector2, radius: float, damage: float, exclude) -> void:
+	if radius <= 0.0:
+		return
+	for node in get_tree().get_nodes_in_group("hostiles"):
+		if node == exclude or not is_instance_valid(node):
+			continue
+		if node.global_position.distance_to(point) > radius:
+			continue
+		node.take_damage(damage * 0.45)
 
 
 func _update_mining(delta: float) -> void:
@@ -200,6 +304,7 @@ func _draw() -> void:
 	_draw_nav_lights()
 	_draw_beam_sparks()
 	_draw_weapon()
+	_draw_projectiles()
 
 
 func _draw_engine_aura() -> void:
@@ -306,9 +411,27 @@ func _draw_weapon() -> void:
 	if _shot_time <= 0.0:
 		return
 	var end := to_local(_shot_target)
+	var color := Color(1.0, 0.78, 0.4, 0.9)
+	var width := 2.4
+	match _shot_class:
+		"missile":
+			color = Color(1.0, 0.62, 0.30, 0.85)
+			width = 1.8
+		"plasma":
+			color = Color(0.55, 1.0, 0.72, 0.92)
+			width = 3.4
+		"drone":
+			color = Color(0.45, 0.92, 1.0, 0.85)
+			width = 1.6
 	if _shot_hit:
-		draw_line(Vector2(16, 0), end, Color(1.0, 0.78, 0.4, 0.9), 2.4)
-		draw_circle(end, 3.2, Color(1.0, 0.9, 0.65, 0.95))
+		draw_line(Vector2(16, 0), end, color, width)
+		draw_circle(end, 3.2 if _shot_class != "plasma" else 5.0,
+			Color(color.r, color.g, color.b, 0.95))
+		if _shot_class == "drone":
+			for i in range(3):
+				var offset := Vector2(cos(_t * 6.0 + float(i) * TAU / 3.0),
+					sin(_t * 6.0 + float(i) * TAU / 3.0)) * 7.0
+				draw_circle(to_local(_shot_target) + offset, 1.4, color)
 	else:
 		draw_line(Vector2(16, 0), end, Color(0.7, 0.8, 0.9, 0.35), 1.4)
 		draw_line(end + Vector2(-7, -7), end + Vector2(7, 7), Color(1.0, 0.45, 0.40, 0.8), 1.4)
@@ -316,6 +439,24 @@ func _draw_weapon() -> void:
 		if _font != null:
 			draw_string(_font, end + Vector2(-16, -12), "MISS", HORIZONTAL_ALIGNMENT_LEFT, -1, 10,
 				Color(1.0, 0.55, 0.55, 0.9))
+
+
+func _draw_projectiles() -> void:
+	if _projectiles.is_empty():
+		return
+	for p in _projectiles:
+		var pos: Vector2 = p.get("pos", Vector2.ZERO)
+		var aim: Vector2 = p.get("aim", pos)
+		var dir := (aim - pos).normalized()
+		if dir == Vector2.ZERO:
+			dir = Vector2.RIGHT
+		var salvo := int(p.get("salvo", 1))
+		for i in range(salvo):
+			var side := dir.orthogonal() * (float(i) - float(salvo - 1) * 0.5) * 4.0
+			var from := to_local(pos + side - dir * 9.0)
+			var to := to_local(pos + side)
+			draw_line(from, to, Color(1.0, 0.70, 0.35, 0.9), 2.0)
+			draw_circle(to, 1.8, Color(1.0, 0.86, 0.55, 0.95))
 
 
 func _hull_points() -> PackedVector2Array:

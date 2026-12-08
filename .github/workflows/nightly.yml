@@ -124,53 +124,8 @@ jobs:
           path: builds/nightly/*
           if-no-files-found: error
 
-  build-ios:
-    needs: test
-    runs-on: macos-latest
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          ref: ${{ inputs.checkout_ref || github.ref }}
-      - name: Cache Godot and export templates
-        uses: actions/cache@v6
-        with:
-          path: |
-            /tmp/orebound-godot
-            ~/Library/Application Support/Godot/export_templates
-          key: godot-${{ runner.os }}-${{ vars.GODOT_VERSION || '4.7.2' }}
-      - name: Install Godot headless
-        run: bash scripts/ci/install_godot_macos.sh
-      - name: Import the project
-        run: godot --headless --path . --import
-      - name: Export the Xcode project
-        env:
-          ASSET_PREFIX: ${{ inputs.asset_prefix || 'Orebound-nightly' }}
-        run: |
-          set -euo pipefail
-          python3 - <<'PY'
-          from pathlib import Path
-          path = Path("export_presets.cfg")
-          text = path.read_text()
-          text = text.replace('application/app_store_team_id=""', 'application/app_store_team_id="ABCDE12XYZ"')
-          text = text.replace('application/export_project_only=false', 'application/export_project_only=true')
-          path.write_text(text)
-          PY
-          mkdir -p builds/nightly
-          godot --headless --path . --export-release "iOS" builds/nightly/Orebound
-          cd builds/nightly
-          zip -qr "../${ASSET_PREFIX}-ios-xcode.zip" .
-          cd ../..
-          mv "builds/${ASSET_PREFIX}-ios-xcode.zip" builds/nightly/
-      - name: Upload iOS project
-        uses: actions/upload-artifact@v7
-        with:
-          name: nightly-ios
-          path: builds/nightly/*ios-xcode.zip
-          if-no-files-found: error
-
   publish:
-    needs: [build-desktop, build-ios]
+    needs: [build-desktop]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v8
@@ -213,8 +168,7 @@ jobs:
 
           Android is signed with the release keystore when the repository secrets
           \`ANDROID_KEYSTORE_BASE64\` and \`ANDROID_KEYSTORE_PASSWORD\` are configured;
-          otherwise it is a debug-signed APK. The iOS asset is an unsigned Xcode
-          project that needs Team/provisioning in Xcode before archiving.
+          otherwise it is a debug-signed APK.
           EOF
           FLAGS=()
           if [ "${PRERELEASE:-true}" = "true" ]; then

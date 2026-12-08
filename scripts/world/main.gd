@@ -3855,6 +3855,55 @@ func _run_selftest() -> void:
 	failures += _expect(Game.acquire_module("shield_mk1"), "buy a shield module")
 	failures += _expect(Game.shield_max > 30.0, "shield module raises shield capacity")
 
+	# weapon classes: guns, missiles, plasma, drones scale with mount size
+	var classes_ok := true
+	var scaling_ok := true
+	for cls in ["gun", "missile", "plasma", "drone"]:
+		var prev_damage := -1.0
+		var prev_range := -1.0
+		for size in ["s", "m", "l", "xl"]:
+			var mid := "%s_%s" % [cls, size]
+			var mdata := DB.module_data(mid)
+			if mdata.is_empty() or String(mdata.get("weapon_class", "")) != String(cls):
+				classes_ok = false
+				continue
+			var fx: Dictionary = mdata.get("effects", {})
+			var dmg := float(fx.get("weapon_damage", 0.0))
+			var reach := float(fx.get("weapon_range", 0.0))
+			if dmg <= prev_damage or reach <= prev_range:
+				scaling_ok = false
+			prev_damage = dmg
+			prev_range = reach
+	failures += _expect(classes_ok, "every weapon class has S/M/L/XL mounts")
+	failures += _expect(scaling_ok, "weapon damage and range scale with mount size")
+	Game.skills.append("command1")
+	Game.skills.append("fabrication1")
+	Game.current_ship = "wayfarer"
+	Game.loadout = { "weapon": [], "shield": [], "engine": [], "utility": [] }
+	Game.recalculate_stats(true)
+	failures += _expect(Game.acquire_module("missile_m"), "M hull fits an M missile pod")
+	failures += _expect(Game.weapon_class() == "missile", "missile pod selects the missile class")
+	failures += _expect(Game.weapon_salvo() >= 2, "missile pod fires a salvo")
+	failures += _expect(Game.fire_interval() > 1.0, "missiles cycle slower than guns")
+	var preview := Game.module_preview("gun_m")
+	var preview_benefit := false
+	var preview_cost := false
+	for row in preview:
+		if int(row.get("tone", 0)) > 0:
+			preview_benefit = true
+		if int(row.get("tone", 0)) < 0:
+			preview_cost = true
+	failures += _expect(preview_benefit and preview_cost, "module preview shows benefits and drawbacks")
+	Game.current_ship = "kestrel"
+	Game.loadout = { "weapon": [], "shield": [], "engine": [], "utility": [] }
+	Game.recalculate_stats(true)
+	failures += _expect(Game.acquire_module("drone_s"), "S hull fits a combat drone cradle")
+	failures += _expect(Game.combat_drone_count() == 2, "combat drone count comes from the bay")
+	var base_mining := Game.mining_multiplier()
+	failures += _expect(Game.acquire_module("mining_drone_s"), "S hull fits a mining drone cradle")
+	failures += _expect(Game.mining_drone_count() == 1 and Game.mining_multiplier() > base_mining,
+		"mining drones raise extraction")
+
 	# factory floor: power, conveyors, processing, defense, storage
 	Game.reset_run()
 	Game.credits = 100000
@@ -5154,6 +5203,18 @@ func _run_selftest() -> void:
 	failures += _expect(outfitting_index > shipyard_index
 		and String(test_ui._page_categories[outfitting_index]) == "SHIPYARD",
 		"outfitting is grouped as a shipyard sub-tab")
+	var previous_tab := test_ui._tab_index
+	test_ui._module_preview = "gun_m"
+	test_ui._tab_index = outfitting_index
+	test_ui._rebuild()
+	var preview_found := false
+	for label in test_ui.find_children("*", "Label", true, false):
+		if String(label.text).contains("MODULE PREVIEW"):
+			preview_found = true
+	failures += _expect(preview_found, "outfitting renders the module preview")
+	test_ui._module_preview = ""
+	test_ui._tab_index = previous_tab
+	test_ui._rebuild()
 	test_ui._set_contract_type("bounty")
 	failures += _expect(test_ui._contract_type == "bounty"
 		and String(Game.ui_layout.get("contract_type", "")) == "bounty",

@@ -54,6 +54,19 @@ const ASTEROID_RESPAWN_BASE := 120.0
 const ASTEROID_RESPAWN_MIN := 30.0
 const ASTEROID_RESPAWN_MAX := 240.0
 const COMBAT_HOLD_SECONDS := 10.0
+const WEAPON_CLASSES := ["gun", "missile", "plasma", "drone"]
+const WEAPON_CLASS_CYCLE := {
+	"gun": 0.48,
+	"missile": 1.30,
+	"plasma": 1.70,
+	"drone": 0.80,
+}
+const WEAPON_CLASS_LABELS := {
+	"gun": "Gun",
+	"missile": "Missile",
+	"plasma": "Plasma",
+	"drone": "Drone",
+}
 
 var credits: int = 300
 var items: Dictionary = {}                      # item_id -> count
@@ -698,9 +711,186 @@ func weapon_range() -> float:
 	return maxf(90.0, base)
 
 
+func weapon_class_for(module_id: String) -> String:
+	var cls := String(DB.module_data(module_id).get("weapon_class", "gun")).to_lower()
+	return cls if cls in WEAPON_CLASSES else "gun"
+
+
+func weapon_class() -> String:
+	## The class of the heaviest fitted weapon mount drives the firing pattern
+	## and the HUD readout. Unarmed hulls fall back to the starter pulse gun.
+	var best := "gun"
+	var best_score := -1.0
+	for mid in loadout.get("weapon", []):
+		var data := DB.module_data(String(mid))
+		var fx: Dictionary = data.get("effects", {})
+		var score := float(fx.get("weapon_damage", 0.0)) + float(fx.get("weapon", 0.0))
+		score *= 1.0 + 0.12 * float(module_size_rank(String(data.get("size", "s"))))
+		if score > best_score:
+			best_score = score
+			best = weapon_class_for(String(mid))
+	return best
+
+
+func weapon_class_label() -> String:
+	return String(WEAPON_CLASS_LABELS.get(weapon_class(), "Gun"))
+
+
+func weapon_salvo() -> int:
+	var salvo := 0
+	for mid in loadout.get("weapon", []):
+		salvo += int(round(float(DB.module_data(String(mid)).get("effects", {}).get("salvo", 0.0))))
+	return clampi(maxi(1, salvo), 1, 6)
+
+
+func weapon_splash() -> float:
+	var splash := 0.0
+	for mid in loadout.get("weapon", []):
+		splash += float(DB.module_data(String(mid)).get("effects", {}).get("splash", 0.0))
+	return clampf(splash, 0.0, 120.0)
+
+
+func weapon_projectile_speed() -> float:
+	var speed := 760.0
+	for mid in loadout.get("weapon", []):
+		speed = maxf(speed, float(DB.module_data(String(mid)).get("effects", {}).get("projectile_speed", 0.0)))
+	return speed
+
+
+func combat_drone_count() -> int:
+	var count := 0
+	for slot in loadout:
+		for mid in loadout[slot]:
+			var fx: Dictionary = DB.module_data(String(mid)).get("effects", {})
+			if int(round(float(fx.get("drone_kind", 0.0)))) == 1:
+				count += int(round(float(fx.get("drone_count", 0.0))))
+	return count
+
+
+func mining_drone_count() -> int:
+	var count := 0
+	for slot in loadout:
+		for mid in loadout[slot]:
+			var fx: Dictionary = DB.module_data(String(mid)).get("effects", {})
+			if int(round(float(fx.get("drone_kind", 0.0)))) == 2:
+				count += int(round(float(fx.get("drone_count", 0.0))))
+	return count
+
+
+func drone_count() -> int:
+	return combat_drone_count() + mining_drone_count()
+
+
+func _fire_interval_for_class(cls: String, extra: Dictionary = {}) -> float:
+	var base := float(WEAPON_CLASS_CYCLE.get(cls, WEAPON_CLASS_CYCLE["gun"]))
+	var cut := clampf(float(module_effects().get("fire_rate", 0.0)) + float(extra.get("fire_rate", 0.0)), 0.0, 0.65)
+	var slow := maxf(0.0, float(module_effects().get("weapon_slow", 0.0)) + float(extra.get("weapon_slow", 0.0)))
+	return maxf(0.12, base * (1.0 - cut) * (1.0 + slow))
+
+
 func fire_interval() -> float:
-	var cut := clampf(float(module_effects().get("fire_rate", 0.0)), 0.0, 0.65)
-	return maxf(0.12, 0.48 * (1.0 - cut))
+	return _fire_interval_for_class(weapon_class())
+
+
+func module_preview(module_id: String) -> Array:
+	## Human-readable before/after rows for the outfitting comparison panel.
+	## Each row carries a tone: 1 for a benefit, -1 for a drawback, 0 neutral.
+	var data := DB.module_data(module_id)
+	if data.is_empty():
+		return []
+	var fx: Dictionary = data.get("effects", {})
+	var slot := String(data.get("slot", "utility"))
+	var cls := String(data.get("weapon_class", ""))
+	var rows: Array = []
+	rows.append({
+		"label": "Mount",
+		"before": "%s %s" % [slot.to_upper(), String(data.get("size", "s")).to_upper()],
+		"after": String(data.get("name", module_id)),
+		"delta": "",
+		"tone": 0,
+	})
+	if not cls.is_empty() and slot == "weapon":
+		rows.append({
+			"label": "Weapon class",
+			"before": weapon_class_label(),
+			"after": String(WEAPON_CLASS_LABELS.get(cls, cls.capitalize())),
+			"delta": "",
+			"tone": 0,
+		})
+	var damage := float(fx.get("weapon_damage", 0.0)) + float(fx.get("weapon", 0.0))
+	if not is_zero_approx(damage):
+		rows.append(_preview_row("Damage", weapon_damage(), weapon_damage() + damage, 1))
+	if fx.has("weapon_range"):
+		rows.append(_preview_row("Range", weapon_range(),
+			weapon_range() + float(fx.get("weapon_range", 0.0)), 0))
+	if not cls.is_empty() or fx.has("fire_rate") or fx.has("weapon_slow"):
+		var preview_class := cls if not cls.is_empty() else weapon_class()
+		rows.append(_preview_row("Fire interval", fire_interval(),
+			_fire_interval_for_class(preview_class, fx), 2, "s", false))
+	if fx.has("salvo"):
+		rows.append(_preview_row("Salvo", weapon_salvo(),
+			weapon_salvo() + float(fx.get("salvo", 0.0)), 0))
+	if fx.has("splash"):
+		rows.append(_preview_row("Splash radius", weapon_splash(),
+			weapon_splash() + float(fx.get("splash", 0.0)), 0))
+	if fx.has("drone_count"):
+		var drills := 0
+		if int(round(float(fx.get("drone_kind", 1.0)))) == 2:
+			drills = mining_drone_count()
+		else:
+			drills = combat_drone_count()
+		rows.append(_preview_row("Drones", drills,
+			drills + float(fx.get("drone_count", 0.0)), 0))
+	if fx.has("shield"):
+		rows.append(_preview_row("Shield", shield_max, shield_max + float(fx.get("shield", 0.0)), 0))
+	if fx.has("cargo"):
+		rows.append(_preview_row("Cargo", cargo_capacity, cargo_capacity + float(fx.get("cargo", 0.0)), 0))
+	if fx.has("mining"):
+		rows.append(_preview_row("Mining", mining_multiplier() * 100.0,
+			(mining_multiplier() + float(fx.get("mining", 0.0))) * 100.0, 0, "%"))
+	if fx.has("speed"):
+		rows.append(_preview_row("Speed", engine_multiplier() * 100.0,
+			(engine_multiplier() + float(fx.get("speed", 0.0))) * 100.0, 0, "%"))
+	if fx.has("fuel"):
+		rows.append(_preview_row("Fuel", fuel_max, fuel_max + float(fx.get("fuel", 0.0)), 0))
+	if fx.has("salvage"):
+		rows.append(_preview_row("Salvage", salvage_multiplier() * 100.0,
+			(salvage_multiplier() + float(fx.get("salvage", 0.0))) * 100.0, 0, "%"))
+	if fx.has("scan_range"):
+		rows.append(_preview_row("Scan range", scan_range_bonus(),
+			scan_range_bonus() + float(fx.get("scan_range", 0.0)), 0))
+	if fx.has("accuracy"):
+		rows.append(_preview_row("Accuracy", targeting_accuracy() * 100.0,
+			(targeting_accuracy() + float(fx.get("accuracy", 0.0))) * 100.0, 1, "%"))
+	if fx.has("trade"):
+		rows.append(_preview_row("Trade", trade_multiplier() * 100.0,
+			(trade_multiplier() + float(fx.get("trade", 0.0))) * 100.0, 0, "%"))
+	if fx.has("autopilot"):
+		rows.append({
+			"label": "Autopilot",
+			"before": "OFF" if not autopilot_available() else "ON",
+			"after": "ON",
+			"delta": "",
+			"tone": 1,
+		})
+	return rows
+
+
+func _preview_row(label: String, before: float, after: float, decimals: int,
+		suffix: String = "", higher_better: bool = true) -> Dictionary:
+	var delta := after - before
+	var tone := 0
+	if absf(delta) > pow(10.0, -float(decimals)) * 0.5:
+		tone = 1 if (delta > 0.0) == higher_better else -1
+	var value_fmt := "%." + str(decimals) + "f"
+	var delta_fmt := "%+." + str(decimals) + "f"
+	return {
+		"label": label,
+		"before": (value_fmt % before) + suffix,
+		"after": (value_fmt % after) + suffix,
+		"delta": (delta_fmt % delta) + suffix,
+		"tone": tone,
+	}
 
 
 func targeting_accuracy() -> float:

@@ -3,7 +3,7 @@
 [![CI](https://github.com/cpyatescy-cmd/orebound/actions/workflows/ci.yml/badge.svg)](https://github.com/cpyatescy-cmd/orebound/actions/workflows/ci.yml)
 [![Latest release](https://img.shields.io/github/v/release/cpyatescy-cmd/orebound?include_prereleases&label=release)](https://github.com/cpyatescy-cmd/orebound/releases)
 [![Godot](https://img.shields.io/badge/Godot-4.7-478cbf?logo=godotengine&logoColor=white)](https://godotengine.org)
-[![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20Linux%20%7C%20Android%20%7C%20iOS-lightgrey)](docs/MOBILE.md)
+[![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20Linux%20%7C%20Android-lightgrey)](docs/MOBILE.md)
 
 **Mine. Refine. Build. Fly.** A top-down space mining and factory sandbox built with Godot 4.
 
@@ -51,9 +51,8 @@ being tuned and the story is still growing.
 
 ### Play a release
 
-Download the latest Windows, Linux, Android or iOS asset from
-[Releases](https://github.com/cpyatescy-cmd/orebound/releases). The iOS asset is an Xcode
-project that needs Team/provisioning in Xcode before archiving.
+Download the latest Windows, Linux or Android asset from
+[Releases](https://github.com/cpyatescy-cmd/orebound/releases).
 
 ### Run from source
 
@@ -100,15 +99,15 @@ Mobile setup and exports are covered in [docs/MOBILE.md](docs/MOBILE.md).
 | [docs/MULTIPLAYER.md](docs/MULTIPLAYER.md) | Co-op/versus, the dedicated server, data mods and platform planning |
 | [docs/REPORTING.md](docs/REPORTING.md) | In-game bug reports, crash capture and upload transports |
 | [docs/AUTOMATION.md](docs/AUTOMATION.md) | Anonymous report relay, issue triage, autofix, daily feature email and nightly/weekly releases |
-| [docs/MOBILE.md](docs/MOBILE.md) | Android and iOS build workflows |
+| [docs/MOBILE.md](docs/MOBILE.md) | Android build workflow |
 
 ## Project status
 
 Orebound is a public alpha at **0.4alpha6**.
 
-- The headless suite currently runs **835 checks with 0 failures**.
+- The headless suite currently runs **847 checks with 0 failures**.
 - CI runs on every push and pull request.
-- A nightly prerelease builds Windows, Linux, Android and an iOS Xcode project.
+- A nightly prerelease builds Windows, Linux and Android.
 - A weekly versioned release bumps the alpha number and publishes the same platform set.
 - A daily feature digest is posted to a GitHub digest issue and emailed to the owner.
 - The repository is public and accepts anonymous crash and bug reports through the in-game

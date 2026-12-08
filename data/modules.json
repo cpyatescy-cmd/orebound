@@ -3,11 +3,13 @@
     "name": "Pulse Laser Mk I",
     "slot": "weapon",
     "size": "s",
+    "weapon_class": "gun",
     "cost": 900,
     "requires": [],
     "effects": {
       "weapon_damage": 7,
-      "weapon_range": 70
+      "weapon_range": 70,
+      "salvo": 1
     },
     "desc": "A compact capacitor-fed laser. Cheap, reliable, and enough to make a pirate think twice."
   },
@@ -15,6 +17,7 @@
     "name": "Pulse Laser Mk II",
     "slot": "weapon",
     "size": "m",
+    "weapon_class": "gun",
     "cost": 3600,
     "requires": [
       "command1"
@@ -22,7 +25,8 @@
     "effects": {
       "weapon_damage": 14,
       "weapon_range": 110,
-      "fire_rate": 0.18
+      "fire_rate": 0.18,
+      "salvo": 1
     },
     "desc": "Twin emitter array with a faster cycling bank. More damage and a longer reach."
   },
@@ -141,6 +145,7 @@
     "name": "Twin Mining Laser",
     "slot": "weapon",
     "size": "m",
+    "weapon_class": "gun",
     "cost": 3200,
     "requires": [
       "mining2"
@@ -163,5 +168,365 @@
       "speed": 0.05
     },
     "desc": "Flight-assist computer. Press P to let the ship steer toward the current mining target."
+  },
+  "gun_s": {
+    "name": "Vulcan Autocannon Mk I",
+    "slot": "weapon",
+    "size": "s",
+    "weapon_class": "gun",
+    "cost": 1200,
+    "requires": [],
+    "effects": {
+      "weapon_damage": 6,
+      "weapon_range": 80,
+      "fire_rate": 0.05,
+      "salvo": 1
+    },
+    "desc": "A rotary autocannon firing dense kinetic rounds. Fast cycle, short reach, no frills."
+  },
+  "gun_m": {
+    "name": "Vulcan Autocannon Mk II",
+    "slot": "weapon",
+    "size": "m",
+    "weapon_class": "gun",
+    "cost": 4600,
+    "requires": [
+      "command1"
+    ],
+    "effects": {
+      "weapon_damage": 13,
+      "weapon_range": 130,
+      "fire_rate": 0.10,
+      "salvo": 1,
+      "speed": -0.02
+    },
+    "desc": "A twin-barrel mount with a larger magazine. Heavier than the light version and slightly slower."
+  },
+  "gun_l": {
+    "name": "Broadside Gun Battery",
+    "slot": "weapon",
+    "size": "l",
+    "weapon_class": "gun",
+    "cost": 16000,
+    "requires": [
+      "command2"
+    ],
+    "effects": {
+      "weapon_damage": 26,
+      "weapon_range": 190,
+      "fire_rate": 0.16,
+      "salvo": 1,
+      "speed": -0.06
+    },
+    "desc": "Four linked cannon bores on a powered traverse. Sustained kinetic fire for cruiser hulls."
+  },
+  "gun_xl": {
+    "name": "Spinal Mass Driver",
+    "slot": "weapon",
+    "size": "xl",
+    "weapon_class": "gun",
+    "cost": 42000,
+    "requires": [
+      "command2"
+    ],
+    "effects": {
+      "weapon_damage": 46,
+      "weapon_range": 270,
+      "fire_rate": 0.22,
+      "salvo": 1,
+      "speed": -0.12
+    },
+    "desc": "A capital-scale railgun running the length of the hull. Enormous single-shot kinetic damage."
+  },
+  "missile_s": {
+    "name": "Seeker Missile Rack",
+    "slot": "weapon",
+    "size": "s",
+    "weapon_class": "missile",
+    "cost": 1600,
+    "requires": [],
+    "effects": {
+      "weapon_damage": 10,
+      "weapon_range": 150,
+      "salvo": 2,
+      "projectile_speed": 780,
+      "cargo": -4
+    },
+    "desc": "A pair of guided missiles in a lightweight rack. Long reach, but the magazines eat cargo space."
+  },
+  "missile_m": {
+    "name": "Swarm Missile Pod",
+    "slot": "weapon",
+    "size": "m",
+    "weapon_class": "missile",
+    "cost": 5800,
+    "requires": [
+      "command1"
+    ],
+    "effects": {
+      "weapon_damage": 21,
+      "weapon_range": 210,
+      "salvo": 2,
+      "projectile_speed": 820,
+      "cargo": -8,
+      "speed": -0.02
+    },
+    "desc": "A sealed pod of fire-and-forget missiles. Heavy magazines and a small mass penalty."
+  },
+  "missile_l": {
+    "name": "Torpedo Battery",
+    "slot": "weapon",
+    "size": "l",
+    "weapon_class": "missile",
+    "cost": 19000,
+    "requires": [
+      "command2"
+    ],
+    "effects": {
+      "weapon_damage": 43,
+      "weapon_range": 290,
+      "salvo": 3,
+      "projectile_speed": 860,
+      "cargo": -16,
+      "speed": -0.06
+    },
+    "desc": "Three heavy torpedo tubes with an autoloader. Devastating against slow capital targets."
+  },
+  "missile_xl": {
+    "name": "Siege Torpedo Array",
+    "slot": "weapon",
+    "size": "xl",
+    "weapon_class": "missile",
+    "cost": 48000,
+    "requires": [
+      "command2"
+    ],
+    "effects": {
+      "weapon_damage": 78,
+      "weapon_range": 380,
+      "salvo": 4,
+      "projectile_speed": 900,
+      "cargo": -30,
+      "speed": -0.12
+    },
+    "desc": "A capital torpedo deck that empties four tubes per volley. The magazine is most of a cargo bay."
+  },
+  "plasma_s": {
+    "name": "Plasma Emitter",
+    "slot": "weapon",
+    "size": "s",
+    "weapon_class": "plasma",
+    "cost": 2000,
+    "requires": [
+      "metallurgy1"
+    ],
+    "effects": {
+      "weapon_damage": 14,
+      "weapon_range": 110,
+      "weapon_slow": 0.30,
+      "splash": 34,
+      "speed": -0.03
+    },
+    "desc": "A magnetically bottled plasma bolt. Hits hard in a small area, but cycles slowly."
+  },
+  "plasma_m": {
+    "name": "Plasma Lance",
+    "slot": "weapon",
+    "size": "m",
+    "weapon_class": "plasma",
+    "cost": 6800,
+    "requires": [
+      "metallurgy2"
+    ],
+    "effects": {
+      "weapon_damage": 30,
+      "weapon_range": 160,
+      "weapon_slow": 0.30,
+      "splash": 44,
+      "speed": -0.05
+    },
+    "desc": "A focusing lance that leaves a burning channel. Splashes onto nearby raiders."
+  },
+  "plasma_l": {
+    "name": "Heavy Plasma Cannon",
+    "slot": "weapon",
+    "size": "l",
+    "weapon_class": "plasma",
+    "cost": 22000,
+    "requires": [
+      "metallurgy3"
+    ],
+    "effects": {
+      "weapon_damage": 60,
+      "weapon_range": 230,
+      "weapon_slow": 0.34,
+      "splash": 58,
+      "speed": -0.10
+    },
+    "desc": "A reactor-fed plasma cannon with a wide ignition bloom. Slow, heavy and brutal."
+  },
+  "plasma_xl": {
+    "name": "Fusion Plasma Spire",
+    "slot": "weapon",
+    "size": "xl",
+    "weapon_class": "plasma",
+    "cost": 56000,
+    "requires": [
+      "metallurgy3"
+    ],
+    "effects": {
+      "weapon_damage": 108,
+      "weapon_range": 320,
+      "weapon_slow": 0.38,
+      "splash": 74,
+      "speed": -0.16
+    },
+    "desc": "A capital fusion lance. The discharge blinds sensors and scours everything near the impact."
+  },
+  "drone_s": {
+    "name": "Sentry Drone Cradle",
+    "slot": "weapon",
+    "size": "s",
+    "weapon_class": "drone",
+    "cost": 1800,
+    "requires": [
+      "fabrication1"
+    ],
+    "effects": {
+      "weapon_damage": 3,
+      "weapon_range": 150,
+      "fire_rate": 0.10,
+      "drone_count": 2,
+      "drone_kind": 1,
+      "cargo": -6
+    },
+    "desc": "Two autonomous sentry drones that fire without a trigger pull. The cradles take cargo space."
+  },
+  "drone_m": {
+    "name": "Combat Drone Bay",
+    "slot": "weapon",
+    "size": "m",
+    "weapon_class": "drone",
+    "cost": 6000,
+    "requires": [
+      "fabrication1"
+    ],
+    "effects": {
+      "weapon_damage": 7,
+      "weapon_range": 210,
+      "fire_rate": 0.12,
+      "drone_count": 3,
+      "drone_kind": 1,
+      "cargo": -12
+    },
+    "desc": "A three-drone bay that keeps a hostile under constant harassment fire."
+  },
+  "drone_l": {
+    "name": "Drone Carrier Bay",
+    "slot": "weapon",
+    "size": "l",
+    "weapon_class": "drone",
+    "cost": 20000,
+    "requires": [
+      "command2"
+    ],
+    "effects": {
+      "weapon_damage": 14,
+      "weapon_range": 290,
+      "fire_rate": 0.16,
+      "drone_count": 4,
+      "drone_kind": 1,
+      "cargo": -24,
+      "speed": -0.04
+    },
+    "desc": "A carrier bay with four combat drones and a reloading gantry."
+  },
+  "drone_xl": {
+    "name": "Drone Foundry Bay",
+    "slot": "weapon",
+    "size": "xl",
+    "weapon_class": "drone",
+    "cost": 50000,
+    "requires": [
+      "metallurgy3"
+    ],
+    "effects": {
+      "weapon_damage": 26,
+      "weapon_range": 390,
+      "fire_rate": 0.20,
+      "drone_count": 6,
+      "drone_kind": 1,
+      "cargo": -40,
+      "speed": -0.08
+    },
+    "desc": "A capital foundry that builds and launches a full squadron of combat drones."
+  },
+  "mining_drone_s": {
+    "name": "Mining Drone Cradle",
+    "slot": "utility",
+    "size": "s",
+    "weapon_class": "drone",
+    "cost": 1700,
+    "requires": [
+      "fabrication1"
+    ],
+    "effects": {
+      "mining": 0.16,
+      "drone_count": 1,
+      "drone_kind": 2,
+      "speed": -0.02
+    },
+    "desc": "One small mining drone that gnaws at the rock while you cut. Adds 16% extraction."
+  },
+  "mining_drone_m": {
+    "name": "Mining Drone Bay",
+    "slot": "utility",
+    "size": "m",
+    "weapon_class": "drone",
+    "cost": 5600,
+    "requires": [
+      "fabrication1"
+    ],
+    "effects": {
+      "mining": 0.28,
+      "drone_count": 2,
+      "drone_kind": 2,
+      "speed": -0.03
+    },
+    "desc": "Two mining drones flying a fixed extraction pattern around the target rock."
+  },
+  "mining_drone_l": {
+    "name": "Mining Drone Hive",
+    "slot": "utility",
+    "size": "l",
+    "weapon_class": "drone",
+    "cost": 18000,
+    "requires": [
+      "command2"
+    ],
+    "effects": {
+      "mining": 0.48,
+      "drone_count": 3,
+      "drone_kind": 2,
+      "speed": -0.06
+    },
+    "desc": "A hive rack of three mining drones that strip a patch in parallel."
+  },
+  "mining_drone_xl": {
+    "name": "Mining Drone Foundry",
+    "slot": "utility",
+    "size": "xl",
+    "weapon_class": "drone",
+    "cost": 45000,
+    "requires": [
+      "metallurgy3"
+    ],
+    "effects": {
+      "mining": 0.75,
+      "drone_count": 4,
+      "drone_kind": 2,
+      "speed": -0.10
+    },
+    "desc": "A capital drone foundry that keeps four mining drones in the cut at once."
   }
 }

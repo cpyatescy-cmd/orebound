@@ -6,12 +6,12 @@ Project layout, save locations, the local data API, tests and data-driven extens
 
 ```
 project.godot              Godot project + autoloads + window settings
-build_mobile.ps1           Android/iOS export helper (see docs/MOBILE.md)
+build_mobile.ps1           Android export helper (see docs/MOBILE.md)
 .github/workflows/         CI, issue triage, autofix, feature list and nightly release
 .github/ISSUE_TEMPLATE/    Bug and feature issue forms
 scripts/ci/                Python automation and Godot install scripts for Actions
 tools/report_relay/        Cloudflare Worker for anonymous client reports
-docs/MOBILE.md             Android Studio/JDK 17 and macOS/Xcode build guide
+docs/MOBILE.md             Android Studio/JDK 17 build guide
 docs/REPORTING.md          Crash-report payload, queue and transport guide
 docs/AUTOMATION.md         Public reporting, triage, autofix and nightly pipelines
 scenes/main.tscn           Single root node; the world is built in code
@@ -60,7 +60,7 @@ scripts/
     factory_grid.gd        Interactive expandable factory grid, visible belt cargo, gamepad cursor
     factory_iso_view.gd    3D orthographic isometric factory view with procedural meshes
     star_map.gd            Clickable galaxy canvas with discovered/uncharted contacts
-    touch_controls.gd      Android/iOS multi-touch stick and action buttons mapped to InputMap
+    touch_controls.gd      Android multi-touch stick and action buttons mapped to InputMap
     price_chart.gd         Trade-tab price-history line chart
   services/
     save_service.gd        Versioned save migration boundary
@@ -245,7 +245,7 @@ construction, and save/load round-tripping with the versioned schema:
 .\play.ps1 -Headless -Test
 ```
 
-The current suite is **835 checks, 0 failures**.
+The current suite is **847 checks, 0 failures**.
 
 You can also regenerate the preview images:
 

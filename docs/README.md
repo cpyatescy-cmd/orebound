@@ -21,7 +21,7 @@ go deeper without turning the front page into a specification dump.
 | Document | What it covers |
 | --- | --- |
 | [DEVELOPMENT.md](DEVELOPMENT.md) | Project layout, save paths, local data API, tests and data-driven extension points |
-| [MOBILE.md](MOBILE.md) | Android Studio/JDK 17/SDK setup and the macOS/Xcode workflow |
+| [MOBILE.md](MOBILE.md) | Android Studio/JDK 17/SDK setup and export workflow |
 | [REPORTING.md](REPORTING.md) | In-game bug reports, crash capture, queueing and upload transports |
 | [AUTOMATION.md](AUTOMATION.md) | Public anonymous relay, issue triage, autofix, feature list and nightly releases |
 | [data_architecture_review.md](data_architecture_review.md) | Content stores, stable IDs, validation and content-hash compatibility |

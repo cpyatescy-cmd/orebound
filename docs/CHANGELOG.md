@@ -26,6 +26,16 @@ Automated weekly build.
 
 ## Unreleased
 
+- Added four weapon classes: guns, missiles, plasma and drones. Each class has
+  S/M/L/XL mounts whose damage, range, salvo, splash and cost scale with the
+  hull class. Missiles travel and hit on arrival, plasma splashes nearby
+  raiders, and combat drones fire on their own. Mining drones are the support
+  variant: they add extraction speed and fly around the target rock in the
+  mining view.
+- Outfitting now has a module preview. Selecting a module shows before/after
+  stats with green benefits and red drawbacks before you buy or fit it.
+- Removed the iOS release asset and macOS export job from both the production
+  and graphics branches. Releases now ship Windows, Linux and Android only.
 - Tier-0 base ores (coal, hematite, chalcopyrite, bauxite, quartz, limestone and
   ice) are guaranteed in the first belt of every core and generated system,
   including systems restored from older saves. This keeps every tier-0 recipe
@@ -37,8 +47,6 @@ Automated weekly build.
   long descending rumble.
 - Docked stations keep the tabbed mission log instead of switching to a single
   combined log, so objectives/contracts/campaign/story tabs remain usable.
-- Limestone is now guaranteed in every core system and every generated frontier
-  belt, keeping tier-0 recipes craftable.
 - Saving from the pause menu now prints `SAVE FILE // SAVED <time>` in the menu,
   so the confirmation is visible above the pause shade.
 - The market has separate BUY and SELL tabs. The SELL tab lists both ship cargo
