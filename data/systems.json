@@ -59,7 +59,17 @@
           "chalcopyrite": 14,
           "limestone": 10,
           "bauxite": 8,
-          "ice": 9
+          "ice": 9,
+          "rutile": 8,
+          "ilmenite": 8,
+          "chromite": 8,
+          "pentlandite": 8,
+          "cobalt": 8,
+          "lithium": 8,
+          "methane_ice": 8,
+          "rare_earth": 8,
+          "platinum": 8,
+          "iridium": 8
         }
       },
       {
@@ -205,7 +215,15 @@
           "ice": 18,
           "hematite": 12,
           "chalcopyrite": 10,
-          "quartz": 8
+          "quartz": 8,
+          "rutile": 8,
+          "ilmenite": 8,
+          "chromite": 8,
+          "pentlandite": 8,
+          "methane_ice": 8,
+          "rare_earth": 8,
+          "platinum": 8,
+          "iridium": 8
         }
       },
       {
@@ -353,7 +371,14 @@
           "quartz": 14,
           "hematite": 12,
           "bauxite": 10,
-          "ice": 8
+          "ice": 8,
+          "pentlandite": 8,
+          "cobalt": 8,
+          "lithium": 8,
+          "methane_ice": 8,
+          "rare_earth": 8,
+          "platinum": 8,
+          "iridium": 8
         }
       },
       {
@@ -501,7 +526,14 @@
           "chalcopyrite": 14,
           "ice": 14,
           "quartz": 12,
-          "limestone": 12
+          "limestone": 12,
+          "rutile": 8,
+          "ilmenite": 8,
+          "chromite": 8,
+          "pentlandite": 8,
+          "lithium": 8,
+          "methane_ice": 8,
+          "rare_earth": 8
         }
       },
       {
@@ -649,7 +681,13 @@
           "lithium": 10,
           "quartz": 8,
           "rare_earth": 8,
-          "cobalt": 6
+          "cobalt": 6,
+          "rutile": 8,
+          "ilmenite": 8,
+          "chromite": 8,
+          "pentlandite": 8,
+          "platinum": 8,
+          "iridium": 8
         }
       },
       {
@@ -759,13 +797,19 @@
     "star_color": "#c8b4ff",
     "star_radius": 260,
     "beacon": {
-      "pos": [1800, -1400]
+      "pos": [
+        1800,
+        -1400
+      ]
     },
     "large_asteroids": [
       {
         "id": "verge_lattice",
         "name": "Verge Lattice",
-        "pos": [2050, 900],
+        "pos": [
+          2050,
+          900
+        ],
         "radius": 190,
         "ore": "rare_earth",
         "secondary": "quartz",
@@ -790,7 +834,15 @@
           "quartz": 14,
           "chromite": 10,
           "rare_earth": 8,
-          "ice": 10
+          "ice": 10,
+          "rutile": 8,
+          "ilmenite": 8,
+          "pentlandite": 8,
+          "cobalt": 8,
+          "lithium": 8,
+          "methane_ice": 8,
+          "platinum": 8,
+          "iridium": 8
         }
       },
       {
@@ -818,18 +870,27 @@
     "unlocked_by_story": "quiet_signal_reach",
     "claimable": true,
     "risk": 0.24,
-    "galaxy_pos": [1.75, -1.15],
+    "galaxy_pos": [
+      1.75,
+      -1.15
+    ],
     "planets": [
       {
         "name": "Verge Prime",
-        "pos": [1700, 1100],
+        "pos": [
+          1700,
+          1100
+        ],
         "radius": 330,
         "base": "#3f3a67",
         "accent": "#8f7fc8"
       },
       {
         "name": "Verge Dry Moon",
-        "pos": [-2300, -1500],
+        "pos": [
+          -2300,
+          -1500
+        ],
         "radius": 180,
         "base": "#5a4a42",
         "accent": "#a88f72"
@@ -839,14 +900,20 @@
       {
         "tier": "hub",
         "role": "hub",
-        "pos": [2200, -1500],
+        "pos": [
+          2200,
+          -1500
+        ],
         "visual": "research",
         "name": "Verge Listening Post"
       },
       {
         "visual": "refinery",
         "name": "Lattice Mining Station",
-        "pos": [-1900, 1700],
+        "pos": [
+          -1900,
+          1700
+        ],
         "tier": "mining",
         "role": "mining"
       }
@@ -861,13 +928,19 @@
     "star_color": "#9cffd8",
     "star_radius": 300,
     "beacon": {
-      "pos": [-2100, 1600]
+      "pos": [
+        -2100,
+        1600
+      ]
     },
     "large_asteroids": [
       {
         "id": "nave_crown",
         "name": "Nave Crown",
-        "pos": [-1600, -2100],
+        "pos": [
+          -1600,
+          -2100
+        ],
         "radius": 220,
         "ore": "iridium",
         "secondary": "platinum",
@@ -894,7 +967,13 @@
           "platinum": 7,
           "rare_earth": 12,
           "methane_ice": 10,
-          "cobalt": 8
+          "cobalt": 8,
+          "ice": 8,
+          "rutile": 8,
+          "ilmenite": 8,
+          "chromite": 8,
+          "pentlandite": 8,
+          "lithium": 8
         }
       },
       {
@@ -912,7 +991,7 @@
       }
     ],
     "prices": {
-      "food": 2.0,
+      "food": 2,
       "medicine": 2.1,
       "machine_tools": 1.5,
       "luxury_goods": 1.8
@@ -922,18 +1001,27 @@
     "unlocked_by_story": "quiet_signal_reach",
     "claimable": true,
     "risk": 0.3,
-    "galaxy_pos": [2.15, -0.75],
+    "galaxy_pos": [
+      2.15,
+      -0.75
+    ],
     "planets": [
       {
         "name": "Nave Prime",
-        "pos": [-1500, 2300],
+        "pos": [
+          -1500,
+          2300
+        ],
         "radius": 360,
         "base": "#2c4a52",
         "accent": "#5f9ca8"
       },
       {
         "name": "Nave Ice Giant",
-        "pos": [2600, 1700],
+        "pos": [
+          2600,
+          1700
+        ],
         "radius": 540,
         "base": "#2f3d5f",
         "accent": "#6f8fc8"
@@ -943,14 +1031,20 @@
       {
         "tier": "hub",
         "role": "hub",
-        "pos": [-2400, 1900],
+        "pos": [
+          -2400,
+          1900
+        ],
         "visual": "transit",
         "name": "Nave Relay Station"
       },
       {
         "visual": "refinery",
         "name": "Spine Mining Station",
-        "pos": [2100, -1800],
+        "pos": [
+          2100,
+          -1800
+        ],
         "tier": "mining",
         "role": "mining"
       }
@@ -965,13 +1059,19 @@
     "star_color": "#ffb4d8",
     "star_radius": 320,
     "beacon": {
-      "pos": [1500, 2500]
+      "pos": [
+        1500,
+        2500
+      ]
     },
     "large_asteroids": [
       {
         "id": "core_shell",
         "name": "Core Shell",
-        "pos": [-2400, -1300],
+        "pos": [
+          -2400,
+          -1300
+        ],
         "radius": 240,
         "ore": "platinum",
         "secondary": "iridium",
@@ -999,7 +1099,13 @@
           "platinum": 9,
           "rare_earth": 12,
           "resonance_crystal": 2,
-          "methane_ice": 8
+          "methane_ice": 8,
+          "rutile": 8,
+          "ilmenite": 8,
+          "chromite": 8,
+          "pentlandite": 8,
+          "cobalt": 8,
+          "lithium": 8
         }
       },
       {
@@ -1020,25 +1126,34 @@
       "food": 2.2,
       "medicine": 2.3,
       "machine_tools": 1.7,
-      "luxury_goods": 2.0
+      "luxury_goods": 2
     },
     "jump_cost": 1000,
     "unlocked_by": "",
     "unlocked_by_story": "quiet_signal_reach",
     "claimable": true,
     "risk": 0.38,
-    "galaxy_pos": [2.55, -0.45],
+    "galaxy_pos": [
+      2.55,
+      -0.45
+    ],
     "planets": [
       {
         "name": "Core Prime",
-        "pos": [2100, -2200],
+        "pos": [
+          2100,
+          -2200
+        ],
         "radius": 380,
         "base": "#4b3a67",
         "accent": "#9a7ac8"
       },
       {
         "name": "Core Dark Moon",
-        "pos": [-2800, 1600],
+        "pos": [
+          -2800,
+          1600
+        ],
         "radius": 200,
         "base": "#2f3d4f",
         "accent": "#5f7fa8"
@@ -1048,14 +1163,20 @@
       {
         "tier": "hub",
         "role": "hub",
-        "pos": [1900, 2400],
+        "pos": [
+          1900,
+          2400
+        ],
         "visual": "bastion",
         "name": "Core Listening Post"
       },
       {
         "visual": "refinery",
         "name": "Halo Mining Station",
-        "pos": [-2100, -1900],
+        "pos": [
+          -2100,
+          -1900
+        ],
         "tier": "mining",
         "role": "mining"
       }

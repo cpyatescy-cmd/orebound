@@ -23,7 +23,7 @@
     "time": 10,
     "inputs": {
       "hematite": 2,
-      "coke": 1
+      "coal": 1
     },
     "outputs": {
       "iron": 2
@@ -39,7 +39,7 @@
     "time": 11,
     "inputs": {
       "chalcopyrite": 2,
-      "coke": 1
+      "coal": 1
     },
     "outputs": {
       "copper": 2
@@ -55,7 +55,8 @@
     "time": 14,
     "inputs": {
       "bauxite": 2,
-      "sodium_hydroxide": 1
+      "coal": 1,
+      "limestone": 1
     },
     "outputs": {
       "alumina": 2
@@ -67,11 +68,12 @@
     "category": "refine",
     "name": "Hall-Heroult",
     "process": "Electrolytic reduction",
-    "desc": "Al2O3 dissolved in molten cryolite is electrolysed between carbon anodes and a molten aluminium cathode.",
+    "desc": "Alumina is reduced with coke and a quartz flux into aluminium.",
     "time": 20,
     "inputs": {
       "alumina": 2,
-      "coke": 3
+      "coal": 3,
+      "quartz": 1
     },
     "outputs": {
       "aluminium": 4
@@ -83,11 +85,11 @@
     "category": "refine",
     "name": "Reduce Silicon",
     "process": "Carbothermic reduction",
-    "desc": "SiO2 + 2C -> Si + 2CO at ~1900 C. Quartz and coke in an arc furnace give metallurgical-grade silicon.",
+    "desc": "Quartz is reduced with coke into metallurgical silicon.",
     "time": 18,
     "inputs": {
       "quartz": 3,
-      "coke": 2
+      "coal": 2
     },
     "outputs": {
       "silicon": 1
@@ -99,12 +101,12 @@
     "category": "refine",
     "name": "Kroll Process",
     "process": "Chlorinate and reduce",
-    "desc": "TiO2 + 2Cl2 -> TiCl4, then TiCl4 + 2Mg -> Ti + 2MgCl2. Slow, batch, and expensive - which is why titanium costs so much.",
+    "desc": "Rutile is reduced with coke and a quartz flux into titanium sponge.",
     "time": 26,
     "inputs": {
       "rutile": 2,
-      "coke": 2,
-      "chlorine": 1
+      "coal": 2,
+      "quartz": 1
     },
     "outputs": {
       "titanium": 1
@@ -138,7 +140,7 @@
     "inputs": {
       "steel": 4,
       "chromite": 1,
-      "pentlandite": 1
+      "coal": 1
     },
     "outputs": {
       "stainless_steel": 2
@@ -150,12 +152,11 @@
     "category": "refine",
     "name": "Melt Glass",
     "process": "Float glass",
-    "desc": "Silica with soda ash lowers the melting point; limestone stabilises the melt. Float it on molten tin for a flat sheet.",
+    "desc": "Quartz is melted with a carbon flux and floated into sheet glass.",
     "time": 9,
     "inputs": {
       "quartz": 3,
-      "soda_ash": 1,
-      "limestone": 1
+      "coal": 1
     },
     "outputs": {
       "glass": 2
@@ -186,7 +187,9 @@
     "requires_skill": "chemistry1",
     "time": 16,
     "inputs": {
-      "water": 3
+      "water": 3,
+      "coal": 1,
+      "quartz": 1
     },
     "outputs": {
       "hydrogen": 3,
@@ -202,76 +205,77 @@
     "desc": "Melt ultra-pure silicon and slowly pull a single crystal boule from the melt, then slice it into wafers.",
     "time": 16,
     "inputs": {
-      "silicon": 2
+      "silicon": 2,
+      "coal": 1
     },
     "outputs": {
       "silicon_wafer": 1
     },
-    "tier": 1
+    "tier": 0
   },
   {
     "id": "circuit",
     "category": "fabricate",
     "name": "Etch Circuit",
     "process": "Photolithography",
-    "desc": "Pattern copper traces onto an insulating substrate and bond silicon logic to it. Wire, wafer and glass all meet on the same clean bench.",
+    "desc": "A silicon wafer is etched with copper traces and bonded to a carbon substrate.",
     "time": 20,
     "inputs": {
       "silicon_wafer": 2,
       "copper_wire": 2,
-      "glass": 1
+      "carbon_composite": 1
     },
     "outputs": {
       "circuit": 1
     },
-    "tier": 1
+    "tier": 0
   },
   {
     "id": "hull_plate",
     "category": "fabricate",
     "name": "Laminate Hull",
     "process": "Composite layup",
-    "desc": "Bond steel and aluminium layers over a ceramic insulator into a lightweight pressure panel for station construction.",
+    "desc": "Steel, ceramic insulator and carbon composite are laminated into a pressure hull plate.",
     "time": 18,
     "inputs": {
       "steel": 4,
-      "aluminium": 2,
-      "ceramic_insulator": 1
+      "ceramic_insulator": 1,
+      "carbon_composite": 1
     },
     "outputs": {
       "hull_plate": 1
     },
-    "tier": 1
+    "tier": 0
   },
   {
     "id": "thruster",
     "category": "fabricate",
     "name": "Assemble Thruster",
     "process": "Precision assembly",
-    "desc": "A steel pressure chamber, a titanium acceleration grid, a carbon-composite nozzle and a control board. Handle with care.",
+    "desc": "Steel, a control circuit and carbon composite form a thrust chamber and control stack.",
     "time": 28,
     "inputs": {
       "steel": 3,
-      "titanium": 1,
       "circuit": 1,
       "carbon_composite": 1
     },
     "outputs": {
       "thruster": 1
     },
-    "tier": 1
+    "tier": 0
   },
   {
     "id": "mining_laser_mk2",
     "category": "fabricate",
     "name": "Mining Laser Mk II",
     "process": "Optics assembly",
-    "desc": "A titanium focusing array, a sensor package and a ground optical lens. Installs directly into your ship mining rig.",
+    "desc": "Titanium, a sensor array, optical lens and carbon composite form a mining laser.",
     "time": 26,
     "inputs": {
       "titanium": 2,
       "sensor_array": 1,
-      "optical_lens": 1
+      "optical_lens": 1,
+      "carbon_composite": 1
     },
     "outputs": {
       "mining_laser_mk2": 1
@@ -284,13 +288,13 @@
     "category": "fabricate",
     "name": "Outpost Kit",
     "process": "Flat-pack construction",
-    "desc": "Six hull plates, four circuit boards, two thrusters and a ceramic heat shield, folded into a single deployable habitat and refinery.",
+    "desc": "Hull plates, circuits, ceramic insulators and carbon composite fold into one deployable outpost.",
     "time": 40,
     "inputs": {
       "hull_plate": 6,
       "circuit": 4,
-      "thruster": 2,
-      "ceramic_insulator": 2
+      "ceramic_insulator": 2,
+      "carbon_composite": 2
     },
     "outputs": {
       "outpost_kit": 1
@@ -302,12 +306,12 @@
     "category": "fabricate",
     "name": "Mining Platform",
     "process": "Heavy rig assembly",
-    "desc": "A reinforced drill frame, ore hopper, carbon-composite launch rails and a long-range cargo launcher. Too heavy to mount on a ship.",
+    "desc": "Hull plates, circuits, ceramic and carbon composite form an anchored extraction platform.",
     "time": 36,
     "inputs": {
       "hull_plate": 3,
       "circuit": 2,
-      "thruster": 1,
+      "ceramic_insulator": 2,
       "carbon_composite": 2
     },
     "outputs": {
@@ -323,7 +327,8 @@
     "desc": "Warm methane clathrate gently to release CH4 and leave clean water behind. Do this before the rock does it for you.",
     "time": 8,
     "inputs": {
-      "methane_ice": 2
+      "methane_ice": 2,
+      "ice": 1
     },
     "outputs": {
       "methane": 2,
@@ -336,13 +341,13 @@
     "category": "fabricate",
     "name": "Battery Cell",
     "process": "Cell assembly",
-    "desc": "A lithium anode, cobalt cathode, drawn copper collector and conductive electrolyte in a sealed case. High energy density, careful handling.",
+    "desc": "Lithium, copper wire, ceramic and electrolyte form a high-density cell.",
     "requires_skill": "chemistry2",
     "time": 24,
     "inputs": {
       "lithium": 2,
-      "cobalt": 1,
       "copper_wire": 2,
+      "ceramic_insulator": 1,
       "electrolyte": 1
     },
     "outputs": {
@@ -355,14 +360,14 @@
     "category": "fabricate",
     "name": "Superconductor",
     "process": "Doped crystal growth",
-    "desc": "Iridium and rare-earth dopants pin the copper oxide lattice so the material loses all resistance below its critical temperature.",
+    "desc": "Titanium sheet, iridium, carbon and an optical lens form a superconducting bus.",
     "requires_skill": "metallurgy2",
     "time": 32,
     "inputs": {
       "titanium_sheet": 1,
-      "copper_wire": 2,
       "iridium": 1,
-      "rare_earth": 1
+      "carbon_composite": 1,
+      "optical_lens": 1
     },
     "outputs": {
       "superconductor": 1
@@ -374,14 +379,14 @@
     "category": "fabricate",
     "name": "Fuel Cell",
     "process": "Catalyst assembly",
-    "desc": "Platinum splits hydrogen into protons and electrons; ceramic insulation keeps the stack from shorting at temperature.",
+    "desc": "Hydrogen, ceramic, titanium and carbon composite form a fuel cell.",
     "requires_skill": "chemistry3",
     "time": 30,
     "inputs": {
       "hydrogen": 3,
-      "platinum": 1,
-      "iridium": 1,
-      "ceramic_insulator": 1
+      "ceramic_insulator": 1,
+      "titanium": 1,
+      "carbon_composite": 1
     },
     "outputs": {
       "fuel_cell": 1
@@ -393,13 +398,14 @@
     "category": "fabricate",
     "name": "Advanced Circuit",
     "process": "Cryogenic lithography",
-    "desc": "Superconducting traces and photonic interconnects bonded to a standard logic board. Almost no waste heat, so clocks can go much higher.",
+    "desc": "Circuits are layered with a photonic wafer, copper and carbon into an advanced board.",
     "requires_skill": "fabrication1",
     "time": 34,
     "inputs": {
       "circuit": 2,
-      "superconductor": 1,
-      "photonic_wafer": 1
+      "photonic_wafer": 1,
+      "copper_wire": 2,
+      "carbon_composite": 1
     },
     "outputs": {
       "advanced_circuit": 1
@@ -416,8 +422,8 @@
     "time": 30,
     "inputs": {
       "iridium": 2,
-      "platinum": 1,
-      "titanium_sheet": 1
+      "titanium": 1,
+      "coal": 1
     },
     "outputs": {
       "iridium_alloy": 1
@@ -429,14 +435,14 @@
     "category": "fabricate",
     "name": "Ion Drive Mk II",
     "process": "Drive integration",
-    "desc": "A superalloy frame, superconductor grid and fuel cell bolted to two thrusters. Much more thrust for the same propellant.",
+    "desc": "Thrusters, superconductors, fuel cells and ceramic form an ion drive.",
     "requires_skill": "pilot2",
     "time": 42,
     "inputs": {
       "thruster": 2,
       "superconductor": 2,
       "fuel_cell": 1,
-      "superalloy_billet": 1
+      "ceramic_insulator": 1
     },
     "outputs": {
       "ion_drive": 1
@@ -452,7 +458,8 @@
     "time": 18,
     "inputs": {
       "ilmenite": 3,
-      "coke": 2
+      "coal": 2,
+      "limestone": 1
     },
     "outputs": {
       "titanium": 1,
@@ -466,10 +473,11 @@
     "tier": 0,
     "name": "Draw Copper Wire",
     "process": "Wire drawing",
-    "desc": "Pull blister copper through progressively smaller dies until it becomes flexible conductor. No alloying skill required, but the surface must stay clean.",
+    "desc": "Copper is drawn and annealed into flexible conductor wire.",
     "time": 7,
     "inputs": {
-      "copper": 2
+      "copper": 2,
+      "coal": 1
     },
     "outputs": {
       "copper_wire": 2
@@ -481,11 +489,12 @@
     "tier": 0,
     "name": "Sinter Ceramic",
     "process": "Powder sintering",
-    "desc": "Calcined alumina and limestone are milled, pressed and fired into a dense insulating ceramic for hulls and power systems.",
+    "desc": "Alumina, limestone and coal are milled and fired into a dense ceramic insulator.",
     "time": 10,
     "inputs": {
       "alumina": 2,
-      "limestone": 1
+      "limestone": 1,
+      "coal": 1
     },
     "outputs": {
       "ceramic_insulator": 2
@@ -497,7 +506,7 @@
     "tier": 1,
     "name": "Deposit Carbon",
     "process": "Chemical vapour deposition",
-    "desc": "Coke and methane break down over a hot mandrel, leaving a stiff carbon matrix. Cheap, light and very heat-resistant.",
+    "desc": "Coke and methane are vapour-deposited into a light, heat-resistant carbon matrix.",
     "time": 12,
     "inputs": {
       "coke": 2,
@@ -517,7 +526,8 @@
     "desc": "Reheat steel and roll it to a pressure-vessel gauge. The plate keeps its strength while shedding the mill scale.",
     "time": 12,
     "inputs": {
-      "steel": 2
+      "steel": 2,
+      "coal": 1
     },
     "outputs": {
       "steel_plate": 1
@@ -533,7 +543,8 @@
     "desc": "Cold-roll aluminium between polished rollers. The sheet is light and corrosion-resistant, ideal for layered hull panels.",
     "time": 11,
     "inputs": {
-      "aluminium": 2
+      "aluminium": 2,
+      "coal": 1
     },
     "outputs": {
       "aluminium_sheet": 2
@@ -550,7 +561,8 @@
     "time": 16,
     "inputs": {
       "iron": 2,
-      "rare_earth": 1
+      "rare_earth": 1,
+      "coal": 1
     },
     "outputs": {
       "magnet_core": 1
@@ -567,7 +579,8 @@
     "time": 14,
     "inputs": {
       "glass": 2,
-      "rare_earth": 1
+      "rare_earth": 1,
+      "coal": 1
     },
     "outputs": {
       "optical_lens": 1
@@ -584,7 +597,8 @@
     "time": 20,
     "inputs": {
       "titanium": 1,
-      "aluminium_sheet": 1
+      "coal": 1,
+      "quartz": 1
     },
     "outputs": {
       "titanium_sheet": 1
@@ -601,7 +615,8 @@
     "time": 12,
     "inputs": {
       "lithium": 2,
-      "chlorine": 1
+      "ice": 1,
+      "limestone": 1
     },
     "outputs": {
       "electrolyte": 2
@@ -619,7 +634,7 @@
     "inputs": {
       "silicon_wafer": 1,
       "rare_earth": 1,
-      "glass": 1
+      "coal": 1
     },
     "outputs": {
       "photonic_wafer": 1
@@ -636,8 +651,9 @@
     "time": 34,
     "inputs": {
       "stainless_steel": 2,
-      "titanium_sheet": 1,
-      "iridium": 1
+      "iridium": 1,
+      "coal": 1,
+      "quartz": 1
     },
     "outputs": {
       "superalloy_billet": 1
@@ -646,16 +662,16 @@
   {
     "id": "sensor_array",
     "category": "fabricate",
-    "tier": 1,
+    "tier": 0,
     "name": "Assemble Sensor Array",
     "process": "Optical integration",
     "requires_skill": "chemistry1",
-    "desc": "Bond a circuit board, optical lens and copper harness into a sealed sensor package. Survey, targeting and automation all read from it.",
+    "desc": "A circuit, optical lens and copper wire form a passive sensor array.",
     "time": 22,
     "inputs": {
       "circuit": 1,
       "optical_lens": 1,
-      "copper_wire": 2
+      "copper_wire": 1
     },
     "outputs": {
       "sensor_array": 1
@@ -664,16 +680,16 @@
   {
     "id": "cargo_pod",
     "category": "fabricate",
-    "tier": 1,
+    "tier": 0,
     "name": "Build Cargo Pod",
     "process": "Pressure-vessel assembly",
     "requires_skill": "metallurgy1",
-    "desc": "A rolled steel frame, laminated hull shell and control board become a pressurised cargo pod with its own hatch and restraint grid.",
+    "desc": "A hull plate, circuit and carbon composite form a pressurised cargo pod.",
     "time": 24,
     "inputs": {
       "hull_plate": 2,
-      "steel_plate": 2,
-      "circuit": 1
+      "circuit": 1,
+      "carbon_composite": 1
     },
     "outputs": {
       "cargo_pod": 1
@@ -691,7 +707,8 @@
     "inputs": {
       "sensor_array": 1,
       "thruster": 1,
-      "circuit": 2
+      "carbon_composite": 1,
+      "glass": 1
     },
     "outputs": {
       "mining_drone": 1
@@ -704,13 +721,13 @@
     "name": "Build Shield Emitter",
     "process": "Field lattice assembly",
     "requires_skill": "metallurgy2",
-    "desc": "A superconducting lattice and paired magnet cores project a stable deflection field. The emitter needs ceramic isolation to avoid shorting.",
+    "desc": "A superconductor, magnet core, ceramic insulator and steel frame form a shield emitter.",
     "time": 28,
     "inputs": {
       "superconductor": 1,
       "magnet_core": 2,
-      "circuit": 2,
-      "ceramic_insulator": 1
+      "ceramic_insulator": 1,
+      "steel": 1
     },
     "outputs": {
       "shield_emitter": 1
@@ -723,13 +740,12 @@
     "name": "Assemble Reactor Core",
     "process": "Powerplant integration",
     "requires_skill": "chemistry3",
-    "desc": "Twin fuel cells, a superconducting bus, magnet cores and an advanced controller are sealed into a ceramic-lined powerplant.",
+    "desc": "Fuel cells, superconductors, a hull plate and ceramic form a reactor core.",
     "time": 38,
     "inputs": {
       "fuel_cell": 2,
       "superconductor": 1,
-      "magnet_core": 2,
-      "advanced_circuit": 1,
+      "hull_plate": 1,
       "ceramic_insulator": 2
     },
     "outputs": {
@@ -743,13 +759,13 @@
     "name": "Integrate Automated Miner",
     "process": "Autonomous rig assembly",
     "requires_skill": "mining3",
-    "desc": "A Mining Laser Mk II, mining drone, sensor array and battery pack become a self-loading extraction rig for permanent asteroid works.",
+    "desc": "A mining drone, battery, hull plate and optical lens form an automated miner.",
     "time": 42,
     "inputs": {
-      "mining_laser_mk2": 1,
       "mining_drone": 1,
-      "sensor_array": 1,
-      "battery": 2
+      "battery": 2,
+      "hull_plate": 1,
+      "optical_lens": 1
     },
     "outputs": {
       "automated_miner": 1
@@ -762,13 +778,13 @@
     "name": "Build Jump Core",
     "process": "Fold-field assembly",
     "requires_skill": "astrogation3",
-    "desc": "A reactor core feeds a superconducting fold lattice through an advanced controller. The expensive, fragile heart of a long-range navigation drive.",
+    "desc": "An advanced circuit, reactor core, superalloy billet and ceramic form a jump core.",
     "time": 44,
     "inputs": {
       "advanced_circuit": 1,
       "reactor_core": 1,
-      "superconductor": 2,
-      "superalloy_billet": 1
+      "superalloy_billet": 1,
+      "ceramic_insulator": 1
     },
     "outputs": {
       "jump_core": 1
@@ -781,14 +797,13 @@
     "name": "Build Station Core",
     "process": "Habitat spine assembly",
     "requires_skill": "fabrication1",
-    "desc": "A reactor core, shield emitter, hull shell and superalloy frame become the command and power spine of a permanent habitat.",
+    "desc": "Advanced circuits, a reactor core, hull plates and ceramic form a station core.",
     "time": 48,
     "inputs": {
       "advanced_circuit": 2,
       "reactor_core": 1,
       "hull_plate": 4,
-      "superalloy_billet": 2,
-      "shield_emitter": 1
+      "ceramic_insulator": 2
     },
     "outputs": {
       "station_core": 1
@@ -816,7 +831,7 @@
     "tier": 0,
     "name": "Caustic Soda",
     "process": "Soda-ash causticization",
-    "desc": "Soda ash and limestone are boiled with water to causticize them into sodium hydroxide. The simplified route avoids importing salt.",
+    "desc": "Soda ash, limestone and water are causticized into sodium hydroxide.",
     "time": 10,
     "inputs": {
       "soda_ash": 1,
@@ -836,10 +851,11 @@
     "desc": "Crush the barren rock cut from an asteroid body and calcine it in a kiln. The carbonate fraction burns off, leaving usable limestone for flux, glass and ceramics.",
     "time": 7,
     "inputs": {
-      "stone": 3
+      "stone": 3,
+      "coal": 1
     },
     "outputs": {
-      "limestone": 2
+      "limestone": 3
     }
   }
 ]

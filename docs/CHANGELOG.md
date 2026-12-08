@@ -36,6 +36,18 @@ Automated weekly build.
   scale while the docking radius stays exact. Hull class scale now spans S 0.78,
   M 1.18, L 1.72 and XL 2.25-2.35, roughly doubling the old S-to-XL spread.
   Added a `--ships` screenshot lineup.
+- Redesigned early refining and fabrication around four ore roles: **metal**, **mineral**,
+  **catalyst** and **special**. Every recipe now has at most four ingredients, one per role,
+  and all recipe ores are abundant in tier-0 systems.
+- Collapsed the early chains: aluminium, ceramics, glass, circuits, hull plates and thrusters
+  use direct role-based inputs instead of deep intermediate trees.
+- Outpost Kits remain a tier-1 goal, while the tier-0 ship chain now ends with constructing a
+  larger hull. Added a `shipwright` objective for the first constructed ship.
+- Replaced the separate refine and fabricate job panels with one production queue that shows
+  the active recipe's progress and up to five queued requests horizontally. Clicking the same
+  recipe again adds runs to its existing queued request instead of creating a new one.
+
+## 0.4alpha7 - alpha release
 - Asteroids now yield **stone** when the mining beam is aimed at the body outside the ore
   patches. Stone refines into limestone (3 stone → 2 limestone), opening a second supply route
   for flux, glass and ceramics.
