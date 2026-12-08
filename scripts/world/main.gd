@@ -3373,6 +3373,38 @@ func _run_selftest() -> void:
 		and (Game.asteroid_scan_data("sol", 4242).get("patches", []) as Array).size() == 3,
 		"scanned asteroid composition persists in the save state")
 	patch_rock.queue_free()
+	var stone_recipe := DB.recipe_for_output("limestone")
+	failures += _expect(DB.has_item("stone") and String(stone_recipe.get("id", "")) == "limestone",
+		"stone refines into limestone")
+	var stone_rock := Asteroid.new()
+	stone_rock.configure_patches([
+		{ "ore": "hematite", "amount": 30.0, "pos": [0.0, 0.0], "radius": 0.24 },
+	], 70.0, 313, 89)
+	add_child(stone_rock)
+	var stone_cut := stone_rock.mine_stone(4)
+	failures += _expect(int(stone_cut.get("mined", 0)) == 4
+		and is_equal_approx(stone_rock.stone_mined, 4.0),
+		"stone cutting records barren rock")
+	failures += _expect(not stone_rock.add_instability(0.5),
+		"instability below 75% stays quiet")
+	failures += _expect(stone_rock.add_instability(0.25),
+		"instability warns at 75%")
+	failures += _expect(not stone_rock.add_instability(0.25)
+		and stone_rock.instability >= 1.0,
+		"instability accumulates to 100%")
+	failures += _expect(stone_rock.remaining_total() > 0.0,
+		"instability collapse does not need depleted ore")
+	var stone_view: Variant = MiningViewScript.new()
+	stone_view.asteroid = stone_rock
+	add_child(stone_view)
+	stone_view._aim = stone_view._asteroid_center() + Vector2(stone_view._asteroid_radius() * 0.85, 0.0)
+	stone_view._mouse_firing = true
+	stone_view._enter_guard = 0.0
+	stone_view._update_mining(1.0)
+	failures += _expect(Game.item_count("stone") > 0,
+		"mining view cuts stone outside ore patches")
+	stone_view.queue_free()
+	stone_rock.queue_free()
 	failures += _expect(Game.respawn_delay_for_ships(5) < Game.respawn_delay_for_ships(1),
 		"resource respawn scales with ship count")
 	failures += _expect(is_equal_approx(Game.respawn_delay_for_ships(1), Game.ASTEROID_RESPAWN_BASE),

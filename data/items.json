@@ -101,6 +101,15 @@
     "desc": "Calcium carbonate (CaCO3). A flux in smelting and a stabiliser in glass.",
     "tier": 0
   },
+  "stone": {
+    "name": "Stone",
+    "cat": "ore",
+    "volume": 1,
+    "value": 1,
+    "color": "#8a8a86",
+    "desc": "Waste rock cut from an asteroid's body. Crushed and calcined into limestone at a refinery.",
+    "tier": 0
+  },
   "rare_earth": {
     "name": "Rare-Earth Ore",
     "cat": "ore",

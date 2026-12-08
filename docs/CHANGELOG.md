@@ -36,6 +36,11 @@ Automated weekly build.
   scale while the docking radius stays exact. Hull class scale now spans S 0.78,
   M 1.18, L 1.72 and XL 2.25-2.35, roughly doubling the old S-to-XL spread.
   Added a `--ships` screenshot lineup.
+- Asteroids now yield **stone** when the mining beam is aimed at the body outside the ore
+  patches. Stone refines into limestone (3 stone → 2 limestone), opening a second supply route
+  for flux, glass and ceramics.
+- Cutting stone can start fractures. Structural instability accumulates per asteroid, warns at
+  75%, and collapses the rock at 100% even when ore patches are still full.
 - Expanded the opening objective chain from six steps before deployment to fifteen. New
   pilots are now walked through coal and hematite, coking, iron and steel, the Bayer and
   aluminium chain, ceramic insulators, hull plates, circuits, thrusters, a first station
