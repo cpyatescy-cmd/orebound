@@ -84,6 +84,7 @@ var _shot_mining := false
 var _shot_belt := false
 var _shot_hub := false
 var _shot_combat := false
+var _shot_gallery := false
 var _shot_frames := 0
 var _shot_saved := false
 var _game_started := false
@@ -165,6 +166,7 @@ func _ready() -> void:
 	_shot_belt = _has_flag("--belt")
 	_shot_hub = _has_flag("--hub")
 	_shot_combat = _has_flag("--combat")
+	_shot_gallery = _has_flag("--gallery")
 	if _shot_mode:
 		process_mode = Node.PROCESS_MODE_ALWAYS
 
@@ -2218,6 +2220,8 @@ func _spawn_ship() -> void:
 		_place_ship_near_hub()
 	elif _shot_mode and _shot_combat:
 		_place_ship_near_combat()
+	elif _shot_mode and _shot_gallery:
+		_place_ship_in_station_gallery()
 
 	camera = Camera2D.new()
 	camera.ignore_rotation = true
@@ -2284,6 +2288,36 @@ func _place_ship_near_combat() -> void:
 		pirate.rotation = angle + PI
 		combat_ships.append(pirate)
 		world_root.add_child(pirate)
+
+
+func _place_ship_in_station_gallery() -> void:
+	## Screenshot preset: all six station archetypes staged in one frame.
+	if not is_instance_valid(ship):
+		return
+	var anchor := Vector2(-4200, 2600)
+	var visuals := ["transit", "bastion", "refinery", "research", "habitat", "shipyard"]
+	var names := ["TRANSIT HUB", "DEFENCE BASTION", "REFINERY DEPOT",
+		"RESEARCH ARRAY", "HABITAT RING", "SHIPYARD"]
+	var accents := [Color("#4fd1ff"), Color("#ff6b6b"), Color("#ffcf6b"),
+		Color("#5ce0c0"), Color("#6ee7a8"), Color("#c79cff")]
+	for i in range(visuals.size()):
+		var station := Station.new()
+		station.station_name = names[i]
+		station.tier = "hub"
+		station.visual = visuals[i]
+		station.accent = accents[i]
+		var column := i % 2
+		var row := i / 2
+		station.position = anchor + Vector2(
+			(float(column) - 0.5) * 560.0,
+			(float(row) - 1.0) * 320.0)
+		world_root.add_child(station)
+		stations.append(station)
+		Visuals.decorate_station(station)
+	ship.global_position = anchor
+	ship.velocity = Vector2.ZERO
+	if camera != null:
+		camera.zoom = Vector2(0.75, 0.75)
 
 
 func _on_system_changed(_system_id: String) -> void:
@@ -2924,6 +2958,8 @@ func _capture() -> void:
 		target = "res://_shot_hub.png"
 	elif _shot_combat:
 		target = "res://_shot_combat.png"
+	elif _shot_gallery:
+		target = "res://_shot_gallery.png"
 	elif _shot_dock:
 		target = "res://_shot_station.png"
 	var path := ProjectSettings.globalize_path(target)

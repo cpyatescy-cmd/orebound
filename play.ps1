@@ -165,6 +165,7 @@ for ($i = 0; $i -lt $args.Count; $i++) {
         "belt"       { $user += "--belt" }
         "hub"        { $user += "--hub" }
         "combat"     { $user += "--combat" }
+        "gallery"    { $user += "--gallery" }
         "dev"        { $user += "--dev" }
         "menu"       { $user += "--menu" }
         "pausemenu"  { $user += "--pausemenu" }

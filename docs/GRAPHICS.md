@@ -278,9 +278,9 @@ status lights and damage markers stay procedural on top of every layout.
 
 ### Capture presets
 
-`--hub` frames a station, and `--combat` spawns one of each pirate size class so
-the pirate silhouettes can be checked. Both are wired into
-`tools/capture_visuals.ps1`.
+`--hub` frames a station, `--combat` spawns one of each pirate size class, and
+`--gallery` stages all six station archetypes in one frame. All three are wired
+into `tools/capture_visuals.ps1`.
 
 ## Budgets to hold
 

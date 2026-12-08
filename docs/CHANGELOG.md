@@ -21,8 +21,9 @@ Automated weekly build.
 - (Fork `graphics-phase1`) Rebuilt the procedural art from the supplied reference
   boards: six asteroid ore families, six player/NPC hull silhouettes plus six
   pirate silhouettes (`hull_art.gd`), and six station archetypes (transit,
-  bastion, refinery, research, habitat, shipyard). Added `--hub` and `--combat`
-  screenshot presets. All art remains procedural; the sprite seam still applies.
+  bastion, refinery, research, habitat, shipyard). Added `--hub`, `--combat`
+  and `--gallery` screenshot presets, the last staging all six station
+  archetypes side by side. All art remains procedural; the sprite seam still applies.
 - (Fork `graphics-phase1`) Presentation is split from simulation for ships,
   stations and asteroids. Drawing lives in `scripts/world/views/`, optional
   `assets/visuals/<kind>/<id>/` albedo/normal/specular sets are resolved by
