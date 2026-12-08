@@ -3070,9 +3070,9 @@ func _run_selftest() -> void:
 	var hash_a := content_validator.content_hash({ "items": { "a": { "cat": "ore" } } })
 	var hash_b := content_validator.content_hash({ "items": { "a": { "cat": "refined" } } })
 	failures += _expect(hash_a != hash_b and hash_a.length() == 64, "content hash changes with data")
-	failures += _expect(Game.VERSION == "0.4alpha6"
-		and String(ProjectSettings.get_setting("application/config/version", "")) == "0.4alpha6",
-		"game version marker is 0.4alpha6")
+	failures += _expect(Game.VERSION == "0.4alpha7"
+		and String(ProjectSettings.get_setting("application/config/version", "")) == "0.4alpha7",
+		"game version marker is 0.4alpha7")
 	var update_old := "0.4" + "alpha" + "1"
 	var update_new := "0.4" + "alpha" + "2"
 	failures += _expect(UpdateService.is_newer("v" + update_new, update_old)

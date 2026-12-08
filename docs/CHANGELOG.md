@@ -24,7 +24,7 @@ Automated weekly build.
 
 Automated weekly build.
 
-## Unreleased
+## 0.4alpha7 — alpha release
 
 - Asteroids now yield **stone** when the mining beam is aimed at the body outside the ore
   patches. Stone refines into limestone (3 stone → 2 limestone), opening a second supply route
