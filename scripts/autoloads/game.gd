@@ -5769,7 +5769,8 @@ func _check_objectives() -> void:
 			if reward > 0:
 				credits += reward
 			skill_points += 1
-			toast.emit("Objective complete: %s  (+%d cr, +1 skill)" % [String(o["text"]), reward], Color("#6ee7a8"))
+			var reward_text := "  (+%d cr, +1 skill)" % reward if reward > 0 else "  (+1 skill)"
+			toast.emit("Objective complete: %s%s" % [String(o["text"]), reward_text], Color("#6ee7a8"))
 			objective_completed.emit(id)
 			queue_objective_dialogue(id)
 

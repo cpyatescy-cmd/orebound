@@ -201,6 +201,10 @@ See `docs/feature_comparison.md` for the full comparison and the remaining gap l
 ### Skills, ships and storage
 
 - Objectives and contracts award **skill points** and reputation.
+- The opening objective chain walks a new pilot through coal and hematite, coking, iron and
+  steel, the Bayer/aluminium chain, ceramic insulators, hull plates, circuits, thrusters, a
+  first station contract and the Outpost Kit before platform deployment. Each step names the
+  station tab and the inputs it needs.
 - The **Skill Tree** unlocks after the **First Light** campaign step (mine 25 ore).
 - Skill points cannot be spent until you leave the **Sol** starter system and discover another
   system. **Jump Navigation I** is the exception, since it charts the first route out; points

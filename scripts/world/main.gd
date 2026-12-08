@@ -2900,7 +2900,30 @@ func _run_selftest() -> void:
 
 	failures += _expect(DB.items.size() >= 46, "items loaded (%d)" % DB.items.size())
 	failures += _expect(DB.recipes.size() >= 24, "recipes loaded (%d)" % DB.recipes.size())
-	failures += _expect(DB.objectives.size() >= 9, "objectives loaded (%d)" % DB.objectives.size())
+	failures += _expect(DB.objectives.size() >= 18, "objectives loaded (%d)" % DB.objectives.size())
+	var intro_order := [
+		"coal_first", "hematite_first", "first_haul", "coke_first", "iron_will",
+		"steel_yourself", "market_presence", "alumina_first", "aluminium_first",
+		"ceramic_first", "hull_plate_first", "circuit_first", "thruster_first",
+		"first_contract", "flat_pack", "frontier",
+	]
+	var intro_ids: Array = []
+	for o in DB.objectives:
+		intro_ids.append(String(o.get("id", "")))
+	var intro_sequence_ok := true
+	var last_index := -1
+	for id in intro_order:
+		var idx := intro_ids.find(id)
+		if idx <= last_index:
+			intro_sequence_ok = false
+		last_index = idx
+	failures += _expect(intro_sequence_ok,
+		"intro objectives walk from ore to refining, fabrication, contracts and deployment")
+	var intro_hints_ok := true
+	for o in DB.objectives:
+		if String(o.get("id", "")) in intro_order and String(o.get("hint", "")).is_empty():
+			intro_hints_ok = false
+	failures += _expect(intro_hints_ok, "every intro objective explains its station step")
 	failures += _expect(DB.systems.size() >= 5 and DB.core_system_ids().size() == 5, "systems loaded (%d total, %d core)" % [DB.systems.size(), DB.core_system_ids().size()])
 	failures += _expect(DB.ships.size() == 16, "ships loaded (%d)" % DB.ships.size())
 	failures += _expect(DB.skills.size() >= 20, "skills loaded (%d)" % DB.skills.size())
@@ -3441,6 +3464,9 @@ func _run_selftest() -> void:
 	Game.mined_total = 30
 	Game.bump()
 	failures += _expect("first_haul" in Game.completed, "first_haul objective fires")
+	Game.add_item_force("coke", 2)
+	Game.bump()
+	failures += _expect("coke_first" in Game.completed, "refining objective fires on crafted coke")
 
 	# component recipe chain (hull plates must be visibly craftable)
 	Game.reset_run()
@@ -4391,6 +4417,13 @@ func _run_selftest() -> void:
 	failures += _expect(story_hud._objectives_tab.visible and story_hud._contracts_tab.visible
 		and story_hud._campaign_tab.visible and story_hud._story_tab.visible,
 		"mission log shows all navigation tabs")
+	story_hud._set_log_mode("objectives")
+	var hint_shown := false
+	for label in story_hud._objectives_box.get_children():
+		if label is Label and String(label.text).contains("Coal is the first fuel"):
+			hint_shown = true
+	failures += _expect(hint_shown, "mission log shows the current objective hint")
+	story_hud._set_log_mode("story")
 	failures += _expect(story_hud._log_progress_label != null
 		and not story_hud._log_progress_label.text.is_empty(),
 		"mission log pins progress above the footer")

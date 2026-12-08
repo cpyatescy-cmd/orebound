@@ -1,5 +1,19 @@
 [
   {
+    "id": "coal_first",
+    "text": "Mine 10 Coal",
+    "hint": "Coal is the first fuel and reducing agent. Hold E at a coal patch in the inner belt.",
+    "goal": { "type": "item", "id": "coal", "amount": 10 },
+    "reward": 0
+  },
+  {
+    "id": "hematite_first",
+    "text": "Mine 10 Hematite",
+    "hint": "Hematite is the iron ore used by the first smelts. Scan a rock to find its patches.",
+    "goal": { "type": "item", "id": "hematite", "amount": 10 },
+    "reward": 0
+  },
+  {
     "id": "first_haul",
     "text": "Mine 25 units of ore",
     "hint": "Fly out to the inner belt and hold E near an asteroid.",
@@ -7,30 +21,86 @@
     "reward": 50
   },
   {
+    "id": "coke_first",
+    "text": "Refine 2 Coke",
+    "hint": "Dock at Vesta Station, open Refine, and bake coal into coke. Coke reduces every smelt.",
+    "goal": { "type": "item", "id": "coke", "amount": 2 },
+    "reward": 0
+  },
+  {
     "id": "iron_will",
     "text": "Refine 4 Iron",
-    "hint": "Dock at Vesta Station and open the Refine tab.",
+    "hint": "Dock at Vesta Station and open the Refine tab. Hematite plus coke becomes iron.",
     "goal": { "type": "item", "id": "iron", "amount": 4 },
     "reward": 100
   },
   {
     "id": "steel_yourself",
     "text": "Smelt 2 Steel",
-    "hint": "Iron plus coke in the Refine tab.",
+    "hint": "Iron plus coke in the Refine tab. Steel is the backbone of every component.",
     "goal": { "type": "item", "id": "steel", "amount": 2 },
     "reward": 200
   },
   {
     "id": "market_presence",
     "text": "Earn 400 credits from sales",
-    "hint": "Sell refined goods at the station Market.",
+    "hint": "Sell refined goods at the station Market. Raw ore pays much less than steel.",
     "goal": { "type": "sales_credits", "amount": 400 },
     "reward": 100
   },
   {
+    "id": "alumina_first",
+    "text": "Refine 2 Alumina",
+    "hint": "Open Refine and run the Bayer process: bauxite plus sodium hydroxide becomes alumina.",
+    "goal": { "type": "item", "id": "alumina", "amount": 2 },
+    "reward": 0
+  },
+  {
+    "id": "aluminium_first",
+    "text": "Smelt 2 Aluminium",
+    "hint": "Electrolyse alumina with coke in the Refine tab. Hull plates need aluminium.",
+    "goal": { "type": "item", "id": "aluminium", "amount": 2 },
+    "reward": 0
+  },
+  {
+    "id": "ceramic_first",
+    "text": "Sinter 2 Ceramic Insulators",
+    "hint": "Alumina plus limestone becomes ceramic insulator in the Refine tab.",
+    "goal": { "type": "item", "id": "ceramic_insulator", "amount": 2 },
+    "reward": 0
+  },
+  {
+    "id": "hull_plate_first",
+    "text": "Fabricate 1 Hull Plate",
+    "hint": "Open Fabricate. A hull plate takes steel, aluminium and ceramic insulator.",
+    "goal": { "type": "item", "id": "hull_plate", "amount": 1 },
+    "reward": 0
+  },
+  {
+    "id": "circuit_first",
+    "text": "Fabricate 1 Circuit",
+    "hint": "Open Fabricate. Circuits take silicon wafers, drawn copper wire and glass.",
+    "goal": { "type": "item", "id": "circuit", "amount": 1 },
+    "reward": 0
+  },
+  {
+    "id": "thruster_first",
+    "text": "Fabricate 1 Thruster",
+    "hint": "Open Fabricate. Thrusters take steel, titanium, a circuit and carbon composite.",
+    "goal": { "type": "item", "id": "thruster", "amount": 1 },
+    "reward": 0
+  },
+  {
+    "id": "first_contract",
+    "text": "Complete a station contract",
+    "hint": "Open Contracts at any station. Delivery and extraction jobs are the simplest first contracts.",
+    "goal": { "type": "contracts", "amount": 1 },
+    "reward": 250
+  },
+  {
     "id": "flat_pack",
     "text": "Fabricate an Outpost Kit",
-    "hint": "The Fabricate tab needs hull plates, circuits and thrusters.",
+    "hint": "Open Fabricate. Six hull plates, four circuits and two thrusters fold into one kit.",
     "goal": { "type": "item", "id": "outpost_kit", "amount": 1 },
     "reward": 300
   },
@@ -47,13 +117,6 @@
     "hint": "Open the Skills tab at a station and spend a skill point.",
     "goal": { "type": "skills", "amount": 1 },
     "reward": 150
-  },
-  {
-    "id": "first_contract",
-    "text": "Complete a station contract",
-    "hint": "The Contracts tab pays credits, reputation and skill points.",
-    "goal": { "type": "contracts", "amount": 1 },
-    "reward": 250
   },
   {
     "id": "charted",
