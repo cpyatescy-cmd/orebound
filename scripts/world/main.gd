@@ -3917,6 +3917,9 @@ func _run_selftest() -> void:
 	Game.set_tracked_recipe("steel")
 	failures += _expect(Game.tracked_recipe == "steel", "recipe tracking set")
 	failures += _expect(not Game.tracked_recipe_data().is_empty(), "tracked recipe resolves")
+	var tracked_ores := Game.tracked_recipe_base_ores()
+	failures += _expect(tracked_ores.has("hematite") and tracked_ores.has("coal"),
+		"tracked refining resolves the required asteroid ores")
 	Game.set_tracked_recipe("steel")
 	failures += _expect(Game.tracked_recipe.is_empty(), "tracking toggles off")
 

@@ -26,6 +26,8 @@ Automated weekly build.
 
 ## Unreleased
 
+- Tracked refining recipes now resolve their inputs back to base ores and show gold direction
+  markers to asteroids carrying those ores. The minimap pulses the same rocks.
 - Redesigned early refining and fabrication around four ore roles: **metal**, **mineral**,
   **catalyst** and **special**. Every recipe now has at most four ingredients, one per role,
   and all recipe ores are abundant in tier-0 systems.

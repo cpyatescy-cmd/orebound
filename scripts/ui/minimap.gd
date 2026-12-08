@@ -4,6 +4,7 @@ class_name Minimap
 ## "stations" groups so it never needs to be kept in sync manually.
 
 var main
+var _pulse := 0.0
 
 const MAP_RADIUS := 92.0
 const WORLD_RADIUS := 6500.0
@@ -24,7 +25,8 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	_pulse = fmod(_pulse + delta, 10.0)
 	queue_redraw()
 
 
@@ -43,11 +45,22 @@ func _draw() -> void:
 	draw_circle(c, 5.0, Color(1.0, 0.85, 0.45))
 
 	# asteroids
+	var tracked_ores: Array = []
+	var tracked_recipe := Game.tracked_recipe_data()
+	if not tracked_recipe.is_empty() and String(tracked_recipe.get("category", "")) == "refine":
+		tracked_ores = Game.tracked_recipe_base_ores()
 	for a in get_tree().get_nodes_in_group("asteroids"):
 		if not is_instance_valid(a):
 			continue
 		var col := DB.item_color(a.ore_id) if a.scanned else Color(0.56, 0.60, 0.64)
-		draw_circle(c + a.position * k, 1.4, Color(col.r, col.g, col.b, 0.85))
+		var ap: Vector2 = c + a.position * k
+		draw_circle(ap, 1.4, Color(col.r, col.g, col.b, 0.85))
+		if not tracked_ores.is_empty():
+			for patch in a.patches:
+				if float(patch.get("remaining", 0.0)) > 0.01 and tracked_ores.has(String(patch.get("ore", ""))):
+					var ring := 4.0 + 1.4 * sin(_pulse * 4.0)
+					draw_arc(ap, ring, 0.0, TAU, 16, Color(1.0, 0.81, 0.42, 0.9), 1.4)
+					break
 
 	# large static asteroids / platform sites
 	for rock in get_tree().get_nodes_in_group("large_asteroids"):
@@ -57,6 +70,10 @@ func _draw() -> void:
 		var lcol := DB.item_color(rock.ore_id)
 		draw_arc(lp, 6.0, 0.0, TAU, 20, Color(lcol.r, lcol.g, lcol.b, 0.9), 1.5)
 		draw_circle(lp, 2.3, lcol)
+		if not tracked_ores.is_empty() and (tracked_ores.has(String(rock.ore_id))
+			or tracked_ores.has(String(rock.secondary_id))):
+			var ring := 8.5 + 1.6 * sin(_pulse * 4.0)
+			draw_arc(lp, ring, 0.0, TAU, 22, Color(1.0, 0.81, 0.42, 0.9), 1.5)
 		if Game.platform_deployed(Game.current_system, rock.site_id):
 			draw_arc(lp, 9.0, 0.0, TAU, 20, Color(0.36, 0.88, 0.75, 0.7), 1.0)
 		if Game.is_asteroid_claimed(Game.current_system, rock.site_id):
