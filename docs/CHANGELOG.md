@@ -30,8 +30,14 @@ Automated weekly build.
   Added a `--ships` screenshot lineup.
 - Docked stations keep the tabbed mission log instead of switching to a single
   combined log, so objectives/contracts/campaign/story tabs remain usable.
-- Limestone is now guaranteed in every core system and every generated frontier
-  belt, keeping tier-0 recipes craftable.
+- Tier-0 base ores (coal, hematite, chalcopyrite, bauxite, quartz, limestone and
+  ice) are guaranteed in the first belt of every core and generated system,
+  including systems restored from older saves.
+- Asteroids can now carry up to four ore types, and each rock contains 25% more
+  ore.
+- Combat audio is positional and short-range. Cannon pulses replace the old
+  laser tone, ship destruction adds an explosion, and core collapse has its own
+  long descending rumble.
 - Saving from the pause menu now prints `SAVE FILE // SAVED <time>` in the menu,
   so the confirmation is visible above the pause shade.
 - The market has separate BUY and SELL tabs. The SELL tab lists both ship cargo

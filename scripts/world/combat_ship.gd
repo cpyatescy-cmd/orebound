@@ -184,7 +184,9 @@ func _hostile_ai(delta: float) -> void:
 			elif target.has_method("take_damage"):
 				target.take_damage(damage * float(roll.get("impact", 1.0)))
 		if is_instance_valid(Audio):
-			Audio.play("hit" if not _beam_miss else "laser")
+			Audio.play_at("pulse", global_position, 850.0)
+			if not _beam_miss:
+				Audio.play_at("hit", _beam_target, 700.0)
 
 
 func _apply_special() -> void:
@@ -223,7 +225,9 @@ func _patrol_ai(delta: float) -> void:
 			if not _beam_miss:
 				Game.damage_player(damage * float(roll.get("impact", 1.0)))
 			if is_instance_valid(Audio):
-				Audio.play("hit" if not _beam_miss else "laser")
+				Audio.play_at("pulse", global_position, 850.0)
+				if not _beam_miss:
+					Audio.play_at("hit", _beam_target, 700.0)
 		return
 	remove_from_group("hostiles")
 	var target = main.nearest_hostile(900.0)
@@ -244,7 +248,7 @@ func _patrol_ai(delta: float) -> void:
 			if not _beam_miss:
 				target.take_damage(damage * float(roll.get("impact", 1.0)))
 			if is_instance_valid(Audio):
-				Audio.play("laser")
+				Audio.play_at("pulse", global_position, 850.0)
 	else:
 		var hub = main.hub_station() if main.has_method("hub_station") else null
 		if hub == null:
@@ -274,7 +278,7 @@ func _escort_ai(delta: float) -> void:
 			if not _beam_miss:
 				hostile.take_damage(damage * float(roll.get("impact", 1.0)))
 			if is_instance_valid(Audio):
-				Audio.play("laser")
+				Audio.play_at("pulse", global_position, 850.0)
 	else:
 		var slot := _escort_slot()
 		var to_slot: Vector2 = slot - global_position
@@ -301,6 +305,8 @@ func take_damage(amount: float) -> void:
 	hp -= amount
 	_flash = 0.15
 	if hp <= 0.0:
+		if is_instance_valid(Audio):
+			Audio.play_at("explosion", global_position, 1200.0)
 		_burst()
 		if role == "hostile":
 			Game.register_kill(system_id, "", hp_max)

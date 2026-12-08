@@ -197,6 +197,7 @@
         "outer": 1950,
         "count": 28,
         "weights": {
+          "bauxite": 8,
           "limestone": 8,
           "coal": 14,
           "cobalt": 20,
@@ -343,6 +344,8 @@
         "outer": 2100,
         "count": 30,
         "weights": {
+          "coal": 8,
+          "chalcopyrite": 8,
           "limestone": 8,
           "ilmenite": 18,
           "rutile": 20,
@@ -489,6 +492,9 @@
         "outer": 2000,
         "count": 28,
         "weights": {
+          "coal": 8,
+          "hematite": 8,
+          "bauxite": 8,
           "platinum": 16,
           "iridium": 16,
           "cobalt": 16,
@@ -633,6 +639,8 @@
         "outer": 2050,
         "count": 32,
         "weights": {
+          "chalcopyrite": 8,
+          "bauxite": 8,
           "limestone": 8,
           "methane_ice": 26,
           "ice": 18,
@@ -774,6 +782,9 @@
         "outer": 1700,
         "count": 24,
         "weights": {
+          "coal": 8,
+          "chalcopyrite": 8,
+          "bauxite": 8,
           "limestone": 8,
           "hematite": 12,
           "quartz": 14,
@@ -873,6 +884,11 @@
         "outer": 1900,
         "count": 28,
         "weights": {
+          "coal": 8,
+          "hematite": 8,
+          "chalcopyrite": 8,
+          "bauxite": 8,
+          "quartz": 8,
           "limestone": 8,
           "iridium": 9,
           "platinum": 7,
@@ -972,6 +988,12 @@
         "outer": 2100,
         "count": 30,
         "weights": {
+          "coal": 8,
+          "hematite": 8,
+          "chalcopyrite": 8,
+          "bauxite": 8,
+          "quartz": 8,
+          "ice": 8,
           "limestone": 8,
           "iridium": 10,
           "platinum": 9,

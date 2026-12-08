@@ -106,7 +106,7 @@ Mobile setup and exports are covered in [docs/MOBILE.md](docs/MOBILE.md).
 
 Orebound is a public alpha at **0.4alpha5**.
 
-- The headless suite currently runs **842 checks with 0 failures**.
+- The headless suite currently runs **844 checks with 0 failures**.
 - CI runs on every push and pull request.
 - A nightly prerelease builds Windows, Linux, Android and an iOS Xcode project.
 - A weekly versioned release bumps the alpha number and publishes the same platform set.
