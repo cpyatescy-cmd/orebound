@@ -194,6 +194,7 @@
         "outer": 1950,
         "count": 28,
         "weights": {
+          "limestone": 8,
           "coal": 14,
           "cobalt": 20,
           "lithium": 18,
@@ -336,6 +337,7 @@
         "outer": 2100,
         "count": 30,
         "weights": {
+          "limestone": 8,
           "ilmenite": 18,
           "rutile": 20,
           "chromite": 18,
@@ -619,6 +621,7 @@
         "outer": 2050,
         "count": 32,
         "weights": {
+          "limestone": 8,
           "methane_ice": 26,
           "ice": 18,
           "coal": 14,
@@ -756,6 +759,7 @@
         "outer": 1700,
         "count": 24,
         "weights": {
+          "limestone": 8,
           "hematite": 12,
           "quartz": 14,
           "chromite": 10,
@@ -852,6 +856,7 @@
         "outer": 1900,
         "count": 28,
         "weights": {
+          "limestone": 8,
           "iridium": 9,
           "platinum": 7,
           "rare_earth": 12,
@@ -948,6 +953,7 @@
         "outer": 2100,
         "count": 30,
         "weights": {
+          "limestone": 8,
           "iridium": 10,
           "platinum": 9,
           "rare_earth": 12,

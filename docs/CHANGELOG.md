@@ -18,6 +18,14 @@ Automated weekly build.
 
 ## Unreleased
 
+- Docked stations keep the tabbed mission log instead of switching to a single
+  combined log, so objectives/contracts/campaign/story tabs remain usable.
+- Limestone is now guaranteed in every core system and every generated frontier
+  belt, keeping tier-0 recipes craftable.
+- Saving from the pause menu now prints `SAVE FILE // SAVED <time>` in the menu,
+  so the confirmation is visible above the pause shade.
+- The market has separate BUY and SELL tabs. The SELL tab lists both ship cargo
+  and station storage, and storage stacks can be sold directly.
 - CI and release workflows use the Node 24 action majors (`checkout@v7`,
   `setup-python@v7`, `setup-node@v7`, `cache@v6`, `upload-artifact@v7`,
   `download-artifact@v8`, `setup-java@v6`), removing the Node 20 deprecation notices.

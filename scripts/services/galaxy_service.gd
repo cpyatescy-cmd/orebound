@@ -82,6 +82,8 @@ func _make_system(rng: RandomNumberGenerator, id: String, sys_name: String, tier
 		ore_weights[pool[oi % pool.size()]] = rng.randi_range(6, 24)
 	if ore_weights.is_empty():
 		ore_weights["hematite"] = 12
+	if not ore_weights.has("limestone"):
+		ore_weights["limestone"] = rng.randi_range(8, 14)
 
 	var belts: Array = []
 	var belt_count := 2 + (1 if tier >= 7 else 0)
@@ -105,6 +107,8 @@ func _make_system(rng: RandomNumberGenerator, id: String, sys_name: String, tier
 			weights[local_pool[oi]] = rng.randi_range(8, 26)
 		if weights.is_empty():
 			weights = ore_weights.duplicate()
+		if not weights.has("limestone"):
+			weights["limestone"] = rng.randi_range(6, 12)
 		belts.append({
 			"name": "%s %s" % [sys_name.split(" ")[0], ["Inner", "Outer", "Deep"][mini(bi, 2)] + " Belt"],
 			"center": center,

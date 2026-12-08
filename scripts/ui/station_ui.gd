@@ -49,6 +49,7 @@ var _page_icons: Array = []
 var _page_buttons: Array = []
 var _page_scroll: Dictionary = {}
 var _trade_item := "food"
+var _market_mode := "buy"
 var _trade_option: OptionButton
 var _order_item := "coal"
 var _order_option: OptionButton
@@ -1087,6 +1088,22 @@ func _job_panel(v: VBoxContainer, category: String) -> void:
 
 
 func _build_market_tab(v: VBoxContainer) -> void:
+	var modes := HBoxContainer.new()
+	modes.add_theme_constant_override("separation", 8)
+	v.add_child(modes)
+	var buy_tab := _button(modes, "BUY", ACCENT if _market_mode == "buy" else MUTED, 140)
+	buy_tab.pressed.connect(func():
+		_market_mode = "buy"
+		_rebuild()
+	)
+	var sell_tab := _button(modes, "SELL", GOLD if _market_mode == "sell" else MUTED, 140)
+	sell_tab.pressed.connect(func():
+		_market_mode = "sell"
+		_rebuild()
+	)
+	if _market_mode == "sell":
+		_build_market_sell(v)
+		return
 	_section(v, "COMMODITIES", "Prices are local and reactive: your trades, faction traffic and system events all move them. Buy low in one system, sell high in another.")
 	var fid := DB.system_faction(Game.current_system)
 	var rep := Game.faction_rep(fid)
@@ -1147,13 +1164,13 @@ func _build_market_tab(v: VBoxContainer) -> void:
 		], Game.item_count(iid))
 		var bb := _cost_button(row, "BUY", Color("#c79cff"), 84, Game.black_market_buy_price(iid))
 		bb.pressed.connect(_buy_contraband.bind(iid, 1))
-		var bs := _button(row, "SELL", GOLD, 84)
-		bs.disabled = Game.item_count(iid) <= 0
-		bs.pressed.connect(_sell_contraband.bind(iid, -1))
 	_label(v, "HEAT  %d  //  FINES PAID  %d" % [int(Game.heat_for(Game.current_system)), Game.enforcement_fines], 11,
 		RED if Game.heat_for(Game.current_system) > 40.0 else MUTED)
 
-	_heading(v, "YOUR CARGO")
+
+func _build_market_sell(v: VBoxContainer) -> void:
+	_section(v, "SELL", "Sell from your ship hold or this station's storage at the local price.")
+	_heading(v, "SHIP CARGO")
 	var any := false
 	for id in Game.items.keys():
 		var count := Game.item_count(id)
@@ -1167,6 +1184,30 @@ func _build_market_tab(v: VBoxContainer) -> void:
 		sa.pressed.connect(_sell.bind(id, -1))
 	if not any:
 		_label(v, "  Empty. Go mine something.", 13, MUTED)
+	_heading(v, "STATION STORAGE")
+	var stored := false
+	for id in Game.storage_items():
+		var count := Game.storage_count(id)
+		if count <= 0 or DB.item_value(id) <= 0 or DB.is_contraband(id):
+			continue
+		stored = true
+		var row := _market_row(v, DB.item_name(id), _sell_price_text(id), count)
+		var s1 := _button(row, "SELL 1", GOLD, 84)
+		s1.pressed.connect(_sell_storage.bind(id, 1))
+		var sa := _button(row, "SELL ALL", GOLD, 100)
+		sa.pressed.connect(_sell_storage.bind(id, -1))
+	if not stored:
+		_label(v, "  Station storage is empty.", 13, MUTED)
+	_heading(v, "BLACK MARKET")
+	for id in DB.contraband_ids():
+		var iid := String(id)
+		var row := _market_row(v, DB.item_name(iid),
+			"sell %d cr" % Game.black_market_sell_price(iid), Game.item_count(iid))
+		var bs := _button(row, "SELL", GOLD, 84)
+		bs.disabled = Game.item_count(iid) <= 0
+		bs.pressed.connect(_sell_contraband.bind(iid, -1))
+	_label(v, "HEAT  %d  //  FINES PAID  %d" % [int(Game.heat_for(Game.current_system)), Game.enforcement_fines], 11,
+		RED if Game.heat_for(Game.current_system) > 40.0 else MUTED)
 
 
 func _build_order_panel(v: VBoxContainer) -> void:
@@ -3458,6 +3499,12 @@ func _sell(id: String, amount: int) -> void:
 	if amount <= 0:
 		amount = Game.item_count(id)
 	Game.sell(id, amount)
+
+
+func _sell_storage(id: String, amount: int) -> void:
+	if amount <= 0:
+		amount = Game.storage_count(id)
+	Game.sell_from_storage(id, amount)
 
 
 func _refuel() -> void:
