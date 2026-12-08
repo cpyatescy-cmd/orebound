@@ -32,7 +32,7 @@ func _ready() -> void:
 			var player := AudioStreamPlayer.new()
 			var stream := AudioStreamGenerator.new()
 			stream.mix_rate = MIX_RATE
-			stream.buffer_length = 0.5
+			stream.buffer_length = 1.5
 			player.stream = stream
 			player.volume_db = -14.0
 			add_child(player)
@@ -49,7 +49,10 @@ func _ready() -> void:
 		_music_player.play()
 		_music_playback = _music_player.get_stream_playback()
 	if is_instance_valid(Game):
-		Game.ship_lost.connect(func(): play("alarm"))
+		Game.ship_lost.connect(func():
+			play("explosion")
+			play("alarm")
+		)
 		Game.system_changed.connect(func(_id): play("jump"))
 		Game.objective_completed.connect(func(_id): play("chime"))
 
@@ -106,37 +109,87 @@ func _music_sample() -> Vector2:
 
 
 func play(kind: String) -> void:
+	_play_kind(kind, -14.0, 0.0)
+
+
+func play_at(kind: String, source: Vector2, max_distance: float = 850.0) -> void:
+	## Positional variant: volume and pan fall off with distance from the
+	## player's ship, and sounds beyond max_distance are silent.
+	if not _enabled:
+		return
+	var listener = _listener_position()
+	if listener == null:
+		_play_kind(kind, -10.0, 0.0)
+		return
+	var dist := source.distance_to(listener)
+	if dist > max_distance:
+		return
+	var falloff := clampf(dist / max_distance, 0.0, 1.0)
+	var volume_db := lerpf(-6.0, -34.0, falloff)
+	var pan := clampf((source.x - listener.x) / max_distance, -1.0, 1.0)
+	_play_kind(kind, volume_db, pan)
+
+
+func _listener_position():
+	var ship = get_tree().get_first_node_in_group("ship")
+	if ship is Node2D and is_instance_valid(ship):
+		return (ship as Node2D).global_position
+	return null
+
+
+func _play_kind(kind: String, volume_db: float, pan: float) -> void:
 	if not _enabled or _players.is_empty():
 		return
 	match kind:
-		"laser":
-			_tone(880.0, 0.06, 0.32, true)
+		"pulse", "laser":
+			# Short low-mid cannon thump with a transient click, replacing the
+			# old high sine "laser" tone.
+			_sweep(260.0, 90.0, 0.14, 0.30, volume_db, pan)
+			_noise(0.05, 0.10, 8.0, volume_db, pan)
 		"hit":
-			_tone(150.0, 0.09, 0.35, true)
+			_sweep(150.0, 55.0, 0.11, 0.32, volume_db, pan, true)
+		"explosion":
+			_noise(0.75, 0.55, 2.2, volume_db, pan)
+			_sweep(95.0, 32.0, 0.85, 0.32, volume_db, pan)
+		"collapse":
+			# Long descending rumble, distinct from a ship explosion.
+			_noise(1.2, 0.35, 1.8, volume_db, pan)
+			_sweep(240.0, 28.0, 1.25, 0.36, volume_db, pan)
 		"alarm":
-			_tone(210.0, 0.28, 0.30, true)
-			_tone(320.0, 0.22, 0.22, true)
+			_tone(210.0, 0.28, 0.30, true, volume_db, pan)
+			_tone(320.0, 0.22, 0.22, true, volume_db, pan)
 		"jump":
-			_tone(240.0, 0.18, 0.20, false)
-			_tone(420.0, 0.24, 0.18, false)
+			_tone(240.0, 0.18, 0.20, false, volume_db, pan)
+			_tone(420.0, 0.24, 0.18, false, volume_db, pan)
 		"chime":
-			_tone(620.0, 0.12, 0.22, false)
-			_tone(930.0, 0.16, 0.16, false)
+			_tone(620.0, 0.12, 0.22, false, volume_db, pan)
+			_tone(930.0, 0.16, 0.16, false, volume_db, pan)
 		"scan":
-			_tone(520.0, 0.10, 0.18, false)
+			_tone(520.0, 0.10, 0.18, false, volume_db, pan)
 		_:
-			_tone(440.0, 0.07, 0.16, false)
+			_tone(440.0, 0.07, 0.16, false, volume_db, pan)
 
 
-func _tone(freq: float, duration: float, volume: float, square: bool) -> void:
+func _take_playback(volume_db: float, pan: float):
 	if _players.is_empty():
-		return
+		return null
 	var voice: Dictionary = _players[_voice % _players.size()]
 	_voice += 1
+	var player: AudioStreamPlayer = voice.get("player")
 	var playback = voice.get("playback")
+	if player == null or playback == null:
+		return null
+	player.volume_db = volume_db
+	player.panning = pan
+	return playback
+
+
+func _tone(freq: float, duration: float, volume: float, square: bool,
+		volume_db: float = -14.0, pan: float = 0.0) -> void:
+	var playback = _take_playback(volume_db, pan)
 	if playback == null:
 		return
-	var frames := int(clampf(duration, 0.02, 0.4) * MIX_RATE)
+	var frames := int(clampf(duration, 0.02, 1.4) * MIX_RATE)
 	for i in range(frames):
 		var t := float(i) / MIX_RATE
 		var envelope := 1.0 - float(i) / float(maxi(1, frames))
@@ -144,4 +197,34 @@ func _tone(freq: float, duration: float, volume: float, square: bool) -> void:
 		if square:
 			wave = 1.0 if wave >= 0.0 else -1.0
 		var sample := wave * envelope * volume
+		playback.push_frame(Vector2(sample, sample))
+
+
+func _sweep(start_freq: float, end_freq: float, duration: float, volume: float,
+		volume_db: float = -14.0, pan: float = 0.0, square: bool = false) -> void:
+	var playback = _take_playback(volume_db, pan)
+	if playback == null:
+		return
+	var frames := int(clampf(duration, 0.02, 1.4) * MIX_RATE)
+	for i in range(frames):
+		var t := float(i) / MIX_RATE
+		var progress := t / maxf(0.001, duration)
+		var freq := lerpf(start_freq, end_freq, clampf(progress, 0.0, 1.0))
+		var envelope := pow(1.0 - float(i) / float(maxi(1, frames)), 1.6)
+		var wave := sin(TAU * freq * t)
+		if square:
+			wave = 1.0 if wave >= 0.0 else -1.0
+		var sample := wave * envelope * volume
+		playback.push_frame(Vector2(sample, sample))
+
+
+func _noise(duration: float, volume: float, decay: float,
+		volume_db: float = -14.0, pan: float = 0.0) -> void:
+	var playback = _take_playback(volume_db, pan)
+	if playback == null:
+		return
+	var frames := int(clampf(duration, 0.02, 1.4) * MIX_RATE)
+	for i in range(frames):
+		var envelope := pow(1.0 - float(i) / float(maxi(1, frames)), decay)
+		var sample := randf_range(-1.0, 1.0) * envelope * volume
 		playback.push_frame(Vector2(sample, sample))

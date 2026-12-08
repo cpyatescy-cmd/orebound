@@ -180,6 +180,8 @@ func _start_implode() -> void:
 	_touch_firing = false
 	_touch_index = -1
 	_mine_touch_index = -1
+	if is_instance_valid(Audio):
+		Audio.play("collapse")
 	if asteroid != null and is_instance_valid(asteroid):
 		asteroid.implode()
 

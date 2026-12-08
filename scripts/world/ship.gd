@@ -170,7 +170,7 @@ func _update_weapons(delta: float) -> void:
 		_shot_time = 0.10
 		Game.enter_combat("weapon fire")
 		if is_instance_valid(Audio):
-			Audio.play("laser")
+			Audio.play("pulse")
 
 
 func _update_mining(delta: float) -> void:

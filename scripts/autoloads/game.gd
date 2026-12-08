@@ -22,6 +22,7 @@ const DEFAULT_BACKUP_PATH := "user://orebound_clone_backup.json"
 const STARTER_SYSTEM := "sol"
 const VERSION := "0.4alpha5"
 const VERSION_TAG := "v0.4alpha5"
+const T0_BASE_ORES := ["coal", "hematite", "chalcopyrite", "bauxite", "quartz", "limestone", "ice"]
 var save_path: String = DEFAULT_SAVE_PATH
 var backup_path: String = DEFAULT_BACKUP_PATH
 var _save_extras: Dictionary = {}
@@ -4960,7 +4961,32 @@ func _prune_orphan_system_state() -> void:
 
 func _inject_generated_systems() -> void:
 	for id in generated_systems.keys():
-		DB.register_generated_system(String(id), generated_systems[id])
+		var data = generated_systems[id]
+		if data is Dictionary:
+			_ensure_t0_resources(data)
+		DB.register_generated_system(String(id), data)
+	# Core data and systems restored from an older save may predate the T0 ore
+	# guarantee. Normalising the first belt keeps every tier-0 recipe craftable.
+	for id in DB.systems.keys():
+		var data = DB.systems[id]
+		if data is Dictionary:
+			_ensure_t0_resources(data)
+
+
+func _ensure_t0_resources(system_data: Dictionary) -> void:
+	var belts: Array = system_data.get("belts", [])
+	if belts.is_empty() or not (belts[0] is Dictionary):
+		return
+	var belt: Dictionary = belts[0]
+	var weights = belt.get("weights", {})
+	if not (weights is Dictionary):
+		weights = {}
+	for ore in T0_BASE_ORES:
+		if not weights.has(ore):
+			weights[ore] = 8
+	belt["weights"] = weights
+	belts[0] = belt
+	system_data["belts"] = belts
 
 
 func system_scale() -> float:

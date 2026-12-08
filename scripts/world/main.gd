@@ -2041,9 +2041,11 @@ func _make_patch_specs(weights: Dictionary, rng: RandomNumberGenerator) -> Array
 		pool = ["hematite"]
 	var roll := rng.randf()
 	var count := 1
-	if pool.size() >= 3 and roll > 0.86:
+	if pool.size() >= 4 and roll > 0.90:
+		count = 4
+	elif pool.size() >= 3 and roll > 0.70:
 		count = 3
-	elif pool.size() >= 2 and roll > 0.58:
+	elif pool.size() >= 2 and roll > 0.42:
 		count = 2
 	count = mini(count, pool.size())
 	var chosen: Array = []
@@ -2052,7 +2054,7 @@ func _make_patch_specs(weights: Dictionary, rng: RandomNumberGenerator) -> Array
 		var pick := _pick_ore(working, rng)
 		chosen.append(pick)
 		working.erase(pick)
-	var total := rng.randf_range(28.0, 62.0) * 1.35
+	var total := rng.randf_range(28.0, 62.0) * 1.35 * 1.25
 	total *= 1.0 + 0.28 * float(count - 1)
 	total *= DB.balance_mult("mining", "patch_richness", 1.0)
 	var raw: Array = []
@@ -2073,6 +2075,9 @@ func _make_patch_specs(weights: Dictionary, rng: RandomNumberGenerator) -> Array
 		elif count == 3:
 			pos = Vector2(cos(angle + TAU * float(i) / 3.0), sin(angle + TAU * float(i) / 3.0)) * 0.43
 			patch_radius = 0.24
+		elif count >= 4:
+			pos = Vector2(cos(angle + TAU * float(i) / 4.0), sin(angle + TAU * float(i) / 4.0)) * 0.48
+			patch_radius = 0.19
 		specs.append({
 			"ore": String(chosen[i]),
 			"amount": amount,
@@ -5385,25 +5390,47 @@ func _run_selftest() -> void:
 	Game.new_galaxy(24681)
 	failures += _expect(Game.generated_systems.keys() != seed_a, "a new seed changes the frontier")
 	failures += _expect(Game.generated_systems.size() >= 8, "deep-space frontier generates systems")
-	var frontier_limestone := true
+	var frontier_t0 := true
 	for generated_key in Game.generated_systems.keys():
 		var generated_data: Dictionary = Game.generated_systems[generated_key]
-		for belt in generated_data.get("belts", []):
-			if not (belt as Dictionary).get("weights", {}).has("limestone"):
-				frontier_limestone = false
-	failures += _expect(frontier_limestone, "frontier belts include limestone")
-	var core_limestone := true
+		var belts: Array = generated_data.get("belts", [])
+		if belts.is_empty():
+			continue
+		var weights: Dictionary = (belts[0] as Dictionary).get("weights", {})
+		for ore in Game.T0_BASE_ORES:
+			if not weights.has(ore):
+				frontier_t0 = false
+	failures += _expect(frontier_t0, "frontier starter belts include tier-0 ores")
+	var core_t0 := true
 	for core_key in DB.systems.keys():
 		var core_data: Dictionary = DB.system_data(String(core_key))
-		if (core_data.get("belts", []) as Array).is_empty():
+		var core_belts: Array = core_data.get("belts", [])
+		if core_belts.is_empty():
 			continue
-		var found_limestone := false
-		for belt in core_data.get("belts", []):
-			if (belt as Dictionary).get("weights", {}).has("limestone"):
-				found_limestone = true
-		if not found_limestone:
-			core_limestone = false
-	failures += _expect(core_limestone, "every core system has limestone")
+		var core_weights: Dictionary = (core_belts[0] as Dictionary).get("weights", {})
+		for ore in Game.T0_BASE_ORES:
+			if not core_weights.has(ore):
+				core_t0 = false
+	failures += _expect(core_t0, "every core system has all tier-0 ores")
+	var legacy_system := { "belts": [{ "weights": { "coal": 10 } }] }
+	Game._ensure_t0_resources(legacy_system)
+	var legacy_weights: Dictionary = (legacy_system["belts"][0] as Dictionary).get("weights", {})
+	var legacy_ok := true
+	for ore in Game.T0_BASE_ORES:
+		if not legacy_weights.has(ore):
+			legacy_ok = false
+	failures += _expect(legacy_ok, "saved systems backfill tier-0 ores")
+	var patch_rng := RandomNumberGenerator.new()
+	var four_found := false
+	for patch_seed in range(200):
+		patch_rng.seed = patch_seed
+		var specs := _make_patch_specs({
+			"coal": 10, "hematite": 10, "bauxite": 10, "ice": 10, "quartz": 10,
+		}, patch_rng)
+		if specs.size() == 4:
+			four_found = true
+			break
+	failures += _expect(four_found, "asteroids can carry four ore types")
 	var frontier_id := String(Game.generated_systems.keys()[0])
 	failures += _expect(not Game.station_state(frontier_id).is_empty(),
 		"new galaxies initialize story station state")

@@ -22,6 +22,15 @@ Automated weekly build.
 
 ## Unreleased
 
+- Tier-0 base ores (coal, hematite, chalcopyrite, bauxite, quartz, limestone and
+  ice) are guaranteed in the first belt of every core and generated system,
+  including systems restored from older saves. This keeps every tier-0 recipe
+  craftable without hunting a missing ore.
+- Asteroids can now carry up to four ore types, and each rock contains 25% more
+  ore.
+- Combat audio is positional and short-range. Cannon pulses replace the old
+  laser tone, ship destruction adds an explosion, and core collapse has its own
+  long descending rumble.
 - Docked stations keep the tabbed mission log instead of switching to a single
   combined log, so objectives/contracts/campaign/story tabs remain usable.
 - Limestone is now guaranteed in every core system and every generated frontier
