@@ -31,12 +31,12 @@ low-end-Android support target.
 | 3D | One isolated isometric factory view (orthographic `Camera3D`, box meshes) | `scripts/ui/factory_iso_view.gd` |
 | Post-processing | None; MSAA 2D is disabled and unsupported under Compatibility | `project.godot` `msaa_2d=0` |
 | Scale | 8 systems, 416 catalogued asteroids (~50-60 per system) + generated frontier | `data/systems.json` |
-| Targets | Windows, Linux, Android (`armeabi-v7a` + `arm64`), iOS | `export_presets.cfg`, `docs/MOBILE.md` |
+| Targets | Windows, Linux, Android (`armeabi-v7a` + `arm64`) | `export_presets.cfg`, `docs/MOBILE.md` |
 
 Two facts matter most:
 
 1. **The mobile renderer choice is deliberate.** `docs/MOBILE.md` states GL
-   Compatibility is used for the widest phone range and iOS Simulator support.
+   Compatibility is used for the widest phone range.
    Forcing Forward+ or Mobile globally would drop that.
 2. **There is already a working 3D subsystem** (`factory_iso_view.gd`), so 3D in
    this project is proven, just not used for the flight view.

@@ -16,6 +16,8 @@ var shield_max := 0.0
 var _shot_time := 0.0
 var _shot_target := Vector2.ZERO
 var _shot_hit := true
+var _shot_class := "gun"
+var _projectiles: Array = []
 var _font: Font
 
 
@@ -36,6 +38,8 @@ func apply_state(state: Dictionary) -> void:
 	_shot_time = float(state.get("shot_time", 0.0))
 	_shot_target = state.get("shot_target", Vector2.ZERO)
 	_shot_hit = bool(state.get("shot_hit", true))
+	_shot_class = String(state.get("shot_class", "gun"))
+	_projectiles = state.get("projectiles", [])
 	ensure_sprite("ships/" + ship_id, VisualAssets.sprite_scale())
 	queue_redraw()
 
@@ -49,11 +53,13 @@ func _draw() -> void:
 		# The hull is a sprite behind us; keep gameplay feedback readable.
 		_draw_shield_ring()
 		_draw_weapon()
+		_draw_projectiles()
 		return
 	if not visual.is_empty():
 		_draw_shield()
 		HullArt.draw(self, visual, hull_color, accent, thrusting, time, 0.72)
 		_draw_weapon()
+		_draw_projectiles()
 		return
 	_draw_engine_aura()
 	_draw_shield()
@@ -68,6 +74,7 @@ func _draw() -> void:
 	_draw_hardpoints()
 	_draw_nav_lights()
 	_draw_weapon()
+	_draw_projectiles()
 
 
 func _draw_engine_aura() -> void:
@@ -180,9 +187,27 @@ func _draw_weapon() -> void:
 	if _shot_time <= 0.0:
 		return
 	var end := _shot_target
+	var color := Color(1.0, 0.78, 0.4, 0.9)
+	var width := 2.4
+	match _shot_class:
+		"missile":
+			color = Color(1.0, 0.62, 0.30, 0.85)
+			width = 1.8
+		"plasma":
+			color = Color(0.55, 1.0, 0.72, 0.92)
+			width = 3.4
+		"drone":
+			color = Color(0.45, 0.92, 1.0, 0.85)
+			width = 1.6
 	if _shot_hit:
-		draw_line(Vector2(16, 0), end, Color(1.0, 0.78, 0.4, 0.9), 2.4)
-		draw_circle(end, 3.2, Color(1.0, 0.9, 0.65, 0.95))
+		draw_line(Vector2(16, 0), end, color, width)
+		draw_circle(end, 3.2 if _shot_class != "plasma" else 5.0,
+			Color(color.r, color.g, color.b, 0.95))
+		if _shot_class == "drone":
+			for i in range(3):
+				var offset := Vector2(cos(time * 6.0 + float(i) * TAU / 3.0),
+					sin(time * 6.0 + float(i) * TAU / 3.0)) * 7.0
+				draw_circle(end + offset, 1.4, color)
 	else:
 		draw_line(Vector2(16, 0), end, Color(0.7, 0.8, 0.9, 0.35), 1.4)
 		draw_line(end + Vector2(-7, -7), end + Vector2(7, 7), Color(1.0, 0.45, 0.40, 0.8), 1.4)
@@ -190,6 +215,22 @@ func _draw_weapon() -> void:
 		if _font != null:
 			draw_string(_font, end + Vector2(-16, -12), "MISS", HORIZONTAL_ALIGNMENT_LEFT, -1, 10,
 				Color(1.0, 0.55, 0.55, 0.9))
+
+
+func _draw_projectiles() -> void:
+	if _projectiles.is_empty():
+		return
+	for p in _projectiles:
+		var pos: Vector2 = p.get("pos", Vector2.ZERO)
+		var aim: Vector2 = p.get("aim", pos)
+		var dir := (aim - pos).normalized()
+		if dir == Vector2.ZERO:
+			dir = Vector2.RIGHT
+		var salvo := int(p.get("salvo", 1))
+		for i in range(salvo):
+			var side := dir.orthogonal() * (float(i) - float(salvo - 1) * 0.5) * 4.0
+			draw_line(pos + side - dir * 9.0, pos + side, Color(1.0, 0.70, 0.35, 0.9), 2.0)
+			draw_circle(pos + side, 1.8, Color(1.0, 0.86, 0.55, 0.95))
 
 
 func _hull_points() -> PackedVector2Array:

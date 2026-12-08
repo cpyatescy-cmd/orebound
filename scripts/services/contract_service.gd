@@ -23,7 +23,11 @@ func contract_progress(c: Dictionary) -> Dictionary:
 		"delivery":
 			have = Game.item_count(item_id)
 		"bounty":
-			have = maxi(0, Game.kills - int(contract_meta_for(String(c.get("id", ""))).get("kills_base", 0)))
+			var bounty_meta := contract_meta_for(String(c.get("id", "")))
+			if bounty_meta.has("kills_progress"):
+				have = maxi(0, int(bounty_meta.get("kills_progress", 0)))
+			else:
+				have = maxi(0, Game.kills - int(bounty_meta.get("kills_base", 0)))
 		"story":
 			return Game.story_contract_progress(c)
 	return { "have": mini(have, need), "need": need, "done": have >= need }
@@ -212,6 +216,7 @@ func accept_contract(id: String) -> bool:
 		"bonus": bonus,
 		"bonus_deadline": Game.playtime + limit * 0.5,
 		"kills_base": Game.kills,
+		"kills_progress": 0,
 		"anomalies_base": Game.anomalies_scanned_count(),
 		"signal_base": Game.signal_scanned_count(),
 		"war_kills_base": Game.war_kills(),

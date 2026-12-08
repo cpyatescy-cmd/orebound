@@ -1,13 +1,12 @@
-# Orebound — Android & iOS
+# Orebound - Android
 
 ![Mobile touch layout](preview_mobile.png)
 
 ![Mobile station layout](preview_mobile_station.png)
 
 Orebound now ships as a landscape mobile game with a touch-first control layer,
-safe-area-aware HUD layout and Android/iOS export presets. The game renderer is
-**GL Compatibility**, which is the safest choice for the widest range of phones
-and also the only renderer supported by the iOS Simulator.
+safe-area-aware HUD layout and an Android export preset. The game renderer is
+**GL Compatibility**, which is the safest choice for the widest range of phones.
 
 ## What the mobile build changes
 
@@ -46,7 +45,7 @@ and also the only renderer supported by the iOS Simulator.
   `OUTPUT → …` line and hide CRAFT INPUTS links; market rows simplify price text;
   contract cards drop the long description. Dialogue adds a dim backdrop and
   hides the flight chrome.
-- **Autosave** on Android/iOS pause or focus loss.
+- **Autosave** on Android pause or focus loss.
 - **Android back button** closes the station, advances dialogue, closes the
   pause menu or opens the pause menu, in that order.
 - `Engine.max_fps = 60` on mobile to reduce heat and battery drain.
@@ -58,7 +57,7 @@ The touch layer is automatic:
 
 | Setting | Behaviour |
 | --- | --- |
-| `auto` (default) | Show on Android/iOS and detected touchscreens. |
+| `auto` (default) | Show on Android and detected touchscreens. |
 | `on` | Always show (useful on a desktop touch monitor or with `--touch`). |
 | `off` | Never show. Physical keyboard/gamepad still works. |
 
@@ -133,7 +132,7 @@ control would be the next step. The fixed stick base is also still a compromise.
 
 The 0.3alpha dialogue backdrop is hidden when the last transmission closes, and
 hidden CONTINUE/SKIP buttons release keyboard/gamepad focus. The active station
-tab regains focus when docked, so Android/iOS touch and desktop menu navigation
+tab regains focus when docked, so Android touch and desktop menu navigation
 work immediately after the dialogue ends. A selftest asserts the backdrop is
 gone after `clear_dialogue()`.
 
@@ -199,44 +198,6 @@ Provide at least:
 
 Keep critical icon detail inside the central 264 px safe circle.
 
-## iOS
-
-### Requirements (official Godot guidance)
-
-- A **Mac with Xcode** installed.
-- Godot export templates (already installed for 4.7.2).
-- An Apple Developer account with:
-  - a 10-character **Team ID** (for example `ABCDE12XYZ`)
-  - a unique **Bundle Identifier** (for example `com.yourstudio.orebound`)
-  - development/distribution certificates and provisioning profiles.
-
-The project contains an **iOS** preset with placeholder values:
-
-- bundle identifier: `com.orebound.game`
-- team ID: empty — fill this in before exporting
-- project only / signing fields left at defaults
-
-### Export and run
-
-1. On macOS, open the project in Godot 4.7.2.
-2. **Project → Export → iOS**.
-3. Set the App Store Team ID and bundle identifier.
-4. Export to `builds/ios/`.
-5. Open the generated `.xcodeproj` in Xcode.
-6. Select a device or simulator and build.
-
-The iOS Simulator only supports the **Compatibility** renderer. Orebound uses
-GL Compatibility, so it is simulator-compatible. Real devices support the same
-renderer.
-
-### App Store checklist
-
-- App icon set and launch screen.
-- Privacy usage strings for any capability you enable (camera, microphone,
-  photo library). Orebound does not request these by default.
-- Version/build numbers in the preset.
-- Archive in Xcode, validate, then upload to App Store Connect.
-
 ## Signing and secrets
 
 Do not commit:
@@ -252,23 +213,19 @@ the documented Godot environment variables:
 GODOT_ANDROID_KEYSTORE_RELEASE_PATH
 GODOT_ANDROID_KEYSTORE_RELEASE_USER
 GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD
-GODOT_IOS_PROVISIONING_PROFILE_UUID_DEBUG
-GODOT_IOS_PROVISIONING_PROFILE_UUID_RELEASE
 ```
 
 ## Current workstation status
 
 This repository was prepared on Windows. The Android release APK and Linux
-`.x86_64` build are produced here, and the iOS export is a signed-Xcode-project
-package (the `.ipa` itself must be built on macOS with Xcode).
+`.x86_64` build are produced here.
 
 Release artifacts are collected in `builds/release/`:
 
 - `Orebound-0.4alpha6-windows.exe`
 - `Orebound-0.4alpha6-linux.x86_64`
 - `Orebound-0.4alpha6-android.apk`
-- `Orebound-0.4alpha6-ios-xcode.zip` (open the `.xcodeproj`, set Team/provisioning, archive)
+- `Orebound-0.4alpha6-android.apk`
 - `SHA256SUMS.txt`
 
-Run `.\build_mobile.ps1 -Target android` on a configured Android SDK/JDK machine,
-or `.\build_mobile.ps1 -Target ios` on macOS for a signed `.ipa`.
+Run `.\build_mobile.ps1 -Target android` on a configured Android SDK/JDK machine.

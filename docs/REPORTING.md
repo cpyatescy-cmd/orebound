@@ -13,7 +13,7 @@ Both paths build a Markdown issue body, queue the report locally, then try to up
 | Field | Source |
 | --- | --- |
 | Version and channel | `project.godot` / `Game.VERSION` (`alpha`, `beta`, `rc`, `production`) |
-| Platform | Android, iOS, Linux, macOS or Windows |
+| Platform | Android, Linux or Windows |
 | OS and build | `OS.get_name()`, `OS.get_version()` |
 | CPU / cores / RAM | `OS.get_processor_name()`, `OS.get_processor_count()`, `OS.get_memory_info()` |
 | GPU / vendor | `RenderingServer.get_video_adapter_name/vendor()` |

@@ -114,11 +114,10 @@ provider, set `AUTOFIX_PROVIDER=api` and add `AUTOFIX_API_KEY`.
 
 `.github/workflows/nightly.yml` runs daily at 03:00 UTC and on manual dispatch:
 
-1. installs Godot 4.7.2 and export templates on Ubuntu/macOS;
+1. installs Godot 4.7.2 and export templates on Ubuntu;
 2. runs the full headless suite and stops if any check fails;
-3. exports Windows, Linux and Android on Ubuntu;
-4. exports an unsigned iOS Xcode project on macOS;
-5. creates a `nightly-YYYYMMDD-HHMM` prerelease with a SHA-256 manifest.
+3. exports Windows, Linux and Android;
+4. creates a `nightly-YYYYMMDD-HHMM` prerelease with a SHA-256 manifest.
 
 Android uses the release keystore when these secrets are present, otherwise it falls back
 to a debug-signed APK:
@@ -128,9 +127,6 @@ to a debug-signed APK:
 | `ANDROID_KEYSTORE_BASE64` | secret | base64 of `orebound-release.keystore` |
 | `ANDROID_KEYSTORE_PASSWORD` | secret | store/key password |
 | `ANDROID_KEYSTORE_USER` | variable | key alias, default `orebound` |
-
-The iOS asset is intentionally an Xcode project because `.ipa` packaging needs a Mac with
-signing credentials.
 
 ## Daily feature email
 
@@ -170,7 +166,7 @@ Without these secrets the digest issue is used instead.
    `export_presets.cfg`, `README.md`, `docs/MOBILE.md` and `docs/CHANGELOG.md`;
 3. commits and pushes the bump to `main`;
 4. calls the reusable release build with the new tag and asset prefix;
-5. publishes the versioned Windows, Linux, Android and iOS assets. A dispatch can set
+5. publishes the versioned Windows, Linux and Android assets. A dispatch can set
    `make_latest` and clear the prerelease flag to publish it as the repository's latest
    release.
 
@@ -182,7 +178,7 @@ The nightly workflow remains daily; the weekly workflow is the versioned release
 
 - compiles the Python automation scripts;
 - installs Godot headless;
-- runs the full 844-check suite.
+- runs the full 861-check suite.
 
 ## Release download counts
 

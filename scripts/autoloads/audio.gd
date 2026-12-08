@@ -148,6 +148,19 @@ func _play_kind(kind: String, volume_db: float, pan: float) -> void:
 			_noise(0.05, 0.10, 8.0, volume_db, pan)
 		"hit":
 			_sweep(150.0, 55.0, 0.11, 0.32, volume_db, pan, true)
+		"missile":
+			# Launch whoosh with a rising hiss and a short exhaust tail.
+			_noise(0.18, 0.12, 3.0, volume_db, pan)
+			_sweep(520.0, 160.0, 0.30, 0.24, volume_db, pan)
+		"plasma":
+			# Bottled discharge: low hum, bright crack, long decay.
+			_sweep(120.0, 60.0, 0.28, 0.30, volume_db, pan)
+			_tone(90.0, 0.34, 0.16, false, volume_db, pan)
+			_noise(0.12, 0.10, 6.0, volume_db, pan)
+		"drone":
+			# Tight servo chirp so autonomous fire reads differently from guns.
+			_tone(880.0, 0.06, 0.18, true, volume_db, pan)
+			_tone(1320.0, 0.05, 0.12, false, volume_db, pan)
 		"explosion":
 			_noise(0.75, 0.55, 2.2, volume_db, pan)
 			_sweep(95.0, 32.0, 0.85, 0.32, volume_db, pan)
