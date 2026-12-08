@@ -292,7 +292,7 @@ Offers have a cooldown and expire if ignored.
 
 Pirate raiders now spawn in every system and will close and fire on the nearest target: you,
 faction NPC ships, patrols or escorts. Your ship has a regenerating **shield** and a forward
-weapon:
+weapon whose behaviour follows the fitted class (gun, missile, plasma or drone):
 
 - press **Space** to fire at the nearest hostile inside weapon range;
 - raiders pick the closest target, so NPC traders, miners and patrols can be attacked and
@@ -381,11 +381,18 @@ context scene image, the speaker's name and role, and one transmission at a time
 
 ### Outfitting
 
-`data/modules.json` defines thirteen modules across weapon, shield, engine and utility slots.
+`data/modules.json` defines 33 modules across weapon, shield, engine and utility slots.
 Buying a module fits it immediately; removing one stores it for free refitting. Effects are
 live: cargo pods, mining arrays, drive tuners, fuel scoops, targeting cores, salvage rigs and
-two shield tiers. Outfitting is grouped under the **Shipyard** category alongside hull upgrades
-and the fleet.
+two shield tiers.
+
+Weapon modules come in four classes, each with **S/M/L/XL** mounts whose damage, range and
+cost scale with the hull class: **guns** (fast kinetic fire), **missiles** (long-range
+projectiles and multi-shot salvos), **plasma** (slow heavy bolts with splash) and **drones**
+(autonomous combat drones, plus utility-slot mining drones that speed extraction). The
+outfitting page has a **PREVIEW** button: selecting any module shows its before/after stats
+with green benefits and red drawbacks before you commit. Outfitting is grouped under the
+**Shipyard** category alongside hull upgrades and the fleet.
 
 Permanent station-wide upgrades are **grid-placed factory modules** on the Factory Floor:
 Auto-Refinery (faster builds), Storage Bay, Ore Sorter (larger platform deliveries), Defense
