@@ -292,6 +292,7 @@ func visual_state() -> Dictionary:
 		"ore_id": ore_id,
 		"t": _t,
 		"burst_t": _burst_t,
+		"seed": _rng.seed,
 	}
 
 

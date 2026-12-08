@@ -134,9 +134,11 @@
           2320,
           -810
         ],
+        "visual": "transit",
         "name": "Vesta Station"
       },
       {
+        "visual": "transit",
         "name": "Ceres Ore Exchange",
         "pos": [
           -2700,
@@ -146,6 +148,7 @@
         "role": "commerce"
       },
       {
+        "visual": "refinery",
         "name": "Kestrel Mining Station",
         "pos": [
           -2300,
@@ -276,9 +279,11 @@
           -2200,
           1750
         ],
+        "visual": "habitat",
         "name": "Proxima Commons"
       },
       {
+        "visual": "refinery",
         "name": "Cobalt Spur Mining Station",
         "pos": [
           2600,
@@ -288,6 +293,7 @@
         "role": "mining"
       },
       {
+        "visual": "transit",
         "name": "Proxima Trade Post",
         "pos": [
           -3200,
@@ -418,9 +424,11 @@
           2700,
           1850
         ],
+        "visual": "shipyard",
         "name": "Vega Foundry"
       },
       {
+        "visual": "refinery",
         "name": "Chrome Belt Mining Station",
         "pos": [
           -1900,
@@ -430,6 +438,7 @@
         "role": "mining"
       },
       {
+        "visual": "transit",
         "name": "Vega Commerce Annex",
         "pos": [
           3450,
@@ -559,9 +568,11 @@
           -2500,
           -1800
         ],
+        "visual": "research",
         "name": "Ceti Relay"
       },
       {
+        "visual": "refinery",
         "name": "Iridium Crown Mining Station",
         "pos": [
           2050,
@@ -571,6 +582,7 @@
         "role": "mining"
       },
       {
+        "visual": "transit",
         "name": "Ceti Commerce Ring",
         "pos": [
           3000,
@@ -702,9 +714,11 @@
           2400,
           -2050
         ],
+        "visual": "bastion",
         "name": "Rim Listening Post"
       },
       {
+        "visual": "refinery",
         "name": "Clathrate Mining Station",
         "pos": [
           -2000,
@@ -714,6 +728,7 @@
         "role": "mining"
       },
       {
+        "visual": "transit",
         "name": "Rim Free Port",
         "pos": [
           3250,
@@ -810,9 +825,11 @@
         "tier": "hub",
         "role": "hub",
         "pos": [2200, -1500],
+        "visual": "research",
         "name": "Verge Listening Post"
       },
       {
+        "visual": "refinery",
         "name": "Lattice Mining Station",
         "pos": [-1900, 1700],
         "tier": "mining",
@@ -906,9 +923,11 @@
         "tier": "hub",
         "role": "hub",
         "pos": [-2400, 1900],
+        "visual": "transit",
         "name": "Nave Relay Station"
       },
       {
+        "visual": "refinery",
         "name": "Spine Mining Station",
         "pos": [2100, -1800],
         "tier": "mining",
@@ -1002,9 +1021,11 @@
         "tier": "hub",
         "role": "hub",
         "pos": [1900, 2400],
+        "visual": "bastion",
         "name": "Core Listening Post"
       },
       {
+        "visual": "refinery",
         "name": "Halo Mining Station",
         "pos": [-2100, -1900],
         "tier": "mining",

@@ -8,6 +8,7 @@ class_name Station
 var station_name := "Station"
 var tier := "hub"                 ## "hub", "commerce", "mining" or "outpost"
 var role := "hub"
+var visual := ""
 var system_id := "sol"
 var docking_radius := 240.0
 var accent := Color("#4fd1ff")
@@ -70,6 +71,7 @@ func _ensure_view() -> void:
 func visual_state() -> Dictionary:
 	return {
 		"tier": tier,
+		"visual": visual,
 		"accent": accent,
 		"docking_radius": docking_radius,
 		"t": _t,

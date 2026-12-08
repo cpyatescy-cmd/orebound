@@ -82,6 +82,8 @@ var _shot_intro := false
 var _shot_story := false
 var _shot_mining := false
 var _shot_belt := false
+var _shot_hub := false
+var _shot_combat := false
 var _shot_frames := 0
 var _shot_saved := false
 var _game_started := false
@@ -161,6 +163,8 @@ func _ready() -> void:
 	_shot_story = _has_flag("--story")
 	_shot_mining = _has_flag("--mining")
 	_shot_belt = _has_flag("--belt")
+	_shot_hub = _has_flag("--hub")
+	_shot_combat = _has_flag("--combat")
 	if _shot_mode:
 		process_mode = Node.PROCESS_MODE_ALWAYS
 
@@ -1360,6 +1364,7 @@ func _build_world() -> void:
 		var station := _make_station(_vec(station_data.get("pos", [2320, -810])) * world_scale,
 			String(station_data.get("name", "Station")), station_tier, Game.current_system)
 		station.role = String(station_data.get("role", station_tier))
+		station.visual = String(station_data.get("visual", ""))
 		if _hub == null and station_tier == "hub":
 			_hub = station
 	if _hub == null and not stations.is_empty():
@@ -2004,6 +2009,8 @@ func _make_station(pos: Vector2, station_name: String, tier: String, system_id: 
 	s.tier = tier
 	s.system_id = system_id
 	s.position = pos
+	if tier == "outpost":
+		s.visual = "habitat"
 	stations.append(s)
 	world_root.add_child(s)
 	Visuals.decorate_station(s)
@@ -2207,6 +2214,10 @@ func _spawn_ship() -> void:
 	_place_ship_near_station()
 	if _shot_mode and _shot_belt:
 		_place_ship_near_belt()
+	elif _shot_mode and _shot_hub:
+		_place_ship_near_hub()
+	elif _shot_mode and _shot_combat:
+		_place_ship_near_combat()
 
 	camera = Camera2D.new()
 	camera.ignore_rotation = true
@@ -2241,6 +2252,38 @@ func _place_ship_near_belt() -> void:
 	var outer := float(belt.get("outer", 1900.0)) * world_scale
 	ship.global_position = center + Vector2((inner + outer) * 0.5, 0.0)
 	ship.velocity = Vector2.ZERO
+
+
+func _place_ship_near_hub() -> void:
+	## Screenshot preset: frame the station itself rather than the UI.
+	if not is_instance_valid(ship) or _hub == null:
+		return
+	ship.global_position = _hub.position + Vector2(-260, 0)
+	ship.velocity = Vector2.ZERO
+	if camera != null:
+		camera.zoom = Vector2(1.0, 1.0)
+
+
+func _place_ship_near_combat() -> void:
+	## Screenshot preset: one of each pirate size class in frame.
+	if not is_instance_valid(ship):
+		return
+	var anchor := Vector2.ZERO
+	if _hub != null:
+		anchor = _hub.position + Vector2(-520, 0)
+	ship.global_position = anchor
+	ship.velocity = Vector2.ZERO
+	if camera != null:
+		camera.zoom = Vector2(1.0, 1.0)
+	var sizes := ["s", "m", "l", "xl"]
+	for i in range(sizes.size()):
+		var pirate := CombatShipScript.new()
+		pirate.configure(self, "hostile", "syndicate", Game.current_system, 3, "", sizes[i], 1.0)
+		var angle := TAU * float(i) / float(sizes.size()) + 0.35
+		pirate.position = anchor + Vector2(cos(angle), sin(angle)) * 250.0
+		pirate.rotation = angle + PI
+		combat_ships.append(pirate)
+		world_root.add_child(pirate)
 
 
 func _on_system_changed(_system_id: String) -> void:
@@ -2877,6 +2920,10 @@ func _capture() -> void:
 		target = "res://_shot_fleet.png"
 	elif _shot_belt:
 		target = "res://_shot_belt.png"
+	elif _shot_hub:
+		target = "res://_shot_hub.png"
+	elif _shot_combat:
+		target = "res://_shot_combat.png"
 	elif _shot_dock:
 		target = "res://_shot_station.png"
 	var path := ProjectSettings.globalize_path(target)
@@ -4157,6 +4204,29 @@ func _run_selftest() -> void:
 	failures += _expect(fallback_view.sprite == null, "missing assets create no sprite node")
 	fallback_view.free()
 	probe_view.free()
+	failures += _expect(HullArt.PLAYER_FAMILIES.size() == 6 and HullArt.PIRATE_FAMILIES.size() == 6,
+		"hull art covers six player and six pirate families")
+	var hulls_ok := true
+	for ship_key in DB.ships.keys():
+		var art := String(DB.ship_data(String(ship_key)).get("visual", ""))
+		if art not in HullArt.PLAYER_FAMILIES:
+			hulls_ok = false
+	failures += _expect(hulls_ok, "every hull maps to a reference silhouette")
+	failures += _expect(AsteroidView.family_for("chalcopyrite") == "copper"
+		and AsteroidView.family_for("methane_ice") == "ice"
+		and AsteroidView.family_for("rare_earth") == "exotic",
+		"asteroid families follow the reference ore groups")
+	var station_visuals := ["transit", "bastion", "refinery", "research", "habitat", "shipyard"]
+	var station_ok := true
+	var seen_visuals := {}
+	for system_key in DB.systems.keys():
+		for station in DB.system_data(String(system_key)).get("stations", []):
+			var station_art := String((station as Dictionary).get("visual", ""))
+			if station_art not in station_visuals:
+				station_ok = false
+			seen_visuals[station_art] = true
+	failures += _expect(station_ok and seen_visuals.size() == station_visuals.size(),
+		"station archetypes cover the reference set")
 	Game.ui_layout["tab"] = 3
 	failures += _expect(int(Game.ui_layout.get("tab", -1)) == 3, "UI layout tab is tracked")
 

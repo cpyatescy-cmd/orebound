@@ -226,6 +226,62 @@ Authoring conventions and folder layout live in `assets/visuals/README.md`.
 What remains is art production: model and pre-render each hull, station and rock
 family, bake normal/specular maps, and drop the folders in.
 
+## Reference art pass
+
+The supplied concept boards are used as **reference**, not as textures: they are
+multi-object boards with labels and a presentation background, so they cannot be
+dropped in as sprites. The procedural art was rebuilt to match their silhouettes,
+palettes and detail language.
+
+### Asteroids (six families)
+
+Family is derived from the dominant ore in `AsteroidView.family_for()`:
+
+| Family | Ores | Look |
+| --- | --- | --- |
+| iron-nickel | hematite, pentlandite, coal, fallback | grey rock, rust blooms, dark pits |
+| copper/pyrite | chalcopyrite, copper | brown rock, orange veins, green oxidation |
+| bauxite | bauxite | red-pink rock with pale plates |
+| titanium/platinum | ilmenite, rutile, platinum, iridium, chromite, cobalt | dark rock, bright silver veins |
+| crystalline ice/lithium | ice, methane_ice, lithium, quartz | pale blue rock, glowing crystals |
+| exotic core | resonance_crystal, rare_earth | dark green rock, pulsing green seams |
+
+### Ships (six hulls, six pirate variants)
+
+`scripts/world/views/hull_art.gd` draws all twelve families top-down at a
+canonical scale. `data/ships.json` maps each hull to a `visual`:
+
+- Apex recon scout (`scout`): Kestrel.
+- Valiant escort corvette (`corvette`): Wayfarer, Vanguard.
+- Horizon survey vessel (`survey`): Odyssey, all prospectors.
+- Titan destroyer (`destroyer`): Sovereign, Bastion, Dreadnought.
+- Atlas freighter (`freighter`): Mule, Hauler, Freighter, Leviathan.
+- Sirius frigate (`frigate`): Wraith.
+
+Pirates are assigned by size: Stinger (S), Cutthroat (M), Ravager (L),
+Bloodhound (XL). Faction NPCs reuse the player families by role, and logistics
+haulers use the Atlas freighter.
+
+### Stations (six archetypes)
+
+`data/systems.json` now gives every station a `visual`:
+
+- `transit`: hubs and commerce stations.
+- `bastion`: listening posts and security hubs.
+- `refinery`: mining stations.
+- `research`: relay and survey stations.
+- `habitat`: frontier commons and player outposts.
+- `shipyard`: the Vega Foundry.
+
+All six archetypes are exercised by the current systems. The docking envelope,
+status lights and damage markers stay procedural on top of every layout.
+
+### Capture presets
+
+`--hub` frames a station, and `--combat` spawns one of each pirate size class so
+the pirate silhouettes can be checked. Both are wired into
+`tools/capture_visuals.ps1`.
+
 ## Budgets to hold
 
 | Budget | Target |

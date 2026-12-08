@@ -4,7 +4,8 @@
 #   .\tools\capture_visuals.ps1 -Out docs/visuals
 #
 # Runs the game once per preset with -Screenshot, then copies the captures into
-# the output folder as flight.png, belt.png, station.png, factory.png, menu.png.
+# the output folder as flight.png, belt.png, hub.png, combat.png, station.png,
+# factory.png and menu.png.
 
 param(
     [string]$Out = "docs/visuals"
@@ -19,6 +20,8 @@ New-Item -ItemType Directory -Force -Path $outDir | Out-Null
 $presets = @(
     @{ Name = "flight";  Args = @("-Screenshot") },
     @{ Name = "belt";    Args = @("-Screenshot", "-Belt") },
+    @{ Name = "hub";     Args = @("-Screenshot", "-Hub") },
+    @{ Name = "combat";  Args = @("-Screenshot", "-Combat") },
     @{ Name = "station"; Args = @("-Screenshot", "-Dock") },
     @{ Name = "factory"; Args = @("-Screenshot", "-Dock", "-Factory") },
     @{ Name = "menu";    Args = @("-Screenshot", "-Menu") }
@@ -27,6 +30,8 @@ $presets = @(
 $files = @{
     flight = "_shot.png"
     belt = "_shot_belt.png"
+    hub = "_shot_hub.png"
+    combat = "_shot_combat.png"
     station = "_shot_station.png"
     factory = "_shot_factory.png"
     menu = "_shot_menu.png"

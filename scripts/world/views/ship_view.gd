@@ -6,9 +6,11 @@ class_name ShipView
 
 var ship_id := "kestrel"
 var shape := "dart"
+var visual := ""
 var hull_color := Color("#dbe7f3")
 var accent := Color("#4fd1ff")
 var thrusting := false
+var time := 0.0
 var shield := 0.0
 var shield_max := 0.0
 var _shot_time := 0.0
@@ -24,9 +26,11 @@ func _ready() -> void:
 func apply_state(state: Dictionary) -> void:
 	ship_id = String(state.get("ship_id", ship_id))
 	shape = String(state.get("shape", shape))
+	visual = String(state.get("visual", visual))
 	hull_color = state.get("hull_color", hull_color)
 	accent = state.get("accent", accent)
 	thrusting = bool(state.get("thrusting", false))
+	time = float(state.get("t", 0.0))
 	shield = float(state.get("shield", 0.0))
 	shield_max = float(state.get("shield_max", 0.0))
 	_shot_time = float(state.get("shot_time", 0.0))
@@ -44,6 +48,11 @@ func _draw() -> void:
 	if sprite_ready:
 		# The hull is a sprite behind us; keep gameplay feedback readable.
 		_draw_shield_ring()
+		_draw_weapon()
+		return
+	if not visual.is_empty():
+		_draw_shield()
+		HullArt.draw(self, visual, hull_color, accent, thrusting, time, 0.72)
 		_draw_weapon()
 		return
 	_draw_engine_aura()

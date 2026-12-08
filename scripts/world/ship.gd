@@ -16,6 +16,7 @@ var thrusting := false
 var ship_id := "kestrel"
 var ship_data: Dictionary = {}
 var shape := "dart"
+var visual := ""
 var hull_color := Color("#dbe7f3")
 var accent := Color("#4fd1ff")
 var turn_rate := 3.2
@@ -39,6 +40,7 @@ func configure(id: String) -> void:
 	ship_id = id
 	ship_data = DB.ship_data(id)
 	shape = String(ship_data.get("shape", "dart"))
+	visual = String(ship_data.get("visual", ""))
 	hull_color = Color(String(ship_data.get("hull_color", "#dbe7f3")))
 	accent = Color(String(ship_data.get("accent", "#4fd1ff")))
 	var draw_scale := float(ship_data.get("scale", 1.0))
@@ -202,6 +204,7 @@ func visual_state() -> Dictionary:
 	return {
 		"ship_id": ship_id,
 		"shape": shape,
+		"visual": visual,
 		"hull_color": hull_color,
 		"accent": accent,
 		"thrusting": thrusting,
@@ -210,6 +213,7 @@ func visual_state() -> Dictionary:
 		"shot_time": _shot_time,
 		"shot_target": to_local(_shot_target),
 		"shot_hit": _shot_hit,
+		"t": _t,
 	}
 
 
@@ -220,6 +224,19 @@ func _push_view() -> void:
 
 
 func _engine_back() -> float:
+	match visual:
+		"scout":
+			return -17.0
+		"corvette":
+			return -20.0
+		"survey":
+			return -23.0
+		"destroyer":
+			return -29.0
+		"freighter":
+			return -25.0
+		"frigate":
+			return -24.0
 	match shape:
 		"hauler":
 			return -23.0

@@ -38,6 +38,7 @@ scripts/
                            nebula and 2D practical lights, with auto/high/balanced/low tiers
   world/views/
     unit_view.gd           Shared optional sprite layer (albedo/normal/specular) + fallback rules
+    hull_art.gd            Twelve reference hull silhouettes (six player/NPC, six pirate)
     ship_view.gd           Player hull, shield ring and weapon feedback
     station_view.gd        Station hull and docking envelope
     asteroid_view.gd       Faceted rock, ore patches, volatile warning and burst rings
@@ -256,7 +257,7 @@ construction, and save/load round-tripping with the versioned schema:
 .\play.ps1 -Headless -Test
 ```
 
-The current suite is **833 checks, 0 failures**.
+The current suite is **837 checks, 0 failures**.
 
 You can also regenerate the preview images:
 

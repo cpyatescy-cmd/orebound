@@ -5,6 +5,7 @@ class_name StationView
 ## set swaps in sprite art while the docking envelope stays procedural.
 
 var tier := "hub"
+var visual := ""
 var accent := Color("#4fd1ff")
 var docking_radius := 240.0
 var _t := 0.0
@@ -15,6 +16,7 @@ var _factory_damaged := 0
 
 func apply_state(state: Dictionary) -> void:
 	tier = String(state.get("tier", tier))
+	visual = String(state.get("visual", visual))
 	accent = state.get("accent", accent)
 	docking_radius = float(state.get("docking_radius", docking_radius))
 	_t = float(state.get("t", 0.0))
@@ -33,10 +35,22 @@ func _draw() -> void:
 	_draw_docking_envelope()
 	if sprite_ready:
 		return
-	if tier in ["hub", "commerce"]:
-		_draw_hub()
-	else:
-		_draw_outpost()
+	match visual:
+		"bastion":
+			_draw_bastion()
+		"refinery":
+			_draw_refinery()
+		"research":
+			_draw_research()
+		"habitat":
+			_draw_habitat()
+		"shipyard":
+			_draw_shipyard()
+		_:
+			if tier in ["hub", "commerce"]:
+				_draw_hub()
+			else:
+				_draw_outpost()
 
 
 func _draw_docking_envelope() -> void:
@@ -272,3 +286,272 @@ func _draw_outpost() -> void:
 		_draw_turret(Vector2(-28, -20), gold)
 	if _factory_damaged > 0:
 		draw_circle(Vector2(14, 14), 4.0, Color(1.0, 0.3, 0.2, 0.35))
+
+
+func _draw_bastion() -> void:
+	var steel := Color(0.17, 0.21, 0.27)
+	var dark := Color(0.08, 0.11, 0.15)
+	var light := Color(0.35, 0.42, 0.50)
+	var gold := Color("#ffcf6b")
+	draw_set_transform(Vector2(4, 6))
+	draw_colored_polygon(_ring_points(116.0, 8, PI / 8.0), Color(0, 0, 0, 0.30))
+	draw_set_transform(Vector2.ZERO)
+	var outer := _ring_points(112.0, 8, PI / 8.0)
+	draw_colored_polygon(outer, dark)
+	var inner := _ring_points(94.0, 8, PI / 8.0)
+	draw_colored_polygon(inner, steel)
+	_outline_points(outer, light, 1.4)
+	_outline_points(inner, accent, 1.2)
+	for i in range(8):
+		var a := PI / 8.0 + TAU * float(i) / 8.0
+		draw_line(Vector2(cos(a), sin(a)) * 96.0, Vector2(cos(a), sin(a)) * 112.0,
+			light.darkened(0.15), 2.0)
+	# fortress block
+	draw_rect(Rect2(-48, -40, 96, 80), dark)
+	draw_rect(Rect2(-42, -34, 84, 68), steel)
+	draw_rect(Rect2(-42, -34, 84, 68), accent, false, 1.2)
+	# reactor core
+	var pulse := 0.6 + 0.4 * (0.5 + 0.5 * sin(_t * 2.0))
+	draw_circle(Vector2.ZERO, 22.0, Color(accent.r, accent.g, accent.b, 0.16))
+	draw_circle(Vector2.ZERO, 14.0, Color(accent.r, accent.g, accent.b, 0.5 * pulse))
+	draw_circle(Vector2.ZERO, 6.0, Color(1, 1, 1, 0.9 * pulse))
+	# docking arms
+	for side in [-1.0, 1.0]:
+		draw_rect(Rect2(side * 96.0 - 8.0, -12, 16, 24), steel)
+		draw_rect(Rect2(-8, side * 96.0 - 12.0, 16, 24), steel)
+		draw_rect(Rect2(side * 96.0 - 12.0, -5, 8, 10), dark)
+		draw_rect(Rect2(-5, side * 96.0 - 12.0, 10, 8), dark)
+	# turrets and point defence
+	for pos in [Vector2(-58, -42), Vector2(58, -42), Vector2(-58, 42), Vector2(58, 42)]:
+		_draw_turret(pos, gold)
+	for i in range(8):
+		var a := PI / 8.0 + TAU * float(i) / 8.0
+		draw_circle(Vector2(cos(a), sin(a)) * 104.0, 1.6,
+			Color(accent.r, accent.g, accent.b, 0.8))
+	if _factory_defense > 0.0:
+		_draw_turret(Vector2(0, 52), gold)
+	if _factory_damaged > 0:
+		draw_circle(Vector2(-30, -20), 6.0, Color(1.0, 0.3, 0.2, 0.3))
+
+
+func _draw_refinery() -> void:
+	var steel := Color(0.17, 0.21, 0.26)
+	var dark := Color(0.08, 0.11, 0.14)
+	var light := Color(0.34, 0.40, 0.47)
+	var gold := Color("#ffcf6b")
+	var heat := Color(1.0, 0.55, 0.22)
+	draw_set_transform(Vector2(4, 6))
+	draw_rect(Rect2(-124, -44, 248, 88), Color(0, 0, 0, 0.30))
+	draw_set_transform(Vector2.ZERO)
+	# spine truss
+	draw_rect(Rect2(-120, -12, 240, 24), dark)
+	draw_rect(Rect2(-116, -8, 232, 16), steel)
+	for i in range(8):
+		var x := -112.0 + float(i) * 32.0
+		draw_line(Vector2(x, -12), Vector2(x + 16, 12), light.darkened(0.25), 1.0)
+		draw_line(Vector2(x, 12), Vector2(x + 16, -12), light.darkened(0.25), 1.0)
+	# central processing block
+	draw_rect(Rect2(-44, -40, 88, 80), dark)
+	draw_rect(Rect2(-38, -34, 76, 68), steel)
+	draw_rect(Rect2(-38, -34, 76, 68), accent, false, 1.2)
+	for i in range(3):
+		var cx := -22.0 + float(i) * 22.0
+		draw_circle(Vector2(cx, -6), 8.0, dark)
+		draw_circle(Vector2(cx, -6), 5.0, light)
+		draw_circle(Vector2(cx, -6), 2.6, Color(heat.r, heat.g, heat.b, 0.85))
+		draw_line(Vector2(cx, -14), Vector2(cx, -30), Color(0.30, 0.36, 0.42), 3.0)
+		draw_circle(Vector2(cx, -31), 2.0, Color(heat.r, heat.g, heat.b, 0.55))
+	# side tanks and pipes
+	for side in [-1.0, 1.0]:
+		var p := Vector2(side * 84.0, 0)
+		draw_circle(p, 20.0, dark)
+		draw_circle(p, 16.0, light)
+		draw_circle(p, 11.0, steel)
+		draw_arc(p, 20.0, 0.0, TAU, 24, accent.darkened(0.35), 1.2)
+		draw_line(p + Vector2(0, -18), p + Vector2(0, 18), accent, 1.0)
+		draw_line(Vector2(side * 64.0, 0), Vector2(side * 44.0, 0), light, 3.0)
+	# solar wing
+	var panel := Rect2(-146, -54, 24, 108)
+	draw_rect(panel, Color(0.07, 0.11, 0.18))
+	draw_rect(panel, Color(0.25, 0.48, 0.66), false, 1.0)
+	for i in range(1, 4):
+		draw_line(Vector2(panel.position.x, panel.position.y + float(i) * 27.0),
+			Vector2(panel.end.x, panel.position.y + float(i) * 27.0),
+			Color(accent.r, accent.g, accent.b, 0.25), 0.9)
+	draw_line(Vector2(-120, 0), Vector2(-122, 0), light, 3.0)
+	# crane
+	draw_line(Vector2(104, -36), Vector2(126, -48), light, 2.4)
+	draw_line(Vector2(126, -48), Vector2(126, -24), accent, 1.4)
+	draw_circle(Vector2(126, -24), 2.2, gold)
+	for i in range(3):
+		draw_circle(Vector2(-30.0 + float(i) * 30.0, 34), 1.6, gold)
+	if _factory_defense > 0.0:
+		_draw_turret(Vector2(62, 34), gold)
+	if _factory_damaged > 0:
+		draw_circle(Vector2(20, -26), 5.0, Color(1.0, 0.3, 0.2, 0.35))
+
+
+func _draw_research() -> void:
+	var steel := Color(0.18, 0.22, 0.28)
+	var dark := Color(0.08, 0.12, 0.18)
+	var light := Color(0.36, 0.44, 0.54)
+	draw_set_transform(Vector2(4, 6))
+	draw_rect(Rect2(-132, -58, 264, 116), Color(0, 0, 0, 0.28))
+	draw_set_transform(Vector2.ZERO)
+	# solar wings
+	for side in [-1.0, 1.0]:
+		var panel := Rect2(side * 100.0 - 36.0, -58, 72, 116)
+		draw_rect(panel, Color(0.07, 0.12, 0.19))
+		draw_rect(panel, Color(0.26, 0.50, 0.72), false, 1.2)
+		for i in range(1, 5):
+			draw_line(Vector2(panel.position.x + float(i) * 14.4, panel.position.y),
+				Vector2(panel.position.x + float(i) * 14.4, panel.end.y),
+				Color(accent.r, accent.g, accent.b, 0.25), 0.9)
+		for i in range(1, 5):
+			draw_line(Vector2(panel.position.x, panel.position.y + float(i) * 23.2),
+				Vector2(panel.end.x, panel.position.y + float(i) * 23.2),
+				Color(accent.r, accent.g, accent.b, 0.20), 0.9)
+		draw_line(Vector2(side * 36.0, 0), Vector2(side * 64.0, 0), light, 4.0)
+	# central ring
+	draw_circle(Vector2.ZERO, 36.0, dark)
+	draw_circle(Vector2.ZERO, 30.0, steel)
+	draw_arc(Vector2.ZERO, 33.0, 0.0, TAU, 48, accent, 1.6)
+	draw_arc(Vector2.ZERO, 24.0, _t * 0.8, _t * 0.8 + 4.6, 24, light, 1.2)
+	draw_circle(Vector2.ZERO, 12.0, Color(accent.r, accent.g, accent.b, 0.35))
+	draw_circle(Vector2.ZERO, 5.0, Color(1, 1, 1, 0.9))
+	# dish and lab pods
+	draw_circle(Vector2(0, -52), 10.0, dark)
+	draw_circle(Vector2(0, -52), 7.0, light)
+	draw_line(Vector2(0, -52), Vector2(8, -59), accent, 1.2)
+	for side in [-1.0, 1.0]:
+		draw_rect(Rect2(-26, side * 56.0 - 10.0, 52, 20), steel)
+		draw_rect(Rect2(-20, side * 56.0 - 6.0, 40, 12), Color(accent.r, accent.g, accent.b, 0.18))
+		for i in range(3):
+			draw_circle(Vector2(-14.0 + float(i) * 14.0, side * 56.0), 1.4, Color(0.7, 0.9, 1.0, 0.8))
+	# science running lights
+	for i in range(4):
+		var a := TAU * float(i) / 4.0 + _t * 0.25
+		draw_circle(Vector2(cos(a), sin(a)) * 42.0, 1.4, Color(accent.r, accent.g, accent.b, 0.8))
+	if _factory_damaged > 0:
+		draw_circle(Vector2(-24, 18), 4.0, Color(1.0, 0.3, 0.2, 0.3))
+
+
+func _draw_habitat() -> void:
+	var steel := Color(0.18, 0.23, 0.28)
+	var dark := Color(0.07, 0.11, 0.14)
+	var light := Color(0.37, 0.45, 0.52)
+	var green := Color(0.45, 0.95, 0.62)
+	draw_set_transform(Vector2(4, 6))
+	draw_circle(Vector2.ZERO, 106.0, Color(0, 0, 0, 0.28))
+	draw_set_transform(Vector2.ZERO)
+	# solar panels
+	for side in [-1.0, 1.0]:
+		var panel := Rect2(side * 112.0 - 12.0, -46, 24, 92)
+		draw_rect(panel, Color(0.07, 0.12, 0.18))
+		draw_rect(panel, Color(0.25, 0.48, 0.66), false, 1.0)
+		for i in range(1, 4):
+			draw_line(Vector2(panel.position.x, panel.position.y + float(i) * 23.0),
+				Vector2(panel.end.x, panel.position.y + float(i) * 23.0),
+				Color(accent.r, accent.g, accent.b, 0.22), 0.9)
+		draw_line(Vector2(side * 60.0, 0), Vector2(side * 100.0, 0), light, 3.0)
+	# outer ring
+	draw_arc(Vector2.ZERO, 98.0, 0.0, TAU, 96, dark, 14.0)
+	draw_arc(Vector2.ZERO, 98.0, 0.0, TAU, 96, steel, 10.0)
+	# biosphere band
+	draw_arc(Vector2.ZERO, 78.0, 0.0, TAU, 80, Color(0.35, 0.75, 0.50, 0.22), 8.0)
+	draw_arc(Vector2.ZERO, 78.0, 0.0, TAU, 80, Color(green.r, green.g, green.b, 0.55), 2.0)
+	# spokes
+	for i in range(4):
+		var a := TAU * float(i) / 4.0 + PI / 4.0
+		var inner := Vector2(cos(a), sin(a)) * 34.0
+		var outer := Vector2(cos(a), sin(a)) * 98.0
+		draw_line(inner, outer, light, 3.0)
+	# hub
+	draw_circle(Vector2.ZERO, 34.0, dark)
+	draw_circle(Vector2.ZERO, 28.0, steel)
+	draw_arc(Vector2.ZERO, 30.0, 0.0, TAU, 32, accent, 1.4)
+	var pulse := 0.55 + 0.45 * (0.5 + 0.5 * sin(_t * 1.8))
+	draw_circle(Vector2.ZERO, 10.0, Color(green.r, green.g, green.b, 0.35 * pulse))
+	draw_circle(Vector2.ZERO, 4.0, Color(1, 1, 1, 0.9))
+	# habitat modules and windows
+	for i in range(4):
+		var a := TAU * float(i) / 4.0
+		var p := Vector2(cos(a), sin(a)) * 88.0
+		draw_rect(Rect2(p - Vector2(14, 9), Vector2(28, 18)), dark)
+		draw_rect(Rect2(p - Vector2(11, 7), Vector2(22, 14)), light)
+		for k in range(3):
+			draw_circle(p + Vector2(-6.0 + float(k) * 6.0, 0), 1.3, Color(0.75, 1.0, 0.85, 0.8))
+	# running lights
+	for i in range(6):
+		var a := TAU * float(i) / 6.0 + _t * 0.1
+		draw_circle(Vector2(cos(a), sin(a)) * 106.0, 1.5, Color(green.r, green.g, green.b, 0.7))
+	if _factory_damaged > 0:
+		draw_circle(Vector2(30, -20), 4.0, Color(1.0, 0.3, 0.2, 0.3))
+
+
+func _draw_shipyard() -> void:
+	var steel := Color(0.18, 0.22, 0.27)
+	var dark := Color(0.07, 0.10, 0.14)
+	var light := Color(0.36, 0.42, 0.50)
+	var gold := Color("#ffcf6b")
+	draw_set_transform(Vector2(4, 6))
+	draw_rect(Rect2(-130, -72, 260, 144), Color(0, 0, 0, 0.28))
+	draw_set_transform(Vector2.ZERO)
+	# rails
+	for y in [-46.0, 46.0]:
+		draw_rect(Rect2(-126, y - 8.0, 252, 16), dark)
+		draw_rect(Rect2(-122, y - 4.0, 244, 8), steel)
+	# cross beams
+	for i in range(7):
+		var x := -108.0 + float(i) * 36.0
+		draw_rect(Rect2(x, -46, 6, 92), steel.darkened(0.22))
+		draw_line(Vector2(x + 3, -46), Vector2(x + 3, 46), light.darkened(0.3), 1.0)
+	# central dock
+	draw_rect(Rect2(-50, -30, 100, 60), dark)
+	draw_rect(Rect2(-44, -24, 88, 48), steel)
+	# hull under construction
+	var frame := PackedVector2Array([
+		Vector2(34, 0), Vector2(22, -10), Vector2(2, -13), Vector2(-20, -11),
+		Vector2(-30, -5), Vector2(-30, 5), Vector2(-20, 11), Vector2(2, 13), Vector2(22, 10),
+	])
+	draw_colored_polygon(frame, Color(0.29, 0.34, 0.40))
+	_outline_points(frame, accent, 1.2)
+	draw_line(Vector2(20, 0), Vector2(-16, 0), accent.darkened(0.2), 1.0)
+	for i in range(3):
+		draw_line(Vector2(-14.0 + float(i) * 14.0, -9), Vector2(-14.0 + float(i) * 14.0, 9),
+			light.darkened(0.35), 0.9)
+	# clamps
+	for side in [-1.0, 1.0]:
+		draw_line(Vector2(side * 44.0, -24), Vector2(side * 58.0, -38), light, 4.0)
+		draw_line(Vector2(side * 44.0, 24), Vector2(side * 58.0, 38), light, 4.0)
+		draw_circle(Vector2(side * 58.0, -38), 3.0, gold)
+		draw_circle(Vector2(side * 58.0, 38), 3.0, gold)
+	# gantry cranes
+	for side in [-1.0, 1.0]:
+		var x: float = float(side) * 102.0
+		draw_rect(Rect2(x - 6.0, -64, 12, 128), steel.darkened(0.18))
+		draw_line(Vector2(x, -64), Vector2(x - side * 42.0, -82), light, 3.0)
+		draw_line(Vector2(x - side * 42.0, -82), Vector2(x - side * 42.0, -52), accent, 1.4)
+		draw_circle(Vector2(x - side * 42.0, -50), 2.4, gold)
+	# work lights and status
+	for i in range(4):
+		draw_circle(Vector2(-54.0 + float(i) * 36.0, 58), 1.6, gold)
+	draw_circle(Vector2(0, -34), 2.0, Color("#6ee7a8"))
+	if _factory_defense > 0.0:
+		_draw_turret(Vector2(74, -56), gold)
+	if _factory_damaged > 0:
+		draw_circle(Vector2(-18, 12), 5.0, Color(1.0, 0.3, 0.2, 0.32))
+
+
+func _ring_points(radius: float, count: int, offset: float) -> PackedVector2Array:
+	var points := PackedVector2Array()
+	for i in range(count):
+		var a := offset + TAU * float(i) / float(count)
+		points.append(Vector2(cos(a), sin(a)) * radius)
+	return points
+
+
+func _outline_points(points: PackedVector2Array, colour: Color, width: float) -> void:
+	var loop := points.duplicate()
+	loop.append(points[0])
+	draw_polyline(loop, colour, width, true)

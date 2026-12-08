@@ -75,28 +75,12 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
-	var hull := Color(0.10, 0.15, 0.20, 0.98)
-	# engine glow
-	draw_circle(Vector2(-15, 0), 5.0, Color(color.r, color.g, color.b, 0.30))
-	# main spine
-	draw_colored_polygon(PackedVector2Array([
-		Vector2(18, 0), Vector2(8, -7), Vector2(-12, -7), Vector2(-16, -3),
-		Vector2(-16, 3), Vector2(-12, 7), Vector2(8, 7),
-	]), hull)
-	# cargo containers
+	var hull := Color(0.16, 0.22, 0.28, 0.98)
+	HullArt.draw(self, "freighter", hull, color, true, _t, 0.62)
+	# Cargo colour band so the freighter's trade role reads at a glance.
 	for i in range(3):
-		var x := -10.0 + float(i) * 7.0
-		draw_rect(Rect2(Vector2(x, -10), Vector2(5.5, 20)), hull.lightened(0.05))
-		draw_rect(Rect2(Vector2(x + 1, -8), Vector2(3.5, 6)), Color(color.r, color.g, color.b, 0.28))
-		draw_rect(Rect2(Vector2(x + 1, 2), Vector2(3.5, 6)), Color(color.r, color.g, color.b, 0.20))
-	# bridge and lights
-	draw_circle(Vector2(12, 0), 2.6, color)
-	draw_line(Vector2(6, -7), Vector2(14, -4), color, 1.2)
-	draw_line(Vector2(6, 7), Vector2(14, 4), color, 1.2)
-	draw_circle(Vector2(-15, -4), 1.2, Color("#ff6b6b"))
-	draw_circle(Vector2(-15, 4), 1.2, Color("#6ee7a8"))
-	# engine wash
-	var flicker := 7.0 + randf() * 5.0
-	draw_colored_polygon(PackedVector2Array([
-		Vector2(-16, -3), Vector2(-16 - flicker, 0), Vector2(-16, 3),
-	]), Color(0.45, 0.85, 1.0, 0.65))
+		var x := -10.0 + float(i) * 9.0
+		draw_rect(Rect2(Vector2(x, -2.6), Vector2(5.0, 5.2)), Color(color.r, color.g, color.b, 0.34))
+	draw_circle(Vector2(15, 0), 2.2, color)
+	draw_circle(Vector2(-18, -4), 1.1, Color("#ff6b6b"))
+	draw_circle(Vector2(-18, 4), 1.1, Color("#6ee7a8"))
