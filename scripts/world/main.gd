@@ -4323,6 +4323,9 @@ func _run_selftest() -> void:
 	story_hud._set_log_mode("story")
 	failures += _expect(story_hud._campaign_tab != null and story_hud._story_tab != null,
 		"mission log separates campaign and story tabs")
+	failures += _expect(story_hud._objectives_tab.visible and story_hud._contracts_tab.visible
+		and story_hud._campaign_tab.visible and story_hud._story_tab.visible,
+		"mission log shows all navigation tabs")
 	failures += _expect(story_hud._log_progress_label != null
 		and not story_hud._log_progress_label.text.is_empty(),
 		"mission log pins progress above the footer")

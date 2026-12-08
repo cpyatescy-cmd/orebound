@@ -257,6 +257,7 @@ func _build_objectives_panel() -> void:
 
 	var tab_shell := PanelContainer.new()
 	tab_shell.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tab_shell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var shell_sb := StyleBoxFlat.new()
 	shell_sb.bg_color = Color(0.02, 0.05, 0.09, 0.9)
 	shell_sb.border_color = Color(0.22, 0.4, 0.55, 0.5)
@@ -269,6 +270,7 @@ func _build_objectives_panel() -> void:
 	tab_shell.add_theme_stylebox_override("panel", shell_sb)
 	v.add_child(tab_shell)
 	var tabs := HBoxContainer.new()
+	tabs.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tabs.add_theme_constant_override("separation", 3)
 	tabs.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	tab_shell.add_child(tabs)
