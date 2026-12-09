@@ -2516,6 +2516,8 @@ func _build_outfitting_tab(v: VBoxContainer) -> void:
 		var d := _label(left, String(data.get("desc", "")), 12, MUTED)
 		d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		d.custom_minimum_size = Vector2(0, 0)
+		if data.has("ore_value"):
+			_label(left, "ORE VALUE  //  %s" % _ore_value_text(data.get("ore_value", {})), 11, GOLD)
 		_label(left, "Requires: %s   //   fitted %d   stored %d" % [
 			_gate_text(data.get("requires", [])), Game.module_equipped_count(mid), Game.stored_module_count(mid),
 		], 11, GREEN if Game.module_requirements_met(mid) else MUTED)
@@ -3877,6 +3879,13 @@ func _io_color(recipe: Dictionary) -> Color:
 	if not Game.recipe_unlocked(recipe):
 		return RED.darkened(0.15)
 	return GREEN if Game.has_crafting_items(recipe["inputs"]) else RED.darkened(0.15)
+
+
+func _ore_value_text(values: Dictionary) -> String:
+	var parts := PackedStringArray()
+	for id in values:
+		parts.append("%s %d" % [DB.item_name(String(id)), int(values[id])])
+	return "   ".join(parts)
 
 
 func _effects_text(effects: Dictionary) -> String:

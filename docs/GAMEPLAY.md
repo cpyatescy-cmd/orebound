@@ -208,10 +208,19 @@ See `docs/feature_comparison.md` for the full comparison and the remaining gap l
 ### Skills, ships and storage
 
 - Objectives and contracts award **skill points** and reputation.
-- The opening objective chain walks a new pilot through coal and hematite, coking, iron and
-  steel, the Bayer/aluminium chain, ceramic insulators, hull plates, circuits, thrusters, a
-  first station contract and the Outpost Kit before platform deployment. Each step names the
-  station tab and the inputs it needs.
+- The opening objective chain is a five-part tour of the tier-0 system, and each step names
+  the station tab, the inputs it needs and the ore value behind an upgrade:
+  1. **Basic industry** - mine coal, hematite and a special ore, refine coke, iron and steel,
+     then fabricate a hull plate, circuit and thruster.
+  2. **Basic upgrades** - fit a cargo pod, a mining array and a weapon, with each module's
+     ore value shown before you spend credits.
+  3. **Hull licenses** - buy an S-class mining or combat license; the branch is your choice.
+  4. **Trade run** - stockpile ore and earn credits from sales to build a working fund.
+  5. **New ship and departure** - acquire a second hull by credits or mined components, then
+     take the mining-speciality or combat-speciality route and learn Jump Navigation I to
+     chart the first route out of the starter system.
+- The Outpost Kit and platform deployment remain tier-1 goals after the intro, once
+  **Precision Fabrication** is learned.
 - The **Skill Tree** unlocks after the **First Light** campaign step (mine 25 ore).
 - Skill points cannot be spent until you leave the **Sol** starter system and discover another
   system. **Jump Navigation I** is the exception, since it charts the first route out; points

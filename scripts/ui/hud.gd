@@ -1535,17 +1535,21 @@ func _refresh_log(force: bool) -> void:
 	if _log_mode == "objectives":
 		for id in _recent_completed:
 			sig += String(id) + ","
-		for o in DB.objectives:
-			if String(o["id"]) not in Game.completed:
-				var p := Game.objective_progress(o)
-				sig += "%s:%d/%d," % [String(o["id"]), int(p["have"]), int(p["need"])]
+		var part := Game.current_objective_part()
+		sig += "part:%s," % part
+		for o in Game.objectives_for_part(part):
+			var p := Game.objective_progress(o)
+			sig += "%s:%d/%d:%s," % [String(o["id"]), int(p["have"]), int(p["need"]),
+				str(String(o["id"]) in Game.completed)]
 	elif _log_mode == "docked":
 		for id in _recent_completed:
 			sig += String(id) + ","
-		for o in DB.objectives:
-			if String(o["id"]) not in Game.completed:
-				var p := Game.objective_progress(o)
-				sig += "%s:%d/%d," % [String(o["id"]), int(p["have"]), int(p["need"])]
+		var docked_part := Game.current_objective_part()
+		sig += "part:%s," % docked_part
+		for o in Game.objectives_for_part(docked_part):
+			var p := Game.objective_progress(o)
+			sig += "%s:%d/%d:%s," % [String(o["id"]), int(p["have"]), int(p["need"]),
+				str(String(o["id"]) in Game.completed)]
 		for cid in Game.active_contracts:
 			var c := DB.contract_by_id(String(cid))
 			var p := Game.contract_progress(c)
@@ -1612,13 +1616,25 @@ func _fill_docked_log() -> void:
 
 func _fill_objective_log() -> int:
 	var before := _objectives_box.get_child_count()
+	var part := Game.current_objective_part()
+	if part.is_empty():
+		return 0
+	var part_objs := Game.objectives_for_part(part)
+	var part_title := ""
+	var part_done := 0
+	for o in part_objs:
+		if String(o["id"]) in Game.completed:
+			part_done += 1
+		if part_title.is_empty():
+			part_title = String(o.get("part_title", ""))
+	_log_label("PART %s  //  %s   [%d / %d]" % [
+		part, part_title.to_upper(), part_done, part_objs.size(),
+	], 10, GOLD)
 	var shown := 0
-	for o in DB.objectives:
+	for o in part_objs:
 		var id := String(o["id"])
 		var done := id in Game.completed
-		if done and not _recent_completed.has(id):
-			continue
-		if not done and shown >= 3:
+		if not done and shown >= 4:
 			continue
 		var lbl: Label
 		if done:

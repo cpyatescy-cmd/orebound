@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.4alpha9 - alpha release
+
+- Rebuilt the opening objective chain as a five-part tour of the starting system:
+  basic mining and industry, basic upgrades, a hull-license choice, a trade run, then a
+  new-ship route and the first jump out.
+- Upgrade objectives now list the ore value of each recommended module next to its credit
+  price, so you can see what a cargo pod, mining array or weapon costs in materials.
+- Added a hull-license objective that accepts either the S-class mining or combat license,
+  so the intro branches by playstyle.
+- Added mining and combat ship-route objectives: mining hulls fit a specialty mining module,
+  while combat hulls prove themselves against pirates.
+- The mission log now groups the current part, shows its part title and completion count,
+  and only advances to the next objective when the current one is done.
+
 ## 0.4alpha6 — weekly release
 
 Automated weekly build.

@@ -2929,10 +2929,11 @@ func _run_selftest() -> void:
 		and t0_role_set.has("catalyst") and t0_role_set.has("special"),
 		"tier-0 belts contain every ore role")
 	var intro_order := [
-		"coal_first", "hematite_first", "first_haul", "coke_first", "iron_will",
-		"steel_yourself", "market_presence", "alumina_first", "aluminium_first",
-		"ceramic_first", "hull_plate_first", "circuit_first", "thruster_first",
-		"shipwright", "first_contract", "flat_pack", "frontier",
+		"coal_first", "hematite_first", "special_first", "first_haul", "coke_first",
+		"iron_will", "steel_yourself", "hull_plate_first", "circuit_first", "thruster_first",
+		"cargo_upgrade", "mining_upgrade", "weapon_upgrade", "license_choice",
+		"resource_run", "market_presence", "new_ship", "mining_specialty",
+		"combat_specialty", "jump_skill", "charted", "first_contract", "flat_pack", "frontier",
 	]
 	var intro_ids: Array = []
 	for o in DB.objectives:
@@ -3097,9 +3098,9 @@ func _run_selftest() -> void:
 	var hash_a := content_validator.content_hash({ "items": { "a": { "cat": "ore" } } })
 	var hash_b := content_validator.content_hash({ "items": { "a": { "cat": "refined" } } })
 	failures += _expect(hash_a != hash_b and hash_a.length() == 64, "content hash changes with data")
-	failures += _expect(Game.VERSION == "0.4alpha8"
-		and String(ProjectSettings.get_setting("application/config/version", "")) == "0.4alpha8",
-		"game version marker is 0.4alpha8")
+	failures += _expect(Game.VERSION == "0.4alpha9"
+		and String(ProjectSettings.get_setting("application/config/version", "")) == "0.4alpha9",
+		"game version marker is 0.4alpha9")
 	var update_old := "0.4" + "alpha" + "1"
 	var update_new := "0.4" + "alpha" + "2"
 	failures += _expect(UpdateService.is_newer("v" + update_new, update_old)
@@ -3523,7 +3524,7 @@ func _run_selftest() -> void:
 			market_goal = o
 	var market_progress := Game.objective_progress(market_goal)
 	failures += _expect(int(market_progress.get("have", -1)) == 123
-		and int(market_progress.get("need", 0)) == 400,
+		and int(market_progress.get("need", 0)) == 800,
 		"objective progress reports the live sales amount")
 	Game.sales_credits = sold_credits
 
@@ -3533,6 +3534,8 @@ func _run_selftest() -> void:
 	failures += _expect(Game.credits == before_buy - expected_buy, "credits decreased on purchase")
 
 	Game.mined_total = 30
+	for prereq in ["coal_first", "hematite_first", "special_first"]:
+		Game.completed.append(prereq)
 	Game.bump()
 	failures += _expect("first_haul" in Game.completed, "first_haul objective fires")
 	Game.add_item_force("coke", 2)
@@ -3680,7 +3683,7 @@ func _run_selftest() -> void:
 	failures += _expect(withdrew == 4, "withdraw from station storage")
 	failures += _expect(Game.item_count("iron") == 10, "cargo regains withdrawn iron")
 	failures += _expect(Game.storage_count("iron") == 0, "storage empty after withdrawal")
-	Game.skill_points += 2
+	Game.skill_points += 4
 	failures += _expect(Game.learn_skill("logistics2"), "learn station warehousing")
 	failures += _expect(Game.storage_capacity("sol") >= 600, "logistics2 grows storage capacity")
 	Game.credits = 30000
@@ -4289,7 +4292,7 @@ func _run_selftest() -> void:
 	Game.current_station_key = ""
 	Game.reset_run()
 	Game.credits = 50000
-	Game.skill_points = 3
+	Game.skill_points = 6
 	failures += _expect(Game.learn_skill("command1"), "learn flight command")
 	var mining_before := Game.mining_multiplier()
 	failures += _expect(Game.hire_officer("o_rine"), "hire a mining officer")
@@ -5047,6 +5050,10 @@ func _run_selftest() -> void:
 	failures += _expect("proxima" in Game.discovered_systems, "system discovered")
 	failures += _expect(Game.credits == jump_credits - 35, "jump costs credits")
 	Game.completed.erase("charted")
+	for objective in DB.objectives:
+		var oid := String(objective.get("id", ""))
+		if oid != "charted" and oid not in Game.completed:
+			Game.completed.append(oid)
 	Game.bump()
 	failures += _expect("charted" in Game.completed, "second-system objective fires")
 	failures += _expect(Game.sell_price("food", 1, "sol") > Game.sell_price("food", 1, "proxima"), "food arbitrage exists")
