@@ -11,7 +11,11 @@
       "weapon_range": 70,
       "salvo": 1
     },
-    "desc": "A compact capacitor-fed laser. Cheap, reliable, and enough to make a pirate think twice."
+    "desc": "A compact capacitor-fed laser. Cheap, reliable, and enough to make a pirate think twice.",
+    "ore_value": {
+      "hematite": 10,
+      "chalcopyrite": 5
+    }
   },
   "pulse_laser_2": {
     "name": "Pulse Laser Mk II",
@@ -39,7 +43,11 @@
     "effects": {
       "mining": 0.35
     },
-    "desc": "Extra focusing lenses and a bigger cooling loop. Cuts ore 35% faster."
+    "desc": "Extra focusing lenses and a bigger cooling loop. Cuts ore 35% faster.",
+    "ore_value": {
+      "quartz": 10,
+      "coal": 5
+    }
   },
   "cargo_pod": {
     "name": "Expanded Cargo Pod",
@@ -50,7 +58,11 @@
     "effects": {
       "cargo": 35
     },
-    "desc": "A bolt-on pressurised container. Adds 35 units of cargo capacity."
+    "desc": "A bolt-on pressurised container. Adds 35 units of cargo capacity.",
+    "ore_value": {
+      "hematite": 10,
+      "coal": 5
+    }
   },
   "shield_mk1": {
     "name": "Deflector Shield Mk I",
@@ -196,7 +208,7 @@
     "effects": {
       "weapon_damage": 13,
       "weapon_range": 130,
-      "fire_rate": 0.10,
+      "fire_rate": 0.1,
       "salvo": 1,
       "speed": -0.02
     },
@@ -323,7 +335,7 @@
     "effects": {
       "weapon_damage": 14,
       "weapon_range": 110,
-      "weapon_slow": 0.30,
+      "weapon_slow": 0.3,
       "splash": 34,
       "speed": -0.03
     },
@@ -341,7 +353,7 @@
     "effects": {
       "weapon_damage": 30,
       "weapon_range": 160,
-      "weapon_slow": 0.30,
+      "weapon_slow": 0.3,
       "splash": 44,
       "speed": -0.05
     },
@@ -361,7 +373,7 @@
       "weapon_range": 230,
       "weapon_slow": 0.34,
       "splash": 58,
-      "speed": -0.10
+      "speed": -0.1
     },
     "desc": "A reactor-fed plasma cannon with a wide ignition bloom. Slow, heavy and brutal."
   },
@@ -395,7 +407,7 @@
     "effects": {
       "weapon_damage": 3,
       "weapon_range": 150,
-      "fire_rate": 0.10,
+      "fire_rate": 0.1,
       "drone_count": 2,
       "drone_kind": 1,
       "cargo": -6
@@ -453,7 +465,7 @@
     "effects": {
       "weapon_damage": 26,
       "weapon_range": 390,
-      "fire_rate": 0.20,
+      "fire_rate": 0.2,
       "drone_count": 6,
       "drone_kind": 1,
       "cargo": -40,
@@ -525,7 +537,7 @@
       "mining": 0.75,
       "drone_count": 4,
       "drone_kind": 2,
-      "speed": -0.10
+      "speed": -0.1
     },
     "desc": "A capital drone foundry that keeps four mining drones in the cut at once."
   }

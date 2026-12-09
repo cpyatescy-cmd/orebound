@@ -103,7 +103,7 @@ Mobile setup and exports are covered in [docs/MOBILE.md](docs/MOBILE.md).
 
 ## Project status
 
-Orebound is a public alpha at **0.4alpha8**.
+Orebound is a public alpha at **0.4alpha9**.
 
 - The headless suite currently runs **883 checks with 0 failures**.
 - CI runs on every push and pull request.

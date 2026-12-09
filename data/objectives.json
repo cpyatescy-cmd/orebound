@@ -1,6 +1,8 @@
 [
   {
     "id": "coal_first",
+    "part": "1",
+    "part_title": "Basic Industry",
     "text": "Mine 10 Coal",
     "hint": "Coal is the first fuel and reducing agent. Hold E at a coal patch in the inner belt.",
     "goal": { "type": "item", "id": "coal", "amount": 10 },
@@ -8,13 +10,26 @@
   },
   {
     "id": "hematite_first",
+    "part": "1",
+    "part_title": "Basic Industry",
     "text": "Mine 10 Hematite",
     "hint": "Hematite is the iron ore used by the first smelts. Scan a rock to find its patches.",
     "goal": { "type": "item", "id": "hematite", "amount": 10 },
     "reward": 0
   },
   {
+    "id": "special_first",
+    "part": "1",
+    "part_title": "Basic Industry",
+    "text": "Mine 5 Special Ore",
+    "hint": "Special ores such as rutile feed catalysts and advanced parts. Scan the belt for a special patch.",
+    "goal": { "type": "item", "id": "rutile", "amount": 5 },
+    "reward": 0
+  },
+  {
     "id": "first_haul",
+    "part": "1",
+    "part_title": "Basic Industry",
     "text": "Mine 25 units of ore",
     "hint": "Fly out to the inner belt and hold E near an asteroid.",
     "goal": { "type": "mined", "amount": 25 },
@@ -22,6 +37,8 @@
   },
   {
     "id": "coke_first",
+    "part": "1",
+    "part_title": "Basic Industry",
     "text": "Refine 2 Coke",
     "hint": "Dock at Vesta Station, open Refine, and bake coal into coke. Coke reduces every smelt.",
     "goal": { "type": "item", "id": "coke", "amount": 2 },
@@ -29,6 +46,8 @@
   },
   {
     "id": "iron_will",
+    "part": "1",
+    "part_title": "Basic Industry",
     "text": "Refine 4 Iron",
     "hint": "Dock at Vesta Station and open the Refine tab. Hematite plus coke becomes iron.",
     "goal": { "type": "item", "id": "iron", "amount": 4 },
@@ -36,41 +55,17 @@
   },
   {
     "id": "steel_yourself",
+    "part": "1",
+    "part_title": "Basic Industry",
     "text": "Smelt 2 Steel",
     "hint": "Iron plus coke in the Refine tab. Steel is the backbone of every component.",
     "goal": { "type": "item", "id": "steel", "amount": 2 },
     "reward": 200
   },
   {
-    "id": "market_presence",
-    "text": "Earn 400 credits from sales",
-    "hint": "Sell refined goods at the station Market. Raw ore pays much less than steel.",
-    "goal": { "type": "sales_credits", "amount": 400 },
-    "reward": 100
-  },
-  {
-    "id": "alumina_first",
-    "text": "Refine 2 Alumina",
-    "hint": "Open Refine and run the Bayer process: bauxite plus sodium hydroxide becomes alumina.",
-    "goal": { "type": "item", "id": "alumina", "amount": 2 },
-    "reward": 0
-  },
-  {
-    "id": "aluminium_first",
-    "text": "Smelt 2 Aluminium",
-    "hint": "Electrolyse alumina with coke in the Refine tab. Hull plates need aluminium.",
-    "goal": { "type": "item", "id": "aluminium", "amount": 2 },
-    "reward": 0
-  },
-  {
-    "id": "ceramic_first",
-    "text": "Sinter 2 Ceramic Insulators",
-    "hint": "Alumina, limestone and coal become ceramic insulator in the Refine tab.",
-    "goal": { "type": "item", "id": "ceramic_insulator", "amount": 2 },
-    "reward": 0
-  },
-  {
     "id": "hull_plate_first",
+    "part": "1",
+    "part_title": "Basic Industry",
     "text": "Fabricate 1 Hull Plate",
     "hint": "Open Fabricate. A hull plate takes steel, ceramic insulator and carbon composite.",
     "goal": { "type": "item", "id": "hull_plate", "amount": 1 },
@@ -78,6 +73,8 @@
   },
   {
     "id": "circuit_first",
+    "part": "1",
+    "part_title": "Basic Industry",
     "text": "Fabricate 1 Circuit",
     "hint": "Open Fabricate. Circuits take silicon wafers, drawn copper wire and carbon composite.",
     "goal": { "type": "item", "id": "circuit", "amount": 1 },
@@ -85,20 +82,118 @@
   },
   {
     "id": "thruster_first",
+    "part": "1",
+    "part_title": "Basic Industry",
     "text": "Fabricate 1 Thruster",
     "hint": "Open Fabricate. Thrusters take steel, a circuit and carbon composite.",
     "goal": { "type": "item", "id": "thruster", "amount": 1 },
     "reward": 0
   },
   {
-    "id": "shipwright",
-    "text": "Construct a larger ship",
-    "hint": "Fabricate the hull plates, circuits and thrusters, then build an M-class hull at the Shipyard.",
-    "goal": { "type": "ships_built", "amount": 1 },
+    "id": "cargo_upgrade",
+    "part": "2",
+    "part_title": "Basic Upgrades",
+    "text": "Fit a Cargo Pod",
+    "hint": "Outfitting → Expanded Cargo Pod: +35 cargo. Ore value: 10 hematite + 5 coal. Costs 700 cr.",
+    "goal": { "type": "module", "id": "cargo_pod" },
     "reward": 0
   },
   {
+    "id": "mining_upgrade",
+    "part": "2",
+    "part_title": "Basic Upgrades",
+    "text": "Fit a Mining Array",
+    "hint": "Outfitting → Focused Mining Array: +35% mining. Ore value: 10 quartz + 5 coal. Costs 1400 cr.",
+    "goal": { "type": "module", "id": "mining_array" },
+    "reward": 0
+  },
+  {
+    "id": "weapon_upgrade",
+    "part": "2",
+    "part_title": "Basic Upgrades",
+    "text": "Fit a Weapon",
+    "hint": "Outfitting → Pulse Laser: +7 damage, +70 range. Ore value: 10 hematite + 5 chalcopyrite. Costs 900 cr.",
+    "goal": { "type": "module", "id": "pulse_laser" },
+    "reward": 0
+  },
+  {
+    "id": "license_choice",
+    "part": "3",
+    "part_title": "Hull Licenses",
+    "text": "Buy an S-Class License",
+    "hint": "Shipyard → Licenses. Buy either the Mining S license or the Combat S license. Your choice.",
+    "goal": { "type": "licenses", "amount": 1 },
+    "reward": 0
+  },
+  {
+    "id": "resource_run",
+    "part": "4",
+    "part_title": "Trade Run",
+    "text": "Mine 60 units of ore",
+    "hint": "Stockpile ore for a ship build, or sell refined goods to raise funds.",
+    "goal": { "type": "mined", "amount": 60 },
+    "reward": 0
+  },
+  {
+    "id": "market_presence",
+    "part": "4",
+    "part_title": "Trade Run",
+    "text": "Earn 800 credits from sales",
+    "hint": "Sell refined goods at the station Market. Raw ore pays much less than steel.",
+    "goal": { "type": "sales_credits", "amount": 800 },
+    "reward": 100
+  },
+  {
+    "id": "new_ship",
+    "part": "4b",
+    "part_title": "New Ship",
+    "text": "Acquire a new hull",
+    "hint": "Buy a hull with credits at the Shipyard, or construct one from hull plates, circuits and thrusters.",
+    "goal": { "type": "owned_ships", "amount": 2 },
+    "reward": 0
+  },
+  {
+    "id": "mining_specialty",
+    "part": "4b",
+    "part_title": "New Ship",
+    "requires_ship_role": "mining",
+    "text": "Fit a mining specialty module",
+    "hint": "In the new mining hull, fit a Mining Drone Cradle or another mining module.",
+    "goal": { "type": "module", "id": "mining_drone_s" },
+    "reward": 0
+  },
+  {
+    "id": "combat_specialty",
+    "part": "4b",
+    "part_title": "New Ship",
+    "requires_ship_role": "combat",
+    "text": "Test the combat hull",
+    "hint": "In the new combat hull, destroy 3 pirates in the belt.",
+    "goal": { "type": "kills", "amount": 3 },
+    "reward": 0
+  },
+  {
+    "id": "jump_skill",
+    "part": "5",
+    "part_title": "Leave T0",
+    "text": "Learn Jump Navigation I",
+    "hint": "Open Skills at a station and learn Jump Navigation I. It charts the first route out of Sol.",
+    "goal": { "type": "skill", "id": "astrogation1" },
+    "reward": 0
+  },
+  {
+    "id": "charted",
+    "part": "5",
+    "part_title": "Leave T0",
+    "text": "Discover a second star system",
+    "hint": "Use the Star Map at a station and fold to Proxima.",
+    "goal": { "type": "systems", "amount": 2 },
+    "reward": 600
+  },
+  {
     "id": "first_contract",
+    "part": "6",
+    "part_title": "After the Intro",
     "text": "Complete a station contract",
     "hint": "Open Contracts at any station. Delivery and extraction jobs are the simplest first contracts.",
     "goal": { "type": "contracts", "amount": 1 },
@@ -106,6 +201,8 @@
   },
   {
     "id": "flat_pack",
+    "part": "6",
+    "part_title": "After the Intro",
     "text": "Fabricate an Outpost Kit",
     "hint": "Learn Precision Fabrication, then fold six hull plates, four circuits, ceramic insulators and carbon composite into one kit.",
     "goal": { "type": "item", "id": "outpost_kit", "amount": 1 },
@@ -113,23 +210,11 @@
   },
   {
     "id": "frontier",
+    "part": "6",
+    "part_title": "After the Intro",
     "text": "Deploy your first outpost",
     "hint": "Fly to the survey beacon and press B with a kit aboard.",
     "goal": { "type": "outposts", "amount": 1 },
     "reward": 500
-  },
-  {
-    "id": "licensed",
-    "text": "Learn Flight Certification",
-    "hint": "Open the Skills tab at a station and spend a skill point.",
-    "goal": { "type": "skills", "amount": 1 },
-    "reward": 150
-  },
-  {
-    "id": "charted",
-    "text": "Discover a second star system",
-    "hint": "Learn Jump Navigation I, then use the Star Map tab at a station.",
-    "goal": { "type": "systems", "amount": 2 },
-    "reward": 600
   }
 ]

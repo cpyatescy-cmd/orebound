@@ -20,8 +20,8 @@ signal dialogue_finished(source: String)
 const DEFAULT_SAVE_PATH := "user://orebound_save.json"
 const DEFAULT_BACKUP_PATH := "user://orebound_clone_backup.json"
 const STARTER_SYSTEM := "sol"
-const VERSION := "0.4alpha8"
-const VERSION_TAG := "v0.4alpha8"
+const VERSION := "0.4alpha9"
+const VERSION_TAG := "v0.4alpha9"
 const T0_BASE_ORES := ["coal", "hematite", "chalcopyrite", "bauxite", "quartz", "limestone", "ice", "rutile", "ilmenite", "chromite", "pentlandite", "cobalt", "lithium", "methane_ice", "rare_earth", "platinum", "iridium"]
 var save_path: String = DEFAULT_SAVE_PATH
 var backup_path: String = DEFAULT_BACKUP_PATH
@@ -5800,6 +5800,14 @@ func objective_progress(o: Dictionary) -> Dictionary:
 			have = outposts
 		"ships_built":
 			have = ships_built
+		"owned_ships":
+			have = owned_ships.size()
+		"licenses":
+			have = maxi(0, hull_licenses.size() - 1)
+		"module":
+			have = module_equipped_count(String(goal.get("id", "")))
+		"skill":
+			have = 1 if has_skill(String(goal.get("id", ""))) else 0
 		"skills":
 			have = skills.size()
 		"contracts":
@@ -5818,26 +5826,53 @@ func _check_objectives() -> void:
 		var id := String(o["id"])
 		if id in completed:
 			continue
+		if not objective_available(o):
+			continue
 		var progress := objective_progress(o)
 		var ok := int(progress["need"]) > 0 \
 			and int(progress["have"]) >= int(progress["need"])
-		if ok:
-			completed.append(id)
-			var reward := int(o.get("reward", 0))
-			if reward > 0:
-				credits += reward
-			skill_points += 1
-			var reward_text := "  (+%d cr, +1 skill)" % reward if reward > 0 else "  (+1 skill)"
-			toast.emit("Objective complete: %s%s" % [String(o["text"]), reward_text], Color("#6ee7a8"))
-			objective_completed.emit(id)
-			queue_objective_dialogue(id)
+		if not ok:
+			break
+		completed.append(id)
+		var reward := int(o.get("reward", 0))
+		if reward > 0:
+			credits += reward
+		skill_points += 1
+		var reward_text := "  (+%d cr, +1 skill)" % reward if reward > 0 else "  (+1 skill)"
+		toast.emit("Objective complete: %s%s" % [String(o["text"]), reward_text], Color("#6ee7a8"))
+		objective_completed.emit(id)
+		queue_objective_dialogue(id)
+
+
+func objective_available(o: Dictionary) -> bool:
+	var role := String(o.get("requires_ship_role", ""))
+	return role.is_empty() or ship_role() == role
 
 
 func next_objective() -> Dictionary:
 	for o in DB.objectives:
-		if String(o["id"]) not in completed:
-			return o
+		if String(o["id"]) in completed:
+			continue
+		if not objective_available(o):
+			continue
+		return o
 	return {}
+
+
+func current_objective_part() -> String:
+	var o := next_objective()
+	return String(o.get("part", "")) if not o.is_empty() else ""
+
+
+func objectives_for_part(part: String) -> Array:
+	var out: Array = []
+	for o in DB.objectives:
+		if String(o.get("part", "")) != part:
+			continue
+		if not objective_available(o):
+			continue
+		out.append(o)
+	return out
 
 
 # ---------------------------------------------------------------- lifecycle
