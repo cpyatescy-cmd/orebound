@@ -79,7 +79,6 @@ var _first_log := true
 var _log_layer: CanvasLayer
 var _log_root: Control
 var _log_title: Label
-var _log_badge: Label
 var _objectives_scroll: ScrollContainer
 var _log_toggle: Button
 var _log_expanded := true
@@ -87,6 +86,8 @@ var _docked_state := false
 var _pre_dock_mode := "objectives"
 var _personal_button: Button
 var _personal_menu: PopupMenu
+var _avatar_picker: PopupPanel
+var _avatar_picker_buttons: Array = []
 
 var _toast_layer: CanvasLayer
 var _toast_panel: PanelContainer
@@ -243,8 +244,6 @@ func _build_objectives_panel() -> void:
 	v.add_child(head)
 	_log_title = _label(head, "MISSION LOG", 13, ACCENT)
 	_log_title.visible = not mobile
-	_log_badge = _label(head, "ACTIVE 0", 9, GOLD)
-	_log_badge.tooltip_text = "Objectives currently displayed in this part."
 
 	var space := Control.new()
 	space.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -324,6 +323,7 @@ func _build_objectives_panel() -> void:
 	_personal_button.custom_minimum_size = Vector2(68, 68)
 	_personal_button.tooltip_text = "Personal: Skills, Research, Cargo, Story"
 	_personal_button.pressed.connect(_toggle_personal_menu)
+	_personal_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	personal_row.add_child(_personal_button)
 	_personal_menu = PopupMenu.new()
 	_personal_menu.add_item(Loc.t("tab.skills", "Skills"), 0)
@@ -333,11 +333,14 @@ func _build_objectives_panel() -> void:
 	_personal_menu.add_item("CHANGE AVATAR", 4)
 	_personal_menu.id_pressed.connect(_on_personal_menu_id)
 	add_child(_personal_menu)
-	_contract_label = _label(personal_row, "REP 0  ·  PTS 0 unspent", 10, MUTED)
+	var personal_info := VBoxContainer.new()
+	personal_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	personal_info.add_theme_constant_override("separation", 2)
+	personal_row.add_child(personal_info)
+	_contract_label = _label(personal_info, "REP 0  ·  PTS 0 unspent", 10, MUTED)
 	_contract_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_contract_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_contract_label.tooltip_text = "REP = faction reputation. PTS = unspent skill points."
-	_contract_slots_label = _label(v, "CONTRACTS 0 / 0 active slots", 10, GOLD)
+	_contract_slots_label = _label(personal_info, "CONTRACTS 0 / 0 active slots", 10, GOLD)
 	_contract_slots_label.tooltip_text = "Active contracts / available contract slots. Turn-ins pay credits, reputation and skill points."
 	_style_log_tabs()
 
@@ -378,10 +381,7 @@ func _toggle_personal_menu() -> void:
 
 func _on_personal_menu_id(id: int) -> void:
 	if id == 4:
-		Game.cycle_player_avatar()
-		if _personal_button != null:
-			_personal_button.icon = load(Game.player_avatar_path()) as Texture2D
-		Game.toast.emit("Avatar: %s" % Game.player_avatar.capitalize(), Color("#54e6ff"))
+		_open_avatar_picker()
 		return
 	var titles := [
 		Loc.t("tab.skills", "Skills"),
@@ -395,6 +395,58 @@ func _on_personal_menu_id(id: int) -> void:
 		main.station_ui._select_page_by_title(String(titles[id]))
 	else:
 		Game.toast.emit("Dock at a station to open personal pages", Color("#ffb454"))
+
+
+func _open_avatar_picker() -> void:
+	if _avatar_picker == null:
+		_build_avatar_picker()
+	_update_avatar_picker_selection()
+	_avatar_picker.reset_size()
+	_avatar_picker.position = Vector2i(
+		_personal_button.global_position + Vector2(-100, _personal_button.size.y + 6))
+	_avatar_picker.popup()
+
+
+func _build_avatar_picker() -> void:
+	_avatar_picker = PopupPanel.new()
+	add_child(_avatar_picker)
+	var grid := GridContainer.new()
+	grid.columns = 4
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 8)
+	_avatar_picker.add_child(grid)
+	_avatar_picker_buttons.clear()
+	for i in range(Game.AVATAR_IDS.size()):
+		var pid := String(Game.AVATAR_IDS[i])
+		var btn := Button.new()
+		btn.icon = load("res://assets/portraits/%s.svg" % pid) as Texture2D
+		btn.expand_icon = true
+		btn.custom_minimum_size = Vector2(64, 64)
+		btn.tooltip_text = pid.capitalize()
+		btn.pressed.connect(_select_avatar.bind(i))
+		grid.add_child(btn)
+		_avatar_picker_buttons.append(btn)
+
+
+func _update_avatar_picker_selection() -> void:
+	for i in range(_avatar_picker_buttons.size()):
+		var btn: Button = _avatar_picker_buttons[i]
+		if btn == null or not is_instance_valid(btn):
+			continue
+		btn.modulate = Color.WHITE if String(Game.AVATAR_IDS[i]) == Game.player_avatar \
+			else Color(0.55, 0.55, 0.6, 1.0)
+
+
+func _select_avatar(index: int) -> void:
+	if index < 0 or index >= Game.AVATAR_IDS.size():
+		return
+	Game.set_player_avatar(String(Game.AVATAR_IDS[index]))
+	if _personal_button != null:
+		_personal_button.icon = load(Game.player_avatar_path()) as Texture2D
+	_update_avatar_picker_selection()
+	if _avatar_picker != null:
+		_avatar_picker.hide()
+	Game.toast.emit("Avatar: %s" % Game.player_avatar.capitalize(), Color("#54e6ff"))
 
 
 func _apply_log_visibility() -> void:
@@ -1445,8 +1497,6 @@ func _style_log_tabs() -> void:
 		tab.add_theme_color_override("font_focus_color", TEXT)
 	if _objectives_tab != null:
 		_objectives_tab.text = "%s %d" % [Loc.localize("OBJECTIVES"), remaining]
-	if _log_badge != null:
-		_log_badge.text = "ACTIVE %d" % remaining
 	if _contracts_tab != null:
 		_contracts_tab.text = "%s %d" % [Loc.localize("CONTRACTS"), Game.active_contracts.size()]
 	if _story_tab != null:
@@ -1675,7 +1725,6 @@ func _fill_docked_log() -> void:
 func _fill_objective_log() -> int:
 	var before := _objectives_box.get_child_count()
 	_fill_campaign_header()
-	_log_label("OBJECTIVES", 9, FAINT)
 	var part := Game.current_objective_part()
 	if part.is_empty():
 		_log_label("ALL OBJECTIVES COMPLETE", 11, GREEN)
@@ -1688,9 +1737,10 @@ func _fill_objective_log() -> int:
 			part_done += 1
 		if part_title.is_empty():
 			part_title = String(o.get("part_title", ""))
-	_log_label("PART %s  //  %s" % [part, part_title.to_upper()], 10, GOLD)
 	var active_part := mini(part_objs.size() - part_done, 4)
-	_log_label("%d DONE   //   %d ACTIVE   //   CLICK TO SELECT" % [part_done, active_part], 9, FAINT)
+	_log_label("PART %s  //  %s   [%d DONE · %d ACTIVE]" % [
+		part, part_title.to_upper(), part_done, active_part,
+	], 10, GOLD)
 	var active_id := String(Game.active_objective_data().get("id", ""))
 	var active_in_part := false
 	for o in part_objs:
