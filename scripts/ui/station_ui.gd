@@ -44,6 +44,8 @@ var _sidebar: VBoxContainer
 var _side_panel: PanelContainer
 var _side_scroll: ScrollContainer
 var _sidebar_scroll := 0
+var _nav_panel: PanelContainer
+var _nav_bar: HFlowContainer
 var _header_bar: Control
 var _footer_label: Label
 var _factory_mode := false
@@ -342,7 +344,7 @@ func _window_min_size() -> Vector2:
 
 
 func _refresh_content_width() -> void:
-	var side := 210.0 if _mobile() else 188.0
+	var side := 200.0
 	var pad := 24.0 if _mobile() else 44.0
 	var gap := 8.0 if _mobile() else 12.0
 	var tail := 12.0 if _mobile() else 18.0
@@ -618,24 +620,46 @@ func _rebuild() -> void:
 	header_rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(header_rule)
 
+	var nav_shell := PanelContainer.new()
+	var nav_sb := _panel_style(Color(0.03, 0.055, 0.075, 0.9), Color(0.09, 0.17, 0.22, 0.85), 2)
+	nav_sb.content_margin_left = 8
+	nav_sb.content_margin_right = 8
+	nav_sb.content_margin_top = 5
+	nav_sb.content_margin_bottom = 5
+	nav_shell.add_theme_stylebox_override("panel", nav_sb)
+	v.add_child(nav_shell)
+	_nav_panel = nav_shell
+	_nav_bar = HFlowContainer.new()
+	_nav_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_nav_bar.add_theme_constant_override("h_separation", 4)
+	_nav_bar.add_theme_constant_override("v_separation", 3)
+	nav_shell.add_child(_nav_bar)
+
 	var body := HBoxContainer.new()
 	body.add_theme_constant_override("separation", 8 if _mobile() else 12)
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	v.add_child(body)
 
+	var scroll_host := ScrollContainer.new()
+	scroll_host.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll_host.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll_host.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	scroll_host.clip_contents = true
+	body.add_child(scroll_host)
+
 	var side_panel := PanelContainer.new()
 	var side_sb := _panel_style(Color(0.03, 0.055, 0.075, 0.94), Color(0.09, 0.17, 0.22, 0.9), 2)
-	side_sb.content_margin_left = 8
-	side_sb.content_margin_right = 8
-	side_sb.content_margin_top = 8
-	side_sb.content_margin_bottom = 8
+	side_sb.content_margin_left = 10
+	side_sb.content_margin_right = 10
+	side_sb.content_margin_top = 10
+	side_sb.content_margin_bottom = 10
 	side_panel.add_theme_stylebox_override("panel", side_sb)
-	side_panel.custom_minimum_size = Vector2(210 if _mobile() else 188, 0)
+	side_panel.custom_minimum_size = Vector2(200, 0)
 	body.add_child(side_panel)
 	_side_panel = side_panel
 
 	_sidebar = VBoxContainer.new()
-	_sidebar.add_theme_constant_override("separation", 6 if _mobile() else 4)
+	_sidebar.add_theme_constant_override("separation", 7 if _mobile() else 5)
 	_sidebar.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_sidebar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var side_scroll := DragScrollScript.new()
@@ -646,13 +670,6 @@ func _rebuild() -> void:
 	_side_scroll = side_scroll
 	side_panel.add_child(side_scroll)
 	side_scroll.add_child(_sidebar)
-
-	var scroll_host := ScrollContainer.new()
-	scroll_host.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll_host.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll_host.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
-	scroll_host.clip_contents = true
-	body.add_child(scroll_host)
 
 	_page_host = VBoxContainer.new()
 	_page_host.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -678,6 +695,7 @@ func _rebuild() -> void:
 	_add_page(Loc.t("tab.starmap", "Star Map"), "NAVIGATION", "🗺", func(page): _build_starmap_tab(page))
 
 	_build_sidebar()
+	_build_context_rail()
 	if _side_scroll != null and is_instance_valid(_side_scroll):
 		_side_scroll.set_deferred("scroll_vertical", _sidebar_scroll)
 	_footer(v)
@@ -923,7 +941,9 @@ func _fit_page_width(node: Node) -> void:
 
 func _build_sidebar() -> void:
 	var mobile := _mobile()
-	for child in _sidebar.get_children():
+	if _nav_bar == null:
+		return
+	for child in _nav_bar.get_children():
 		child.queue_free()
 	_page_buttons.clear()
 	_skill_nav_style = null
@@ -935,36 +955,97 @@ func _build_sidebar() -> void:
 		if category != last_category:
 			last_category = category
 			var head := Label.new()
-			head.text = category
-			head.add_theme_font_size_override("font_size", 11 if mobile else 9)
+			head.text = "// %s" % category
+			head.add_theme_font_size_override("font_size", 9 if mobile else 8)
 			head.add_theme_color_override("font_color", ACCENT_DIM)
 			head.add_theme_constant_override("outline_size", 0)
-			_sidebar.add_child(head)
+			head.custom_minimum_size = Vector2(0, 28 if mobile else 26)
+			head.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			_nav_bar.add_child(head)
 		var btn := Button.new()
 		btn.text = "%s  %s" % [_icons_for(i), String(_page_titles[i])]
 		btn.flat = false
 		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		btn.add_theme_font_size_override("font_size", 16 if mobile else 13)
+		btn.add_theme_font_size_override("font_size", 15 if mobile else 12)
 		btn.add_theme_color_override("font_color", MUTED)
 		btn.add_theme_color_override("font_hover_color", ACCENT)
 		btn.add_theme_color_override("font_pressed_color", ACCENT)
 		btn.add_theme_color_override("font_focus_color", ACCENT)
-		btn.custom_minimum_size = Vector2(0, 44 if mobile else 30)
+		btn.custom_minimum_size = Vector2(0, 40 if mobile else 28)
 		btn.add_theme_stylebox_override("normal", normal_nav)
 		btn.add_theme_stylebox_override("hover", hover_nav)
 		btn.add_theme_stylebox_override("pressed", hover_nav)
 		btn.add_theme_stylebox_override("focus", normal_nav)
 		if String(_page_titles[i]) == Loc.t("tab.skills", "Skills") and Game.skill_points > 0:
-			btn.flat = false
 			_skill_nav_style = _skills_nav_style()
 			for state in ["normal", "hover", "pressed", "focus"]:
 				btn.add_theme_stylebox_override(state, _skill_nav_style)
 		btn.pressed.connect(_select_page.bind(i))
-		_sidebar.add_child(btn)
+		_nav_bar.add_child(btn)
 		_page_buttons.append(btn)
-	var spacer := Control.new()
-	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_sidebar.add_child(spacer)
+
+
+func _rail_heading(text: String) -> void:
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 8)
+	_sidebar.add_child(h)
+	var l := _label(h, text, 9, ACCENT_DIM)
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var rule := ColorRect.new()
+	rule.color = Color(0.33, 0.9, 1.0, 0.18)
+	rule.custom_minimum_size = Vector2(0, 1)
+	rule.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_child(rule)
+
+
+func _build_context_rail() -> void:
+	if _sidebar == null:
+		return
+	for child in _sidebar.get_children():
+		child.queue_free()
+	var sys_name := String(DB.system_data(Game.current_system).get("name", Game.current_system)).to_upper()
+	_rail_heading("STATION")
+	_label(_sidebar, _station.station_name.to_upper(), 13, TEXT)
+	_label(_sidebar, "%s  //  %s" % [sys_name, Game.VERSION], 9, MUTED)
+
+	_rail_heading("ACTIVE JOB")
+	if Game.crafting_busy():
+		_label(_sidebar, Game.craft_job_name().to_upper(), 11, GREEN)
+		_label(_sidebar, "%d runs  //  %d%%  //  %s" % [
+			Game.craft_job_runs(), int(round(Game.craft_progress() * 100.0)),
+			_duration_text(Game.craft_time_left()),
+		], 9, MUTED)
+		_load_meter(_sidebar, "PROGRESS", int(round(Game.craft_progress() * 100.0)), 100, ACCENT)
+	else:
+		_label(_sidebar, "NO ACTIVE JOB", 10, MUTED)
+		_label(_sidebar, "Queue a recipe to start production.", 9, FAINT)
+
+	_rail_heading("HOLD")
+	_load_meter(_sidebar, "CARGO", Game.cargo_used(), Game.cargo_capacity, GOLD)
+	_label(_sidebar, "FREE %d  //  VALUE %d cr" % [Game.free_capacity(), Game.cargo_total_value()],
+		9, MUTED)
+
+	_rail_heading("MARKET")
+	var shown := 0
+	for iid in DB.buyable_ids():
+		if shown >= 3:
+			break
+		var id := String(iid)
+		var trend := Game.price_trend(Game.current_system, id)
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 6)
+		_sidebar.add_child(row)
+		var name := _label(row, DB.item_name(id), 9, TEXT)
+		name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_label(row, "%d cr" % Game.sell_price(id, 1), 9,
+			GREEN if trend == "UP" else (RED if trend == "DOWN" else MUTED))
+		shown += 1
+
+	_rail_heading("SHORTCUTS")
+	_label(_sidebar, "ESC   DEPART", 9, MUTED)
+	_label(_sidebar, "CTRL-CLICK   REPEAT BUILD", 9, MUTED)
+	_label(_sidebar, "DRAG HEADER / CORNER   MOVE / RESIZE", 9, MUTED)
 
 
 func _nav_style(active: bool, hover: bool = false) -> StyleBoxFlat:
@@ -1061,6 +1142,8 @@ func _set_factory_mode(enabled: bool) -> void:
 			_grip.visible = false
 		if _header_bar != null and is_instance_valid(_header_bar):
 			_header_bar.visible = false
+		if _nav_panel != null and is_instance_valid(_nav_panel):
+			_nav_panel.visible = false
 		if _side_panel != null and is_instance_valid(_side_panel):
 			_side_panel.visible = false
 		if _footer_label != null and is_instance_valid(_footer_label):
@@ -1087,6 +1170,8 @@ func _set_factory_mode(enabled: bool) -> void:
 			_grip.visible = true
 		if _header_bar != null and is_instance_valid(_header_bar):
 			_header_bar.visible = true
+		if _nav_panel != null and is_instance_valid(_nav_panel):
+			_nav_panel.visible = true
 		if _side_panel != null and is_instance_valid(_side_panel):
 			_side_panel.visible = true
 		if _footer_label != null and is_instance_valid(_footer_label):
