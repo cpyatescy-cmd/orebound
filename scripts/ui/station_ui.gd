@@ -288,6 +288,12 @@ func _input(event: InputEvent) -> void:
 
 func _process(delta: float) -> void:
 	_animate_skill_nav(delta)
+	if _window != null and is_instance_valid(_window) and not _mobile() and not _factory_mode:
+		# Wide station pages can briefly report a tall minimum while their
+		# wrapping labels settle. Keep the window on its saved rect instead of
+		# letting that transient minimum push content past the screen.
+		if not _window.size.is_equal_approx(_win_rect.size):
+			_window.size = _win_rect.size
 	_window_check -= delta
 	if _window_check <= 0.0:
 		_window_check = 0.5

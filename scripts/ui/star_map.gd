@@ -167,9 +167,26 @@ func _gui_input(event: InputEvent) -> void:
 
 
 func _pan_limit() -> Vector2:
-	## Same clamp as the local system map: panning only reveals the extra map
-	## area opened up by zooming, never pushes the pane off the view.
-	return size * 0.5 * maxf(0.0, _zoom - 1.0)
+	## Keep the map inside the pane. At low zoom this only allows the fit
+	## margin to move; once zoomed, it reveals the overflow evenly on both
+	## sides so dragging always has room but never exposes blank space.
+	var pts := _map_points()
+	if pts.is_empty() or size.x <= 0.0 or size.y <= 0.0:
+		return Vector2.ZERO
+	var minv := Vector2(99999, 99999)
+	var maxv := Vector2(-99999, -99999)
+	for p in pts.values():
+		minv.x = minf(minv.x, p.x)
+		minv.y = minf(minv.y, p.y)
+		maxv.x = maxf(maxv.x, p.x)
+		maxv.y = maxf(maxv.y, p.y)
+	var span := maxv - minv
+	span.x = maxf(span.x, 0.01)
+	span.y = maxf(span.y, 0.01)
+	var margin := 56.0
+	var usable := Vector2(maxf(10.0, size.x - margin * 2.0), maxf(10.0, size.y - margin * 2.0))
+	var content := span * minf(usable.x / span.x, usable.y / span.y) * _zoom
+	return Vector2(absf(size.x - content.x), absf(size.y - content.y)) * 0.5
 
 
 func _pan_by(delta: Vector2) -> void:
