@@ -2865,6 +2865,7 @@ func _shot_tick() -> void:
 			Game.add_item_force("thruster", 2)
 		if _shot_market:
 			Game.force_event("military_buildup", "sol", 540.0)
+			_seed_preview_prices()
 		if _shot_fleet:
 			Game.credits = maxi(Game.credits, 8000)
 			Game.hire_officer("o_rine")
@@ -2886,7 +2887,7 @@ func _shot_tick() -> void:
 		elif _shot_contracts and station_ui != null:
 			station_ui._tab_index = 4
 		elif _shot_cargo and station_ui != null:
-			station_ui._tab_index = 9
+			station_ui._tab_index = 8
 		elif _shot_shipyard and station_ui != null:
 			station_ui._tab_index = 10
 		elif _shot_upgrades and station_ui != null:
@@ -2915,6 +2916,24 @@ func _shot_tick() -> void:
 	if _shot_frames >= 110 and not _shot_saved:
 		_shot_saved = true
 		_capture()
+
+
+func _seed_preview_prices() -> void:
+	# Preview-only: give the candle chart a readable series on a fresh run.
+	var sid := Game.current_system
+	var series: Dictionary = {}
+	for id in DB.buyable_ids():
+		var iid := String(id)
+		var price := float(maxi(1, Game.sell_price(iid, 1)))
+		var row: Array = []
+		var seed_value: int = absi(iid.hash()) % 97
+		for i in range(24):
+			seed_value = (seed_value * 37 + 13) % 101
+			var drift := (float(seed_value) / 100.0 - 0.46) * maxf(1.0, price * 0.06)
+			price = maxf(1.0, price + drift)
+			row.append(int(round(price)))
+		series[iid] = row
+	Game.price_history[sid] = series
 
 
 func _seed_preview_factory() -> void:

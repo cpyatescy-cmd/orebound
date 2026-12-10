@@ -50,6 +50,8 @@ var _page_buttons: Array = []
 var _page_scroll: Dictionary = {}
 var _trade_item := "food"
 var _market_mode := "buy"
+var _market_chart_item := "steel"
+var _market_chart_option: OptionButton
 var _trade_option: OptionButton
 var _order_item := "coal"
 var _order_option: OptionButton
@@ -971,6 +973,7 @@ func _select_page_by_title(title: String) -> bool:
 
 func _build_refine_tab(v: VBoxContainer) -> void:
 	_section(v, "PRODUCTION", "A single queue services both refining and fabrication. The active job runs above while the next five requests wait below; click a recipe again to add runs to the same queued request.")
+	_production_tree_view(v, "refine")
 	_production_queue_view(v)
 	_production_mode_tabs(v, "refine")
 	_recipe_search_bar(v, "refine")
@@ -986,6 +989,7 @@ func _build_refine_tab(v: VBoxContainer) -> void:
 
 func _build_fabricate_tab(v: VBoxContainer) -> void:
 	_section(v, "PRODUCTION", "A single queue services both refining and fabrication. The active job runs above while the next five requests wait below; click a recipe again to add runs to the same queued request.")
+	_production_tree_view(v, "fabricate")
 	_production_queue_view(v)
 	_production_mode_tabs(v, "fabricate")
 	_recipe_search_bar(v, "fabricate")
@@ -1008,6 +1012,142 @@ func _production_mode_tabs(v: VBoxContainer, active: String) -> void:
 		var btn := _button(tabs, caption, ACCENT if active == mode else MUTED, 160)
 		var target := Loc.t("tab.refine", "Refine") if mode == "refine" else Loc.t("tab.fabricate", "Fabricate")
 		btn.pressed.connect(func(): _select_page_by_title(target))
+
+
+func _production_tree_view(v: VBoxContainer, category: String) -> void:
+	if _mobile():
+		return
+	var card := _card(v)
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 10)
+	card.add_child(head)
+	var title := _label(head, "PRODUCTION TREE", 13, GOLD)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var flow := "RAW  →  REFINE  →  COMPONENT" if category == "refine" else "REFINED  →  FABRICATE  →  HULL"
+	_label(head, flow, 10, MUTED)
+	var features := _tree_feature_recipes(category)
+	if features.is_empty():
+		_label(card, "No recipes available yet.", 12, MUTED)
+		return
+	for recipe in features:
+		_tree_row(card, recipe)
+
+
+func _tree_feature_recipes(category: String) -> Array:
+	var recipes: Array = Game.recipes_sorted_for_station(category)
+	var out: Array = []
+	var seen: Dictionary = {}
+	var active_id := String(Game.craft_job.get("recipe_id", ""))
+	var tracked := String(Game.tracked_recipe)
+	if not active_id.is_empty():
+		for r in recipes:
+			var rid := String(r.get("id", ""))
+			if rid == active_id and not seen.has(rid):
+				out.append(r)
+				seen[rid] = true
+	if out.size() < 3 and not tracked.is_empty():
+		for r in recipes:
+			var rid := String(r.get("id", ""))
+			if rid == tracked and not seen.has(rid):
+				out.append(r)
+				seen[rid] = true
+			if out.size() >= 3:
+				break
+	for r in recipes:
+		if out.size() >= 3:
+			break
+		var rid := String(r.get("id", ""))
+		if seen.has(rid) or not Game.recipe_unlocked(r) or int(r.get("tier", 0)) != 0:
+			continue
+		out.append(r)
+		seen[rid] = true
+	for r in recipes:
+		if out.size() >= 3:
+			break
+		var rid := String(r.get("id", ""))
+		if seen.has(rid):
+			continue
+		out.append(r)
+		seen[rid] = true
+	return out
+
+
+func _tree_row(parent: Node, recipe: Dictionary) -> void:
+	var rid := String(recipe.get("id", ""))
+	var active := Game.crafting_busy() and String(Game.craft_job.get("recipe_id", "")) == rid
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	parent.add_child(row)
+
+	var input_box := VBoxContainer.new()
+	input_box.custom_minimum_size = Vector2(188, 0)
+	input_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	input_box.add_theme_constant_override("separation", 1)
+	row.add_child(input_box)
+	_label(input_box, "INPUT", 8, MUTED)
+	var in_line := _label(input_box, _inputs_text(recipe), 10, _io_color(recipe))
+	in_line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	in_line.custom_minimum_size = Vector2(0, 0)
+
+	var arrow_in := _label(row, "→", 14, ACCENT)
+	arrow_in.custom_minimum_size = Vector2(16, 0)
+	arrow_in.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+
+	var mid := VBoxContainer.new()
+	mid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	mid.add_theme_constant_override("separation", 2)
+	row.add_child(mid)
+	var name_row := HBoxContainer.new()
+	name_row.add_theme_constant_override("separation", 8)
+	mid.add_child(name_row)
+	_label(name_row, "%s   //   T%d" % [String(recipe.get("name", "")), int(recipe.get("tier", 0))],
+		12, TEXT)
+	var unlocked := Game.recipe_unlocked(recipe)
+	var status := "RUN" if active else ("READY" if unlocked else "LOCKED")
+	var status_color := ACCENT if active else (GREEN if unlocked else RED)
+	var st := _label(name_row, status, 9, status_color)
+	st.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	st.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	if active:
+		var bar := ProgressBar.new()
+		bar.min_value = 0.0
+		bar.max_value = 100.0
+		bar.value = Game.craft_progress() * 100.0
+		bar.show_percentage = false
+		bar.custom_minimum_size = Vector2(0, 8)
+		var fill := StyleBoxFlat.new()
+		fill.bg_color = ACCENT
+		fill.set_corner_radius_all(3)
+		bar.add_theme_stylebox_override("fill", fill)
+		var bg := StyleBoxFlat.new()
+		bg.bg_color = Color(0.02, 0.05, 0.09, 0.95)
+		bg.set_corner_radius_all(3)
+		bar.add_theme_stylebox_override("background", bg)
+		mid.add_child(bar)
+		var status_label := _label(mid, "RUN %d  //  %d%%  //  ETA %s" % [
+			Game.craft_job_runs(), int(round(Game.craft_progress() * 100.0)),
+			_duration_text(Game.craft_time_left()),
+		], 9, GOLD)
+		_job_visuals.append({ "bar": bar, "fill": fill, "label": status_label })
+	else:
+		var queued := Game.craft_queue_count(rid)
+		if queued > 0:
+			_label(mid, "QUEUED x%d" % queued, 9, GOLD)
+		else:
+			_label(mid, "IDLE  //  queue below", 9, MUTED)
+
+	var arrow_out := _label(row, "→", 14, ACCENT)
+	arrow_out.custom_minimum_size = Vector2(16, 0)
+	arrow_out.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+
+	var out_box := VBoxContainer.new()
+	out_box.custom_minimum_size = Vector2(168, 0)
+	out_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(out_box)
+	_label(out_box, "OUTPUT", 8, MUTED)
+	var out_line := _label(out_box, _outputs_text(recipe), 12, GREEN)
+	out_line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	out_line.custom_minimum_size = Vector2(0, 0)
 
 
 func _production_queue_view(v: VBoxContainer) -> void:
@@ -1150,6 +1290,7 @@ func _build_market_tab(v: VBoxContainer) -> void:
 	_label(v, "%s   //   REP %d   //   %s" % [
 		DB.faction_name(fid).to_upper(), rep, _standing(rep),
 	], 13, DB.faction_color(fid))
+	_market_price_panel(v)
 	_heading(v, "SYSTEM EVENTS")
 	var events := Game.active_events_for(Game.current_system)
 	if events.is_empty():
@@ -1248,6 +1389,59 @@ func _build_market_sell(v: VBoxContainer) -> void:
 		bs.pressed.connect(_sell_contraband.bind(iid, -1))
 	_label(v, "HEAT  %d  //  FINES PAID  %d" % [int(Game.heat_for(Game.current_system)), Game.enforcement_fines], 11,
 		RED if Game.heat_for(Game.current_system) > 40.0 else MUTED)
+
+
+func _market_price_panel(v: VBoxContainer) -> void:
+	var ids := DB.buyable_ids()
+	if ids.is_empty():
+		return
+	var string_ids: Array = ids.map(func(x): return String(x))
+	if _market_chart_item not in string_ids:
+		_market_chart_item = String(ids[0])
+	_heading(v, "PRICE ACTION  //  CANDLES")
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", 12)
+	v.add_child(top)
+	var select := OptionButton.new()
+	select.add_theme_font_size_override("font_size", 13)
+	select.custom_minimum_size = Vector2(260, 30)
+	for i in range(ids.size()):
+		var iid := String(ids[i])
+		select.add_item(DB.item_name(iid), i)
+		select.set_item_metadata(i, iid)
+		if iid == _market_chart_item:
+			select.select(i)
+	select.item_selected.connect(_select_market_chart_item)
+	_market_chart_option = select
+	top.add_child(select)
+	var item := _market_chart_item
+	var history := Game.price_history_for(Game.current_system, item)
+	var last := Game.sell_price(item, 1)
+	var trend := Game.price_trend(Game.current_system, item)
+	var change := 0.0
+	if history.size() >= 2:
+		var before := float(history[history.size() - 2])
+		if before > 0.0:
+			change = (float(history[history.size() - 1]) - before) / before * 100.0
+	var price := _label(top, "%d cr" % last, 20, TEXT)
+	price.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var delta := _label(top, "%s   %+.1f%%" % [trend, change], 12,
+		GREEN if trend == "UP" else (RED if trend == "DOWN" else MUTED))
+	delta.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	var chart = PriceChartScript.new()
+	chart.candle = true
+	chart.history = history
+	chart.color = DB.item_color(item)
+	chart.custom_minimum_size = Vector2(0, 150)
+	v.add_child(chart)
+	_label(v, "EACH CANDLE IS ONE SNAPSHOT  //  GREEN = RISING  //  RED = FALLING", 9, MUTED)
+
+
+func _select_market_chart_item(index: int) -> void:
+	if _market_chart_option == null or not is_instance_valid(_market_chart_option):
+		return
+	_market_chart_item = String(_market_chart_option.get_item_metadata(index))
+	call_deferred("_rebuild")
 
 
 func _build_order_panel(v: VBoxContainer) -> void:
@@ -1368,6 +1562,7 @@ func _build_cargo_tab(v: VBoxContainer) -> void:
 	_label(v, "STATION  %d / %d   //   FREE %d" % [
 		Game.storage_used(), Game.storage_capacity(), Game.storage_free(),
 	], 14, GREEN if Game.storage_free() > 0 else RED)
+	_build_cargo_load_card(v)
 
 	var expansions := Game.storage_expansion_count()
 	var maxed := Game.storage_expansion_maxed()
@@ -1508,6 +1703,56 @@ func _build_cargo_tab(v: VBoxContainer) -> void:
 	send.pressed.connect(_transfer_cargo_from_panel)
 	_label(v, "Direct cargo handoff to a pilot in the same system. The recipient's free cargo space is respected; any excess is returned.", 10, MUTED)
 	_on_cargo_item_selected(0)
+
+
+func _build_cargo_load_card(v: VBoxContainer) -> void:
+	var card := _card(v)
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 10)
+	card.add_child(head)
+	var title := _label(head, "CARGO WEIGHT CALCULATOR", 13, GOLD)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_label(head, "SHIP HOLD", 10, MUTED)
+	_load_meter(card, "HOLD", Game.cargo_used(), Game.cargo_capacity, ACCENT)
+	var hull_mass := int(round(Game.hull_max))
+	_load_meter(card, "JUMP MASS", Game.cargo_used() + hull_mass,
+		Game.cargo_capacity + hull_mass, GOLD)
+	_label(card, "FREE %d   //   VALUE %d cr   //   %d units" % [
+		Game.free_capacity(), Game.cargo_total_value(), Game.cargo_total_units(),
+	], 11, TEXT)
+	var pct := int(round(100.0 * float(Game.cargo_used()) / maxf(1.0, float(Game.cargo_capacity))))
+	var note := "WITHIN SAFE JUMP LIMIT"
+	if pct >= 90:
+		note = "OVERLOAD  //  JUMP FUEL PENALTY"
+	elif pct >= 75:
+		note = "HEAVY LOAD  //  JUMP FUEL PENALTY"
+	_label(card, "LOAD %d%%   //   %s" % [pct, note], 10,
+		RED if pct >= 90 else (GOLD if pct >= 75 else MUTED))
+
+
+func _load_meter(parent: Node, caption: String, used: int, cap: int, color: Color) -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	parent.add_child(row)
+	var name_label := _label(row, caption, 10, MUTED)
+	name_label.custom_minimum_size = Vector2(86, 0)
+	var bar := ProgressBar.new()
+	bar.min_value = 0.0
+	bar.max_value = 100.0
+	bar.value = clampf(100.0 * float(used) / maxf(1.0, float(cap)), 0.0, 100.0)
+	bar.show_percentage = false
+	bar.custom_minimum_size = Vector2(0, 10)
+	bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var fill := StyleBoxFlat.new()
+	fill.bg_color = color
+	fill.set_corner_radius_all(3)
+	bar.add_theme_stylebox_override("fill", fill)
+	var bg := StyleBoxFlat.new()
+	bg.bg_color = Color(0.02, 0.05, 0.09, 0.95)
+	bg.set_corner_radius_all(3)
+	bar.add_theme_stylebox_override("background", bg)
+	row.add_child(bar)
+	_label(row, "%d / %d" % [used, cap], 10, TEXT)
 
 
 func _on_cargo_item_selected(index: int) -> void:
