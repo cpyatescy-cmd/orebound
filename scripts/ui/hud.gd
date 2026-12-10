@@ -85,6 +85,8 @@ var _log_toggle: Button
 var _log_expanded := true
 var _docked_state := false
 var _pre_dock_mode := "objectives"
+var _personal_button: Button
+var _personal_menu: PopupMenu
 
 var _toast_layer: CanvasLayer
 var _toast_panel: PanelContainer
@@ -312,7 +314,27 @@ func _build_objectives_panel() -> void:
 	footer.modulate = Color(1, 1, 1, 0.25)
 	footer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(footer)
-	_contract_label = _label(v, "REP 0 reputation  ·  SKILLS 0 learned  ·  PTS 0 unspent", 10, MUTED)
+	var personal_row := HBoxContainer.new()
+	personal_row.add_theme_constant_override("separation", 8)
+	v.add_child(personal_row)
+	_personal_button = Button.new()
+	_personal_button.icon = load("res://assets/portraits/vey.svg") as Texture2D
+	_personal_button.expand_icon = true
+	_personal_button.flat = true
+	_personal_button.focus_mode = Control.FOCUS_NONE
+	_personal_button.custom_minimum_size = Vector2(34, 34)
+	_personal_button.tooltip_text = "Personal: Skills, Research, Cargo, Story"
+	_personal_button.pressed.connect(_toggle_personal_menu)
+	personal_row.add_child(_personal_button)
+	_personal_menu = PopupMenu.new()
+	_personal_menu.add_item(Loc.t("tab.skills", "Skills"), 0)
+	_personal_menu.add_item(Loc.t("tab.research", "Research"), 1)
+	_personal_menu.add_item(Loc.t("tab.cargo", "Cargo"), 2)
+	_personal_menu.add_item(Loc.t("tab.story", "Story"), 3)
+	_personal_menu.id_pressed.connect(_on_personal_menu_id)
+	add_child(_personal_menu)
+	_contract_label = _label(personal_row, "REP 0 reputation  ·  SKILLS 0 learned  ·  PTS 0 unspent", 10, MUTED)
+	_contract_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_contract_label.tooltip_text = "REP = faction reputation. SKILLS = learned skills. PTS = unspent skill points."
 	_contract_slots_label = _label(v, "CONTRACTS 0 / 0 active slots", 10, GOLD)
 	_contract_slots_label.tooltip_text = "Active contracts / available contract slots. Turn-ins pay credits, reputation and skill points."
@@ -345,11 +367,36 @@ func _toggle_log() -> void:
 	_apply_log_visibility()
 
 
+func _toggle_personal_menu() -> void:
+	if _personal_menu == null or _personal_button == null:
+		return
+	_personal_menu.position = Vector2i(
+		_personal_button.global_position + Vector2(0, _personal_button.size.y + 4))
+	_personal_menu.popup()
+
+
+func _on_personal_menu_id(id: int) -> void:
+	var titles := [
+		Loc.t("tab.skills", "Skills"),
+		Loc.t("tab.research", "Research"),
+		Loc.t("tab.cargo", "Cargo"),
+		Loc.t("tab.story", "Story"),
+	]
+	if id < 0 or id >= titles.size():
+		return
+	if main != null and main.station_ui != null and main.station_ui.is_open():
+		main.station_ui._select_page_by_title(String(titles[id]))
+	else:
+		Game.toast.emit("Dock at a station to open personal pages", Color("#ffb454"))
+
+
 func _apply_log_visibility() -> void:
 	var mobile := Game.is_mobile()
 	var body := _log_expanded or not mobile
 	if _contract_label != null:
 		_contract_label.visible = body
+	if _personal_button != null:
+		_personal_button.visible = body
 	if _contract_slots_label != null:
 		_contract_slots_label.visible = body
 	if _log_progress_label != null:

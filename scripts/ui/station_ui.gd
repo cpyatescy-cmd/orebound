@@ -46,6 +46,10 @@ var _side_scroll: ScrollContainer
 var _sidebar_scroll := 0
 var _nav_panel: PanelContainer
 var _nav_bar: HFlowContainer
+var _sub_nav_panel: PanelContainer
+var _sub_nav: HFlowContainer
+var _category_buttons: Dictionary = {}
+var _nav_category := "INDUSTRY"
 var _header_bar: Control
 var _footer_label: Label
 var _factory_mode := false
@@ -635,6 +639,21 @@ func _rebuild() -> void:
 	_nav_bar.add_theme_constant_override("v_separation", 3)
 	nav_shell.add_child(_nav_bar)
 
+	var sub_shell := PanelContainer.new()
+	var sub_sb := _panel_style(Color(0.025, 0.045, 0.06, 0.9), Color(0.07, 0.14, 0.18, 0.8), 2)
+	sub_sb.content_margin_left = 8
+	sub_sb.content_margin_right = 8
+	sub_sb.content_margin_top = 4
+	sub_sb.content_margin_bottom = 4
+	sub_shell.add_theme_stylebox_override("panel", sub_sb)
+	v.add_child(sub_shell)
+	_sub_nav_panel = sub_shell
+	_sub_nav = HFlowContainer.new()
+	_sub_nav.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_sub_nav.add_theme_constant_override("h_separation", 3)
+	_sub_nav.add_theme_constant_override("v_separation", 2)
+	sub_shell.add_child(_sub_nav)
+
 	var body := HBoxContainer.new()
 	body.add_theme_constant_override("separation", 8 if _mobile() else 12)
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -780,8 +799,9 @@ func _header(v: VBoxContainer) -> void:
 			if not DB.factions.has(fid):
 				continue
 			var rep := Game.faction_rep(String(fid))
+			var short := String(DB.faction_data(String(fid)).get("short", DB.faction_name(String(fid))))
 			var chip := Label.new()
-			chip.text = "◆%d" % rep
+			chip.text = "%s ◆%d" % [short, rep]
 			chip.add_theme_font_size_override("font_size", 8)
 			chip.add_theme_color_override("font_color", DB.faction_color(String(fid)))
 			chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -941,37 +961,54 @@ func _fit_page_width(node: Node) -> void:
 
 func _build_sidebar() -> void:
 	var mobile := _mobile()
-	if _nav_bar == null:
+	if _nav_bar == null or _sub_nav == null:
 		return
 	for child in _nav_bar.get_children():
 		child.queue_free()
+	for child in _sub_nav.get_children():
+		child.queue_free()
 	_page_buttons.clear()
+	_category_buttons.clear()
 	_skill_nav_style = null
+	if _tab_index >= 0 and _tab_index < _page_categories.size():
+		_nav_category = String(_page_categories[_tab_index])
 	var normal_nav := _nav_style(false)
 	var hover_nav := _nav_style(false, true)
-	var last_category := ""
+	var categories: Array = []
+	for c in _page_categories:
+		var cat := String(c)
+		if cat != "PERSONAL" and cat not in categories:
+			categories.append(cat)
+	for cat in categories:
+		var cat_btn := Button.new()
+		cat_btn.text = String(cat)
+		cat_btn.flat = false
+		cat_btn.alignment = HORIZONTAL_ALIGNMENT_CENTER
+		cat_btn.add_theme_font_size_override("font_size", 15 if mobile else 12)
+		cat_btn.add_theme_color_override("font_color", MUTED)
+		cat_btn.add_theme_color_override("font_hover_color", ACCENT)
+		cat_btn.add_theme_color_override("font_pressed_color", ACCENT)
+		cat_btn.add_theme_color_override("font_focus_color", ACCENT)
+		cat_btn.custom_minimum_size = Vector2(0, 40 if mobile else 30)
+		cat_btn.add_theme_stylebox_override("normal", normal_nav)
+		cat_btn.add_theme_stylebox_override("hover", hover_nav)
+		cat_btn.add_theme_stylebox_override("pressed", hover_nav)
+		cat_btn.add_theme_stylebox_override("focus", normal_nav)
+		cat_btn.pressed.connect(_on_category_selected.bind(String(cat)))
+		_nav_bar.add_child(cat_btn)
+		_category_buttons[String(cat)] = cat_btn
 	for i in range(_page_titles.size()):
 		var category := String(_page_categories[i])
-		if category != last_category:
-			last_category = category
-			var head := Label.new()
-			head.text = "// %s" % category
-			head.add_theme_font_size_override("font_size", 9 if mobile else 8)
-			head.add_theme_color_override("font_color", ACCENT_DIM)
-			head.add_theme_constant_override("outline_size", 0)
-			head.custom_minimum_size = Vector2(0, 28 if mobile else 26)
-			head.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-			_nav_bar.add_child(head)
 		var btn := Button.new()
 		btn.text = "%s  %s" % [_icons_for(i), String(_page_titles[i])]
 		btn.flat = false
 		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		btn.add_theme_font_size_override("font_size", 15 if mobile else 12)
+		btn.add_theme_font_size_override("font_size", 15 if mobile else 11)
 		btn.add_theme_color_override("font_color", MUTED)
 		btn.add_theme_color_override("font_hover_color", ACCENT)
 		btn.add_theme_color_override("font_pressed_color", ACCENT)
 		btn.add_theme_color_override("font_focus_color", ACCENT)
-		btn.custom_minimum_size = Vector2(0, 40 if mobile else 28)
+		btn.custom_minimum_size = Vector2(0, 38 if mobile else 26)
 		btn.add_theme_stylebox_override("normal", normal_nav)
 		btn.add_theme_stylebox_override("hover", hover_nav)
 		btn.add_theme_stylebox_override("pressed", hover_nav)
@@ -981,8 +1018,54 @@ func _build_sidebar() -> void:
 			for state in ["normal", "hover", "pressed", "focus"]:
 				btn.add_theme_stylebox_override(state, _skill_nav_style)
 		btn.pressed.connect(_select_page.bind(i))
-		_nav_bar.add_child(btn)
+		_sub_nav.add_child(btn)
 		_page_buttons.append(btn)
+	_refresh_nav_visibility()
+
+
+func _on_category_selected(category: String) -> void:
+	if category == _nav_category and _sub_nav_panel != null and _sub_nav_panel.visible:
+		_sub_nav_panel.visible = false
+		return
+	_nav_category = category
+	var target := -1
+	for i in range(_page_categories.size()):
+		if String(_page_categories[i]) == category:
+			target = i
+			break
+	if target >= 0:
+		_select_page(target)
+	else:
+		_refresh_nav_visibility()
+
+
+func _refresh_nav_visibility() -> void:
+	if _sub_nav_panel == null:
+		return
+	_sub_nav_panel.visible = not _nav_category.is_empty()
+	for i in range(_page_buttons.size()):
+		var btn: Button = _page_buttons[i]
+		if btn == null or not is_instance_valid(btn):
+			continue
+		var category := String(_page_categories[i]) if i < _page_categories.size() else ""
+		var active := i == _tab_index
+		btn.visible = category == _nav_category
+		btn.add_theme_color_override("font_color", ACCENT if active else MUTED)
+		btn.modulate = Color.WHITE
+		var skills_pulse := String(_page_titles[i]) == Loc.t("tab.skills", "Skills") \
+			and Game.skill_points > 0 and _skill_nav_style != null
+		if not skills_pulse:
+			var st := _nav_style(active)
+			btn.add_theme_stylebox_override("normal", st)
+			btn.add_theme_stylebox_override("focus", st)
+	for key in _category_buttons:
+		var cat_btn: Button = _category_buttons[key]
+		if cat_btn == null or not is_instance_valid(cat_btn):
+			continue
+		var active_cat := String(key) == _nav_category
+		cat_btn.add_theme_color_override("font_color", ACCENT if active_cat else MUTED)
+		cat_btn.add_theme_stylebox_override("normal", _nav_style(active_cat))
+		cat_btn.add_theme_stylebox_override("focus", _nav_style(active_cat))
 
 
 func _rail_heading(text: String) -> void:
@@ -1109,18 +1192,11 @@ func _select_page(index: int) -> void:
 	index = clampi(index, 0, _page_controls.size() - 1)
 	_tab_index = index
 	Game.ui_layout["tab"] = index
+	if index < _page_categories.size():
+		_nav_category = String(_page_categories[index])
 	for i in range(_page_controls.size()):
 		_page_controls[i].visible = i == index
-		if i < _page_buttons.size() and is_instance_valid(_page_buttons[i]):
-			var active := i == index
-			_page_buttons[i].add_theme_color_override("font_color", ACCENT if active else MUTED)
-			_page_buttons[i].modulate = Color.WHITE
-			var skills_pulse := String(_page_titles[i]) == Loc.t("tab.skills", "Skills") \
-				and Game.skill_points > 0 and _skill_nav_style != null
-			if not skills_pulse:
-				var st := _nav_style(active)
-				_page_buttons[i].add_theme_stylebox_override("normal", st)
-				_page_buttons[i].add_theme_stylebox_override("focus", st)
+	_refresh_nav_visibility()
 	if index < _page_buttons.size() and is_instance_valid(_page_buttons[index]):
 		_page_buttons[index].grab_focus()
 	var is_factory := String(_page_titles[index]) == Loc.t("tab.factory", "Factory Floor")
@@ -1144,6 +1220,8 @@ func _set_factory_mode(enabled: bool) -> void:
 			_header_bar.visible = false
 		if _nav_panel != null and is_instance_valid(_nav_panel):
 			_nav_panel.visible = false
+		if _sub_nav_panel != null and is_instance_valid(_sub_nav_panel):
+			_sub_nav_panel.visible = false
 		if _side_panel != null and is_instance_valid(_side_panel):
 			_side_panel.visible = false
 		if _footer_label != null and is_instance_valid(_footer_label):
@@ -1172,6 +1250,8 @@ func _set_factory_mode(enabled: bool) -> void:
 			_header_bar.visible = true
 		if _nav_panel != null and is_instance_valid(_nav_panel):
 			_nav_panel.visible = true
+		if _sub_nav_panel != null and is_instance_valid(_sub_nav_panel):
+			_sub_nav_panel.visible = not _nav_category.is_empty()
 		if _side_panel != null and is_instance_valid(_side_panel):
 			_side_panel.visible = true
 		if _footer_label != null and is_instance_valid(_footer_label):
