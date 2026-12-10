@@ -1,12 +1,14 @@
 extends Control
 ## A real star-map canvas. Systems are placed from their galaxy coordinates.
-## Undiscovered systems appear only as dim unidentified contacts; their name,
-## faction, ore and prices are hidden until a jump reveals them.
+## Undiscovered systems stay hidden until a jump reveals them.
 ##
-## Left-click a contact to inspect it. Left-click a legend row to toggle that
-## layer. Right-click anywhere to drop or remove a navigation pin.
+## Left-click or tap a contact to inspect it. Left-click/tap-drag pans while
+## zoomed. Double-click or double-tap opens that system's local view. Left-click
+## a legend row to toggle that layer. Right-click drops or removes a nav pin.
 
 signal system_picked(system_id: String)
+signal system_opened(system_id: String)
+signal view_changed(zoom: float, pan: Vector2)
 
 var systems: Array = []
 var selected_id := ""
@@ -24,11 +26,17 @@ var _pulse := 0.0
 var _hover_id := ""
 var _legend_rows: Array = []
 var _zoom := 1.0
+var _pan := Vector2.ZERO
+var _dragging := false
+var _drag_moved := false
+var _drag_last := Vector2.ZERO
+var _press_pos := Vector2.ZERO
 
 
 func _ready() -> void:
 	if custom_minimum_size.y <= 0.0:
 		custom_minimum_size = Vector2(0, 340)
+	clip_contents = true
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	focus_mode = Control.FOCUS_ALL
@@ -49,35 +57,103 @@ func _gui_input(event: InputEvent) -> void:
 		_zoom_by(1.0 - event.delta.y * 0.004)
 		accept_event()
 		return
+	if event is InputEventMouseButton:
+		if event.pressed:
+			if event.button_index == MOUSE_BUTTON_WHEEL_UP:
+				_zoom_by(1.15)
+				accept_event()
+				return
+			if event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+				_zoom_by(1.0 / 1.15)
+				accept_event()
+				return
+			if event.button_index == MOUSE_BUTTON_LEFT:
+				grab_focus()
+				if _toggle_legend_at(event.position):
+					accept_event()
+					return
+				if event.double_click:
+					var double_hit := _hit_test(event.position)
+					if not double_hit.is_empty():
+						selected_id = double_hit
+						system_picked.emit(double_hit)
+						system_opened.emit(double_hit)
+						accept_event()
+						return
+				_dragging = true
+				_drag_moved = false
+				_drag_last = event.position
+				_press_pos = event.position
+				accept_event()
+				return
+			if event.button_index == MOUSE_BUTTON_RIGHT:
+				_toggle_pin_at(event.position)
+				accept_event()
+			return
+		if event.button_index == MOUSE_BUTTON_LEFT and _dragging:
+			_dragging = false
+			if not _drag_moved:
+				var hit := _hit_test(event.position)
+				if not hit.is_empty():
+					selected_id = hit
+					system_picked.emit(hit)
+			accept_event()
+		return
 	if event is InputEventMouseMotion:
+		if _dragging:
+			var delta: Vector2 = event.position - _drag_last
+			_drag_last = event.position
+			if event.position.distance_to(_press_pos) > 4.0:
+				_drag_moved = true
+			if _drag_moved:
+				_pan_by(delta)
+				accept_event()
+				return
 		var hit := _hit_test(event.position)
 		if hit != _hover_id:
 			_hover_id = hit
 			mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if not hit.is_empty() else Control.CURSOR_ARROW
 			queue_redraw()
-	elif event is InputEventMouseButton and event.pressed:
-		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
-			_zoom_by(1.15)
-			accept_event()
-			return
-		if event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-			_zoom_by(1.0 / 1.15)
-			accept_event()
-			return
-		if event.button_index == MOUSE_BUTTON_LEFT:
-			grab_focus()
+		return
+	if event is InputEventScreenTouch:
+		if event.pressed:
 			if _toggle_legend_at(event.position):
 				accept_event()
 				return
-			var hit := _hit_test(event.position)
-			if not hit.is_empty():
-				selected_id = hit
-				system_picked.emit(hit)
-				accept_event()
-		elif event.button_index == MOUSE_BUTTON_RIGHT:
-			_toggle_pin_at(event.position)
+			if event.double_tap:
+				var tap_hit := _hit_test(event.position)
+				if not tap_hit.is_empty():
+					selected_id = tap_hit
+					system_picked.emit(tap_hit)
+					system_opened.emit(tap_hit)
+					accept_event()
+					return
+			_dragging = true
+			_drag_moved = false
+			_drag_last = event.position
+			_press_pos = event.position
 			accept_event()
-	elif event is InputEventKey or event is InputEventJoypadButton:
+			return
+		if _dragging:
+			_dragging = false
+			if not _drag_moved:
+				var hit := _hit_test(event.position)
+				if not hit.is_empty():
+					selected_id = hit
+					system_picked.emit(hit)
+			accept_event()
+		return
+	if event is InputEventScreenDrag:
+		if _dragging:
+			var delta: Vector2 = event.position - _drag_last
+			_drag_last = event.position
+			if event.position.distance_to(_press_pos) > 6.0:
+				_drag_moved = true
+			if _drag_moved:
+				_pan_by(delta)
+				accept_event()
+		return
+	if event is InputEventKey or event is InputEventJoypadButton:
 		if event.is_action_pressed("ui_right") or event.is_action_pressed("ui_down"):
 			_cycle_selection(1)
 			accept_event()
@@ -90,9 +166,32 @@ func _gui_input(event: InputEvent) -> void:
 			accept_event()
 
 
-func _zoom_by(factor: float) -> void:
-	_zoom = clampf(_zoom * factor, 0.6, 2.6)
+func _pan_limit() -> Vector2:
+	## Same clamp as the local system map: panning only reveals the extra map
+	## area opened up by zooming, never pushes the pane off the view.
+	return size * 0.5 * maxf(0.0, _zoom - 1.0)
+
+
+func _pan_by(delta: Vector2) -> void:
+	var limit := _pan_limit()
+	_pan = (_pan + delta).clamp(-limit, limit)
+	view_changed.emit(_zoom, _pan)
 	queue_redraw()
+
+
+func _clamp_pan() -> void:
+	if size.x <= 0.0 or size.y <= 0.0:
+		queue_redraw()
+		return
+	var limit := _pan_limit()
+	_pan = _pan.clamp(-limit, limit)
+	view_changed.emit(_zoom, _pan)
+	queue_redraw()
+
+
+func _zoom_by(factor: float) -> void:
+	_zoom = clampf(_zoom * factor, 0.6, 3.0)
+	_clamp_pan()
 
 
 func _cycle_selection(step: int) -> void:
@@ -162,7 +261,7 @@ func _screen_transform() -> Dictionary:
 	var span := maxv - minv
 	var scale_v := minf(usable.x / span.x, usable.y / span.y) * _zoom
 	var center_map := (minv + maxv) * 0.5
-	var center_screen := size * 0.5
+	var center_screen := size * 0.5 + _pan
 	return {"scale": scale_v, "center": center_map, "screen": center_screen}
 
 
@@ -177,6 +276,9 @@ func _screen_to_map(local: Vector2) -> Vector2:
 
 
 func _entry_visible(entry: Dictionary) -> bool:
+	# Uncharted contacts stay hidden until a jump reveals the system.
+	if not bool(entry.get("discovered", false)) and not bool(entry.get("current", false)):
+		return false
 	var deep := bool(entry.get("generated", false))
 	if deep and not bool(filters.get("deep", true)):
 		return false
@@ -251,7 +353,7 @@ func _draw() -> void:
 	_draw_legend()
 
 	draw_string(get_theme_default_font(), Vector2(16, size.y - 16),
-		"LEFT CLICK INSPECT / TOGGLE LEGEND  //  WHEEL OR PINCH TO ZOOM  //  RIGHT CLICK NAV PIN  //  DIM ? = UNCHARTED",
+		"LEFT CLICK / TAP INSPECT  //  DRAG TO PAN  //  WHEEL OR PINCH TO ZOOM  //  DOUBLE CLICK / TAP OPENS SYSTEM VIEW  //  RIGHT CLICK NAV PIN",
 		HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(0.45, 0.6, 0.75, 0.8))
 
 
@@ -259,53 +361,46 @@ func _draw_system(entry: Dictionary) -> void:
 	var id := String(entry.get("id", ""))
 	var gp: Array = entry.get("pos", [0.0, 0.0])
 	var p := _to_screen(Vector2(float(gp[0]), float(gp[1])))
-	var discovered := bool(entry.get("discovered", false))
 	var col := Color(String(entry.get("color", "#7f90a8")))
 	var selected := id == selected_id
 	var current := id == current_id
 	var locked := bool(entry.get("locked", false))
-	if discovered:
-		var glow := 15.0 + (3.0 * sin(_pulse * 2.4 + float(id.hash() % 7))) if selected else 12.0
-		draw_circle(p, glow, Color(col.r, col.g, col.b, 0.10))
-		draw_circle(p, 6.0, col)
-		draw_arc(p, 11.0, 0.0, TAU, 24, Color(col.r, col.g, col.b, 0.7), 1.4)
+	var glow := 15.0 + (3.0 * sin(_pulse * 2.4 + float(id.hash() % 7))) if selected else 12.0
+	draw_circle(p, glow, Color(col.r, col.g, col.b, 0.10))
+	draw_circle(p, 6.0, col)
+	draw_arc(p, 11.0, 0.0, TAU, 24, Color(col.r, col.g, col.b, 0.7), 1.4)
+	if locked:
+		draw_arc(p, 15.0, -0.6, 0.6, 14, Color(1.0, 0.35, 0.35, 0.85), 1.6)
+		draw_arc(p, 15.0, PI - 0.6, PI + 0.6, 14, Color(1.0, 0.35, 0.35, 0.85), 1.6)
+	if current:
+		draw_arc(p, 17.0 + 2.0 * sin(_pulse * 3.0), 0.0, TAU, 32, Color(0.43, 0.9, 0.65, 0.9), 2.0)
+	if bool(entry.get("claimable", false)):
+		draw_arc(p, 13.0, -0.5, 0.5, 12, Color(1.0, 0.81, 0.42, 0.55), 1.2)
+	if bool(filters.get("claims", true)) and int(entry.get("claims", 0)) > 0:
+		draw_arc(p, 20.0, 0.35, PI - 0.35, 18, Color(0.43, 0.9, 0.65, 0.8), 1.5)
+		_draw_claim_markers(p, int(entry.get("claims", 0)))
+	if bool(filters.get("property", true)) and int(entry.get("outposts", 0)) > 0:
+		_draw_property_marker(p)
+	if int(entry.get("signal", 0)) > 0:
+		var sq := p + Vector2(18, -20)
+		var sd := PackedVector2Array([
+			sq + Vector2(0, -5), sq + Vector2(5, 0), sq + Vector2(0, 5), sq + Vector2(-5, 0),
+		])
+		draw_colored_polygon(sd, Color(0.78, 0.61, 1.0, 0.95))
+		draw_arc(sq, 8.0, 0.0, TAU, 18, Color(0.78, 0.61, 1.0, 0.55), 1.0)
+	if float(entry.get("war", 0.0)) > 0.08:
+		draw_arc(p, 24.0 + 2.0 * sin(_pulse * 3.0), 0.0, TAU, 32, Color(1.0, 0.42, 0.3, 0.65), 1.8)
+	var label := String(entry.get("name", id))
+	draw_string(get_theme_default_font(), p + Vector2(-90, 25), label, HORIZONTAL_ALIGNMENT_CENTER, 180, 12,
+		Color(0.82, 0.9, 1.0, 0.92) if selected or current else Color(0.62, 0.74, 0.88, 0.8))
+	if id == _hover_id:
+		var detail := ""
 		if locked:
-			draw_arc(p, 15.0, -0.6, 0.6, 14, Color(1.0, 0.35, 0.35, 0.85), 1.6)
-			draw_arc(p, 15.0, PI - 0.6, PI + 0.6, 14, Color(1.0, 0.35, 0.35, 0.85), 1.6)
-		if current:
-			draw_arc(p, 17.0 + 2.0 * sin(_pulse * 3.0), 0.0, TAU, 32, Color(0.43, 0.9, 0.65, 0.9), 2.0)
-		if bool(entry.get("claimable", false)):
-			draw_arc(p, 13.0, -0.5, 0.5, 12, Color(1.0, 0.81, 0.42, 0.55), 1.2)
-		if bool(filters.get("claims", true)) and int(entry.get("claims", 0)) > 0:
-			draw_arc(p, 20.0, 0.35, PI - 0.35, 18, Color(0.43, 0.9, 0.65, 0.8), 1.5)
-			_draw_claim_markers(p, int(entry.get("claims", 0)))
-		if bool(filters.get("property", true)) and int(entry.get("outposts", 0)) > 0:
-			_draw_property_marker(p)
-		if int(entry.get("signal", 0)) > 0:
-			var sq := p + Vector2(18, -20)
-			var sd := PackedVector2Array([
-				sq + Vector2(0, -5), sq + Vector2(5, 0), sq + Vector2(0, 5), sq + Vector2(-5, 0),
-			])
-			draw_colored_polygon(sd, Color(0.78, 0.61, 1.0, 0.95))
-			draw_arc(sq, 8.0, 0.0, TAU, 18, Color(0.78, 0.61, 1.0, 0.55), 1.0)
-		if float(entry.get("war", 0.0)) > 0.08:
-			draw_arc(p, 24.0 + 2.0 * sin(_pulse * 3.0), 0.0, TAU, 32, Color(1.0, 0.42, 0.3, 0.65), 1.8)
-	else:
-		draw_circle(p, 4.0, Color(0.35, 0.42, 0.52, 0.8))
-		draw_arc(p, 8.0, 0.0, TAU, 16, Color(0.35, 0.42, 0.52, 0.35), 1.0)
-		draw_string(get_theme_default_font(), p + Vector2(-3.5, 3.5), "?", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color(0.62, 0.7, 0.82, 0.85))
-	if discovered:
-		var label := String(entry.get("name", id))
-		draw_string(get_theme_default_font(), p + Vector2(-90, 25), label, HORIZONTAL_ALIGNMENT_CENTER, 180, 12,
-			Color(0.82, 0.9, 1.0, 0.92) if selected or current else Color(0.62, 0.74, 0.88, 0.8))
-		if id == _hover_id:
-			var detail := ""
-			if locked:
-				detail = "LOCKED // " + String(entry.get("gate", "TECH REQUIRED"))
-			else:
-				detail = "TIER %d  //  RISK %d%%" % [int(entry.get("tier", 0)), int(float(entry.get("risk", 0.0)) * 100.0)]
-			draw_string(get_theme_default_font(), p + Vector2(-110, 39), detail, HORIZONTAL_ALIGNMENT_CENTER, 220, 10,
-				Color(1.0, 0.45, 0.45, 0.95) if locked else Color(0.55, 0.68, 0.82, 0.9))
+			detail = "LOCKED // " + String(entry.get("gate", "TECH REQUIRED"))
+		else:
+			detail = "TIER %d  //  RISK %d%%" % [int(entry.get("tier", 0)), int(float(entry.get("risk", 0.0)) * 100.0)]
+		draw_string(get_theme_default_font(), p + Vector2(-110, 39), detail, HORIZONTAL_ALIGNMENT_CENTER, 220, 10,
+			Color(1.0, 0.45, 0.45, 0.95) if locked else Color(0.55, 0.68, 0.82, 0.9))
 
 
 func _draw_claim_markers(p: Vector2, count: int) -> void:

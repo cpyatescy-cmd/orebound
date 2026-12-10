@@ -16,6 +16,7 @@ const FactoryTooltipScript := preload("res://scripts/ui/factory_tooltip.gd")
 
 var main
 var system_id := "sol"
+var live_world := true
 var _t := 0.0
 var _tip
 var _touch_hold_time := 0.0
@@ -188,7 +189,7 @@ func entries() -> Array:
 			"radius": maxf(4.0, float(planet.get("radius", 300.0)) * 1.45 * 0.18),
 			"color": Color(String(planet.get("base", "#2c5478"))),
 		})
-	if main != null and "stations" in main and not main.stations.is_empty():
+	if live_world and main != null and "stations" in main and not main.stations.is_empty():
 		for station in main.stations:
 			if not is_instance_valid(station):
 				continue
@@ -207,7 +208,7 @@ func entries() -> Array:
 				"pos": Vector2(float(spos[0]), float(spos[1])) * scale,
 				"tier": String(station.get("tier", "hub")), "color": ACCENT,
 			})
-	if main != null and "large_asteroids" in main and not main.large_asteroids.is_empty():
+	if live_world and main != null and "large_asteroids" in main and not main.large_asteroids.is_empty():
 		for rock in main.large_asteroids:
 			if not is_instance_valid(rock):
 				continue
@@ -231,7 +232,7 @@ func entries() -> Array:
 				"color": DB.item_color(ore),
 			})
 	var unscanned := 0
-	if main != null and "asteroids" in main:
+	if live_world and main != null and "asteroids" in main:
 		for rock in main.asteroids:
 			if not is_instance_valid(rock):
 				continue

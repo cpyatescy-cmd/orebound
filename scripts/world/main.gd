@@ -105,6 +105,7 @@ var _menu_invite_edit: LineEdit
 var _menu_net_status: Label
 var _menu_avatar := "vey"
 var _menu_avatar_buttons: Array = []
+var _new_game_overlay: Control
 var _pause_layer: CanvasLayer
 var _pause_root: Control
 var _pause_options: VBoxContainer
@@ -311,18 +312,9 @@ func _build_main_menu() -> void:
 	menu_scroll.add_child(v)
 	_menu_label(v, "ORE  BOUND", 44, Color("#4fd1ff"))
 	_menu_label(v, "Industrial space sandbox  //  %s" % Game.VERSION, 14, Color("#7f90a8"))
-	_menu_label(v, "PILOT AVATAR", 11, Color("#7f90a8"))
-	var avatar_row := HBoxContainer.new()
-	avatar_row.add_theme_constant_override("separation", 6)
-	v.add_child(avatar_row)
-	_menu_avatar = Game.player_avatar if Game.player_avatar in Game.AVATAR_IDS else "vey"
-	_menu_avatar_buttons.clear()
-	for i in range(Game.AVATAR_IDS.size()):
-		_menu_avatar_buttons.append(_menu_avatar_button(avatar_row, String(Game.AVATAR_IDS[i]), i))
-	_refresh_menu_avatar()
 	v.add_child(HSeparator.new())
 	var new_btn := _menu_button(v, "NEW GAME", Color("#4fd1ff"))
-	new_btn.pressed.connect(func(): _start_game(true, _menu_seed()))
+	new_btn.pressed.connect(_open_new_game_picker)
 	var continue_btn := _menu_button(v, "CONTINUE", Color("#6ee7a8") if FileAccess.file_exists(Game.save_path) else Color("#7f90a8"))
 	continue_btn.disabled = not FileAccess.file_exists(Game.save_path)
 	continue_btn.pressed.connect(func():
@@ -598,6 +590,74 @@ func _menu_avatar_button(parent: Node, pid: String, index: int) -> Button:
 	b.pressed.connect(_select_menu_avatar.bind(index))
 	parent.add_child(b)
 	return b
+
+
+func _open_new_game_picker() -> void:
+	if _menu_root == null or not is_instance_valid(_menu_root):
+		return
+	_close_new_game_picker()
+	_menu_avatar = Game.player_avatar if Game.player_avatar in Game.AVATAR_IDS else "vey"
+	var shade := ColorRect.new()
+	shade.color = Color(0.0, 0.0, 0.0, 0.62)
+	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	shade.mouse_filter = Control.MOUSE_FILTER_STOP
+	shade.z_index = 50
+	_new_game_overlay = shade
+	_menu_root.add_child(shade)
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	shade.add_child(center)
+	var panel := PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.03, 0.06, 0.11, 0.98)
+	sb.border_color = Color(0.25, 0.5, 0.7, 0.75)
+	sb.set_border_width_all(1)
+	sb.set_corner_radius_all(12)
+	sb.content_margin_left = 26
+	sb.content_margin_right = 26
+	sb.content_margin_top = 22
+	sb.content_margin_bottom = 22
+	panel.add_theme_stylebox_override("panel", sb)
+	panel.custom_minimum_size = Vector2(520, 0)
+	center.add_child(panel)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 12)
+	panel.add_child(v)
+	_menu_label(v, "CHOOSE YOUR PILOT", 28, Color("#4fd1ff"))
+	_menu_label(v, "Select a portrait before the new run begins.", 12, Color("#7f90a8"))
+	var grid := GridContainer.new()
+	grid.columns = 4
+	grid.add_theme_constant_override("h_separation", 10)
+	grid.add_theme_constant_override("v_separation", 10)
+	v.add_child(grid)
+	_menu_avatar_buttons.clear()
+	for i in range(Game.AVATAR_IDS.size()):
+		var pick := _menu_avatar_button(grid, String(Game.AVATAR_IDS[i]), i)
+		pick.custom_minimum_size = Vector2(96, 96)
+		_menu_avatar_buttons.append(pick)
+	_refresh_menu_avatar()
+	v.add_child(HSeparator.new())
+	var actions := HBoxContainer.new()
+	actions.add_theme_constant_override("separation", 10)
+	v.add_child(actions)
+	var start := _menu_button(actions, "START RUN", Color("#4fd1ff"))
+	start.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	start.pressed.connect(_confirm_new_game)
+	var back := _menu_button(actions, "BACK", Color("#7f90a8"))
+	back.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	back.pressed.connect(_close_new_game_picker)
+
+
+func _confirm_new_game() -> void:
+	_close_new_game_picker()
+	_start_game(true, _menu_seed())
+
+
+func _close_new_game_picker() -> void:
+	if _new_game_overlay != null and is_instance_valid(_new_game_overlay):
+		_new_game_overlay.queue_free()
+	_new_game_overlay = null
+	_menu_avatar_buttons.clear()
 
 
 func _select_menu_avatar(index: int) -> void:
@@ -3076,6 +3136,8 @@ func _capture() -> void:
 		target = "res://_shot_upgrades.png"
 	elif _shot_fleet and _shot_dock:
 		target = "res://_shot_fleet.png"
+	elif _shot_starmap and _shot_dock:
+		target = "res://_shot_starmap.png"
 	elif _shot_belt:
 		target = "res://_shot_belt.png"
 	elif _shot_hub:
@@ -5692,6 +5754,57 @@ func _run_selftest() -> void:
 	Game.fuel_max = refuel_saved_max
 	Game.credits = refuel_saved_credits
 	test_ui._fuel_credits = 0
+	test_ui._starmap_local = false
+	test_ui._starmap_local_system = ""
+	test_ui._starmap_selected = Game.current_system
+	test_ui._select_page_by_title(Loc.t("tab.starmap", "Star Map"))
+	test_ui._rebuild()
+	var starmap_index := test_ui._page_titles.find(Loc.t("tab.starmap", "Star Map"))
+	var starmap_scroll: Control = test_ui._page_controls[starmap_index]
+	failures += _expect(starmap_scroll.vertical_scroll_mode == ScrollContainer.SCROLL_MODE_DISABLED,
+		"star map page stays unscrollable")
+	failures += _expect(test_ui._starmap_header != null and test_ui._starmap_header.visible
+		and not starmap_scroll.is_ancestor_of(test_ui._starmap_header),
+		"star map title and view tabs stay pinned")
+	var galaxy: Variant = test_ui._galaxy_map
+	failures += _expect(galaxy != null
+		and (galaxy.size_flags_vertical & Control.SIZE_EXPAND_FILL) != 0,
+		"galaxy map fills the remaining pane")
+	galaxy._zoom_by(1.5)
+	galaxy._pan_by(Vector2(40, 18))
+	var galaxy_zoom := float(galaxy._zoom)
+	var galaxy_pan := Vector2(galaxy._pan)
+	test_ui._pick_starmap(Game.current_system)
+	test_ui._rebuild()
+	galaxy = test_ui._galaxy_map
+	failures += _expect(is_equal_approx(float(galaxy._zoom), galaxy_zoom)
+		and Vector2(galaxy._pan).is_equal_approx(galaxy_pan),
+		"selecting a system keeps the galaxy map view")
+	galaxy._pan_by(Vector2(100000, 100000))
+	failures += _expect(Vector2(galaxy._pan).length() <= galaxy._pan_limit().length() + 0.5,
+		"galaxy map pan stays inside the pane")
+	var uncharted_hidden := true
+	for entry in galaxy.systems:
+		if not bool(entry.get("discovered", false)) and not bool(entry.get("current", false)) \
+				and galaxy._entry_visible(entry):
+			uncharted_hidden = false
+	uncharted_hidden = uncharted_hidden and galaxy._entry_visible({"discovered": true})
+	failures += _expect(uncharted_hidden, "galaxy map hides uncharted systems")
+	var open_system := Game.current_system
+	test_ui._open_starmap_system(open_system)
+	test_ui._rebuild()
+	failures += _expect(test_ui._starmap_local and test_ui._local_system() == open_system
+		and test_ui.find_children("*", "SystemMap", true, false).size() == 1,
+		"double click opens that system's local view")
+	test_ui._starmap_local = false
+	test_ui._starmap_selected = open_system
+	test_ui._rebuild()
+	var rail_has_destination := false
+	for node in test_ui._sidebar.find_children("*", "Button", true, false):
+		if String((node as Button).text).contains("DESTINATION"):
+			rail_has_destination = true
+	failures += _expect(test_ui._is_starmap_page() and rail_has_destination,
+		"star map selection and destination controls sit in the right rail")
 	failures += _expect(test_ui._page_controls[0].has_method("_drag_by"),
 		"station pages accept background drag scrolling")
 	failures += _expect(test_ui._contract_tab_buttons.size() == 5,
@@ -5849,8 +5962,11 @@ func _run_selftest() -> void:
 		"station window keeps clear of the mission log")
 	var common_page_width := 0.0
 	var pages_match := true
-	for scroll in test_ui._page_controls:
+	for i in range(test_ui._page_controls.size()):
+		var scroll: Control = test_ui._page_controls[i]
 		if scroll == null or not is_instance_valid(scroll):
+			continue
+		if String(test_ui._page_titles[i]) == Loc.t("tab.starmap", "Star Map"):
 			continue
 		if common_page_width <= 0.0:
 			common_page_width = scroll.custom_minimum_size.x

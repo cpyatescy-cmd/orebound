@@ -55,6 +55,11 @@ var _footer_label: Label
 var _factory_mode := false
 var _starmap_selected := ""
 var _starmap_local := false
+var _starmap_local_system := ""
+var _starmap_header: VBoxContainer
+var _galaxy_map
+var _galaxy_zoom := 1.0
+var _galaxy_pan := Vector2.ZERO
 var _local_pick_key := ""
 var _local_pick: Dictionary = {}
 var _local_map
@@ -564,6 +569,9 @@ func _rebuild() -> void:
 		_local_zoom = float(_local_map._zoom)
 		_local_pan = Vector2(_local_map._pan)
 		_local_pick_key = String(_local_map.selected_key)
+	if _galaxy_map != null and is_instance_valid(_galaxy_map):
+		_galaxy_zoom = float(_galaxy_map._zoom)
+		_galaxy_pan = Vector2(_galaxy_map._pan)
 	for c in _host.get_children():
 		_host.remove_child(c)
 		c.queue_free()
@@ -671,12 +679,24 @@ func _rebuild() -> void:
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	v.add_child(body)
 
+	var left_col := VBoxContainer.new()
+	left_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	left_col.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	left_col.add_theme_constant_override("separation", 6)
+	body.add_child(left_col)
+
+	_starmap_header = VBoxContainer.new()
+	_starmap_header.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_starmap_header.add_theme_constant_override("separation", 6)
+	_starmap_header.visible = false
+	left_col.add_child(_starmap_header)
+
 	var scroll_host := ScrollContainer.new()
 	scroll_host.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll_host.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll_host.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	scroll_host.clip_contents = true
-	body.add_child(scroll_host)
+	left_col.add_child(scroll_host)
 
 	var side_panel := PanelContainer.new()
 	var side_sb := _panel_style(Color(0.03, 0.055, 0.075, 0.94), Color(0.09, 0.17, 0.22, 0.9), 2)
@@ -924,10 +944,16 @@ func _add_page(title: String, category: String, icon: String, builder: Callable)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	scroll.clip_contents = true
 	scroll.visible = false
+	var nav_page := category == "NAVIGATION"
+	if nav_page:
+		# The star map fills the remaining window instead of scrolling.
+		scroll.custom_minimum_size = Vector2(0, 300)
+		scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_page_host.add_child(scroll)
 	var v := VBoxContainer.new()
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	v.custom_minimum_size = Vector2(_content_width, 0)
+	v.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	v.custom_minimum_size = Vector2(0, 0) if nav_page else Vector2(_content_width, 0)
 	v.add_theme_constant_override("separation", 9)
 	scroll.add_child(v)
 	_page_controls.append(scroll)
@@ -1109,6 +1135,9 @@ func _build_context_rail() -> void:
 		return
 	for child in _sidebar.get_children():
 		child.queue_free()
+	if _is_starmap_page():
+		_build_starmap_context_rail()
+		return
 	var sys_name := String(DB.system_data(Game.current_system).get("name", Game.current_system)).to_upper()
 	_rail_heading("STATION")
 	_label(_sidebar, _station.station_name.to_upper(), 13, TEXT)
@@ -1217,6 +1246,7 @@ func _select_page(index: int) -> void:
 		return
 	if _tab_index >= 0 and _tab_index < _page_controls.size() and is_instance_valid(_page_controls[_tab_index]):
 		_page_scroll[String(_page_titles[_tab_index])] = _page_controls[_tab_index].scroll_vertical
+	var was_starmap := _is_starmap_page()
 	index = clampi(index, 0, _page_controls.size() - 1)
 	_tab_index = index
 	Game.ui_layout["tab"] = index
@@ -1224,6 +1254,10 @@ func _select_page(index: int) -> void:
 		_nav_category = String(_page_categories[index])
 	for i in range(_page_controls.size()):
 		_page_controls[i].visible = i == index
+	if _starmap_header != null and is_instance_valid(_starmap_header):
+		_starmap_header.visible = _is_starmap_page()
+	if was_starmap != _is_starmap_page():
+		_build_context_rail()
 	_refresh_nav_visibility()
 	if index < _page_buttons.size() and is_instance_valid(_page_buttons[index]):
 		_page_buttons[index].grab_focus()
@@ -2635,101 +2669,49 @@ func starmap_height() -> float:
 
 
 func _build_starmap_tab(v: VBoxContainer) -> void:
+	_build_starmap_header()
 	if _starmap_local:
-		_section(v, "LOCAL SYSTEM", "%s. Stations, planets, asteroid fields and jump points. Scanned rocks carry ore data; no ships are shown." % String(DB.system_data(Game.current_system).get("name", Game.current_system)))
+		_build_starmap_local(v)
 	else:
-		_section(v, "STAR MAP", "Galaxy seed %d. Discovered systems reveal their name, faction, ores, prices and hazard level. Dim contacts are uncharted until a jump reveals them." % Game.galaxy_seed)
+		_build_starmap_galaxy(v)
+
+
+func _build_starmap_header() -> void:
+	if _starmap_header == null or not is_instance_valid(_starmap_header):
+		return
+	for child in _starmap_header.get_children():
+		child.queue_free()
+	if _starmap_local:
+		_section(_starmap_header, "LOCAL SYSTEM", "%s. Stations, planets, asteroid fields and jump points. Scanned rocks carry ore data; no ships are shown." % String(DB.system_data(_local_system()).get("name", _local_system())))
+	else:
+		_section(_starmap_header, "STAR MAP", "Galaxy seed %d. Discovered systems reveal their name, faction, ores, prices and hazard level. Uncharted systems stay hidden until a jump charts them." % Game.galaxy_seed)
 	var map_tabs := HBoxContainer.new()
 	map_tabs.add_theme_constant_override("separation", 8)
-	v.add_child(map_tabs)
+	_starmap_header.add_child(map_tabs)
 	var galaxy_tab := _button(map_tabs, "GALAXY", ACCENT if not _starmap_local else MUTED, 110)
 	galaxy_tab.pressed.connect(_set_starmap_local.bind(false))
 	var local_tab := _button(map_tabs, "LOCAL SYSTEM", ACCENT if _starmap_local else MUTED, 154)
 	local_tab.pressed.connect(_set_starmap_local.bind(true))
-	if _starmap_local:
-		var local_map: Variant = SystemMapScript.new()
-		local_map.main = main
-		local_map.system_id = Game.current_system
-		local_map.custom_minimum_size = Vector2(0, starmap_height())
-		local_map.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		local_map.selected_key = _local_pick_key
-		local_map._zoom = _local_zoom
-		local_map._pan = _local_pan
-		local_map.entry_picked.connect(_pick_local_entry)
-		v.add_child(local_map)
-		_local_map = local_map
-		local_map.call_deferred("_clamp_pan")
-		var local_entries: Array = local_map.entries()
-		var legend := _card(v)
-		_label(legend, "LOCAL SYSTEM DESCRIPTION", 12, GOLD)
-		var groups := [
-			["PLANETS", "planet"],
-			["STATIONS", "station"],
-			["ASTEROIDS", "asteroid"],
-			["JUMP POINTS", "jump"],
-		]
-		for group in groups:
-			var names := PackedStringArray()
-			for entry in local_entries:
-				var kind := String(entry.get("kind", ""))
-				var wanted := String(group[1])
-				if kind != wanted and not (wanted == "asteroid" and kind == "large_asteroid"):
-					continue
-				var entry_name := String(entry.get("name", ""))
-				if wanted == "asteroid" and not bool(entry.get("scanned", true)):
-					entry_name += " (unscanned)"
-				names.append(entry_name)
-			var text := "%s  //  %s" % [
-				String(group[0]),
-				"  ·  ".join(names) if not names.is_empty() else "none",
-			]
-			var line := _label(legend, text, 10, MUTED if names.is_empty() else TEXT)
-			line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			line.custom_minimum_size = Vector2(0, 0)
-		_label(legend, "STAR  //  PLANET  //  STATION  //  LARGE ASTEROID  //  SCANNED ASTEROID (ore colour)  //  UNSCANNED ASTEROID (grey ring)  //  JUMP POINT", 9, FAINT)
-		_label(legend, "Drag to pan while zoomed. Hover a marker (or hold on touch) for its name and ore data.", 9, MUTED)
-		var picked: Dictionary = {}
-		for entry in local_entries:
-			if String(entry.get("key", "")) == _local_pick_key:
-				picked = entry
-		var info := _card(v)
-		if picked.is_empty():
-			_label(info, "SELECT A STATION OR ASTEROID", 13, GOLD)
-			_label(info, "Click a station or asteroid marker to inspect it, then set it as your flight destination.", 11, MUTED)
-		else:
-			var kind := String(picked.get("kind", ""))
-			_label(info, "%s  //  %s" % [String(picked.get("name", "")).to_upper(),
-				kind.replace("_", " ").to_upper()], 15, GOLD)
-			var detail := ""
-			if kind == "station":
-				detail = "Tier %s  //  dock here with F" % String(picked.get("tier", "hub")).to_upper()
-			elif kind == "large_asteroid" or kind == "asteroid":
-				var ores := PackedStringArray()
-				if picked.has("patches"):
-					for patch in picked.get("patches", []):
-						ores.append("%s %d" % [DB.item_name(String(patch.get("ore", ""))),
-							int(round(float(patch.get("amount", 0.0))))])
-				if ores.is_empty() and not String(picked.get("ore", "")).is_empty():
-					ores.append(DB.item_name(String(picked.get("ore", ""))))
-				detail = "Ore: %s  //  %s" % [
-					"  ".join(ores) if not ores.is_empty() else "UNSCANNED",
-					"SCANNED" if bool(picked.get("scanned", true)) else "SCAN WITH R",
-				]
-			else:
-				detail = String(picked.get("name", ""))
-			_label(info, detail, 11, MUTED)
-			var is_dest := String(Game.nav_destination.get("id", "")) == String(picked.get("key", ""))
-			var dest_btn := _button(info,
-				"CLEAR DESTINATION" if is_dest else "SET DESTINATION",
-				GOLD if is_dest else ACCENT, 220)
-			dest_btn.pressed.connect(_toggle_local_destination.bind(picked))
-			if not is_dest and not Game.nav_destination.is_empty():
-				var clear_btn := _button(info, "CLEAR CURRENT DESTINATION", MUTED, 220)
-				clear_btn.pressed.connect(_clear_destination)
-		return
+
+
+func _local_system() -> String:
+	if not _starmap_local_system.is_empty() and _starmap_local_system in Game.discovered_systems \
+			and not DB.system_data(_starmap_local_system).is_empty():
+		return _starmap_local_system
+	return Game.current_system
+
+
+func _is_starmap_page() -> bool:
+	return _tab_index >= 0 and _tab_index < _page_categories.size() \
+		and String(_page_categories[_tab_index]) == "NAVIGATION"
+
+
+func _build_starmap_galaxy(v: VBoxContainer) -> void:
 	var selected := _starmap_selected
-	if selected.is_empty() or DB.system_data(selected).is_empty():
+	if selected.is_empty() or DB.system_data(selected).is_empty() \
+			or selected not in Game.discovered_systems:
 		selected = Game.current_system
+	_starmap_selected = selected
 	var entries: Array = []
 	for sid in DB.system_ids_sorted():
 		var id := String(sid)
@@ -2761,91 +2743,120 @@ func _build_starmap_tab(v: VBoxContainer) -> void:
 	canvas.current_id = Game.current_system
 	canvas.pins = Game.starmap_pins
 	canvas.filters = Game.starmap_filters
-	canvas.custom_minimum_size = Vector2(0, starmap_height())
+	canvas.custom_minimum_size = Vector2(0, 240)
 	canvas.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	canvas.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	canvas._zoom = _galaxy_zoom
+	canvas._pan = _galaxy_pan
 	canvas.system_picked.connect(_pick_starmap)
+	canvas.system_opened.connect(_open_starmap_system)
+	canvas.view_changed.connect(_on_galaxy_view_changed)
 	v.add_child(canvas)
+	_galaxy_map = canvas
+	_local_map = null
+	canvas.call_deferred("_clamp_pan")
 
-	var data := DB.system_data(selected)
-	var discovered := selected in Game.discovered_systems
-	var card := _card(v)
-	var h := HBoxContainer.new()
-	h.add_theme_constant_override("separation", 16)
-	card.add_child(h)
-	var left := VBoxContainer.new()
-	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	h.add_child(left)
-	if not discovered:
-		_label(left, "UNCHARTED CONTACT   //   SIGNAL %d" % (abs(selected.hash()) % 9000 + 1000), 20, Color("#c79cff"))
-		var hint := _label(left, "Long-range sensors detect a gravity well but no navigation data. Learn the required jump chart and fold into the system to reveal it.", 12, MUTED)
-		hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		hint.custom_minimum_size = Vector2(0, 0)
-		var req := String(data.get("unlocked_by", ""))
-		if not req.is_empty():
-			_label(left, "Required chart: %s" % String(DB.skill_by_id(req).get("name", req)), 12, GOLD)
+
+func _build_starmap_local(v: VBoxContainer) -> void:
+	var sys := _local_system()
+	var local_map: Variant = SystemMapScript.new()
+	local_map.main = main
+	local_map.system_id = sys
+	local_map.live_world = sys == Game.current_system
+	local_map.custom_minimum_size = Vector2(0, 240)
+	local_map.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	local_map.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	local_map.selected_key = _local_pick_key
+	local_map._zoom = _local_zoom
+	local_map._pan = _local_pan
+	local_map.entry_picked.connect(_pick_local_entry)
+	v.add_child(local_map)
+	_local_map = local_map
+	_galaxy_map = null
+	local_map.call_deferred("_clamp_pan")
+
+
+func _on_galaxy_view_changed(zoom: float, pan: Vector2) -> void:
+	_galaxy_zoom = zoom
+	_galaxy_pan = pan
+
+
+func _open_starmap_system(system_id: String) -> void:
+	if system_id.is_empty() or system_id not in Game.discovered_systems:
+		return
+	_starmap_selected = system_id
+	_starmap_local_system = system_id
+	_starmap_local = true
+	_local_pick_key = ""
+	_local_pick = {}
+	_local_zoom = 1.0
+	_local_pan = Vector2.ZERO
+	call_deferred("_rebuild")
+
+
+func _build_starmap_context_rail() -> void:
+	if _starmap_local:
+		_build_local_starmap_rail()
 	else:
-		_label(left, "%s   //   TIER %d   //   RISK %d%%" % [
-			String(data.get("name", selected)), int(data.get("tier", 0)), int(float(data.get("risk", 0.0)) * 100.0),
-		], 20, ACCENT)
-		var d := _label(left, String(data.get("description", "")), 12, MUTED)
-		d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		d.custom_minimum_size = Vector2(0, 0)
-		var ores := DB.ore_ids_in_system(selected)
-		var ore_names := PackedStringArray()
-		for ore in ores:
-			ore_names.append(DB.item_name(String(ore)))
-		_label(left, "Ores: %s" % "  ".join(ore_names), 11, TEXT)
-		var belt_names := PackedStringArray()
-		for belt in data.get("belts", []):
-			belt_names.append(String(belt.get("name", "Asteroid Belt")))
-		_label(left, "Belts: %s" % "  //  ".join(belt_names), 11, MUTED)
-		var sfid := DB.system_faction(selected)
-		_label(left, "Faction: %s   //   Your standing: %d (%s)" % [
-			DB.faction_name(sfid), Game.faction_rep(sfid), _standing(Game.faction_rep(sfid)),
-		], 11, DB.faction_color(sfid))
-		var sys_events := Game.active_events_for(selected)
-		if not sys_events.is_empty():
-			var event_names := PackedStringArray()
-			for e in sys_events:
-				event_names.append("%s (%s)" % [
-					String(e.get("name", "")), Game.format_time(float(e.get("remaining", 0.0))),
-				])
-			_label(left, "Events: %s" % "   //   ".join(event_names), 11, Color("#c79cff"))
-		_label(left, "Jump: %d cr   //   FACTORY %d / %d   //   CLAIMS %d" % [
-			int(data.get("jump_cost", 0)), Game.outpost_count(selected), Game.outpost_limit(), Game.claim_count(selected),
-		], 11, GOLD)
+		_build_galaxy_starmap_rail()
 
-	var gate := Game.jump_gate(selected)
+
+func _build_galaxy_starmap_rail() -> void:
+	var selected := _starmap_selected
+	if selected.is_empty() or DB.system_data(selected).is_empty() \
+			or selected not in Game.discovered_systems:
+		selected = Game.current_system
+	var data := DB.system_data(selected)
+	_rail_heading("STAR MAP")
+	var title := _label(_sidebar, String(data.get("name", selected)).to_upper(), 12, TEXT)
+	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	title.custom_minimum_size = Vector2(0, 0)
+	_label(_sidebar, "GALAXY SEED %d" % Game.galaxy_seed, 9, MUTED)
+	if not (selected in Game.discovered_systems):
+		_label(_sidebar, "UNCHARTED CONTACT", 9, Color("#c79cff"))
+		return
+	var sfid := DB.system_faction(selected)
+	_label(_sidebar, "TIER %d  //  RISK %d%%" % [
+		int(data.get("tier", 0)), int(float(data.get("risk", 0.0)) * 100.0),
+	], 9, MUTED)
+	_label(_sidebar, "%s  //  STANDING %d" % [DB.faction_name(sfid), Game.faction_rep(sfid)], 9, DB.faction_color(sfid))
+	var desc := _label(_sidebar, String(data.get("description", "")), 9, MUTED)
+	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	desc.custom_minimum_size = Vector2(0, 0)
+
+	_rail_heading("NAVIGATION")
+	var is_dest := String(Game.nav_destination.get("system", "")) == selected
+	var dest := _button(_sidebar, "CLEAR DESTINATION" if is_dest else "SET DESTINATION",
+		GOLD if is_dest else ACCENT, 0)
+	dest.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	dest.tooltip_text = "Toggle this system as your travel destination"
+	dest.pressed.connect(_toggle_system_destination.bind(selected))
+	if not is_dest and not Game.nav_destination.is_empty():
+		var clear := _button(_sidebar, "CLEAR CURRENT DESTINATION", MUTED, 0)
+		clear.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		clear.pressed.connect(_clear_destination)
 	var reason := Game.jump_reason(selected)
-	var btn_text := "CURRENT" if selected == Game.current_system else "JUMP"
+	var btn_text := "CURRENT SYSTEM" if selected == Game.current_system else "JUMP"
 	if not reason.is_empty() and selected != Game.current_system:
 		btn_text = "JUMP LOCKED"
-	var jump_btn := _button(h, btn_text, GREEN if reason.is_empty() else MUTED, 140)
+	var jump_btn := _button(_sidebar, btn_text, GREEN if reason.is_empty() else MUTED, 0)
+	jump_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	jump_btn.disabled = not Game.can_jump(selected)
 	jump_btn.tooltip_text = "Jump drive ready" if reason.is_empty() else reason
 	jump_btn.pressed.connect(_jump.bind(selected))
-	if discovered:
-		var dest_btn := _button(h,
-			"CLEAR DESTINATION" if String(Game.nav_destination.get("system", "")) == selected else "SET DESTINATION",
-			GOLD if String(Game.nav_destination.get("system", "")) == selected else ACCENT, 170)
-		dest_btn.tooltip_text = "Toggle this system as your travel destination"
-		dest_btn.pressed.connect(_toggle_system_destination.bind(selected))
-	var clear_nav := _button(h, "CLEAR", MUTED, 82)
-	clear_nav.disabled = Game.nav_destination.is_empty()
-	clear_nav.pressed.connect(_clear_destination)
 	if not reason.is_empty() and selected != Game.current_system:
-		var note := _label(left, reason, 11, RED)
+		var note := _label(_sidebar, reason, 9, RED)
 		note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		note.custom_minimum_size = Vector2(0, 0)
+	var gate := Game.jump_gate(selected)
 	if not gate.is_empty():
-		var gate_row := HBoxContainer.new()
-		gate_row.add_theme_constant_override("separation", 8)
-		left.add_child(gate_row)
-		_label(gate_row, "TECH GATE  //  %s  //  %s" % [
-			String(gate.get("name", "")), String(gate.get("detail", "")),
-		], 11, GOLD)
-		var gate_btn := _button(gate_row,
+		var gate_text := _label(_sidebar, "TECH GATE  //  %s" % String(gate.get("name", "")), 9, GOLD)
+		gate_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		gate_text.custom_minimum_size = Vector2(0, 0)
+		var gate_btn := _button(_sidebar,
 			"OPEN SKILLS" if String(gate.get("kind", "")) == "skill" else "OPEN RESEARCH",
-			ACCENT, 150)
+			ACCENT, 0)
+		gate_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		gate_btn.pressed.connect(func():
 			if String(gate.get("kind", "")) == "skill":
 				_select_page_by_title(Loc.t("tab.skills", "Skills"))
@@ -2853,50 +2864,179 @@ func _build_starmap_tab(v: VBoxContainer) -> void:
 				_select_page_by_title(Loc.t("tab.research", "Research"))
 		)
 
-	if not discovered:
+	_rail_heading("SYSTEM")
+	var ore_names := PackedStringArray()
+	for ore in DB.ore_ids_in_system(selected):
+		ore_names.append(DB.item_name(String(ore)))
+	var ores := _label(_sidebar, "ORES  //  %s" % "  ".join(ore_names), 9, TEXT)
+	ores.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	ores.custom_minimum_size = Vector2(0, 0)
+	var belt_names := PackedStringArray()
+	for belt in data.get("belts", []):
+		belt_names.append(String(belt.get("name", "Asteroid Belt")))
+	var belts := _label(_sidebar, "BELTS  //  %s" % "  //  ".join(belt_names), 9, MUTED)
+	belts.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	belts.custom_minimum_size = Vector2(0, 0)
+	_label(_sidebar, "JUMP %d cr  //  FACTORY %d / %d  //  CLAIMS %d" % [
+		int(data.get("jump_cost", 0)), Game.outpost_count(selected), Game.outpost_limit(), Game.claim_count(selected),
+	], 9, GOLD)
+	var sys_events := Game.active_events_for(selected)
+	if not sys_events.is_empty():
+		var event_names := PackedStringArray()
+		for e in sys_events:
+			event_names.append("%s (%s)" % [
+				String(e.get("name", "")), Game.format_time(float(e.get("remaining", 0.0))),
+			])
+		var events := _label(_sidebar, "EVENTS  //  %s" % "   //   ".join(event_names), 9, Color("#c79cff"))
+		events.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		events.custom_minimum_size = Vector2(0, 0)
+
+	_build_starmap_rail_claims(selected, data)
+	_build_starmap_rail_factory(selected)
+
+
+func _build_starmap_rail_claims(system_id: String, data: Dictionary) -> void:
+	_rail_heading("CLAIMS")
+	if not Game.can_own_system(system_id):
+		_label(_sidebar, "COMMUNAL SPACE  //  NO CLAIMS", 9, MUTED)
 		return
+	for site in data.get("large_asteroids", []):
+		var site_id := String(site.get("id", ""))
+		var st := Game.platform_state_for(system_id, site_id)
+		var claimed := Game.is_asteroid_claimed(system_id, site_id)
+		var site_name := _label(_sidebar, String(site.get("name", site_id)).to_upper(), 10, TEXT)
+		site_name.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		site_name.custom_minimum_size = Vector2(0, 0)
+		_label(_sidebar, "%s  //  %s + %s" % [
+			"CLAIMED" if claimed else "UNCLAIMED",
+			DB.item_name(String(st.get("ore", site.get("ore", "")))),
+			DB.item_name(String(st.get("secondary", site.get("secondary", "")))),
+		], 9, GREEN if claimed else MUTED)
+		var claim_reason := Game.asteroid_claim_reason(system_id, site_id)
+		var claim := _cost_button(_sidebar,
+			"CLAIMED" if claimed else "CLAIM  //  %d cr" % Game.asteroid_claim_cost(system_id, site_id),
+			GREEN if claimed else ACCENT, 0, Game.asteroid_claim_cost(system_id, site_id))
+		claim.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		claim.disabled = claimed or not claim_reason.is_empty()
+		claim.tooltip_text = claim_reason if not claim_reason.is_empty() else "Exclusive mining and platform rights."
+		claim.pressed.connect(_claim_asteroid.bind(system_id, site_id))
 
-	# Asteroid claims and factory ownership for the selected system.
-	_heading(v, "ASTEROID CLAIMS   //   %s" % ("PLAYER-OWNED SPACE" if Game.can_own_system(selected) else "COMMUNAL SPACE"))
-	if not Game.can_own_system(selected):
-		_label(v, "  Sol is communal: no asteroid claims and no player-owned factories. Outlying systems sell exclusive claims.", 12, MUTED)
-	else:
-		var intro := _label(v, "  Buy an exclusive claim, then anchor a mining platform. One player-owned factory is allowed per system.", 11, MUTED)
-		intro.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		for site in data.get("large_asteroids", []):
-			var site_id := String(site.get("id", ""))
-			var st := Game.platform_state_for(selected, site_id)
-			var claimed := Game.is_asteroid_claimed(selected, site_id)
-			var row := _market_row(v, String(site.get("name", site_id)),
-				"%s  //  %s + %s  //  reserve %d  //  yield %d / %.1fs" % [
-					"CLAIMED" if claimed else "UNCLAIMED",
-					DB.item_name(String(st.get("ore", site.get("ore", "")))),
-					DB.item_name(String(st.get("secondary", site.get("secondary", "")))),
-					int(st.get("reserve", site.get("reserve", 0))),
-					int(st.get("yield", site.get("yield", 1))),
-					float(st.get("cycle", site.get("cycle", 8.0))),
-				], 0)
-			var status := "ACTIVE" if bool(st.get("deployed", false)) else "IDLE"
-			_label(row, status, 11, GREEN if status == "ACTIVE" else MUTED)
-			var claim_reason := Game.asteroid_claim_reason(selected, site_id)
-			var claim_btn := _cost_button(row, "CLAIMED" if claimed else "CLAIM  //  %d cr" % Game.asteroid_claim_cost(selected, site_id),
-				GREEN if claimed else ACCENT, 190, Game.asteroid_claim_cost(selected, site_id))
-			claim_btn.disabled = claimed or not claim_reason.is_empty()
-			claim_btn.tooltip_text = claim_reason if not claim_reason.is_empty() else "Exclusive mining and platform rights."
-			claim_btn.pressed.connect(_claim_asteroid.bind(selected, site_id))
 
-	_heading(v, "FACTORY STATUS")
-	if Game.outpost_count(selected) <= 0:
-		_label(v, "  No player-owned factory here. Deploy an outpost kit at the survey beacon to establish one.", 12, MUTED)
+func _build_starmap_rail_factory(system_id: String) -> void:
+	_rail_heading("FACTORY")
+	if Game.outpost_count(system_id) <= 0:
+		_label(_sidebar, "NO PLAYER FACTORY", 9, MUTED)
+		return
+	_label(_sidebar, "OUTPOST TIER %d  //  SLOTS %d / %d" % [
+		Game.outpost_level(system_id), Game.outpost_count(system_id), Game.outpost_limit(),
+	], 9, GREEN)
+	var summary := Game.factory_summary(system_id)
+	_label(_sidebar, "%s  //  MODULES %d  //  POWER %.0f/%.0f" % [
+		String(summary["status"]), int(summary["modules"]),
+		float(summary["power_produced"]), float(summary["power_used"]),
+	], 9, MUTED)
+
+
+func _build_local_starmap_rail() -> void:
+	var sys := _local_system()
+	var data := DB.system_data(sys)
+	_rail_heading("LOCAL SYSTEM")
+	var title := _label(_sidebar, String(data.get("name", sys)).to_upper(), 12, TEXT)
+	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	title.custom_minimum_size = Vector2(0, 0)
+	_label(_sidebar, "%s  //  %s" % [
+		"SURVEY VIEW" if sys == Game.current_system else "REMOTE SURVEY  //  JUMP TO DOCK",
+		Game.VERSION,
+	], 9, MUTED)
+	var entries: Array = []
+	if _local_map != null and is_instance_valid(_local_map):
+		entries = _local_map.entries()
+	_rail_heading("CONTENTS")
+	var groups := [
+		["PLANETS", "planet"],
+		["STATIONS", "station"],
+		["ASTEROIDS", "asteroid"],
+		["JUMP POINTS", "jump"],
+	]
+	for group in groups:
+		var names := PackedStringArray()
+		for entry in entries:
+			var kind := String(entry.get("kind", ""))
+			var wanted := String(group[1])
+			if kind != wanted and not (wanted == "asteroid" and kind == "large_asteroid"):
+				continue
+			var entry_name := String(entry.get("name", ""))
+			if wanted == "asteroid" and not bool(entry.get("scanned", true)):
+				entry_name += " (unscanned)"
+			names.append(entry_name)
+		var line := _label(_sidebar, "%s  //  %s" % [
+			String(group[0]),
+			"  ·  ".join(names) if not names.is_empty() else "none",
+		], 9, MUTED if names.is_empty() else TEXT)
+		line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		line.custom_minimum_size = Vector2(0, 0)
+
+	_rail_heading("SELECTION")
+	var picked: Dictionary = {}
+	for entry in entries:
+		if String(entry.get("key", "")) == _local_pick_key:
+			picked = entry
+	if picked.is_empty():
+		var hint := _label(_sidebar, "Tap a station, asteroid or jump point to inspect it.", 9, MUTED)
+		hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		hint.custom_minimum_size = Vector2(0, 0)
+		return
+	var kind := String(picked.get("kind", ""))
+	var picked_title := _label(_sidebar, String(picked.get("name", "")).to_upper(), 11, GOLD)
+	picked_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	picked_title.custom_minimum_size = Vector2(0, 0)
+	_label(_sidebar, kind.replace("_", " ").to_upper(), 9, MUTED)
+	var detail := ""
+	if kind == "station":
+		detail = "TIER %s  //  DOCK HERE WITH F" % String(picked.get("tier", "hub")).to_upper()
+	elif kind == "large_asteroid" or kind == "asteroid":
+		var ores := PackedStringArray()
+		if picked.has("patches"):
+			for patch in picked.get("patches", []):
+				ores.append("%s %d" % [DB.item_name(String(patch.get("ore", ""))),
+					int(round(float(patch.get("amount", 0.0))))])
+		if ores.is_empty() and not String(picked.get("ore", "")).is_empty():
+			ores.append(DB.item_name(String(picked.get("ore", ""))))
+		detail = "ORE: %s  //  %s" % [
+			"  ".join(ores) if not ores.is_empty() else "UNSCANNED",
+			"SCANNED" if bool(picked.get("scanned", true)) else "SCAN WITH R",
+		]
+	elif kind == "jump":
+		detail = "JUMP POINT  //  %s" % ("UNLOCKED" if bool(picked.get("unlocked", true)) else "TECH LOCKED")
+	elif kind == "planet":
+		detail = "PLANET"
 	else:
-		_label(v, "  Outpost tier %d   //   factory slots %d / %d" % [
-			Game.outpost_level(selected), Game.outpost_count(selected), Game.outpost_limit(),
-		], 12, GREEN)
-		var summary := Game.factory_summary(selected)
-		_label(v, "  Status %s   //   modules %d   //   power %.0f/%.0f   //   ops/min %d" % [
-			String(summary["status"]), int(summary["modules"]), float(summary["power_produced"]),
-			float(summary["power_used"]), int(summary["ops_per_min"]),
-		], 11, MUTED)
+		detail = "STAR"
+	if not detail.is_empty():
+		var detail_label := _label(_sidebar, detail, 9, MUTED)
+		detail_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		detail_label.custom_minimum_size = Vector2(0, 0)
+
+	if sys != Game.current_system:
+		var sys_dest := String(Game.nav_destination.get("system", "")) == sys
+		var set_sys := _button(_sidebar,
+			"CLEAR SYSTEM DESTINATION" if sys_dest else "SET SYSTEM DESTINATION",
+			GOLD if sys_dest else ACCENT, 0)
+		set_sys.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		set_sys.pressed.connect(_toggle_system_destination.bind(sys))
+		return
+	if kind != "station" and kind != "large_asteroid" and kind != "asteroid":
+		return
+	var is_dest := String(Game.nav_destination.get("id", "")) == String(picked.get("key", ""))
+	var dest := _button(_sidebar,
+		"CLEAR DESTINATION" if is_dest else "SET DESTINATION",
+		GOLD if is_dest else ACCENT, 0)
+	dest.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	dest.pressed.connect(_toggle_local_destination.bind(picked))
+	if not is_dest and not Game.nav_destination.is_empty():
+		var clear := _button(_sidebar, "CLEAR CURRENT DESTINATION", MUTED, 0)
+		clear.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		clear.pressed.connect(_clear_destination)
 
 
 func _pick_local_entry(entry: Dictionary) -> void:
@@ -2952,6 +3092,12 @@ func _set_starmap_local(value: bool) -> void:
 	if _starmap_local == value:
 		return
 	_starmap_local = value
+	if value:
+		_starmap_local_system = ""
+		_local_pick_key = ""
+		_local_pick = {}
+		_local_zoom = 1.0
+		_local_pan = Vector2.ZERO
 	call_deferred("_rebuild")
 
 
