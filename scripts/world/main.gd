@@ -4773,16 +4773,22 @@ func _run_selftest() -> void:
 	var story_hud: Variant = HUD.new()
 	add_child(story_hud)
 	story_hud._set_log_mode("story")
-	failures += _expect(story_hud._campaign_tab != null and story_hud._story_tab != null,
-		"mission log separates campaign and story tabs")
+	failures += _expect(story_hud._campaign_tab == null and story_hud._story_tab != null,
+		"mission log folds campaign into objectives")
 	failures += _expect(story_hud._objectives_tab.visible and story_hud._contracts_tab.visible
-		and story_hud._campaign_tab.visible and story_hud._story_tab.visible,
+		and story_hud._story_tab.visible,
 		"mission log shows all navigation tabs")
 	story_hud._set_log_mode("objectives")
+	var campaign_shown := false
 	var hint_shown := false
 	for label in story_hud._objectives_box.get_children():
-		if label is Label and String(label.text).contains("Coal is the first fuel"):
+		if not label is Label:
+			continue
+		if String(label.text).contains("CAMPAIGN"):
+			campaign_shown = true
+		if String(label.text).contains("Coal is the first fuel"):
 			hint_shown = true
+	failures += _expect(campaign_shown, "objectives view shows the campaign level")
 	failures += _expect(hint_shown, "mission log shows the current objective hint")
 	story_hud._set_log_mode("story")
 	failures += _expect(story_hud._log_progress_label != null

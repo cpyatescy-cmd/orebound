@@ -283,7 +283,6 @@ func _build_objectives_panel() -> void:
 	tab_shell.add_child(tabs)
 	_objectives_tab = _tab_button(tabs, "OBJECTIVES", "objectives")
 	_contracts_tab = _tab_button(tabs, "CONTRACTS", "contracts")
-	_campaign_tab = _tab_button(tabs, "CAMPAIGN", "campaign")
 	_story_tab = _tab_button(tabs, "STORY", "story")
 
 	var scroll := ScrollContainer.new()
@@ -1423,7 +1422,6 @@ func _style_log_tabs() -> void:
 	var tabs := [
 		[_objectives_tab, "objectives"],
 		[_contracts_tab, "contracts"],
-		[_campaign_tab, "campaign"],
 		[_story_tab, "story"],
 	]
 	var remaining := 0
@@ -1451,8 +1449,6 @@ func _style_log_tabs() -> void:
 		_log_badge.text = "ACTIVE %d" % remaining
 	if _contracts_tab != null:
 		_contracts_tab.text = "%s %d" % [Loc.localize("CONTRACTS"), Game.active_contracts.size()]
-	if _campaign_tab != null:
-		_campaign_tab.text = Loc.localize("CAMPAIGN")
 	if _story_tab != null:
 		_story_tab.text = Loc.localize("STORY")
 
@@ -1581,7 +1577,7 @@ func _update_docked_state() -> void:
 			_objectives_scroll.custom_minimum_size = Vector2(330, 320 if Game.is_mobile() else 236)
 	if _log_mode == "docked":
 		_log_mode = "objectives"
-	for tab in [_objectives_tab, _contracts_tab, _campaign_tab, _story_tab]:
+	for tab in [_objectives_tab, _contracts_tab, _story_tab]:
 		if tab != null:
 			tab.visible = true
 	_log_dirty = true
@@ -1667,13 +1663,10 @@ func _refresh_log(force: bool) -> void:
 
 
 func _fill_docked_log() -> void:
-	_log_label("OBJECTIVES", 11, GOLD)
 	if _fill_objective_log() == 0:
 		_log_label("All objectives complete.", 12, GREEN)
 	_log_label("CONTRACTS", 11, GOLD)
 	_fill_contract_log(true)
-	_log_label("CAMPAIGN", 11, GOLD)
-	_fill_campaign_log()
 	_log_label("STORY MISSION", 11, GOLD)
 	_fill_story_log()
 	_update_log_progress_label()
@@ -1681,6 +1674,8 @@ func _fill_docked_log() -> void:
 
 func _fill_objective_log() -> int:
 	var before := _objectives_box.get_child_count()
+	_fill_campaign_header()
+	_log_label("OBJECTIVES", 9, FAINT)
 	var part := Game.current_objective_part()
 	if part.is_empty():
 		_log_label("ALL OBJECTIVES COMPLETE", 11, GREEN)
@@ -1882,6 +1877,21 @@ func _update_log_progress_label() -> void:
 				color = GREEN if Game.campaign_goal_met() else GOLD
 	_log_progress_label.text = text
 	_log_progress_label.add_theme_color_override("font_color", color)
+
+
+func _fill_campaign_header() -> void:
+	var step := Game.campaign_current()
+	if step.is_empty():
+		_log_label("CAMPAIGN  //  COMPLETE", 10, GREEN)
+		return
+	_log_label("CAMPAIGN  //  STEP %d  //  %s" % [
+		Game.campaign_index + 1, String(step.get("name", "")).to_upper(),
+	], 10, ACCENT)
+	var body := _log_label(String(step.get("text", "")), 10, TEXT)
+	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	body.custom_minimum_size = Vector2(318, 0)
+	_log_label("READY TO TURN IN" if Game.campaign_goal_met() else "OBJECTIVE IN PROGRESS",
+		9, GREEN if Game.campaign_goal_met() else GOLD)
 
 
 func _fill_campaign_log() -> void:
