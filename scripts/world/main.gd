@@ -5546,6 +5546,26 @@ func _run_selftest() -> void:
 	galaxy._pan_by(Vector2(100000, 100000))
 	failures += _expect(Vector2(galaxy._pan).length() <= galaxy._pan_limit().length() + 0.5,
 		"galaxy map pan stays inside the pane")
+	galaxy.size = Vector2(600, 400)
+	galaxy._zoom = 1.0
+	galaxy._pan = Vector2.ZERO
+	var map_press := InputEventMouseButton.new()
+	map_press.button_index = MOUSE_BUTTON_LEFT
+	map_press.pressed = true
+	map_press.position = Vector2(200, 180)
+	galaxy._gui_input(map_press)
+	var map_move := InputEventMouseMotion.new()
+	map_move.position = Vector2(240, 196)
+	map_move.relative = Vector2(40, 16)
+	galaxy._gui_input(map_move)
+	var map_release := InputEventMouseButton.new()
+	map_release.button_index = MOUSE_BUTTON_LEFT
+	map_release.pressed = false
+	map_release.position = map_move.position
+	galaxy._gui_input(map_release)
+	failures += _expect(galaxy._pan_limit().x > 0.0 and galaxy._pan_limit().y > 0.0
+		and Vector2(galaxy._pan).length() > 0.0,
+		"left click drag pans the galaxy map")
 	var uncharted_hidden := true
 	for entry in galaxy.systems:
 		if not bool(entry.get("discovered", false)) and not bool(entry.get("current", false)) \
@@ -6072,6 +6092,10 @@ func _run_selftest() -> void:
 		"local system map covers scanned and unscanned asteroids")
 	failures += _expect(only_map_kinds, "local system map never lists ships")
 	failures += _expect(all_have_pos, "every drawable system-map entry has a position")
+	local_map._pan = Vector2.ZERO
+	local_map._pan_by(Vector2(30, 16))
+	failures += _expect(local_map._pan != Vector2.ZERO, "local system map drags before zooming")
+	local_map._pan = Vector2.ZERO
 	local_map._zoom_by(1.4)
 	failures += _expect(local_map._zoom > 1.0, "local system map zooms with the wheel or pinch")
 	var pan_before: Vector2 = local_map._pan

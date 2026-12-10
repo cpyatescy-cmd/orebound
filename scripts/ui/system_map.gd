@@ -155,12 +155,23 @@ func _pan_by(delta: Vector2) -> void:
 	queue_redraw()
 
 
+func _pan_limit() -> Vector2:
+	## Content fills the smaller axis at zoom 1; the free space on each axis
+	## becomes the drag range, so panning works immediately without exposing
+	## blank space beyond the map.
+	if size.x <= 0.0 or size.y <= 0.0:
+		return Vector2.ZERO
+	var margin := 34.0
+	var side := minf(maxf(10.0, size.x - margin * 2.0), maxf(10.0, size.y - margin * 2.0)) * _zoom
+	return Vector2(absf(size.x - side), absf(size.y - side)) * 0.5
+
+
 func _clamp_pan() -> void:
-	var limit := size * 0.5 * maxf(0.0, _zoom - 1.0)
+	if size.x <= 0.0 or size.y <= 0.0:
+		return
+	var limit := _pan_limit()
 	_pan.x = clampf(_pan.x, -limit.x, limit.x)
 	_pan.y = clampf(_pan.y, -limit.y, limit.y)
-	if _zoom <= 1.0:
-		_pan = Vector2.ZERO
 
 
 func _zoom_by(factor: float) -> void:
