@@ -14,7 +14,9 @@ func market_stock_for(system_id: String, item_id: String) -> int:
 	if system_id == Game.current_system and not Game.current_station_key.is_empty():
 		key = Game.current_station_key
 	var m: Dictionary = Game.market_stock.get(key, {})
-	return int(m.get(item_id, 80))
+	var stock := int(m.get(item_id, 80))
+	stock = clampi(stock + Game.npc_outpost_stock_bonus(system_id, item_id), 0, 140)
+	return stock
 
 
 func _market_key(system_id: String) -> String:
@@ -47,6 +49,7 @@ func local_price_modifier(system_id: String, item_id: String, pressure_bonus: fl
 	mod *= 1.0 + Game.station_need_modifier(system_id, item_id)
 	mod *= 1.0 + Game.station_charter_modifier(system_id, item_id)
 	mod *= 1.0 + Game.war_price_modifier(system_id, item_id)
+	mod *= 1.0 + Game.npc_outpost_price_modifier(system_id, item_id)
 	return maxf(0.2, mod)
 
 

@@ -54,6 +54,7 @@ func scan_anomaly(system_id: String, site_id: String, anomaly_id: String) -> Dic
 		"credits": found_credits,
 		"research": found_research,
 		"damage": hazard,
+		"micro_jump": bool(data.get("micro_jump", false)),
 	}
 	var summary := PackedStringArray()
 	if not salvaged.is_empty():

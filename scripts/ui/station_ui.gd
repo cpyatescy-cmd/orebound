@@ -2899,6 +2899,35 @@ func _build_galaxy_starmap_rail() -> void:
 
 	_build_starmap_rail_claims(selected, data)
 	_build_starmap_rail_factory(selected)
+	_build_starmap_rail_outpost(selected)
+
+
+func _build_starmap_rail_outpost(system_id: String) -> void:
+	_rail_heading("NPC OUTPOST")
+	var project := Game.npc_project_for(system_id)
+	if project.is_empty():
+		if Game.npc_project_available(system_id):
+			var hint := _label(_sidebar, "Fly to a large asteroid and press E to found a mining outpost.", 9, MUTED)
+			hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			hint.custom_minimum_size = Vector2(0, 0)
+		else:
+			_label(_sidebar, "NO PROJECT", 9, MUTED)
+		return
+	if bool(project.get("built", false)):
+		_label(_sidebar, "ONLINE  //  %s SUPPLY" % DB.item_name(String(project.get("ore", ""))).to_upper(), 9, GREEN)
+		var line := _label(_sidebar, "Ore prices softened. Nearby stations restocked.", 9, MUTED)
+		line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		line.custom_minimum_size = Vector2(0, 0)
+		return
+	_label(_sidebar, String(project.get("site_name", "")).to_upper(), 10, TEXT)
+	_label(_sidebar, "%d / %d DELIVERIES" % [
+		int(project.get("delivered", 0)), int(project.get("goal", 0)),
+	], 9, MUTED)
+	var item := String(project.get("item", ""))
+	var need := maxi(1, int(project.get("amount", 1)))
+	_label(_sidebar, "REQUEST  //  %s  %d / %d" % [
+		DB.item_name(item).to_upper(), mini(Game.item_count(item), need), need,
+	], 9, GOLD)
 
 
 func _build_starmap_rail_claims(system_id: String, data: Dictionary) -> void:
@@ -2997,17 +3026,7 @@ func _build_local_starmap_rail() -> void:
 	if kind == "station":
 		detail = "TIER %s  //  DOCK HERE WITH F" % String(picked.get("tier", "hub")).to_upper()
 	elif kind == "large_asteroid" or kind == "asteroid":
-		var ores := PackedStringArray()
-		if picked.has("patches"):
-			for patch in picked.get("patches", []):
-				ores.append("%s %d" % [DB.item_name(String(patch.get("ore", ""))),
-					int(round(float(patch.get("amount", 0.0))))])
-		if ores.is_empty() and not String(picked.get("ore", "")).is_empty():
-			ores.append(DB.item_name(String(picked.get("ore", ""))))
-		detail = "ORE: %s  //  %s" % [
-			"  ".join(ores) if not ores.is_empty() else "UNSCANNED",
-			"SCANNED" if bool(picked.get("scanned", true)) else "SCAN WITH R",
-		]
+		detail = _asteroid_detail(picked)
 	elif kind == "jump":
 		detail = "JUMP POINT  //  %s" % ("UNLOCKED" if bool(picked.get("unlocked", true)) else "TECH LOCKED")
 	elif kind == "planet":
@@ -3039,6 +3058,19 @@ func _build_local_starmap_rail() -> void:
 		var clear := _button(_sidebar, "CLEAR CURRENT DESTINATION", MUTED, 0)
 		clear.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		clear.pressed.connect(_clear_destination)
+
+
+func _asteroid_detail(entry: Dictionary) -> String:
+	if not bool(entry.get("scanned", true)):
+		return "UNSCANNED  //  SCAN WITH R TO REVEAL ITS ORE"
+	var ores := PackedStringArray()
+	for patch in entry.get("patches", []):
+		ores.append("%s %d" % [DB.item_name(String(patch.get("ore", ""))),
+			int(round(float(patch.get("amount", 0.0))))])
+	if ores.is_empty() and not String(entry.get("ore", "")).is_empty():
+		ores.append(DB.item_name(String(entry.get("ore", ""))))
+	return "ORE: %s  //  SCANNED" % (
+		"  ".join(ores) if not ores.is_empty() else "NO ORE PATCHES")
 
 
 func _pick_local_entry(entry: Dictionary) -> void:
