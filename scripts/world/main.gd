@@ -4571,6 +4571,9 @@ func _run_selftest() -> void:
 	var displayed_count := int(text_parts[text_parts.size() - 1]) if not text_parts.is_empty() else 0
 	failures += _expect(displayed_count >= 0 and displayed_count <= 4,
 		"mission log counts only displayed objectives")
+	failures += _expect(story_hud._personal_button != null and story_hud._personal_menu != null
+		and story_hud._personal_menu.get_item_count() == 4,
+		"mission log exposes the personal avatar menu")
 	story_hud.set_mining_mode(true)
 	failures += _expect(story_hud._log_layer.visible, "mission log stays visible in mining view")
 	story_hud.set_mining_mode(false)
@@ -5337,6 +5340,13 @@ func _run_selftest() -> void:
 		"skills tab border clears when points are spent")
 	Game.skill_points = skill_points_before
 	test_ui._rebuild()
+	var shipyard_nav_index := test_ui._page_titles.find(Loc.t("tab.shipyard", "Shipyard"))
+	test_ui._on_category_selected("SHIPYARD")
+	failures += _expect(test_ui._tab_index == shipyard_nav_index and test_ui._sub_nav_panel.visible,
+		"category title opens its sub tabs")
+	test_ui._select_page_by_title(Loc.t("tab.skills", "Skills"))
+	failures += _expect(test_ui._nav_category == "PERSONAL" and test_ui._sub_nav_panel.visible,
+		"personal pages open from the avatar menu")
 	failures += _expect(test_ui._page_controls.size() >= 12, "station exposes category pages")
 	failures += _expect(test_ui._page_controls[0].has_method("_drag_by"),
 		"station pages accept background drag scrolling")
