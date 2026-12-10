@@ -4,12 +4,19 @@ class_name StationUI
 ## contracts and the star map. The window can be dragged and its height resized, and the
 ## active tab survives the state-driven rebuild after every button press.
 
-const ACCENT := Color("#4fd1ff")
-const GOLD := Color("#ffcf6b")
-const GREEN := Color("#6ee7a8")
-const RED := Color("#ff6b6b")
-const MUTED := Color("#7f90a8")
-const TEXT := Color("#dbe7f3")
+const ACCENT := Color("#54e6ff")
+const ACCENT_DIM := Color("#2a8ea6")
+const GOLD := Color("#ffb454")
+const GREEN := Color("#4dffa0")
+const RED := Color("#ff5470")
+const MAGENTA := Color("#d65cff")
+const MUTED := Color("#5d7687")
+const TEXT := Color("#d5e9f4")
+const FAINT := Color("#314655")
+const PANEL_BG := Color("#0a1016")
+const PANEL_BG2 := Color("#0d151d")
+const PANEL_LINE := Color("#16242f")
+const PANEL_LINE2 := Color("#22384a")
 
 const MIN_WINDOW := Vector2(980, 580)
 const VIEWPORT_SIZE := Vector2(1600, 900)
@@ -110,6 +117,45 @@ var _last_dpi_scale := 0.0
 var _window_check := 0.0
 var _rebuild_pending := false
 var _rebuild_debounce := 0.0
+var _ui_theme: Theme
+var _grid_texture: Texture2D
+
+
+func _station_theme() -> Theme:
+	if _ui_theme != null:
+		return _ui_theme
+	var theme := Theme.new()
+	var font := SystemFont.new()
+	font.font_names = PackedStringArray(["Bahnschrift", "Segoe UI", "Arial"])
+	font.antialiasing = TextServer.FONT_ANTIALIASING_GRAY
+	font.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_AUTO
+	theme.default_font = font
+	theme.default_font_size = 13
+	_ui_theme = theme
+	return theme
+
+
+func _make_grid_texture() -> Texture2D:
+	if _grid_texture != null:
+		return _grid_texture
+	var img := Image.create(56, 56, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	var line := Color(0.33, 0.9, 1.0, 0.09)
+	for x in range(0, 56):
+		img.set_pixel(x, 0, line)
+	for y in range(0, 56):
+		img.set_pixel(0, y, line)
+	_grid_texture = ImageTexture.create_from_image(img)
+	return _grid_texture
+
+
+func _panel_style(bg: Color, border: Color, radius: int = 2) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = bg
+	sb.border_color = border
+	sb.set_border_width_all(1)
+	sb.set_corner_radius_all(radius)
+	return sb
 
 
 func _ready() -> void:
@@ -533,17 +579,25 @@ func _rebuild() -> void:
 	_refresh_content_width()
 
 	_window = PanelContainer.new()
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.04, 0.07, 0.12, 0.98)
-	sb.border_color = Color(0.25, 0.45, 0.62, 0.6)
-	sb.set_border_width_all(1)
-	sb.set_corner_radius_all(10 if not _mobile() else 6)
+	var sb := _panel_style(Color(0.02, 0.035, 0.05, 0.99), Color(0.12, 0.24, 0.31, 0.95),
+		2 if not _mobile() else 4)
+	sb.shadow_color = Color(0.0, 0.3, 0.4, 0.16)
+	sb.shadow_size = 18
 	_window.add_theme_stylebox_override("panel", sb)
+	_window.theme = _station_theme()
 	_window.position = _win_rect.position
 	_window.size = _win_rect.size
 	_window.custom_minimum_size = _window_min_size()
 	_window.mouse_filter = Control.MOUSE_FILTER_STOP
 	_host.add_child(_window)
+
+	var grid := TextureRect.new()
+	grid.texture = _make_grid_texture()
+	grid.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	grid.stretch_mode = TextureRect.STRETCH_TILE
+	grid.modulate = Color(1, 1, 1, 0.55)
+	grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_window.add_child(grid)
 
 	var margin := MarginContainer.new()
 	var pad := 12 if _mobile() else 22
@@ -558,6 +612,11 @@ func _rebuild() -> void:
 	margin.add_child(v)
 
 	_header(v)
+	var header_rule := ColorRect.new()
+	header_rule.color = Color(0.33, 0.9, 1.0, 0.22)
+	header_rule.custom_minimum_size = Vector2(0, 1)
+	header_rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(header_rule)
 
 	var body := HBoxContainer.new()
 	body.add_theme_constant_override("separation", 8 if _mobile() else 12)
@@ -565,11 +624,7 @@ func _rebuild() -> void:
 	v.add_child(body)
 
 	var side_panel := PanelContainer.new()
-	var side_sb := StyleBoxFlat.new()
-	side_sb.bg_color = Color(0.03, 0.06, 0.10, 0.92)
-	side_sb.border_color = Color(0.18, 0.32, 0.45, 0.55)
-	side_sb.set_border_width_all(1)
-	side_sb.set_corner_radius_all(7)
+	var side_sb := _panel_style(Color(0.03, 0.055, 0.075, 0.94), Color(0.09, 0.17, 0.22, 0.9), 2)
 	side_sb.content_margin_left = 8
 	side_sb.content_margin_right = 8
 	side_sb.content_margin_top = 8
@@ -658,15 +713,23 @@ func _header(v: VBoxContainer) -> void:
 		var drag := Label.new()
 		drag.text = "⠿"
 		drag.add_theme_font_size_override("font_size", 18)
-		drag.add_theme_color_override("font_color", MUTED)
+		drag.add_theme_color_override("font_color", FAINT)
 		drag.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		drag.tooltip_text = "Drag the header to move this window"
 		h.add_child(drag)
 
+	var mark := Label.new()
+	mark.text = "◆"
+	mark.add_theme_font_size_override("font_size", 18)
+	mark.add_theme_color_override("font_color", ACCENT)
+	mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mark.tooltip_text = "Orebound station interface"
+	h.add_child(mark)
+
 	var title := Label.new()
 	title.text = _station.station_name.to_upper()
-	title.add_theme_font_size_override("font_size", 30 if mobile else 26)
-	title.add_theme_color_override("font_color", _station.accent)
+	title.add_theme_font_size_override("font_size", 30 if mobile else 22)
+	title.add_theme_color_override("font_color", TEXT)
 	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	h.add_child(title)
 
@@ -708,13 +771,30 @@ func _header(v: VBoxContainer) -> void:
 	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	h.add_child(spacer)
 
+	var credit_box := HBoxContainer.new()
+	credit_box.add_theme_constant_override("separation", 6)
+	credit_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var credit_mark := Label.new()
+	credit_mark.text = "⬢"
+	credit_mark.add_theme_font_size_override("font_size", 16)
+	credit_mark.add_theme_color_override("font_color", GOLD)
+	credit_mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	credit_box.add_child(credit_mark)
 	var credits := Label.new()
-	credits.text = "%s cr" % _thousands(Game.credits)
-	credits.add_theme_font_size_override("font_size", 26 if mobile else 22)
+	credits.text = _thousands(Game.credits)
+	credits.add_theme_font_size_override("font_size", 24 if mobile else 18)
 	credits.add_theme_color_override("font_color", GOLD)
 	credits.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	credits.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	h.add_child(credits)
+	credit_box.add_child(credits)
+	var credit_unit := Label.new()
+	credit_unit.text = "CR"
+	credit_unit.add_theme_font_size_override("font_size", 9)
+	credit_unit.add_theme_color_override("font_color", GOLD)
+	credit_unit.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	credit_unit.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	credit_box.add_child(credit_unit)
+	h.add_child(credit_box)
 	_credits_label = credits
 
 	var menu_btn := _button(h, "MENU", MUTED, 70)
@@ -758,8 +838,8 @@ func _footer(v: VBoxContainer) -> void:
 		l.text = "v%s" % Game.VERSION
 	else:
 		l.text = "v%s  •  Drag the header to move this window  •  drag the lower-right corner to resize height  •  Esc to depart  •  Ctrl-click a build button to run it repeatedly" % Game.VERSION
-	l.add_theme_font_size_override("font_size", 11 if _mobile() else 10)
-	l.add_theme_color_override("font_color", MUTED)
+	l.add_theme_font_size_override("font_size", 10 if _mobile() else 9)
+	l.add_theme_color_override("font_color", FAINT)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(l)
 	_footer_label = l
@@ -832,6 +912,8 @@ func _build_sidebar() -> void:
 		child.queue_free()
 	_page_buttons.clear()
 	_skill_nav_style = null
+	var normal_nav := _nav_style(false)
+	var hover_nav := _nav_style(false, true)
 	var last_category := ""
 	for i in range(_page_titles.size()):
 		var category := String(_page_categories[i])
@@ -839,17 +921,24 @@ func _build_sidebar() -> void:
 			last_category = category
 			var head := Label.new()
 			head.text = category
-			head.add_theme_font_size_override("font_size", 12 if mobile else 10)
-			head.add_theme_color_override("font_color", MUTED)
+			head.add_theme_font_size_override("font_size", 11 if mobile else 9)
+			head.add_theme_color_override("font_color", ACCENT_DIM)
 			head.add_theme_constant_override("outline_size", 0)
 			_sidebar.add_child(head)
 		var btn := Button.new()
 		btn.text = "%s  %s" % [_icons_for(i), String(_page_titles[i])]
-		btn.flat = true
+		btn.flat = false
 		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		btn.add_theme_font_size_override("font_size", 16 if mobile else 13)
-		btn.add_theme_color_override("font_color", TEXT)
+		btn.add_theme_color_override("font_color", MUTED)
+		btn.add_theme_color_override("font_hover_color", ACCENT)
+		btn.add_theme_color_override("font_pressed_color", ACCENT)
+		btn.add_theme_color_override("font_focus_color", ACCENT)
 		btn.custom_minimum_size = Vector2(0, 44 if mobile else 30)
+		btn.add_theme_stylebox_override("normal", normal_nav)
+		btn.add_theme_stylebox_override("hover", hover_nav)
+		btn.add_theme_stylebox_override("pressed", hover_nav)
+		btn.add_theme_stylebox_override("focus", normal_nav)
 		if String(_page_titles[i]) == Loc.t("tab.skills", "Skills") and Game.skill_points > 0:
 			btn.flat = false
 			_skill_nav_style = _skills_nav_style()
@@ -861,6 +950,28 @@ func _build_sidebar() -> void:
 	var spacer := Control.new()
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_sidebar.add_child(spacer)
+
+
+func _nav_style(active: bool, hover: bool = false) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	if active:
+		sb.bg_color = Color(0.33, 0.9, 1.0, 0.10)
+		sb.border_color = Color(0.33, 0.9, 1.0, 0.72)
+		sb.border_width_left = 3
+		sb.border_width_top = 0
+		sb.border_width_right = 0
+		sb.border_width_bottom = 0
+	elif hover:
+		sb.bg_color = Color(0.33, 0.9, 1.0, 0.06)
+		sb.border_color = Color(0, 0, 0, 0)
+	else:
+		sb.bg_color = Color(0, 0, 0, 0)
+		sb.border_color = Color(0, 0, 0, 0)
+	sb.content_margin_left = 10
+	sb.content_margin_right = 8
+	sb.content_margin_top = 2
+	sb.content_margin_bottom = 2
+	return sb
 
 
 func _skills_nav_style() -> StyleBoxFlat:
@@ -905,8 +1016,15 @@ func _select_page(index: int) -> void:
 	for i in range(_page_controls.size()):
 		_page_controls[i].visible = i == index
 		if i < _page_buttons.size() and is_instance_valid(_page_buttons[i]):
-			_page_buttons[i].add_theme_color_override("font_color", ACCENT if i == index else TEXT)
-			_page_buttons[i].modulate = Color(1.12, 1.12, 1.12) if i == index else Color.WHITE
+			var active := i == index
+			_page_buttons[i].add_theme_color_override("font_color", ACCENT if active else MUTED)
+			_page_buttons[i].modulate = Color.WHITE
+			var skills_pulse := String(_page_titles[i]) == Loc.t("tab.skills", "Skills") \
+				and Game.skill_points > 0 and _skill_nav_style != null
+			if not skills_pulse:
+				var st := _nav_style(active)
+				_page_buttons[i].add_theme_stylebox_override("normal", st)
+				_page_buttons[i].add_theme_stylebox_override("focus", st)
 	if index < _page_buttons.size() and is_instance_valid(_page_buttons[index]):
 		_page_buttons[index].grab_focus()
 	var is_factory := String(_page_titles[index]) == Loc.t("tab.factory", "Factory Floor")
@@ -1269,22 +1387,6 @@ func _market_price_panel(v: VBoxContainer) -> void:
 	var string_ids: Array = ids.map(func(x): return String(x))
 	if _market_chart_item not in string_ids:
 		_market_chart_item = String(ids[0])
-	_heading(v, "PRICE ACTION  //  CANDLES")
-	var top := HBoxContainer.new()
-	top.add_theme_constant_override("separation", 12)
-	v.add_child(top)
-	var select := OptionButton.new()
-	select.add_theme_font_size_override("font_size", 13)
-	select.custom_minimum_size = Vector2(260, 30)
-	for i in range(ids.size()):
-		var iid := String(ids[i])
-		select.add_item(DB.item_name(iid), i)
-		select.set_item_metadata(i, iid)
-		if iid == _market_chart_item:
-			select.select(i)
-	select.item_selected.connect(_select_market_chart_item)
-	_market_chart_option = select
-	top.add_child(select)
 	var item := _market_chart_item
 	var history := Game.price_history_for(Game.current_system, item)
 	var last := Game.sell_price(item, 1)
@@ -1294,18 +1396,50 @@ func _market_price_panel(v: VBoxContainer) -> void:
 		var before := float(history[history.size() - 2])
 		if before > 0.0:
 			change = (float(history[history.size() - 1]) - before) / before * 100.0
-	var price := _label(top, "%d cr" % last, 20, TEXT)
+	var card := _card(v)
+	var sym := HBoxContainer.new()
+	sym.add_theme_constant_override("separation", 12)
+	card.add_child(sym)
+	var sym_name := _label(sym, "%s / CR" % DB.item_name(item).to_upper(), 14, TEXT)
+	sym_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var select := OptionButton.new()
+	select.add_theme_font_size_override("font_size", 12)
+	select.add_theme_color_override("font_color", TEXT)
+	select.add_theme_color_override("font_hover_color", ACCENT)
+	select.add_theme_stylebox_override("normal", _button_style(ACCENT_DIM, "normal"))
+	select.add_theme_stylebox_override("hover", _button_style(ACCENT_DIM, "hover"))
+	select.add_theme_stylebox_override("pressed", _button_style(ACCENT_DIM, "pressed"))
+	select.add_theme_stylebox_override("focus", _button_style(ACCENT_DIM, "normal"))
+	select.custom_minimum_size = Vector2(230, 28)
+	for i in range(ids.size()):
+		var iid := String(ids[i])
+		select.add_item(DB.item_name(iid), i)
+		select.set_item_metadata(i, iid)
+		if iid == item:
+			select.select(i)
+	select.item_selected.connect(_select_market_chart_item)
+	_market_chart_option = select
+	sym.add_child(select)
+	var price_row := HBoxContainer.new()
+	price_row.add_theme_constant_override("separation", 12)
+	card.add_child(price_row)
+	var price := _label(price_row, "%d cr" % last, 22, TEXT)
 	price.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var delta := _label(top, "%s   %+.1f%%" % [trend, change], 12,
+	var delta := _label(price_row, "%s   %+.1f%%" % [trend, change], 11,
 		GREEN if trend == "UP" else (RED if trend == "DOWN" else MUTED))
 	delta.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	var frame := PanelContainer.new()
+	var fs := _panel_style(Color(0.02, 0.05, 0.075, 0.88), Color(0.10, 0.20, 0.26, 0.9), 2)
+	frame.add_theme_stylebox_override("panel", fs)
+	card.add_child(frame)
 	var chart = PriceChartScript.new()
 	chart.candle = true
 	chart.history = history
 	chart.color = DB.item_color(item)
 	chart.custom_minimum_size = Vector2(0, 150)
-	v.add_child(chart)
-	_label(v, "EACH CANDLE IS ONE SNAPSHOT  //  GREEN = RISING  //  RED = FALLING", 9, MUTED)
+	frame.add_child(chart)
+	_label(card, "EACH CANDLE IS ONE SNAPSHOT  //  GREEN = RISING  //  RED = FALLING", 9, FAINT)
+
 
 
 func _select_market_chart_item(index: int) -> void:
@@ -3676,9 +3810,8 @@ func _market_row(v: VBoxContainer, title: String, price: String, have: int) -> H
 
 func _card(v: VBoxContainer) -> VBoxContainer:
 	var card := PanelContainer.new()
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.06, 0.10, 0.16, 0.95)
-	sb.set_corner_radius_all(6)
+	var sb := _panel_style(Color(0.045, 0.075, 0.10, 0.94), Color(0.10, 0.20, 0.26, 0.9), 2)
+	sb.border_width_left = 2
 	sb.content_margin_left = 16 if _mobile() else 14
 	sb.content_margin_right = 16 if _mobile() else 14
 	sb.content_margin_top = 12 if _mobile() else 9
@@ -3886,16 +4019,21 @@ func _sell_contraband(id: String, amount: int) -> void:
 # ------------------------------------------------------------------ helpers
 
 func _section(v: VBoxContainer, title: String, subtitle: String) -> void:
-	_label(v, title, 20 if _mobile() else 18, ACCENT)
+	_label(v, "//  " + title, 18 if _mobile() else 16, TEXT)
 	if _mobile():
 		return
-	var l := _label(v, subtitle, 12, MUTED)
+	var rule := ColorRect.new()
+	rule.color = Color(0.33, 0.9, 1.0, 0.24)
+	rule.custom_minimum_size = Vector2(0, 1)
+	rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(rule)
+	var l := _label(v, subtitle, 11, MUTED)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.custom_minimum_size = Vector2(0, 0)
 
 
 func _heading(v: VBoxContainer, title: String) -> void:
-	var l := _label(v, title, 13 if _mobile() else 12, GOLD)
+	var l := _label(v, "▸  " + title, 12 if _mobile() else 11, ACCENT_DIM)
 	l.add_theme_constant_override("outline_size", 0)
 
 
@@ -3949,12 +4087,43 @@ func _pixel_line(img: Image, a: Vector2i, b: Vector2i, color: Color) -> void:
 				img.set_pixel(x, y, color)
 
 
+func _button_style(color: Color, state: String) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.set_corner_radius_all(3)
+	sb.set_border_width_all(1)
+	sb.content_margin_left = 10
+	sb.content_margin_right = 10
+	sb.content_margin_top = 4
+	sb.content_margin_bottom = 4
+	if state == "hover":
+		sb.bg_color = Color(0.07, 0.14, 0.18, 0.96)
+		sb.border_color = Color(color.r, color.g, color.b, 0.75)
+	elif state == "pressed":
+		sb.bg_color = Color(color.r, color.g, color.b, 0.20)
+		sb.border_color = Color(color.r, color.g, color.b, 0.85)
+	elif state == "disabled":
+		sb.bg_color = Color(0.03, 0.05, 0.07, 0.85)
+		sb.border_color = Color(0.15, 0.22, 0.26, 0.7)
+	else:
+		sb.bg_color = Color(0.04, 0.08, 0.11, 0.92)
+		sb.border_color = Color(color.r, color.g, color.b, 0.35)
+	return sb
+
+
 func _button(parent: Node, text: String, color: Color, width: int = 96) -> Button:
 	var b := Button.new()
 	var mobile := _mobile()
 	b.text = Loc.localize(text)
-	b.add_theme_font_size_override("font_size", 16 if mobile else 14)
+	b.add_theme_font_size_override("font_size", 16 if mobile else 13)
 	b.add_theme_color_override("font_color", color)
+	b.add_theme_color_override("font_hover_color", color.lightened(0.18))
+	b.add_theme_color_override("font_pressed_color", color)
+	b.add_theme_color_override("font_disabled_color", MUTED)
+	b.add_theme_stylebox_override("normal", _button_style(color, "normal"))
+	b.add_theme_stylebox_override("hover", _button_style(color, "hover"))
+	b.add_theme_stylebox_override("pressed", _button_style(color, "pressed"))
+	b.add_theme_stylebox_override("focus", _button_style(color, "normal"))
+	b.add_theme_stylebox_override("disabled", _button_style(color, "disabled"))
 	if bool(Game.settings.get("high_contrast", false)):
 		b.add_theme_constant_override("outline_size", 2)
 		b.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 0.95))

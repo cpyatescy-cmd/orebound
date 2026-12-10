@@ -14,10 +14,10 @@ func _ready() -> void:
 
 
 func _draw() -> void:
-	draw_rect(Rect2(Vector2.ZERO, size), Color(0.02, 0.05, 0.09, 0.9))
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0.015, 0.04, 0.055, 0.92))
 	for i in range(1, 5):
 		var gy := size.y * float(i) / 5.0
-		draw_line(Vector2(0, gy), Vector2(size.x, gy), Color(0.15, 0.26, 0.36, 0.5), 1.0)
+		draw_line(Vector2(0, gy), Vector2(size.x, gy), Color(0.12, 0.22, 0.28, 0.55), 1.0)
 	if history.size() < 2:
 		draw_string(ThemeDB.fallback_font, Vector2(12, size.y * 0.5), "Collecting price history...",
 			HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.5, 0.6, 0.7))
