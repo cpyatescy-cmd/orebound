@@ -98,6 +98,8 @@ var _menu_name_edit: LineEdit
 var _menu_seed_edit: LineEdit
 var _menu_invite_edit: LineEdit
 var _menu_net_status: Label
+var _menu_avatar := "vey"
+var _menu_avatar_buttons: Array = []
 var _pause_layer: CanvasLayer
 var _pause_root: Control
 var _pause_options: VBoxContainer
@@ -228,6 +230,8 @@ func _start_game(fresh: bool, seed_value: int = -1) -> void:
 		_menu_layer = null
 	if fresh:
 		Game.reset_run()
+		if _menu_avatar in Game.AVATAR_IDS:
+			Game.player_avatar = _menu_avatar
 		if seed_value >= 0:
 			Game.new_galaxy(seed_value)
 		elif not _shot_mode and not _has_flag("--autostart"):
@@ -297,6 +301,15 @@ func _build_main_menu() -> void:
 	menu_scroll.add_child(v)
 	_menu_label(v, "ORE  BOUND", 44, Color("#4fd1ff"))
 	_menu_label(v, "Industrial space sandbox  //  %s" % Game.VERSION, 14, Color("#7f90a8"))
+	_menu_label(v, "PILOT AVATAR", 11, Color("#7f90a8"))
+	var avatar_row := HBoxContainer.new()
+	avatar_row.add_theme_constant_override("separation", 6)
+	v.add_child(avatar_row)
+	_menu_avatar = Game.player_avatar if Game.player_avatar in Game.AVATAR_IDS else "vey"
+	_menu_avatar_buttons.clear()
+	for i in range(Game.AVATAR_IDS.size()):
+		_menu_avatar_buttons.append(_menu_avatar_button(avatar_row, String(Game.AVATAR_IDS[i]), i))
+	_refresh_menu_avatar()
 	v.add_child(HSeparator.new())
 	var new_btn := _menu_button(v, "NEW GAME", Color("#4fd1ff"))
 	new_btn.pressed.connect(func(): _start_game(true, _menu_seed()))
@@ -550,6 +563,34 @@ func _menu_label(parent: Node, text: String, size: int, color: Color) -> Label:
 	l.add_theme_color_override("font_color", color)
 	parent.add_child(l)
 	return l
+
+
+func _menu_avatar_button(parent: Node, pid: String, index: int) -> Button:
+	var b := Button.new()
+	b.icon = load("res://assets/portraits/%s.svg" % pid) as Texture2D
+	b.expand_icon = true
+	b.flat = true
+	b.custom_minimum_size = Vector2(56, 56)
+	b.tooltip_text = pid.capitalize()
+	b.pressed.connect(_select_menu_avatar.bind(index))
+	parent.add_child(b)
+	return b
+
+
+func _select_menu_avatar(index: int) -> void:
+	if index < 0 or index >= Game.AVATAR_IDS.size():
+		return
+	_menu_avatar = String(Game.AVATAR_IDS[index])
+	_refresh_menu_avatar()
+
+
+func _refresh_menu_avatar() -> void:
+	for i in range(_menu_avatar_buttons.size()):
+		var btn: Button = _menu_avatar_buttons[i]
+		if btn == null or not is_instance_valid(btn):
+			continue
+		btn.modulate = Color.WHITE if String(Game.AVATAR_IDS[i]) == _menu_avatar \
+			else Color(0.55, 0.55, 0.6, 1.0)
 
 
 # ---------------------------------------------------------------- pause menu
@@ -3154,6 +3195,8 @@ func _run_selftest() -> void:
 	var avatar_before := Game.player_avatar
 	Game.cycle_player_avatar()
 	failures += _expect(Game.player_avatar != avatar_before, "cycling the pilot avatar changes it")
+	Game.set_player_avatar("rine")
+	failures += _expect(Game.player_avatar == "rine", "avatar picker sets the pilot portrait")
 	Game.player_avatar = "vey"
 	var objective_before := Game.next_objective()
 	Game.set_active_objective(String(objective_before.get("id", "")))
@@ -3258,6 +3301,17 @@ func _run_selftest() -> void:
 	mine_touch.pressed = false
 	mining_test._input(mine_touch)
 	failures += _expect(not mining_test._is_firing(), "mining view MINE button releases the beam")
+	var saved_cap := Game.cargo_capacity
+	var saved_items: Dictionary = Game.items.duplicate(true)
+	Game.cargo_capacity = 1
+	Game.items = {"coal": 1}
+	mining_test._mouse_firing = true
+	mining_test._update_mining(0.1)
+	failures += _expect(mining_test._beam_cutoff and is_equal_approx(mining_test._beam_glow, 0.0),
+		"mining laser shuts down when cargo is full")
+	Game.cargo_capacity = saved_cap
+	Game.items = saved_items
+	mining_test._beam_cutoff = false
 	mining_test.queue_free()
 	var patch_scan := patch_rock.scan_snapshot()
 	Game.mark_asteroid_scanned("sol", 4242, patch_scan)

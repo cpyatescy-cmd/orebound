@@ -5904,6 +5904,14 @@ func player_avatar_path() -> String:
 	return "res://assets/portraits/%s.svg" % player_avatar
 
 
+func set_player_avatar(id: String) -> void:
+	if id not in AVATAR_IDS:
+		return
+	if player_avatar != id:
+		player_avatar = id
+		_notify()
+
+
 func cycle_player_avatar() -> String:
 	var index := AVATAR_IDS.find(player_avatar)
 	player_avatar = String(AVATAR_IDS[(index + 1) % AVATAR_IDS.size()])

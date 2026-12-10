@@ -20,6 +20,7 @@ var _touch_firing := false
 var _touch_index := -1
 var _mine_touch_index := -1
 var _last_firing := false
+var _beam_cutoff := false
 var _heat := 0.0
 var _burst_flash := 0.0
 var _beam_glow := 0.0
@@ -101,8 +102,12 @@ func _process(delta: float) -> void:
 
 
 func _is_firing() -> bool:
-	return _mouse_firing or _touch_firing \
-		or Input.is_action_pressed("mine") or Input.is_action_pressed("fire")
+	var held := _mouse_firing or _touch_firing or Input.is_action_pressed("fire")
+	if _beam_cutoff:
+		if not held:
+			_beam_cutoff = false
+		return false
+	return held
 
 
 func _refresh_touch_firing() -> void:
@@ -110,6 +115,9 @@ func _refresh_touch_firing() -> void:
 
 
 func _update_mining(delta: float) -> void:
+	if Game.free_capacity() <= 0:
+		_cut_beam_for_full_cargo()
+		return
 	var hit := _patch_at(_aim)
 	var stone := false
 	if hit < 0:
@@ -136,10 +144,8 @@ func _update_mining(delta: float) -> void:
 		var want := int(_extract_acc)
 		var free := Game.free_capacity()
 		if free <= 0:
-			_extract_acc = 0.0
-			if _full_warn <= 0.0:
-				_full_warn = 1.5
-				Game.toast.emit("Cargo hold is full", Color("#ff6b6b"))
+			_cut_beam_for_full_cargo()
+			return
 		elif stone:
 			var result := asteroid.mine_stone(mini(want, free))
 			var got := int(result.get("mined", 0))
@@ -174,6 +180,19 @@ func _update_mining(delta: float) -> void:
 		_heat = move_toward(_heat, 0.0, delta * 0.75)
 	if asteroid.is_exhausted():
 		_start_implode()
+
+
+func _cut_beam_for_full_cargo() -> void:
+	_extract_acc = 0.0
+	_beam_cutoff = true
+	_beam_glow = 0.0
+	_mouse_firing = false
+	_touch_firing = false
+	_mine_touch_index = -1
+	_touch_index = -1
+	if _full_warn <= 0.0:
+		_full_warn = 1.5
+		Game.toast.emit("Cargo hold is full  //  mining laser shut down", Color("#ff6b6b"))
 
 
 func _trigger_burst(ore: String) -> void:
@@ -421,12 +440,7 @@ func _draw_asteroid(vp: Vector2) -> void:
 				draw_circle(pp, pr, Color(0.13, 0.13, 0.14, 0.72))
 				draw_arc(pp, pr, 0.0, TAU, 30, Color(0.55, 0.56, 0.58, 0.35), 1.2)
 	# crosshair / mining laser
-	var hit := _patch_at(_aim)
 	var target := _aim
-	if hit >= 0:
-		var patch: Dictionary = asteroid.patches[hit]
-		var p: Vector2 = patch.get("pos", Vector2.ZERO)
-		target = center + (p * radius * 0.74).rotated(_spin)
 	var from := Vector2(vp.x * 0.5, vp.y - 34.0)
 	var glow := clampf(_beam_glow, 0.0, 1.0)
 	var pulse := 0.5 + 0.5 * sin(_beam_pulse)
@@ -526,7 +540,7 @@ func _draw_status(vp: Vector2) -> void:
 			"DRONES  %d combat / %d mining" % [Game.combat_drone_count(), Game.mining_drone_count()],
 			HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("#4fd1ff"))
 	draw_string(_font, Vector2(24 + safe.x, vp.y - 72 - safe.w),
-		"MINE: hold MINE button, left mouse or touch  •  R: scan  •  ESC: leave",
+		"MINE: hold SPACE, MINE button or touch  •  R: scan  •  ESC: leave",
 		HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("#7f90a8"))
 	if asteroid != null and is_instance_valid(asteroid) and asteroid.instability > 0.0:
 		var x := 24.0 + safe.x
