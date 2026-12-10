@@ -280,6 +280,11 @@ func entries() -> Array:
 			"color": GREEN if Game.jump_gate(dest).is_empty() else RED,
 		})
 		jump_index += 1
+	out.append({
+		"key": "jump:portal", "kind": "jump", "name": "Jump Portal",
+		"pos": Game.jump_portal_direction(system_id) * _extent() * 0.84,
+		"unlocked": true, "color": ACCENT,
+	})
 	return out
 
 

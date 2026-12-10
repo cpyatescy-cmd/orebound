@@ -4615,11 +4615,15 @@ func _inputs_text(recipe: Dictionary) -> String:
 	for id in recipe["inputs"]:
 		var role := DB.item_role(String(id)).to_upper()
 		var tag := "[%s] " % role if not role.is_empty() else ""
-		parts.append("%s%s %d/%d" % [
+		var need := int(recipe["inputs"][id])
+		var text := "%s%s %d/%d" % [
 			tag, DB.item_name(id),
-			mini(Game.crafting_item_count(String(id)), int(recipe["inputs"][id])),
-			int(recipe["inputs"][id]),
-		])
+			mini(Game.crafting_item_count(String(id)), need),
+			need,
+		]
+		if String(id) == "coal":
+			text += " (or coke %d)" % int(ceil(float(need) * 0.3))
+		parts.append(text)
 	return "IN:  " + "   ".join(parts)
 
 

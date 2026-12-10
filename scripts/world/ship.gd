@@ -8,6 +8,7 @@ class_name Ship
 const DRAG := 0.5
 const MINING_RANGE := 210.0
 const SCAN_RANGE := 420.0
+const IMPACT_MIN_SPEED := 120.0
 
 var mining_target: Asteroid = null
 var is_mining := false
@@ -36,6 +37,7 @@ var _shot_class := "gun"
 var _projectiles: Array = []
 var _font: Font
 var _engine_particles: CPUParticles2D
+var _impact_cooldown := 0.0
 
 
 func configure(id: String) -> void:
@@ -96,6 +98,7 @@ func _ready() -> void:
 
 func _physics_process(delta: float) -> void:
 	_t += delta
+	_impact_cooldown = maxf(0.0, _impact_cooldown - delta)
 	if Game.ui_capture_text or Game.ui_menu_open:
 		thrusting = false
 		is_mining = false
@@ -144,11 +147,44 @@ func _physics_process(delta: float) -> void:
 	if emergency:
 		speed_cap *= Game.emergency_ion_speed_fraction()
 	velocity = velocity.limit_length(speed_cap)
+	var approach := velocity
 	move_and_slide()
+	_apply_asteroid_impact(approach)
 
 	_update_mining(delta)
 	_update_weapons(delta)
 	queue_redraw()
+
+
+func _apply_asteroid_impact(approach: Vector2) -> void:
+	if _impact_cooldown > 0.0:
+		return
+	if approach.length() < IMPACT_MIN_SPEED:
+		return
+	for i in range(get_slide_collision_count()):
+		var collision := get_slide_collision(i)
+		var body = collision.get_collider()
+		if body == null or not is_instance_valid(body):
+			continue
+		if not (body.is_in_group("asteroids") or body.is_in_group("large_asteroids")):
+			continue
+		var normal_speed := absf(approach.dot(collision.get_normal()))
+		var damage := impact_damage_for_speed(normal_speed)
+		if damage <= 0.0:
+			continue
+		_impact_cooldown = 0.7
+		Game.impact_damage(damage)
+		Game.toast.emit("ASTEROID IMPACT  //  -%d" % int(ceil(damage)), Color("#ff8a5c"))
+		if is_instance_valid(Audio):
+			Audio.play("hit")
+		return
+
+
+static func impact_damage_for_speed(speed: float) -> float:
+	## Impact damage scales with the speed driven into the rock.
+	if speed <= IMPACT_MIN_SPEED:
+		return 0.0
+	return clampf((speed - IMPACT_MIN_SPEED) * 0.18, 0.0, 120.0)
 
 
 func _update_weapons(delta: float) -> void:
