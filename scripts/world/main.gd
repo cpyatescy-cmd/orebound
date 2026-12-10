@@ -5853,6 +5853,11 @@ func _run_selftest() -> void:
 		if String((node as Label).text).begins_with("PLANETS  //"):
 			local_desc = true
 	failures += _expect(local_desc, "local map lists planets in the system description")
+	var lists_asteroids := false
+	for node in test_ui.find_children("*", "Label", true, false):
+		if String((node as Label).text).begins_with("ASTEROIDS  //"):
+			lists_asteroids = true
+	failures += _expect(not lists_asteroids, "system contents leave asteroid names to the selection")
 	var local_map_nodes := test_ui.find_children("*", "SystemMap", true, false)
 	if not local_map_nodes.is_empty():
 		var dest_entry: Dictionary = {}
