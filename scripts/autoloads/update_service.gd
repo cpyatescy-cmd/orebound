@@ -243,6 +243,7 @@ func _install_desktop(new_path: String) -> void:
 		_write_helper(helper, text)
 		OS.create_process("/bin/sh", [helper])
 	update_ready.emit("Installing Orebound %s; the game will restart." % String(update_info.get("version", "")))
+	DebugLog.mark_clean_exit("update_restart")
 	get_tree().quit()
 
 
