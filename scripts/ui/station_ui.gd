@@ -71,6 +71,10 @@ var _market_mode := "buy"
 var _market_chart_item := "steel"
 var _market_chart_option: OptionButton
 var _trade_option: OptionButton
+var _fuel_credits := 0
+var _fuel_edit: LineEdit
+var _fuel_preview: Label
+var _fuel_spend_btn: Button
 var _order_item := "coal"
 var _order_option: OptionButton
 var _order_price_edit: LineEdit
@@ -713,7 +717,7 @@ func _rebuild() -> void:
 	_add_page(Loc.t("tab.trade", "Trade"), "MARKET", "📈", func(page): _build_trade_tab(page))
 	_add_page(Loc.t("tab.skills", "Skills"), "PERSONAL", "🧠", func(page): _build_skills_tab(page))
 	_add_page(Loc.t("tab.research", "Research"), "PERSONAL", "🔬", func(page): _build_research_tab(page))
-	_add_page(Loc.t("tab.cargo", "Cargo"), "PERSONAL", "📋", func(page): _build_cargo_tab(page))
+	_add_page(Loc.t("tab.cargo", "Cargo"), "STORAGE", "📋", func(page): _build_cargo_tab(page))
 	_add_page(Loc.t("tab.story", "Story"), "PERSONAL", "🛰", func(page): _build_story_tab(page))
 	_add_page(Loc.t("tab.shipyard", "Shipyard"), "SHIPYARD", "🚀", func(page): _build_shipyard_tab(page))
 	_add_page(Loc.t("tab.outfitting", "Outfitting"), "SHIPYARD", "🛠", func(page): _build_outfitting_tab(page))
@@ -799,16 +803,6 @@ func _header(v: VBoxContainer) -> void:
 	sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	h.add_child(sub)
 
-	if Game.fuel < Game.fuel_max * 0.5:
-		var low := Label.new()
-		low.text = "LOW FUEL %d%%  //  REFUEL" % int(round(Game.fuel / maxf(1.0, Game.fuel_max) * 100.0))
-		low.add_theme_font_size_override("font_size", 11 if mobile else 10)
-		low.add_theme_color_override("font_color", RED if Game.fuel < Game.fuel_max * 0.25 else GOLD)
-		low.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		low.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		low.tooltip_text = "Departing below 50% fuel triggers a refuel offer."
-		h.add_child(low)
-
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -858,15 +852,30 @@ func _header(v: VBoxContainer) -> void:
 	h.add_child(credit_box)
 	_credits_label = credits
 
-	var menu_btn := _button(h, "MENU", MUTED, 70)
+	var actions := VBoxContainer.new()
+	actions.add_theme_constant_override("separation", 2)
+	actions.alignment = BoxContainer.ALIGNMENT_END
+	h.add_child(actions)
+	var action_row := HBoxContainer.new()
+	action_row.alignment = BoxContainer.ALIGNMENT_END
+	action_row.add_theme_constant_override("separation", 8)
+	actions.add_child(action_row)
+
+	var menu_btn := _button(action_row, "MENU", MUTED, 70)
 	menu_btn.tooltip_text = "Open the save and options menu"
 	menu_btn.pressed.connect(func():
 		if main != null and main.has_method("_toggle_pause_menu"):
 			main._toggle_pause_menu()
 	)
 
-	var close_btn := _button(h, "DEPART", ACCENT, 82)
+	var close_btn := _button(action_row, "DEPART", ACCENT, 82)
 	close_btn.pressed.connect(_request_depart)
+
+	if Game.fuel < Game.fuel_max * 0.5:
+		var low := _label(actions, "LOW FUEL %d%%  //  REFUEL" % int(round(Game.fuel / maxf(1.0, Game.fuel_max) * 100.0)),
+			9, RED if Game.fuel < Game.fuel_max * 0.25 else GOLD)
+		low.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		low.tooltip_text = "Departing below 50% fuel triggers a refuel offer."
 
 
 func _on_header_input(event: InputEvent) -> void:
@@ -1996,6 +2005,32 @@ func _cargo_transfer_targets() -> Array:
 
 func _build_shipyard_tab(v: VBoxContainer) -> void:
 	_section(v, "SHIPYARD", "Only owned hulls stored at this station, plus the ship you are flying, are listed below. Other owned hulls stay at the station where you left them; the purchase catalog is separate.")
+
+	_heading(v, "REFUEL")
+	var fuel_card := _card(v)
+	var fuel_head := HBoxContainer.new()
+	fuel_head.add_theme_constant_override("separation", 10)
+	fuel_card.add_child(fuel_head)
+	_label(fuel_head, "FUEL  %d / %d" % [int(round(Game.fuel)), int(round(Game.fuel_max))], 13, TEXT)
+	var fuel_pct := int(round(Game.fuel / maxf(1.0, Game.fuel_max) * 100.0))
+	_label(fuel_head, "%d%%" % fuel_pct, 13, GREEN if fuel_pct >= 50 else GOLD)
+	_fuel_edit = LineEdit.new()
+	_fuel_edit.placeholder_text = "Credits to spend"
+	_fuel_edit.text = str(_fuel_credits) if _fuel_credits > 0 else ""
+	_fuel_edit.custom_minimum_size = Vector2(180, 32)
+	_fuel_edit.add_theme_font_size_override("font_size", 13)
+	_fuel_edit.text_changed.connect(_on_fuel_credits_changed)
+	fuel_card.add_child(_fuel_edit)
+	_fuel_preview = _label(fuel_card, "", 11, MUTED)
+	var fuel_actions := HBoxContainer.new()
+	fuel_actions.add_theme_constant_override("separation", 8)
+	fuel_card.add_child(fuel_actions)
+	_fuel_spend_btn = _button(fuel_actions, "REFUEL", ACCENT, 120)
+	_fuel_spend_btn.pressed.connect(_refuel_credits)
+	var full_btn := _button(fuel_actions, "FULL (100%)", GREEN, 150)
+	full_btn.disabled = Game.fuel >= Game.fuel_max - 0.5
+	full_btn.pressed.connect(_refuel)
+	_update_fuel_preview()
 
 	var current := Game.current_ship_data()
 	var card := _card(v)
@@ -4070,7 +4105,41 @@ func _sell_storage(id: String, amount: int) -> void:
 
 
 func _refuel() -> void:
+	_fuel_credits = 0
 	Game.refuel(Game.fuel_max)
+
+
+func _on_fuel_credits_changed(text: String) -> void:
+	_fuel_credits = maxi(0, int(text)) if text.is_valid_int() else 0
+	_update_fuel_preview()
+
+
+func _update_fuel_preview() -> void:
+	if _fuel_preview == null or not is_instance_valid(_fuel_preview):
+		return
+	var price := maxi(1, int(DB.fuel_price))
+	var missing := maxf(0.0, Game.fuel_max - Game.fuel)
+	var units := minf(missing, floor(float(_fuel_credits) / float(price)))
+	var cost := int(ceil(units * float(price)))
+	var after := minf(Game.fuel_max, Game.fuel + units)
+	var pct := int(round(after / maxf(1.0, Game.fuel_max) * 100.0))
+	if _fuel_credits <= 0:
+		_fuel_preview.text = "Enter credits to preview the refuel."
+	elif units < 0.5:
+		_fuel_preview.text = "Not enough credits for a measurable refuel."
+	else:
+		_fuel_preview.text = "Adds %d fuel  //  tank %d%%  //  cost %d cr" % [int(units), pct, cost]
+	if _fuel_spend_btn != null and is_instance_valid(_fuel_spend_btn):
+		_fuel_spend_btn.disabled = units < 0.5 or Game.credits < cost
+
+
+func _refuel_credits() -> void:
+	var price := maxi(1, int(DB.fuel_price))
+	var missing := maxf(0.0, Game.fuel_max - Game.fuel)
+	var units := minf(missing, floor(float(_fuel_credits) / float(price)))
+	if Game.refuel(units):
+		_fuel_credits = 0
+		call_deferred("_rebuild")
 
 
 func _repair() -> void:
