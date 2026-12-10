@@ -5883,6 +5883,13 @@ func objective_progress(o: Dictionary) -> Dictionary:
 			have = completed_contracts.size()
 		"systems":
 			have = discovered_systems.size()
+		"items":
+			var reqs: Array = goal.get("items", [])
+			need = reqs.size()
+			for req in reqs:
+				var req_id := String(req.get("id", ""))
+				if crafting_item_count(req_id) >= int(req.get("amount", 1)):
+					have += 1
 	if need > 0:
 		have = mini(have, need)
 	return { "have": have, "need": need }
