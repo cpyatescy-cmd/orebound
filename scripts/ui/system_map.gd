@@ -23,6 +23,11 @@ var _touch_entry: Dictionary = {}
 var _touch_pos := Vector2.ZERO
 var _touch_holding := false
 var _zoom := 1.0
+var _pan := Vector2.ZERO
+var _dragging := false
+var _drag_moved := false
+var _drag_last := Vector2.ZERO
+var _press_pos := Vector2.ZERO
 var selected_key := ""
 
 signal entry_picked(entry: Dictionary)
@@ -30,6 +35,7 @@ signal entry_picked(entry: Dictionary)
 
 func _ready() -> void:
 	custom_minimum_size = Vector2(640, 420)
+	clip_contents = true
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_tip = FactoryTooltipScript.new()
 	add_child(_tip)
@@ -56,54 +62,109 @@ func _gui_input(event: InputEvent) -> void:
 		_zoom_by(1.0 - event.delta.y * 0.004)
 		accept_event()
 		return
-	if event is InputEventMouseButton and event.pressed:
-		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
-			_zoom_by(1.15)
-			accept_event()
-			return
-		if event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-			_zoom_by(1.0 / 1.15)
-			accept_event()
-			return
-		if event.button_index == MOUSE_BUTTON_LEFT:
-			var pick := entry_at(event.position)
-			if not pick.is_empty():
-				selected_key = String(pick.get("key", ""))
-				entry_picked.emit(pick)
+	if event is InputEventMouseButton:
+		if event.pressed:
+			if event.button_index == MOUSE_BUTTON_WHEEL_UP:
+				_zoom_by(1.15)
+				accept_event()
+				return
+			if event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+				_zoom_by(1.0 / 1.15)
+				accept_event()
+				return
+			if event.button_index == MOUSE_BUTTON_LEFT:
+				_dragging = true
+				_drag_moved = false
+				_drag_last = event.position
+				_press_pos = event.position
 				accept_event()
 			return
+		if event.button_index == MOUSE_BUTTON_LEFT and _dragging:
+			_dragging = false
+			if not _drag_moved:
+				var pick := entry_at(event.position)
+				if not pick.is_empty():
+					selected_key = String(pick.get("key", ""))
+					entry_picked.emit(pick)
+			accept_event()
+		return
+	if event is InputEventMouseMotion:
+		if _dragging:
+			var delta: Vector2 = event.position - _drag_last
+			_drag_last = event.position
+			if event.position.distance_to(_press_pos) > 4.0:
+				_drag_moved = true
+			if _drag_moved:
+				_pan_by(delta)
+				accept_event()
+				return
+		tooltip_text = entry_text(entry_at(event.position))
+		return
 	if event is InputEventScreenTouch:
 		if event.pressed:
+			_dragging = true
+			_drag_moved = false
+			_drag_last = event.position
+			_press_pos = event.position
 			_touch_entry = entry_at(event.position)
 			_touch_pos = event.position
 			_touch_hold_time = 0.0
 			_touch_holding = not _touch_entry.is_empty()
 			if _tip != null:
 				_tip.hide_tip()
-		else:
+			accept_event()
+			return
+		if _dragging:
+			_dragging = false
 			_touch_holding = false
 			if _tip != null:
 				_tip.hide_tip()
-			var pick := entry_at(event.position)
-			if not pick.is_empty():
-				selected_key = String(pick.get("key", ""))
-				entry_picked.emit(pick)
+			if not _drag_moved:
+				var pick := entry_at(event.position)
+				if not pick.is_empty():
+					selected_key = String(pick.get("key", ""))
+					entry_picked.emit(pick)
+			accept_event()
 		return
-	if event is InputEventScreenDrag and _touch_holding:
+	if event is InputEventScreenDrag and _dragging:
+		var delta: Vector2 = event.position - _drag_last
+		_drag_last = event.position
+		if event.position.distance_to(_press_pos) > 6.0:
+			_drag_moved = true
+		if _drag_moved:
+			_pan_by(delta)
+			_touch_holding = false
+			if _tip != null:
+				_tip.hide_tip()
+			accept_event()
+			return
+		_touch_pos = event.position
 		var next := entry_at(event.position)
 		if String(next.get("key", "")) != String(_touch_entry.get("key", "")):
 			_touch_hold_time = 0.0
 			_touch_entry = next
 			if _tip != null:
 				_tip.hide_tip()
-		_touch_pos = event.position
 		return
-	if event is InputEventMouseMotion:
-		tooltip_text = entry_text(entry_at(event.position))
+
+
+func _pan_by(delta: Vector2) -> void:
+	_pan += delta
+	_clamp_pan()
+	queue_redraw()
+
+
+func _clamp_pan() -> void:
+	var limit := size * 0.5 * maxf(0.0, _zoom - 1.0)
+	_pan.x = clampf(_pan.x, -limit.x, limit.x)
+	_pan.y = clampf(_pan.y, -limit.y, limit.y)
+	if _zoom <= 1.0:
+		_pan = Vector2.ZERO
 
 
 func _zoom_by(factor: float) -> void:
 	_zoom = clampf(_zoom * factor, 0.7, 2.8)
+	_clamp_pan()
 	queue_redraw()
 
 
@@ -369,4 +430,4 @@ func _transform() -> Dictionary:
 	var extent := _extent()
 	var usable := Vector2(maxf(10.0, size.x - margin * 2.0), maxf(10.0, size.y - margin * 2.0))
 	var scale := minf(usable.x, usable.y) / maxf(1.0, extent * 2.0) * _zoom
-	return {"center": size * 0.5, "zero": Vector2.ZERO, "scale": scale, "extent": extent}
+	return {"center": size * 0.5 + _pan, "zero": Vector2.ZERO, "scale": scale, "extent": extent}

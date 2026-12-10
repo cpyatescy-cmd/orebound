@@ -318,11 +318,11 @@ func _build_objectives_panel() -> void:
 	personal_row.add_theme_constant_override("separation", 8)
 	v.add_child(personal_row)
 	_personal_button = Button.new()
-	_personal_button.icon = load("res://assets/portraits/vey.svg") as Texture2D
+	_personal_button.icon = load(Game.player_avatar_path()) as Texture2D
 	_personal_button.expand_icon = true
 	_personal_button.flat = true
 	_personal_button.focus_mode = Control.FOCUS_NONE
-	_personal_button.custom_minimum_size = Vector2(34, 34)
+	_personal_button.custom_minimum_size = Vector2(68, 68)
 	_personal_button.tooltip_text = "Personal: Skills, Research, Cargo, Story"
 	_personal_button.pressed.connect(_toggle_personal_menu)
 	personal_row.add_child(_personal_button)
@@ -331,11 +331,13 @@ func _build_objectives_panel() -> void:
 	_personal_menu.add_item(Loc.t("tab.research", "Research"), 1)
 	_personal_menu.add_item(Loc.t("tab.cargo", "Cargo"), 2)
 	_personal_menu.add_item(Loc.t("tab.story", "Story"), 3)
+	_personal_menu.add_item("CHANGE AVATAR", 4)
 	_personal_menu.id_pressed.connect(_on_personal_menu_id)
 	add_child(_personal_menu)
-	_contract_label = _label(personal_row, "REP 0 reputation  ·  SKILLS 0 learned  ·  PTS 0 unspent", 10, MUTED)
+	_contract_label = _label(personal_row, "REP 0  ·  PTS 0 unspent", 10, MUTED)
 	_contract_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_contract_label.tooltip_text = "REP = faction reputation. SKILLS = learned skills. PTS = unspent skill points."
+	_contract_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_contract_label.tooltip_text = "REP = faction reputation. PTS = unspent skill points."
 	_contract_slots_label = _label(v, "CONTRACTS 0 / 0 active slots", 10, GOLD)
 	_contract_slots_label.tooltip_text = "Active contracts / available contract slots. Turn-ins pay credits, reputation and skill points."
 	_style_log_tabs()
@@ -376,6 +378,12 @@ func _toggle_personal_menu() -> void:
 
 
 func _on_personal_menu_id(id: int) -> void:
+	if id == 4:
+		Game.cycle_player_avatar()
+		if _personal_button != null:
+			_personal_button.icon = load(Game.player_avatar_path()) as Texture2D
+		Game.toast.emit("Avatar: %s" % Game.player_avatar.capitalize(), Color("#54e6ff"))
+		return
 	var titles := [
 		Loc.t("tab.skills", "Skills"),
 		Loc.t("tab.research", "Research"),
@@ -1340,8 +1348,8 @@ func _refresh() -> void:
 	_heat_label.add_theme_color_override("font_color",
 		RED if Game.heat_for(Game.current_system) > 40.0 else MUTED)
 
-	_contract_label.text = "REP %d reputation  ·  SKILLS %d learned  ·  PTS %d unspent" % [
-		Game.reputation, Game.skills.size(), Game.skill_points,
+	_contract_label.text = "REP %d  ·  PTS %d unspent" % [
+		Game.reputation, Game.skill_points,
 	]
 	_contract_slots_label.text = "CONTRACTS %d / %d active slots" % [
 		Game.active_contracts.size(), Game.contract_slots(),
@@ -1592,6 +1600,7 @@ func _refresh_log(force: bool) -> void:
 			sig += String(id) + ","
 		var part := Game.current_objective_part()
 		sig += "part:%s," % part
+		sig += "active:%s," % Game.active_objective
 		for o in Game.objectives_for_part(part):
 			var p := Game.objective_progress(o)
 			sig += "%s:%d/%d:%s," % [String(o["id"]), int(p["have"]), int(p["need"]),
@@ -1601,6 +1610,7 @@ func _refresh_log(force: bool) -> void:
 			sig += String(id) + ","
 		var docked_part := Game.current_objective_part()
 		sig += "part:%s," % docked_part
+		sig += "active:%s," % Game.active_objective
 		for o in Game.objectives_for_part(docked_part):
 			var p := Game.objective_progress(o)
 			sig += "%s:%d/%d:%s," % [String(o["id"]), int(p["have"]), int(p["need"]),
@@ -1685,31 +1695,56 @@ func _fill_objective_log() -> int:
 			part_title = String(o.get("part_title", ""))
 	_log_label("PART %s  //  %s" % [part, part_title.to_upper()], 10, GOLD)
 	var active_part := mini(part_objs.size() - part_done, 4)
-	_log_label("%d DONE   //   %d ACTIVE" % [part_done, active_part], 9, FAINT)
+	_log_label("%d DONE   //   %d ACTIVE   //   CLICK TO SELECT" % [part_done, active_part], 9, FAINT)
+	var active_id := String(Game.active_objective_data().get("id", ""))
+	var active_in_part := false
+	for o in part_objs:
+		if String(o["id"]) == active_id and String(o["id"]) not in Game.completed:
+			active_in_part = true
+	if not active_in_part:
+		active_id = ""
+	var ordered: Array = []
+	for o in part_objs:
+		if String(o["id"]) == active_id and String(o["id"]) not in Game.completed:
+			ordered.append(o)
+	for o in part_objs:
+		if String(o["id"]) in Game.completed or String(o["id"]) == active_id:
+			continue
+		ordered.append(o)
 	var shown := 0
+	for o in ordered:
+		if shown >= 4:
+			break
+		var id := String(o["id"])
+		var active := id == active_id or (active_id.is_empty() and shown == 0)
+		var text := ("▸  " if active else "·  ") + String(o["text"])
+		var progress := Game.objective_progress(o)
+		if int(progress["need"]) > 0:
+			text += "   [%d / %d]" % [int(progress["have"]), int(progress["need"])]
+		var btn := Button.new()
+		btn.flat = true
+		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		btn.text = Loc.localize(text)
+		btn.add_theme_font_size_override("font_size", 14 if Game.is_mobile() else 12)
+		btn.add_theme_color_override("font_color", ACCENT if active else MUTED)
+		btn.add_theme_color_override("font_hover_color", ACCENT)
+		btn.custom_minimum_size = Vector2(318, 0)
+		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		btn.tooltip_text = "Select this objective"
+		btn.pressed.connect(Game.set_active_objective.bind(id))
+		_objectives_box.add_child(btn)
+		if active:
+			var hint := String(o.get("hint", ""))
+			if not hint.is_empty():
+				var hint_lbl := _log_label("   " + hint, 10, MUTED)
+				hint_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+				hint_lbl.custom_minimum_size = Vector2(318, 0)
+		shown += 1
 	for o in part_objs:
 		var id := String(o["id"])
-		var done := id in Game.completed
-		if done and not _recent_completed.has(id):
+		if id not in Game.completed or not _recent_completed.has(id):
 			continue
-		if not done and shown >= 4:
-			continue
-		var lbl: Label
-		if done:
-			lbl = _log_label("✓  " + String(o["text"]), 12, GREEN)
-		else:
-			var text := "▸  " + String(o["text"])
-			var progress := Game.objective_progress(o)
-			if int(progress["need"]) > 0:
-				text += "   [%d / %d]" % [int(progress["have"]), int(progress["need"])]
-			lbl = _log_label(text, 12, TEXT if shown == 0 else MUTED)
-			if shown == 0:
-				var hint := String(o.get("hint", ""))
-				if not hint.is_empty():
-					var hint_lbl := _log_label("   " + hint, 10, MUTED)
-					hint_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-					hint_lbl.custom_minimum_size = Vector2(318, 0)
-			shown += 1
+		var lbl := _log_label("✓  " + String(o["text"]), 12, GREEN)
 		lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		lbl.custom_minimum_size = Vector2(318, 0)
 	return _objectives_box.get_child_count() - before
@@ -1826,7 +1861,7 @@ func _update_log_progress_label() -> void:
 				Game.active_contracts.size(), ready]
 			color = GREEN if ready > 0 else (GOLD if not Game.active_contracts.is_empty() else MUTED)
 		"objectives":
-			var o := Game.next_objective()
+			var o := Game.active_objective_data()
 			if o.is_empty():
 				text = "ALL OBJECTIVES COMPLETE"
 				color = GREEN

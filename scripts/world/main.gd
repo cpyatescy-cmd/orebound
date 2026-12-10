@@ -3331,6 +3331,15 @@ func _run_selftest() -> void:
 	Game.reset_run()
 	var seeded_history := Game.price_history_for("sol", "food")
 	failures += _expect(seeded_history.size() >= 2, "new game seeds price history")
+	var avatar_before := Game.player_avatar
+	Game.cycle_player_avatar()
+	failures += _expect(Game.player_avatar != avatar_before, "cycling the pilot avatar changes it")
+	Game.player_avatar = "vey"
+	var objective_before := Game.next_objective()
+	Game.set_active_objective(String(objective_before.get("id", "")))
+	failures += _expect(String(Game.active_objective_data().get("id", ""))
+		== String(objective_before.get("id", "")),
+		"objective selection sets the active objective")
 	var start_credits := int(DB.balance.get("economy", {}).get("starting_credits", 250))
 	failures += _expect(Game.credits == start_credits, "starting credits %d" % start_credits)
 	failures += _expect(Game.skill_points == 1, "starting skill point")
@@ -4804,7 +4813,7 @@ func _run_selftest() -> void:
 	failures += _expect(displayed_count >= 0 and displayed_count <= 4,
 		"mission log counts only displayed objectives")
 	failures += _expect(story_hud._personal_button != null and story_hud._personal_menu != null
-		and story_hud._personal_menu.get_item_count() == 4,
+		and story_hud._personal_menu.get_item_count() == 5,
 		"mission log exposes the personal avatar menu")
 	story_hud.set_mining_mode(true)
 	failures += _expect(story_hud._log_layer.visible, "mission log stays visible in mining view")
@@ -5608,6 +5617,24 @@ func _run_selftest() -> void:
 	test_ui._rebuild()
 	failures += _expect(test_ui.find_children("*", "SystemMap", true, false).size() == 1,
 		"star map exposes a local system view")
+	var local_desc := false
+	for node in test_ui.find_children("*", "Label", true, false):
+		if String((node as Label).text).begins_with("PLANETS  //"):
+			local_desc = true
+	failures += _expect(local_desc, "local map lists planets in the system description")
+	var local_map_nodes := test_ui.find_children("*", "SystemMap", true, false)
+	if not local_map_nodes.is_empty():
+		var dest_entry: Dictionary = {}
+		for entry in local_map_nodes[0].entries():
+			if String(entry.get("kind", "")) in ["station", "asteroid", "large_asteroid"]:
+				dest_entry = entry
+				break
+		if not dest_entry.is_empty():
+			test_ui._toggle_local_destination(dest_entry)
+			var set_ok := String(Game.nav_destination.get("id", "")) == String(dest_entry.get("key", ""))
+			test_ui._toggle_local_destination(dest_entry)
+			var clear_ok := Game.nav_destination.is_empty()
+			failures += _expect(set_ok and clear_ok, "destination toggle sets and clears")
 	test_ui._starmap_local = false
 	test_ui._rebuild()
 	var outfitting_index := test_ui._page_titles.find(Loc.t("tab.outfitting", "Outfitting"))
@@ -6070,6 +6097,9 @@ func _run_selftest() -> void:
 	failures += _expect(all_have_pos, "every drawable system-map entry has a position")
 	local_map._zoom_by(1.4)
 	failures += _expect(local_map._zoom > 1.0, "local system map zooms with the wheel or pinch")
+	var pan_before: Vector2 = local_map._pan
+	local_map._pan_by(Vector2(120, 40))
+	failures += _expect(local_map._pan != pan_before, "local system map pans while zoomed")
 	var dest_entry := {}
 	for entry in local_entries:
 		var k := String(entry.get("kind", ""))
