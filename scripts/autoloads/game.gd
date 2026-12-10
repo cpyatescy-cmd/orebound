@@ -87,6 +87,9 @@ var jumps: int = 0
 
 var upgrades: Dictionary = {}
 var completed: Array = []
+var active_objective := ""
+const AVATAR_IDS := ["vey", "rine", "toma", "mara", "sable", "ilo", "vex", "cinder"]
+var player_avatar := "vey"
 var researched_laser_mk2: bool = false
 var playtime: float = 0.0
 
@@ -5878,6 +5881,36 @@ func next_objective() -> Dictionary:
 	return {}
 
 
+func set_active_objective(id: String) -> void:
+	if id in completed:
+		return
+	for o in DB.objectives:
+		if String(o.get("id", "")) == id and objective_available(o):
+			if active_objective != id:
+				active_objective = id
+				_notify()
+			return
+
+
+func active_objective_data() -> Dictionary:
+	if not active_objective.is_empty() and active_objective not in completed:
+		for o in DB.objectives:
+			if String(o.get("id", "")) == active_objective and objective_available(o):
+				return o
+	return next_objective()
+
+
+func player_avatar_path() -> String:
+	return "res://assets/portraits/%s.svg" % player_avatar
+
+
+func cycle_player_avatar() -> String:
+	var index := AVATAR_IDS.find(player_avatar)
+	player_avatar = String(AVATAR_IDS[(index + 1) % AVATAR_IDS.size()])
+	_notify()
+	return player_avatar
+
+
 func current_objective_part() -> String:
 	var o := next_objective()
 	return String(o.get("part", "")) if not o.is_empty() else ""
@@ -6053,6 +6086,8 @@ func reset_run() -> void:
 	jumps = 0
 	upgrades = _default_upgrades()
 	completed = []
+	active_objective = ""
+	player_avatar = "vey"
 	researched_laser_mk2 = false
 	playtime = 0.0
 	current_system = "sol"
@@ -6172,6 +6207,8 @@ func to_dict() -> Dictionary:
 		"jumps": jumps,
 		"upgrades": upgrades.duplicate(true),
 		"completed": completed.duplicate(),
+		"active_objective": active_objective,
+		"player_avatar": player_avatar,
 		"researched_laser_mk2": researched_laser_mk2,
 		"playtime": playtime,
 		"current_system": current_system,
@@ -6298,6 +6335,10 @@ func from_dict(d: Dictionary) -> void:
 		upgrades = {}
 	_normalize_upgrades()
 	completed = d.get("completed", [])
+	active_objective = String(d.get("active_objective", ""))
+	player_avatar = String(d.get("player_avatar", "vey"))
+	if player_avatar not in AVATAR_IDS:
+		player_avatar = "vey"
 	researched_laser_mk2 = bool(d.get("researched_laser_mk2", false))
 	playtime = float(d.get("playtime", 0.0))
 

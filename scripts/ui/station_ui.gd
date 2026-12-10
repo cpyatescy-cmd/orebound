@@ -57,6 +57,9 @@ var _starmap_selected := ""
 var _starmap_local := false
 var _local_pick_key := ""
 var _local_pick: Dictionary = {}
+var _local_map
+var _local_zoom := 1.0
+var _local_pan := Vector2.ZERO
 var _page_controls: Array = []
 var _page_titles: Array = []
 var _page_categories: Array = []
@@ -553,11 +556,16 @@ func _rebuild() -> void:
 			_page_scroll[String(_page_titles[i])] = _page_controls[i].scroll_vertical
 	if _side_scroll != null and is_instance_valid(_side_scroll):
 		_sidebar_scroll = _side_scroll.scroll_vertical
+	if _local_map != null and is_instance_valid(_local_map):
+		_local_zoom = float(_local_map._zoom)
+		_local_pan = Vector2(_local_map._pan)
+		_local_pick_key = String(_local_map.selected_key)
 	for c in _host.get_children():
 		_host.remove_child(c)
 		c.queue_free()
 	_window = null
 	_page_host = null
+	_local_map = null
 	_sidebar = null
 	_side_panel = null
 	_side_scroll = null
@@ -791,6 +799,21 @@ func _header(v: VBoxContainer) -> void:
 	sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	h.add_child(sub)
 
+	if Game.fuel < Game.fuel_max * 0.5:
+		var low := Label.new()
+		low.text = "LOW FUEL %d%%  //  REFUEL" % int(round(Game.fuel / maxf(1.0, Game.fuel_max) * 100.0))
+		low.add_theme_font_size_override("font_size", 11 if mobile else 10)
+		low.add_theme_color_override("font_color", RED if Game.fuel < Game.fuel_max * 0.25 else GOLD)
+		low.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		low.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		low.tooltip_text = "Departing below 50% fuel triggers a refuel offer."
+		h.add_child(low)
+
+	var spacer := Control.new()
+	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_child(spacer)
+
 	if not mobile:
 		var reps := HBoxContainer.new()
 		reps.add_theme_constant_override("separation", 5)
@@ -808,21 +831,6 @@ func _header(v: VBoxContainer) -> void:
 			chip.tooltip_text = "%s  //  %s" % [DB.faction_name(String(fid)), _standing(rep)]
 			reps.add_child(chip)
 		h.add_child(reps)
-
-	if Game.fuel < Game.fuel_max * 0.5:
-		var low := Label.new()
-		low.text = "LOW FUEL %d%%  //  REFUEL" % int(round(Game.fuel / maxf(1.0, Game.fuel_max) * 100.0))
-		low.add_theme_font_size_override("font_size", 11 if mobile else 10)
-		low.add_theme_color_override("font_color", RED if Game.fuel < Game.fuel_max * 0.25 else GOLD)
-		low.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		low.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		low.tooltip_text = "Departing below 50% fuel triggers a refuel offer."
-		h.add_child(low)
-
-	var spacer := Control.new()
-	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	h.add_child(spacer)
 
 	var credit_box := HBoxContainer.new()
 	credit_box.add_theme_constant_override("separation", 6)
@@ -2612,32 +2620,41 @@ func _build_starmap_tab(v: VBoxContainer) -> void:
 		local_map.custom_minimum_size = Vector2(0, starmap_height())
 		local_map.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		local_map.selected_key = _local_pick_key
+		local_map._zoom = _local_zoom
+		local_map._pan = _local_pan
 		local_map.entry_picked.connect(_pick_local_entry)
 		v.add_child(local_map)
+		_local_map = local_map
+		local_map.call_deferred("_clamp_pan")
 		var local_entries: Array = local_map.entries()
-		var planets := 0
-		var stations := 0
-		var asteroids := 0
-		var unscanned := 0
-		var jumps := 0
-		for entry in local_entries:
-			match String(entry.get("kind", "")):
-				"planet":
-					planets += 1
-				"station":
-					stations += 1
-				"asteroid":
-					asteroids += 1
-					if not bool(entry.get("scanned", false)):
-						unscanned += 1
-				"jump":
-					jumps += 1
 		var legend := _card(v)
-		_label(legend, "PLANETS %d   //   STATIONS %d   //   ASTEROIDS %d (%d unscanned)   //   JUMP POINTS %d" % [
-			planets, stations, asteroids, unscanned, jumps,
-		], 13, GREEN)
-		_label(legend, "STAR  //  PLANET  //  STATION  //  LARGE ASTEROID  //  SCANNED ASTEROID (ore colour)  //  UNSCANNED ASTEROID (grey ring)  //  JUMP POINT", 11, MUTED)
-		_label(legend, "Hover a marker (or hold on touch) for its name, ore composition and jump status.", 10, MUTED)
+		_label(legend, "LOCAL SYSTEM DESCRIPTION", 12, GOLD)
+		var groups := [
+			["PLANETS", "planet"],
+			["STATIONS", "station"],
+			["ASTEROIDS", "asteroid"],
+			["JUMP POINTS", "jump"],
+		]
+		for group in groups:
+			var names := PackedStringArray()
+			for entry in local_entries:
+				var kind := String(entry.get("kind", ""))
+				var wanted := String(group[1])
+				if kind != wanted and not (wanted == "asteroid" and kind == "large_asteroid"):
+					continue
+				var entry_name := String(entry.get("name", ""))
+				if wanted == "asteroid" and not bool(entry.get("scanned", true)):
+					entry_name += " (unscanned)"
+				names.append(entry_name)
+			var text := "%s  //  %s" % [
+				String(group[0]),
+				"  ·  ".join(names) if not names.is_empty() else "none",
+			]
+			var line := _label(legend, text, 10, MUTED if names.is_empty() else TEXT)
+			line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			line.custom_minimum_size = Vector2(0, 0)
+		_label(legend, "STAR  //  PLANET  //  STATION  //  LARGE ASTEROID  //  SCANNED ASTEROID (ore colour)  //  UNSCANNED ASTEROID (grey ring)  //  JUMP POINT", 9, FAINT)
+		_label(legend, "Drag to pan while zoomed. Hover a marker (or hold on touch) for its name and ore data.", 9, MUTED)
 		var picked: Dictionary = {}
 		for entry in local_entries:
 			if String(entry.get("key", "")) == _local_pick_key:
@@ -2668,15 +2685,14 @@ func _build_starmap_tab(v: VBoxContainer) -> void:
 			else:
 				detail = String(picked.get("name", ""))
 			_label(info, detail, 11, MUTED)
-			var set_btn := _button(info, "SET DESTINATION", ACCENT, 190)
-			set_btn.pressed.connect(_set_local_destination.bind(picked))
 			var is_dest := String(Game.nav_destination.get("id", "")) == String(picked.get("key", ""))
-			if is_dest:
-				set_btn.text = "DESTINATION SET"
-				set_btn.disabled = true
-			var clear_btn := _button(info, "CLEAR DESTINATION", MUTED, 190)
-			clear_btn.disabled = Game.nav_destination.is_empty()
-			clear_btn.pressed.connect(_clear_destination)
+			var dest_btn := _button(info,
+				"CLEAR DESTINATION" if is_dest else "SET DESTINATION",
+				GOLD if is_dest else ACCENT, 220)
+			dest_btn.pressed.connect(_toggle_local_destination.bind(picked))
+			if not is_dest and not Game.nav_destination.is_empty():
+				var clear_btn := _button(info, "CLEAR CURRENT DESTINATION", MUTED, 220)
+				clear_btn.pressed.connect(_clear_destination)
 		return
 	var selected := _starmap_selected
 	if selected.is_empty() or DB.system_data(selected).is_empty():
@@ -2777,11 +2793,10 @@ func _build_starmap_tab(v: VBoxContainer) -> void:
 	jump_btn.pressed.connect(_jump.bind(selected))
 	if discovered:
 		var dest_btn := _button(h,
-			"DESTINATION SET" if String(Game.nav_destination.get("system", "")) == selected else "SET DESTINATION",
-			GOLD, 160)
-		dest_btn.disabled = String(Game.nav_destination.get("system", "")) == selected
-		dest_btn.tooltip_text = "Mark this system as your travel destination"
-		dest_btn.pressed.connect(_set_system_destination.bind(selected))
+			"CLEAR DESTINATION" if String(Game.nav_destination.get("system", "")) == selected else "SET DESTINATION",
+			GOLD if String(Game.nav_destination.get("system", "")) == selected else ACCENT, 170)
+		dest_btn.tooltip_text = "Toggle this system as your travel destination"
+		dest_btn.pressed.connect(_toggle_system_destination.bind(selected))
 	var clear_nav := _button(h, "CLEAR", MUTED, 82)
 	clear_nav.disabled = Game.nav_destination.is_empty()
 	clear_nav.pressed.connect(_clear_destination)
@@ -2858,11 +2873,23 @@ func _pick_local_entry(entry: Dictionary) -> void:
 
 
 func _set_local_destination(entry: Dictionary) -> void:
-	var pos: Array = entry.get("pos", [0.0, 0.0])
+	var raw_pos = entry.get("pos", Vector2.ZERO)
+	var pos := Vector2.ZERO
+	if raw_pos is Vector2:
+		pos = raw_pos
+	elif raw_pos is Array and raw_pos.size() >= 2:
+		pos = Vector2(float(raw_pos[0]), float(raw_pos[1]))
 	Game.set_nav_destination(Game.current_system, String(entry.get("kind", "poi")),
-		String(entry.get("key", "")), String(entry.get("name", "")),
-		Vector2(float(pos[0]), float(pos[1])))
+		String(entry.get("key", "")), String(entry.get("name", "")), pos)
 	call_deferred("_rebuild")
+
+
+func _toggle_local_destination(entry: Dictionary) -> void:
+	var key := String(entry.get("key", ""))
+	if String(Game.nav_destination.get("id", "")) == key:
+		_clear_destination()
+	else:
+		_set_local_destination(entry)
 
 
 func _clear_destination() -> void:
@@ -2874,6 +2901,13 @@ func _set_system_destination(system_id: String) -> void:
 	Game.set_nav_destination(system_id, "system", system_id,
 		String(DB.system_data(system_id).get("name", system_id)))
 	call_deferred("_rebuild")
+
+
+func _toggle_system_destination(system_id: String) -> void:
+	if String(Game.nav_destination.get("system", "")) == system_id:
+		_clear_destination()
+	else:
+		_set_system_destination(system_id)
 
 
 func _pick_starmap(system_id: String) -> void:
