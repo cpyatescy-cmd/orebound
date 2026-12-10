@@ -57,6 +57,7 @@ var claim_pos := Vector2(-3650, 3050)
 var claim_beacon: Cosmetics.Beacon
 var outpost_deployed := false
 var _pirate_spawn_timer := 25.0
+var _micro_jump: Dictionary = {}
 var _clearance_check_timer := 1.0
 
 var _hub: Station
@@ -1368,6 +1369,7 @@ func _clear_world() -> void:
 	pirate_pois.clear()
 	signal_nodes.clear()
 	combat_ships.clear()
+	_micro_jump = {}
 	escorts.clear()
 	logistics_ships.clear()
 	asteroid_catalog.clear()
@@ -1492,11 +1494,11 @@ func _build_world() -> void:
 	_spawn_faction_ships()
 	_spawn_anomalies(data)
 	_spawn_signal_nodes(data)
-	_spawn_hostiles(data)
 	_spawn_clearance_sites(data)
 	_spawn_patrols(data)
 	_spawn_escorts()
 	_spawn_logistics_ships()
+	_spawn_npc_outpost_stations()
 
 
 func hub_station() -> Station:
@@ -1550,7 +1552,12 @@ func _spawn_anomalies(data: Dictionary) -> void:
 		var site_id := "site_%d" % i
 		if Game.anomaly_scanned(Game.current_system, site_id):
 			continue
-		var pool := DB.anomalies
+		var pool: Array = []
+		for entry in DB.anomalies:
+			if float(entry.get("weight", 1)) > 0.0:
+				pool.append(entry)
+		if pool.is_empty():
+			continue
 		var total := 0.0
 		for entry in pool:
 			total += float(entry.get("weight", 1))
@@ -1575,6 +1582,38 @@ func _spawn_anomalies(data: Dictionary) -> void:
 		node.position = Vector2(cos(ang), sin(ang)) * dist
 		anomalies.append(node)
 		world_root.add_child(node)
+
+	# Planets seed a survey cache in nearby orbit. Positions are randomised per
+	# galaxy seed and the sites are one-shot.
+	var research_data := DB.anomaly_by_id("planetary_research")
+	if not research_data.is_empty():
+		var planet_index := 0
+		for planet in data.get("planets", []):
+			planet_index += 1
+			var site_id := "research_%d" % planet_index
+			if Game.anomaly_scanned(Game.current_system, site_id):
+				continue
+			var research: Variant = AnomalyScript.new()
+			research.configure(research_data, Game.current_system, site_id)
+			var planet_pos := _vec(planet.get("pos", [0, 0])) * world_scale
+			var pang := rng.randf() * TAU
+			var pdist := float(planet.get("radius", 300.0)) * 1.45 + rng.randf_range(280.0, 620.0)
+			research.position = planet_pos + Vector2(cos(pang), sin(pang)) * pdist
+			anomalies.append(research)
+			world_root.add_child(research)
+
+	# A rare micro-jump rift opens a one-way deep-space pirate encounter.
+	var micro_data := DB.anomaly_by_id("micro_jump")
+	var micro_site := "microjump_%d" % (absi(hash("micro:%s" % Game.current_system)) % 100000)
+	if not micro_data.is_empty() and not Game.anomaly_scanned(Game.current_system, micro_site) \
+			and rng.randf() < 0.3:
+		var rift: Variant = AnomalyScript.new()
+		rift.configure(micro_data, Game.current_system, micro_site)
+		var mang := rng.randf() * TAU
+		var mdist := world_bound * rng.randf_range(0.62, 0.82)
+		rift.position = Vector2(cos(mang), sin(mang)) * mdist
+		anomalies.append(rift)
+		world_root.add_child(rift)
 
 
 func _spawn_signal_nodes(_data: Dictionary) -> void:
@@ -1609,6 +1648,8 @@ func _signal_node_for(node_id: String):
 
 
 func nearest_signal_node(max_range: float):
+	if not is_instance_valid(ship):
+		return null
 	var best = null
 	var best_d := max_range * max_range
 	for node in signal_nodes:
@@ -1998,6 +2039,8 @@ func _on_shipment_dispatched(system_id: String, item_id: String, amount: int, de
 
 
 func nearest_hostile(max_range: float = 999999.0):
+	if not is_instance_valid(ship):
+		return null
 	var best = null
 	var best_d := max_range * max_range
 	for node in get_tree().get_nodes_in_group("hostiles"):
@@ -2011,6 +2054,8 @@ func nearest_hostile(max_range: float = 999999.0):
 
 
 func nearest_anomaly(max_range: float = 999999.0):
+	if not is_instance_valid(ship):
+		return null
 	var best = null
 	var best_d := max_range * max_range
 	for node in anomalies:
@@ -2042,6 +2087,8 @@ func drop_cargo(item_id: String, amount: int) -> bool:
 
 
 func nearest_cargo_drop(max_range: float = 160.0):
+	if not is_instance_valid(ship):
+		return null
 	var best = null
 	var best_d := max_range * max_range
 	for node in cargo_drops:
@@ -2433,6 +2480,7 @@ func _process(delta: float) -> void:
 	Game.contract_tick()
 	_tick_npc_requests(delta)
 	_tick_pirate_spawns(delta)
+	_tick_micro_jump()
 	_tick_clearance_sites(delta)
 
 	# camera pulls back as speed rises
@@ -2628,11 +2676,14 @@ func _resolve_anomaly(site) -> void:
 		anomalies.erase(site)
 		site.queue_free()
 		return
-	Game.scan_anomaly(Game.current_system, site.site_id, site.anomaly_id)
+	var site_position: Vector2 = site.global_position
+	var result := Game.scan_anomaly(Game.current_system, site.site_id, site.anomaly_id)
 	anomalies.erase(site)
 	site.mark_resolved()
 	if is_instance_valid(Audio):
 		Audio.play("scan")
+	if bool(result.get("micro_jump", false)):
+		_begin_micro_jump(site_position)
 
 
 func resolve_anomaly_site(site_id: String) -> void:
@@ -2641,6 +2692,108 @@ func resolve_anomaly_site(site_id: String) -> void:
 			anomalies.erase(node)
 			node.mark_resolved()
 			break
+
+
+func _begin_micro_jump(origin: Vector2) -> void:
+	if not _micro_jump.is_empty() or not is_instance_valid(ship):
+		return
+	var tier := int(DB.system_data(Game.current_system).get("tier", 0))
+	var angle := float(absi(hash("micro:%s:%d" % [Game.current_system, Game.kills])) % 360) * PI / 180.0
+	var dest := Vector2(cos(angle), sin(angle)) * world_bound * 0.94
+	ship.global_position = dest
+	ship.velocity = Vector2.ZERO
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash("micro:%s:%d" % [Game.current_system, Game.kills])
+	var pirates: Array = []
+	var count := 2 + (1 if tier >= 2 else 0)
+	for i in range(count):
+		var npc: Variant = CombatShipScript.new()
+		var profile := _pirate_profile(rng)
+		npc.configure(self, "hostile", DB.system_faction(Game.current_system), Game.current_system,
+			tier + 1, "", String(profile["size"]), float(profile["power"]))
+		var a := rng.randf() * TAU
+		npc.position = dest + Vector2(cos(a), sin(a)) * rng.randf_range(380.0, 680.0)
+		combat_ships.append(npc)
+		world_root.add_child(npc)
+		pirates.append(npc)
+	_micro_jump = { "pirates": pirates, "return": origin }
+	Game.toast.emit("MICRO-JUMP  //  DEEP-SPACE PIRATES  //  CLEAR THEM FOR TECH LOOT", Color("#c79cff"))
+
+
+func _tick_micro_jump() -> void:
+	if _micro_jump.is_empty():
+		return
+	for node in _micro_jump.get("pirates", []):
+		if is_instance_valid(node) and float(node.hp) > 0.0:
+			return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash("micro-loot:%s:%d" % [Game.current_system, Game.kills])
+	var pool := ["advanced_circuit", "superconductor", "titanium_sheet", "reactor_core", "ion_drive"]
+	var item := String(pool[rng.randi() % pool.size()])
+	Game.add_item_force(item, 1)
+	var credits := rng.randi_range(450, 1100)
+	Game.credits += credits
+	Game.credits_earned += credits
+	var research := rng.randi_range(1, 3)
+	Game.research_points += research
+	Game.toast.emit("MICRO-JUMP CLEARED  //  %s x1  //  +%d cr  //  +%d research" % [
+		DB.item_name(item).to_upper(), credits, research,
+	], Color("#5ce0c0"))
+	if is_instance_valid(ship):
+		ship.global_position = Vector2(_micro_jump.get("return", Vector2.ZERO))
+		ship.velocity = Vector2.ZERO
+	_micro_jump = {}
+
+
+func _interact_npc_outpost(site) -> void:
+	if site == null or not is_instance_valid(site):
+		return
+	var project := Game.npc_project_for(Game.current_system)
+	if project.is_empty():
+		var started := Game.npc_project_start(Game.current_system, String(site.site_id),
+			String(site.display_name), String(site.ore_id), String(site.secondary_id))
+		if not started.is_empty():
+			Game.toast.emit("NPC MINING OUTPOST FOUNDED  //  %s  //  %d DELIVERIES TO GO" % [
+				String(site.display_name).to_upper(), int(started.get("goal", 0)),
+			], Color("#6ee7a8"))
+			if is_instance_valid(Audio):
+				Audio.play("scan")
+		return
+	var result := Game.npc_project_deliver(Game.current_system, String(site.site_id))
+	if not bool(result.get("ok", false)):
+		var reason := String(result.get("reason", ""))
+		if not reason.is_empty():
+			Game.toast.emit(reason, Color("#ff6b6b"))
+		return
+	if is_instance_valid(Audio):
+		Audio.play("scan")
+	if bool(result.get("completed", false)):
+		Game.toast.emit("NPC MINING OUTPOST ONLINE  //  %s  //  +%d cr  //  +1 research" % [
+			String(site.display_name).to_upper(), int(result.get("reward", 0)) + int(result.get("bonus", 0)),
+		], Color("#6ee7a8"))
+		_spawn_npc_outpost_stations()
+	else:
+		Game.toast.emit("OUTPOST DELIVERY %d/%d  //  +%d cr  //  NEXT: %s x%d" % [
+			int(result.get("delivered", 0)), int(result.get("goal", 0)), int(result.get("reward", 0)),
+			DB.item_name(String(result.get("next_item", ""))).to_upper(), int(result.get("next_amount", 0)),
+		], Color("#6ee7a8"))
+
+
+func _spawn_npc_outpost_stations() -> void:
+	var project := Game.npc_project_for(Game.current_system)
+	if project.is_empty() or not bool(project.get("built", false)):
+		return
+	var site_id := String(project.get("site_id", ""))
+	for station in stations:
+		if is_instance_valid(station) and String(station.station_name) == "NPC Mining Outpost":
+			return
+	for rock in large_asteroids:
+		if not is_instance_valid(rock) or String(rock.site_id) != site_id:
+			continue
+		var outpost := _make_station(rock.position + Vector2(rock.radius + 220.0, 0.0),
+			"NPC Mining Outpost", "mining", Game.current_system)
+		outpost.description = "An NPC-operated mining outpost. Its ore production supplies nearby stations and softens local ore prices."
+		return
 
 
 func _scan_large_asteroid() -> void:
@@ -2697,6 +2850,13 @@ func _update_prompt() -> void:
 	if site != null and is_instance_valid(site):
 		var site_d: float = ship.global_position.distance_to(site.global_position)
 		if site_d <= site.radius + 250.0:
+			if not Game.platform_deployed(Game.current_system, site.site_id):
+				var npc_prompt := Game.npc_project_prompt(Game.current_system, String(site.site_id), String(site.display_name))
+				if not npc_prompt.is_empty():
+					hud.set_prompt(npc_prompt)
+					if Input.is_action_just_pressed("mine"):
+						_interact_npc_outpost(site)
+					return
 			if Game.platform_deployed(Game.current_system, site.site_id):
 				hud.set_prompt("%s  //  PLATFORM ONLINE  //  %d ORE LEFT  //  %d SHIPPED" % [
 					site.display_name.to_upper(),
@@ -5621,6 +5781,18 @@ func _run_selftest() -> void:
 		if String((node as Label).text).begins_with("ASTEROIDS  //"):
 			lists_asteroids = true
 	failures += _expect(not lists_asteroids, "system contents leave asteroid names to the selection")
+	var unscanned_detail := test_ui._asteroid_detail({
+		"kind": "asteroid", "scanned": false, "ore": "hematite",
+		"patches": [{"ore": "hematite", "amount": 12}],
+	})
+	failures += _expect(unscanned_detail.contains("UNSCANNED") and not unscanned_detail.contains("Hematite"),
+		"unscanned asteroids hide their ore composition")
+	var scanned_detail := test_ui._asteroid_detail({
+		"kind": "asteroid", "scanned": true, "ore": "hematite",
+		"patches": [{"ore": "hematite", "amount": 12}],
+	})
+	failures += _expect(scanned_detail.contains("Hematite"),
+		"scanned asteroids show their ore composition")
 	var local_map_nodes := test_ui.find_children("*", "SystemMap", true, false)
 	if not local_map_nodes.is_empty():
 		var dest_entry: Dictionary = {}
@@ -6052,6 +6224,102 @@ func _run_selftest() -> void:
 			has_wreck = true
 	failures += _expect(anomalies.size() >= 3 and has_wreck,
 		"derelict and wreck sites spawn in a findable band")
+	var research_sites := 0
+	var research_near_planet := false
+	for site_node in anomalies:
+		if not is_instance_valid(site_node) or String(site_node.anomaly_id) != "planetary_research":
+			continue
+		research_sites += 1
+		for planet in DB.system_data("sol").get("planets", []):
+			var planet_pos := _vec(planet.get("pos", [0, 0])) * world_scale
+			if site_node.position.distance_to(planet_pos) < 1600.0:
+				research_near_planet = true
+	failures += _expect(research_sites >= 1 and research_near_planet,
+		"planets spawn research caches across the system")
+
+	var pirates_at_start := 0
+	for combat_node in combat_ships:
+		if is_instance_valid(combat_node) and String(combat_node.role) == "hostile" \
+				and combat_node.global_position.distance_to(_hub.global_position) < 2200.0:
+			pirates_at_start += 1
+	failures += _expect(pirates_at_start == 0, "no pirates spawn at game start")
+
+	var micro_result := Game.scan_anomaly("sol", "micro_test_site", "micro_jump")
+	failures += _expect(bool(micro_result.get("micro_jump", false)),
+		"micro-jump anomalies flag a deep-space encounter")
+	Game.anomalies_scanned.erase("sol:micro_test_site")
+	var saved_ship_pos := Vector2(900.0, 0.0)
+	var prior_ship = ship
+	var test_ship: Ship = Ship.new()
+	test_ship.configure(Game.current_ship)
+	add_child(test_ship)
+	test_ship.global_position = saved_ship_pos
+	ship = test_ship
+	var hostiles_before := _hostile_count()
+	_begin_micro_jump(saved_ship_pos)
+	failures += _expect(not _micro_jump.is_empty() and _hostile_count() >= hostiles_before + 2,
+		"micro-jump spawns a deep-space pirate fight")
+	for pirate_node in _micro_jump.get("pirates", []):
+		if is_instance_valid(pirate_node):
+			combat_ships.erase(pirate_node)
+			pirate_node.queue_free()
+	_micro_jump = {}
+	ship = prior_ship
+	test_ship.set_physics_process(false)
+	test_ship.queue_free()
+
+	var npc_saved_campaign := Game.campaign_index
+	var npc_saved_completed: Array = Game.campaign_completed.duplicate()
+	var npc_saved_projects: Dictionary = Game.npc_outpost_projects.duplicate(true)
+	var npc_saved_credits := Game.credits
+	var npc_saved_research := Game.research_points
+	var npc_saved_rep: Dictionary = Game.faction_reputation.duplicate(true)
+	Game.campaign_index = 1
+	Game.npc_outpost_projects = {}
+	failures += _expect(Game.npc_project_available("sol"), "npc outpost project opens after the intro")
+	var npc_project := Game.npc_project_start("sol", "vesta_deep", "Vesta Deep", "hematite", "coal")
+	var npc_goal := int(npc_project.get("goal", 0))
+	failures += _expect(not npc_project.is_empty() and npc_goal >= 5 and npc_goal <= 10,
+		"npc outpost needs five to ten deliveries")
+	var npc_item := String(npc_project.get("item", ""))
+	var npc_amount := int(npc_project.get("amount", 1))
+	var npc_held := Game.item_count(npc_item)
+	var npc_credits := Game.credits
+	Game.add_item_force(npc_item, npc_amount)
+	var npc_delivery := Game.npc_project_deliver("sol", "vesta_deep")
+	failures += _expect(bool(npc_delivery.get("ok", false)) and Game.credits > npc_credits
+		and Game.item_count(npc_item) == npc_held,
+		"npc outpost delivery pays credits and consumes the cargo")
+	for _i in range(npc_goal - 1):
+		var request := Game.npc_project_for("sol")
+		Game.add_item_force(String(request.get("item", "")), int(request.get("amount", 1)))
+		npc_delivery = Game.npc_project_deliver("sol", "vesta_deep")
+	failures += _expect(Game.npc_outpost_built("sol") and Game.npc_outpost_price_modifier("sol", "hematite") < 0.0,
+		"completed npc outpost softens local ore prices")
+	failures += _expect(Game.npc_outpost_stock_bonus("sol", "hematite") > 0,
+		"completed npc outpost boosts nearby station stock")
+	failures += _expect(Game.npc_outpost_summary("sol").contains("ONLINE"),
+		"npc outpost reports its online supply")
+	_spawn_npc_outpost_stations()
+	var npc_station_found := false
+	for station_node in stations:
+		if is_instance_valid(station_node) and String(station_node.station_name) == "NPC Mining Outpost":
+			npc_station_found = true
+	failures += _expect(npc_station_found, "completed npc outpost becomes a dockable station")
+	for station_node in stations.duplicate():
+		if is_instance_valid(station_node) and String(station_node.station_name) == "NPC Mining Outpost":
+			stations.erase(station_node)
+			station_node.queue_free()
+	var npc_save := Game.to_dict()
+	Game.npc_outpost_projects = {}
+	Game.from_dict(npc_save)
+	failures += _expect(Game.npc_outpost_built("sol"), "save/load roundtrip npc outpost")
+	Game.campaign_index = npc_saved_campaign
+	Game.campaign_completed = npc_saved_completed
+	Game.npc_outpost_projects = npc_saved_projects
+	Game.credits = npc_saved_credits
+	Game.research_points = npc_saved_research
+	Game.faction_reputation = npc_saved_rep
 	var local_map: Variant = SystemMapScript.new()
 	local_map.main = self
 	local_map.system_id = "sol"

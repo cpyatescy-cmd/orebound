@@ -72,5 +72,30 @@
     "research": [1, 2],
     "hull_damage": [0, 12],
     "weight": 9
+  },
+  {
+    "id": "planetary_research",
+    "name": "Research Cache",
+    "color": "#4fd1ff",
+    "desc": "A survey cache drifting near the planet. Its sealed data core can still be recovered for the research archive.",
+    "loot": [
+      { "item": "silicon_wafer", "amount": 1, "chance": 0.35 }
+    ],
+    "credits": [40, 160],
+    "research": [2, 3],
+    "hull_damage": [0, 0],
+    "weight": 0
+  },
+  {
+    "id": "micro_jump",
+    "name": "Micro-Jump Rift",
+    "color": "#c79cff",
+    "desc": "A one-way fold anomaly. Sensors read a brief passage into deep space on the far side.",
+    "loot": [],
+    "credits": [0, 0],
+    "research": [0, 0],
+    "hull_damage": [0, 0],
+    "micro_jump": true,
+    "weight": 0
   }
 ]

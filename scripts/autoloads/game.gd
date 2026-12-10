@@ -43,6 +43,7 @@ const ExplorationServiceScript := preload("res://scripts/services/exploration_se
 const ContractServiceScript := preload("res://scripts/services/contract_service.gd")
 const OutfittingServiceScript := preload("res://scripts/services/outfitting_service.gd")
 const EconomyServiceScript := preload("res://scripts/services/economy_service.gd")
+const OutpostServiceScript := preload("res://scripts/services/outpost_service.gd")
 const GalaxyServiceScript := preload("res://scripts/services/galaxy_service.gd")
 const StoryServiceScript := preload("res://scripts/services/story_service.gd")
 
@@ -175,6 +176,7 @@ var _exploration = ExplorationServiceScript.new()
 var _contracts = ContractServiceScript.new()
 var _outfitting = OutfittingServiceScript.new()
 var _economy = EconomyServiceScript.new()
+var _outposts = OutpostServiceScript.new()
 var _story = StoryServiceScript.new()
 var story_state: Dictionary = {}
 var autostart_after_reload := false
@@ -204,6 +206,7 @@ var _hauler_seq: int = 0
 var anomalies_scanned: Array = []              # "system:site_id"
 var campaign_index: int = 0
 var campaign_completed: Array = []
+var npc_outpost_projects: Dictionary = {}      # system_id -> construction project
 
 # trade planning / smuggling
 var price_history: Dictionary = {}             # system_id -> item_id -> [prices]
@@ -284,6 +287,7 @@ func _process(delta: float) -> void:
 	_tick_crafting(delta)
 	_tick_platforms(delta)
 	_tick_economy(delta)
+	_outposts.tick(delta)
 	_tick_events(delta)
 	_tick_combat(delta)
 	_tick_haulers(delta)
@@ -4444,6 +4448,49 @@ func anomalies_scanned_count() -> int:
 	return _exploration.anomalies_scanned_count()
 
 
+# ---------------------------------------------------------------- NPC outposts
+
+func intro_campaign_done() -> bool:
+	return campaign_index >= 1 or "ch_first_light" in campaign_completed
+
+
+func npc_project_for(system_id: String) -> Dictionary:
+	return _outposts.project_for(system_id)
+
+
+func npc_project_available(system_id: String) -> bool:
+	return _outposts.available(system_id)
+
+
+func npc_project_prompt(system_id: String, site_id: String, site_name: String) -> String:
+	return _outposts.prompt(system_id, site_id, site_name)
+
+
+func npc_project_start(system_id: String, site_id: String, site_name: String,
+		ore: String, secondary: String) -> Dictionary:
+	return _outposts.start(system_id, site_id, site_name, ore, secondary)
+
+
+func npc_project_deliver(system_id: String, site_id: String) -> Dictionary:
+	return _outposts.deliver(system_id, site_id)
+
+
+func npc_outpost_built(system_id: String) -> bool:
+	return _outposts.built(system_id)
+
+
+func npc_outpost_price_modifier(system_id: String, item_id: String) -> float:
+	return _outposts.price_modifier(system_id, item_id)
+
+
+func npc_outpost_stock_bonus(system_id: String, item_id: String) -> int:
+	return _outposts.stock_bonus(system_id, item_id)
+
+
+func npc_outpost_summary(system_id: String) -> String:
+	return _outposts.summary(system_id)
+
+
 # ---------------------------------------------------------------- campaign
 
 func campaign_current() -> Dictionary:
@@ -6165,6 +6212,7 @@ func reset_run() -> void:
 	_shortage_timer = 120.0
 	campaign_index = 0
 	campaign_completed = []
+	npc_outpost_projects = {}
 	_story.reset_state()
 	_clear_dynamic_contracts()
 	dynamic_contracts = []
@@ -6282,6 +6330,7 @@ func to_dict() -> Dictionary:
 		"anomalies_scanned": anomalies_scanned.duplicate(),
 		"campaign_index": campaign_index,
 		"campaign_completed": campaign_completed.duplicate(),
+		"npc_outpost_projects": npc_outpost_projects.duplicate(true),
 		"story_state": story_state.duplicate(true),
 		"price_history": price_history.duplicate(true),
 		"contraband_heat": contraband_heat.duplicate(true),
@@ -6542,6 +6591,10 @@ func from_dict(d: Dictionary) -> void:
 	campaign_completed = d.get("campaign_completed", [])
 	if not (campaign_completed is Array):
 		campaign_completed = []
+	npc_outpost_projects = d.get("npc_outpost_projects", {})
+	if not (npc_outpost_projects is Dictionary):
+		npc_outpost_projects = {}
+	_outposts.normalize_loaded()
 	story_state = d.get("story_state", {})
 	if not (story_state is Dictionary):
 		story_state = {}

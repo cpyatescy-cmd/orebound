@@ -23,7 +23,7 @@ Orebound is a top-down space mining and factory sandbox. This page collects the 
 | **Skills** | Unlocks after the **First Light** campaign step (mine 25 ore). Spend points earned from objectives and contracts on recipes, hulls, cargo/storage and jump routes once you have left the Sol starter system (Jump Navigation I can be learned in Sol to chart the first route). While any skill points remain unspent, the sidebar border around **Skills** throbs gold. |
 | **Contracts** | Five type sub-tabs — **Extraction**, **Processing**, **Delivery**, **Bounty** and **Storyline** — each showing active, available and history for that contract type. Each job carries a **DANGER** rating computed from the contract tier, system risk, required skills and your current hull, shields, modules, skills, upgrades and fitted equipment. Beat the quick-turn window for bonus credits, then press **TURN IN**. |
 | **NPC Requests** | Nearby faction ships randomly hail you with time-limited trade offers or direct contract requests. Trade offers buy from or sell to your hold at a negotiated price; contract offers can be accepted into the normal contract tracker. Each hail shows **ACCEPT**, **DECLINE** and an expiry timer. |
-| **Star Map** | Two sub-tabs, **Galaxy** and **Local System**, pinned above a map that fills the rest of the window; both zoom with the wheel or pinch. The clickable galaxy map shows discovered systems with name, faction, ores, prices, risk, events and ownership; uncharted systems stay hidden until a jump reveals them. Drag with the left mouse button or touch to pan while zoomed, click/tap a system to inspect it without moving the view, and double-click/double-tap a system to open its local system view. The selected system, tier, risk, ores, belts, jump cost, claims and factory status plus **SET/CLEAR DESTINATION** and **JUMP** controls sit in the right-hand rail. **Local System** maps the selected star, planets, stations, large asteroids, scanned asteroids (ore colour; hover for composition), unscanned asteroids (grey rings) and jump points, with no ships shown. Click/tap a station or asteroid to inspect its tier or ore composition and set it as a saved flight destination; an on-screen arrow points to it with distance, or shows a jump prompt for another system. Asteroid claims appear as green markers and player-owned factories as gold `PLAYER` markers; a filterable legend toggles core/deep-space/claims/property/pins. Right-click drops or removes a navigation pin. Seed-based frontier systems appear beyond the five core stars. |
+| **Star Map** | Two sub-tabs, **Galaxy** and **Local System**, pinned above a map that fills the rest of the window; both zoom with the wheel or pinch. The clickable galaxy map shows discovered systems with name, faction, ores, prices, risk, events and ownership; uncharted systems stay hidden until a jump reveals them. Drag with the left mouse button or touch to pan while zoomed, click/tap a system to inspect it without moving the view, and double-click/double-tap a system to open its local system view. The selected system, tier, risk, ores, belts, jump cost, claims and factory status plus **SET/CLEAR DESTINATION** and **JUMP** controls sit in the right-hand rail. **Local System** maps the selected star, planets, stations, large asteroids, scanned asteroids (ore colour; hover for composition), unscanned asteroids (grey rings) and jump points, with no ships shown. Click/tap a station or asteroid to inspect it; unscanned rocks hide their ore composition until an **R** scan reveals it, and stations or asteroids can then be set as a saved flight destination; an on-screen arrow points to it with distance, or shows a jump prompt for another system. Asteroid claims appear as green markers and player-owned factories as gold `PLAYER` markers; a filterable legend toggles core/deep-space/claims/property/pins. Right-click drops or removes a navigation pin. Seed-based frontier systems appear beyond the five core stars. |
 
 The station window uses a **command bar** along the top: **Industry** (Refine / Fabricate with a shared production queue, Factory Floor), **Market** (Market, Contracts, Trade), **Storage** (Cargo & Storage), **Shipyard** (Shipyard, Outfitting, Upgrades, Fleet) and **Navigation** (Star Map). Clicking a category opens its second-level sub-tab bar. Personal pages (Skills, Research, Story) open from the pilot avatar at the top of the mission log, which also switches the pilot portrait. The Factory Floor is always visible: communal hubs show a **read-only NPC example layout** with belts, buffers and module examples, while player-owned outposts are fully editable.
 
@@ -324,11 +324,11 @@ weapon whose behaviour follows the fitted class (gun, missile, plasma or drone):
   toward the "earn credits from sales" objective;
 - destroyed raiders drop cargo scaled to hull size: small ships drop a few basic materials,
   medium ships drop refined components, and large wrecks drop multiple high-value components;
-- **starter and core systems** now have a calmer ambient cadence: Sol starts with at most
-  one raider, then roughly one spawn every 90–150 seconds with a cap of three; other core
-  systems use a 60–100 second cadence with a cap of five. Frontier systems keep the higher
-  90–180 second cadence and cap of six. War fronts still add pressure, but at a slower
-  35–60 second cadence;
+- **starter and core systems** use a calmer ambient cadence: a new game starts with **no
+  raiders on the field**; Sol's first ambient spawn arrives after roughly 90–150 seconds with a
+  cap of three, while other core systems use a 60–100 second cadence with a cap of five.
+  Frontier systems keep the higher 90–180 second cadence and cap of six. War fronts still add
+  pressure, but at a slower 35–60 second cadence;
 - every accepted **bounty/clearance contract** creates a deterministic pirate POI in the
   target system and spawns a dedicated raider pack around it; the site and pack are marked
   on the minimap, and those kills count toward the contract;
@@ -529,6 +529,24 @@ nearer search band and the deep band. Anomalies stay off the minimap until the s
 scanner range; once noticed, an off-screen site gets a gold screen-edge arrow with its name
 and distance. Fly close and press **R** to salvage. Each site has deterministic loot, credit
 and research payouts and a possible hull hazard, and is marked resolved permanently in the save.
+
+Each planet also seeds a one-shot **Research Cache** in nearby orbit, positioned randomly per
+galaxy seed; scanning it pays research and a little salvage. Rare systems additionally hide a
+**Micro-Jump Rift**. Scanning the rift folds you into a deep-space pocket with a pirate pack;
+clearing it awards rare tech/components, credits and research, then returns you to the rift
+site. Both special sites use the same scan-and-resolve flow as other anomalies.
+
+### NPC mining outposts
+
+After the **First Light** campaign step, tier-0 systems offer a construction project at their
+large asteroids. Fly within range of a large asteroid and press **E** to found the NPC mining
+outpost. The project then asks for **5–10 deliveries** of tier-0 ore, refined goods or food;
+each request names an item and amount, and **E** at the site hands it over for credits. The
+star map's right rail shows the selected system's project status and current request.
+
+Finishing the deliveries builds a permanent **NPC Mining Outpost** station at that asteroid.
+The outpost restocks ore, food and medicine across nearby stations, softens local ore and
+refined-goods prices, and continues producing ore into the local market over time.
 
 ### Narrative campaign
 
