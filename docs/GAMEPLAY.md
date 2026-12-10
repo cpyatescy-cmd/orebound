@@ -213,7 +213,9 @@ See `docs/feature_comparison.md` for the full comparison and the remaining gap l
 - The opening objective chain is a five-part tour of the tier-0 system, and each step names
   the station tab, the inputs it needs and the ore value behind an upgrade:
   1. **Basic industry** - mine coal, hematite and a special ore, refine coke, iron and steel,
-     then fabricate a hull plate, circuit and thruster.
+     gather the steel, ceramic insulator and carbon composite for a hull plate, then fabricate
+     the plate, a circuit and a thruster. The gathering step spells out the alumina, limestone,
+     methane ice and coke needed for the intermediate components.
   2. **Basic upgrades** - fit a cargo pod, a mining array and a weapon, with each module's
      ore value shown before you spend credits.
   3. **Hull licenses** - buy an S-class mining or combat license; the branch is your choice.

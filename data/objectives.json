@@ -63,6 +63,22 @@
     "reward": 200
   },
   {
+    "id": "hull_materials",
+    "part": "1",
+    "part_title": "Basic Industry",
+    "text": "Gather hull plate materials",
+    "hint": "Stock 4 steel, 1 ceramic insulator and 1 carbon composite. Ceramic: 2 alumina + 1 limestone + 1 coal. Composite: 2 coke + 1 methane, and methane comes from 2 methane ice + 1 ice. Refine the intermediates first, then fabricate the plate.",
+    "goal": {
+      "type": "items",
+      "items": [
+        { "id": "steel", "amount": 4 },
+        { "id": "ceramic_insulator", "amount": 1 },
+        { "id": "carbon_composite", "amount": 1 }
+      ]
+    },
+    "reward": 100
+  },
+  {
     "id": "hull_plate_first",
     "part": "1",
     "part_title": "Basic Industry",

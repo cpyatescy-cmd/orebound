@@ -3400,7 +3400,7 @@ func _run_selftest() -> void:
 		"tier-0 belts contain every ore role")
 	var intro_order := [
 		"coal_first", "hematite_first", "special_first", "first_haul", "coke_first",
-		"iron_will", "steel_yourself", "hull_plate_first", "circuit_first", "thruster_first",
+		"iron_will", "steel_yourself", "hull_materials", "hull_plate_first", "circuit_first", "thruster_first",
 		"cargo_upgrade", "mining_upgrade", "weapon_upgrade", "license_choice",
 		"resource_run", "market_presence", "new_ship", "mining_specialty",
 		"combat_specialty", "jump_skill", "charted", "first_contract", "flat_pack", "frontier",
@@ -3428,6 +3428,30 @@ func _run_selftest() -> void:
 				and String(o.get("text", "")).contains("Rutile"):
 			special_named = true
 	failures += _expect(special_named, "special-ore objective names rutile")
+	var hull_materials_objective := {}
+	for o in DB.objectives:
+		if String(o.get("id", "")) == "hull_materials":
+			hull_materials_objective = o
+	failures += _expect(not hull_materials_objective.is_empty(),
+		"intro adds a hull plate material gathering step")
+	var hull_saved_items := Game.items.duplicate(true)
+	var hull_saved_storage := Game.station_storage.duplicate(true)
+	Game.items = {}
+	Game.station_storage = {}
+	var hull_progress := Game.objective_progress(hull_materials_objective)
+	failures += _expect(int(hull_progress.get("have", -1)) == 0 and int(hull_progress.get("need", 0)) == 3,
+		"hull material step tracks all three components")
+	Game.add_item_force("steel", 4)
+	Game.add_item_force("ceramic_insulator", 1)
+	hull_progress = Game.objective_progress(hull_materials_objective)
+	failures += _expect(int(hull_progress.get("have", 0)) == 2,
+		"hull material step waits for the missing composite")
+	Game.add_item_force("carbon_composite", 1)
+	hull_progress = Game.objective_progress(hull_materials_objective)
+	failures += _expect(int(hull_progress.get("have", 0)) == 3,
+		"hull material step completes after every input is gathered")
+	Game.items = hull_saved_items
+	Game.station_storage = hull_saved_storage
 	failures += _expect(DB.systems.size() >= 5 and DB.core_system_ids().size() == 5, "systems loaded (%d total, %d core)" % [DB.systems.size(), DB.core_system_ids().size()])
 	failures += _expect(DB.ships.size() == 16, "ships loaded (%d)" % DB.ships.size())
 	failures += _expect(DB.skills.size() >= 20, "skills loaded (%d)" % DB.skills.size())

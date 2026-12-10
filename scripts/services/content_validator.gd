@@ -7,7 +7,7 @@ extends RefCounted
 
 const ID_PATTERN := "^[a-z0-9_]+$"
 const ITEM_CATEGORIES := ["ore", "refined", "component", "chemical", "commodity", "contraband"]
-const GOAL_TYPES := ["mined", "item", "credits_earned", "sales_credits", "outposts", "skills",
+const GOAL_TYPES := ["mined", "item", "items", "credits_earned", "sales_credits", "outposts", "skills",
 	"contracts", "systems", "kills", "modules", "anomalies", "system", "ships_built",
 	"owned_ships", "licenses", "module", "skill"]
 const ORE_ROLES := ["metal", "mineral", "catalyst", "special"]
@@ -127,6 +127,9 @@ func validate(data: Dictionary) -> Array:
 			warnings.append("%s uses unknown goal type '%s'" % [owner, gtype])
 		if gtype == "item":
 			_check_ref(String(goal.get("id", "")), items, owner, "goal.id", "item", warnings)
+		elif gtype == "items":
+			for req in _array(goal.get("items", [])):
+				_check_ref(String(_dict(req).get("id", "")), items, owner, "goal.items.id", "item", warnings)
 		elif gtype == "module":
 			_check_ref(String(goal.get("id", "")), modules, owner, "goal.id", "module", warnings)
 		elif gtype == "skill":
