@@ -4641,7 +4641,7 @@ func _run_selftest() -> void:
 	failures += _expect(displayed_count >= 0 and displayed_count <= 4,
 		"mission log counts only displayed objectives")
 	failures += _expect(story_hud._personal_button != null and story_hud._personal_menu != null
-		and story_hud._personal_menu.get_item_count() == 5,
+		and story_hud._personal_menu.get_item_count() == 4,
 		"mission log exposes the personal avatar menu")
 	story_hud.set_mining_mode(true)
 	failures += _expect(story_hud._log_layer.visible, "mission log stays visible in mining view")
@@ -5417,6 +5417,44 @@ func _run_selftest() -> void:
 	failures += _expect(test_ui._nav_category == "PERSONAL" and test_ui._sub_nav_panel.visible,
 		"personal pages open from the avatar menu")
 	failures += _expect(test_ui._page_controls.size() >= 12, "station exposes category pages")
+	failures += _expect(test_ui._page_categories.has("STORAGE")
+		and test_ui._category_buttons.has("STORAGE"),
+		"storage has its own command heading")
+	var refuel_saved_fuel := Game.fuel
+	var refuel_saved_max := Game.fuel_max
+	var refuel_saved_credits := Game.credits
+	Game.fuel_max = 120.0
+	Game.fuel = 40.0
+	Game.credits = 1000
+	test_ui._fuel_credits = 0
+	test_ui._on_fuel_credits_changed("200")
+	var fuel_price := maxi(1, int(DB.fuel_price))
+	var refuel_units := mini(int(floor(200.0 / float(fuel_price))), 80)
+	var refuel_cost := int(ceil(float(refuel_units) * float(fuel_price)))
+	var refuel_pct := int(round((40.0 + float(refuel_units)) / 120.0 * 100.0))
+	failures += _expect(test_ui._fuel_preview != null
+		and test_ui._fuel_preview.text.contains("%d%%" % refuel_pct)
+		and test_ui._fuel_preview.text.contains("cost %d cr" % refuel_cost),
+		"shipyard refuel previews the fill percentage and cost")
+	test_ui._refuel_credits()
+	failures += _expect(is_equal_approx(Game.fuel, 40.0 + float(refuel_units))
+		and Game.credits == 1000 - refuel_cost,
+		"shipyard refuel spends credits for the typed amount")
+	Game.fuel = 40.0
+	Game.credits = 1000
+	test_ui._on_fuel_credits_changed("1000")
+	test_ui._refuel_credits()
+	var refuel_full_cost := int(ceil(80.0 * float(fuel_price)))
+	failures += _expect(is_equal_approx(Game.fuel, 120.0) and Game.credits == 1000 - refuel_full_cost,
+		"shipyard refuel tops the tank up with the typed credits")
+	Game.fuel = 40.0
+	test_ui._refuel()
+	failures += _expect(is_equal_approx(Game.fuel, 120.0),
+		"shipyard full refuel fills the tank")
+	Game.fuel = refuel_saved_fuel
+	Game.fuel_max = refuel_saved_max
+	Game.credits = refuel_saved_credits
+	test_ui._fuel_credits = 0
 	failures += _expect(test_ui._page_controls[0].has_method("_drag_by"),
 		"station pages accept background drag scrolling")
 	failures += _expect(test_ui._contract_tab_buttons.size() == 5,

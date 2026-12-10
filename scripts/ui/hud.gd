@@ -328,9 +328,8 @@ func _build_objectives_panel() -> void:
 	_personal_menu = PopupMenu.new()
 	_personal_menu.add_item(Loc.t("tab.skills", "Skills"), 0)
 	_personal_menu.add_item(Loc.t("tab.research", "Research"), 1)
-	_personal_menu.add_item(Loc.t("tab.cargo", "Cargo"), 2)
-	_personal_menu.add_item(Loc.t("tab.story", "Story"), 3)
-	_personal_menu.add_item("CHANGE AVATAR", 4)
+	_personal_menu.add_item(Loc.t("tab.story", "Story"), 2)
+	_personal_menu.add_item("CHANGE AVATAR", 3)
 	_personal_menu.id_pressed.connect(_on_personal_menu_id)
 	add_child(_personal_menu)
 	var personal_info := VBoxContainer.new()
@@ -380,13 +379,12 @@ func _toggle_personal_menu() -> void:
 
 
 func _on_personal_menu_id(id: int) -> void:
-	if id == 4:
+	if id == 3:
 		_open_avatar_picker()
 		return
 	var titles := [
 		Loc.t("tab.skills", "Skills"),
 		Loc.t("tab.research", "Research"),
-		Loc.t("tab.cargo", "Cargo"),
 		Loc.t("tab.story", "Story"),
 	]
 	if id < 0 or id >= titles.size():
