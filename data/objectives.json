@@ -21,8 +21,8 @@
     "id": "special_first",
     "part": "1",
     "part_title": "Basic Industry",
-    "text": "Mine 5 Special Ore",
-    "hint": "Special ores such as rutile feed catalysts and advanced parts. Scan the belt for a special patch.",
+    "text": "Mine 5 Rutile",
+    "hint": "Rutile is the special ore used by early catalysts. Scan the belt for a rutile patch.",
     "goal": { "type": "item", "id": "rutile", "amount": 5 },
     "reward": 0
   },
