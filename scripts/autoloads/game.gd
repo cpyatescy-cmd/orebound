@@ -5824,7 +5824,7 @@ func _check_objectives() -> void:
 		var ok := int(progress["need"]) > 0 \
 			and int(progress["have"]) >= int(progress["need"])
 		if not ok:
-			break
+			continue
 		completed.append(id)
 		var reward := int(o.get("reward", 0))
 		if reward > 0:

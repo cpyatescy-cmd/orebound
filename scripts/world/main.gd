@@ -1992,6 +1992,16 @@ func _spawn_belt(inner: float, outer: float, count: int, weights: Dictionary,
 		center: Vector2 = Vector2.ZERO) -> void:
 	for i in range(count):
 		var id := absi(hash("%s:%d:%d" % [system_id, belt_index, i])) & 0x7fffffff
+		var patch_specs := _make_patch_specs(weights, rng)
+		var ore := "hematite"
+		if not patch_specs.is_empty():
+			ore = String(patch_specs[0].get("ore", "hematite"))
+		var total_richness := 0.0
+		for spec in patch_specs:
+			total_richness += float(spec.get("amount", 0.0))
+		var patch_count := patch_specs.size()
+		var density := clampf(total_richness / 100.0, 0.0, 1.0)
+		var rock_radius := (26.0 + 16.0 * float(patch_count) + 14.0 * density) * 1.05
 		var pos: Vector2
 		var attempts := 0
 		while true:
@@ -2004,19 +2014,17 @@ func _spawn_belt(inner: float, outer: float, count: int, weights: Dictionary,
 				if is_instance_valid(station) and pos.distance_to(station.position) < 520.0 * world_scale:
 					clear = false
 					break
-			# keep rocks a sensible distance from every station
-			if clear or attempts > 12:
+			# Keep rocks clear of every previously placed rock as well as stations.
+			if clear:
+				for other_key in asteroid_catalog:
+					var other: Dictionary = asteroid_catalog[other_key]
+					var other_pos: Vector2 = other.get("pos", Vector2.ZERO)
+					var other_radius := float(other.get("radius", 30.0))
+					if pos.distance_to(other_pos) < (rock_radius + other_radius) * 1.3 + 30.0:
+						clear = false
+						break
+			if clear or attempts > 48:
 				break
-		var patch_specs := _make_patch_specs(weights, rng)
-		var ore := "hematite"
-		if not patch_specs.is_empty():
-			ore = String(patch_specs[0].get("ore", "hematite"))
-		var total_richness := 0.0
-		for spec in patch_specs:
-			total_richness += float(spec.get("amount", 0.0))
-		var patch_count := patch_specs.size()
-		var density := clampf(total_richness / 100.0, 0.0, 1.0)
-		var rock_radius := (26.0 + 16.0 * float(patch_count) + 14.0 * density) * 1.05
 		var entry := {
 			"id": id,
 			"system_id": system_id,
@@ -2971,6 +2979,12 @@ func _run_selftest() -> void:
 		if String(o.get("id", "")) in intro_order and String(o.get("hint", "")).is_empty():
 			intro_hints_ok = false
 	failures += _expect(intro_hints_ok, "every intro objective explains its station step")
+	var special_named := false
+	for o in DB.objectives:
+		if String(o.get("id", "")) == "special_first" \
+				and String(o.get("text", "")).contains("Rutile"):
+			special_named = true
+	failures += _expect(special_named, "special-ore objective names rutile")
 	failures += _expect(DB.systems.size() >= 5 and DB.core_system_ids().size() == 5, "systems loaded (%d total, %d core)" % [DB.systems.size(), DB.core_system_ids().size()])
 	failures += _expect(DB.ships.size() == 16, "ships loaded (%d)" % DB.ships.size())
 	failures += _expect(DB.skills.size() >= 20, "skills loaded (%d)" % DB.skills.size())
@@ -3552,11 +3566,14 @@ func _run_selftest() -> void:
 	failures += _expect(Game.buy("coal", 5), "buy coal")
 	failures += _expect(Game.credits == before_buy - expected_buy, "credits decreased on purchase")
 
+	Game.completed.erase("first_haul")
+	Game.completed.erase("coal_first")
+	Game.completed.erase("hematite_first")
+	Game.completed.erase("special_first")
 	Game.mined_total = 30
-	for prereq in ["coal_first", "hematite_first", "special_first"]:
-		Game.completed.append(prereq)
 	Game.bump()
-	failures += _expect("first_haul" in Game.completed, "first_haul objective fires")
+	failures += _expect("first_haul" in Game.completed,
+		"first_haul completes out of order without earlier objectives")
 	Game.add_item_force("coke", 2)
 	Game.bump()
 	failures += _expect("coke_first" in Game.completed, "refining objective fires on crafted coke")
