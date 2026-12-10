@@ -2961,7 +2961,6 @@ func _build_local_starmap_rail() -> void:
 	var groups := [
 		["PLANETS", "planet"],
 		["STATIONS", "station"],
-		["ASTEROIDS", "asteroid"],
 		["JUMP POINTS", "jump"],
 	]
 	for group in groups:
@@ -2969,12 +2968,9 @@ func _build_local_starmap_rail() -> void:
 		for entry in entries:
 			var kind := String(entry.get("kind", ""))
 			var wanted := String(group[1])
-			if kind != wanted and not (wanted == "asteroid" and kind == "large_asteroid"):
+			if kind != wanted:
 				continue
-			var entry_name := String(entry.get("name", ""))
-			if wanted == "asteroid" and not bool(entry.get("scanned", true)):
-				entry_name += " (unscanned)"
-			names.append(entry_name)
+			names.append(String(entry.get("name", "")))
 		var line := _label(_sidebar, "%s  //  %s" % [
 			String(group[0]),
 			"  ·  ".join(names) if not names.is_empty() else "none",
