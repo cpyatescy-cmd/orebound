@@ -8,7 +8,7 @@ Orebound is a top-down space mining and factory sandbox. This page collects the 
 
 | Tab | What it does |
 | --- | --- |
-| **Refine** | Refining feeds one shared production queue. Every recipe has at most four inputs, one each from the **metal**, **mineral**, **catalyst** and **special** ore roles, and all of those ores are abundant in tier-0 systems. Jobs are timed by recipe difficulty. The queue pane shows the active job's progress, then up to five queued requests horizontally; clicking the same recipe again adds runs to its existing queued request instead of creating another queue entry. Ready recipes sort to the top, and cargo plus station storage both count as inputs. If you undock before a refine finishes, the output is delivered to that system's station storage; overflow is auto-sold at the local market. NPC stations charge a credit fee per run; player outposts refine for free. |
+| **Refine** | Refining feeds one shared production queue. Every recipe has at most four inputs, one each from the **metal**, **mineral**, **catalyst** and **special** ore roles, and all of those ores are abundant in tier-0 systems. Any coal requirement can also be met with **coke at 0.3 units per coal** (rounded up), so a hot coke stock can replace raw coal. Jobs are timed by recipe difficulty. The queue pane shows the active job's progress, then up to five queued requests horizontally; clicking the same recipe again adds runs to its existing queued request instead of creating another queue entry. Ready recipes sort to the top, and cargo plus station storage both count as inputs. If you undock before a refine finishes, the output is delivered to that system's station storage; overflow is auto-sold at the local market. NPC stations charge a credit fee per run; player outposts refine for free. |
 | **Fabricate** | Fabrication uses the same shared queue and the same four-role structure at the component level: metal, mineral, catalyst and special parts. Tier 0 builds the early ship chain (hull plates, circuits, thrusters and a larger hull); tier 1 introduces the Outpost Kit and platform construction. Timed builds, ready recipes first; **TRACK** pins a fabrication recipe's requirements to the flight HUD. NPC stations charge a credit fee per run; player outposts fabricate for free. |
 | **Market** | Buy and sell local goods in separate **BUY** and **SELL** tabs. The SELL tab lists both ship cargo and this station's storage, so stored stacks can be sold without withdrawing. Prices react to your trades, NPC faction traffic and active system events. Faction standing adjusts the spread. A **Black Market** section trades contraband at a premium and raises system heat. Limit orders let you post bids/asks with escrow, broker fees and partial fills. |
 | **Storage** | Ship hold and per-system station storage in one page: both capacities and values, deposit/take 5 or all, jettison one stack or a single unit into space (recover with `R` near the canister), platform deliveries, and direct cargo handoff to another pilot in the same system. Storage capacity grows with skills, discovered systems, outposts, Storage Bay modules and **purchased +150 expansions**. |
@@ -107,6 +107,11 @@ Press **E** near a rock to enter the **Mining View**: a rotating asteroid with v
 a mouse/touch-aimed laser, live cargo and patch depletion. Extract every patch and the rock
 implodes and is cleared from the world.
 
+Flying into an asteroid now damages the ship. The impact uses the speed driven into
+the rock: glancing contact is harmless, while a fast head-on collision is heavy. Shield
+absorbs the hit first and the remainder cuts into the hull; collisions do not trigger the
+combat docking lock.
+
 Aiming outside the coloured ore patches cuts **stone** from the asteroid body. Stone is a bulk
 resource: refine three units into two **limestone** at a station, giving a second supply route
 for flux, glass and ceramics. Cutting stone is risky. Every unit can start a fracture, and
@@ -139,9 +144,16 @@ of props.
 - Beyond the five hand-authored core systems, a **seed-based procedural frontier** generates eight
   higher-risk deep-space systems. The same seed always produces the same names, belts, ore bodies,
   prices and map positions. Deep-space charts are unlocked by `astrogation5` through `astrogation7`.
-- The Star Map is a real canvas: discovered systems reveal full intel, while uncharted contacts
-  stay dim and unnamed until you jump. The current system, jump lanes and claimable status are drawn
+- The Star Map is a real canvas: discovered systems reveal full intel, while uncharted systems
+  stay hidden until you jump. The current system, jump lanes and claimable status are drawn
   directly on the map.
+
+Every system now has a physical **jump portal** at the charted edge, marked on the local map.
+It is guarded by a **Bastion** station and patrol ships. Fly inside and press **J**:
+- if the Star Map has a system destination set, the portal jumps straight there;
+- otherwise a destination list opens, showing every charted route, its credit cost and any
+  missing skill or fuel requirement.
+Bastion patrols also sweep the local belts between waypoints rather than sitting at the hub.
 
 ### Large static asteroids and mining platforms
 

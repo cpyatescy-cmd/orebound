@@ -19,6 +19,8 @@ var damage := 7.0
 var speed := 190.0
 var fire_timer := 1.2
 var orbit_angle := 0.0
+var patrol_route: Array = []
+var patrol_waypoint := 0
 var archetype := ""
 var special := ""
 var shield := 0.0
@@ -250,6 +252,15 @@ func _patrol_ai(delta: float) -> void:
 			if is_instance_valid(Audio):
 				Audio.play_at("pulse", global_position, 850.0)
 	else:
+		if not patrol_route.is_empty():
+			var waypoint := Vector2(patrol_route[patrol_waypoint % patrol_route.size()])
+			var to_waypoint := waypoint - global_position
+			if to_waypoint.length() < 110.0:
+				patrol_waypoint = (patrol_waypoint + 1) % patrol_route.size()
+				waypoint = Vector2(patrol_route[patrol_waypoint])
+				to_waypoint = waypoint - global_position
+			global_position += to_waypoint.normalized() * speed * 0.5 * delta
+			return
 		var hub = main.hub_station() if main.has_method("hub_station") else null
 		if hub == null:
 			return

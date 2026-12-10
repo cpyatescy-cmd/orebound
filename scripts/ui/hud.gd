@@ -478,7 +478,7 @@ func _build_bottom_bar() -> void:
 	_help_panel = help.get_parent() as Control
 	_label(help, "W / S   thrust / brake", 11, MUTED)
 	_label(help, "A / D   rotate      E   mining view", 11, MUTED)
-	_label(help, "R   scan / analyse      F   dock", 11, MUTED)
+	_label(help, "R   scan / analyse      F   dock      J   jump portal", 11, MUTED)
 	_label(help, "SPACE   fire weapons      B   deploy      F5 / F9 save / load", 11, MUTED)
 
 	_prompt = Label.new()

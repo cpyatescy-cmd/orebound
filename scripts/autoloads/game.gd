@@ -323,6 +323,7 @@ func _setup_input() -> void:
 	_bind("deploy", [KEY_B])
 	_bind("scan", [KEY_R])
 	_bind("fire", [KEY_SPACE])
+	_bind("jump", [KEY_J])
 	_bind("help", [KEY_H])
 	_bind("save_game", [KEY_F5])
 	_bind("load_game", [KEY_F9])
@@ -342,6 +343,7 @@ func _setup_input() -> void:
 	_bind_button("deploy", JOY_BUTTON_BACK)
 	_bind_button("scan", JOY_BUTTON_LEFT_SHOULDER)
 	_bind_button("fire", JOY_BUTTON_RIGHT_SHOULDER)
+	_bind_button("jump", JOY_BUTTON_DPAD_UP)
 	_bind_button("factory_rotate", JOY_BUTTON_X)
 	_bind_button("pause", JOY_BUTTON_START)
 	_bind_button("tab_left", JOY_BUTTON_LEFT_SHOULDER)
@@ -1177,7 +1179,29 @@ func has_items(cost: Dictionary) -> bool:
 
 func crafting_item_count(id: String) -> int:
 	## Materials available to a docked build: cargo plus the current system's store.
-	return item_count(id) + storage_count(id)
+	var total := item_count(id) + storage_count(id)
+	if id == "coal":
+		# Coke burns hotter: one coke replaces 0.3 of a coal requirement.
+		total += int(floor(float(item_count("coke") + storage_count("coke")) * 10.0 / 3.0))
+	return total
+
+
+func _recipe_allows_coke(recipe: Dictionary) -> bool:
+	var outputs: Dictionary = recipe.get("outputs", {})
+	return not outputs.has("coke") and not outputs.has("coal")
+
+
+func _crafting_item_count_for(recipe: Dictionary, id: String) -> int:
+	if id == "coal" and not _recipe_allows_coke(recipe):
+		return item_count(id) + storage_count(id)
+	return crafting_item_count(id)
+
+
+func has_crafting_items_for(recipe: Dictionary, cost: Dictionary) -> bool:
+	for id in cost:
+		if _crafting_item_count_for(recipe, String(id)) < int(cost[id]):
+			return false
+	return true
 
 
 func has_crafting_items(cost: Dictionary) -> bool:
@@ -1325,7 +1349,7 @@ func craft_plan(recipe: Dictionary, runs: int = 1) -> Dictionary:
 		return plan
 	var count := maxi(1, runs)
 	var direct_inputs: Dictionary = recipe.get("inputs", {})
-	if has_crafting_items(_scaled_costs(direct_inputs, count)):
+	if has_crafting_items_for(recipe, _scaled_costs(direct_inputs, count)):
 		plan["direct"] = true
 		plan["inputs"] = _scaled_costs(direct_inputs, count)
 		plan["outputs"] = _scaled_costs(recipe.get("outputs", {}), count)
@@ -1412,14 +1436,14 @@ func _expand_recipe(recipe: Dictionary, runs: int, state: Dictionary, depth: int
 	for id in recipe.get("inputs", {}):
 		if not bool(state["ok"]):
 			return
-		_expand_ingredient(String(id), int(recipe["inputs"][id]) * runs, state, depth)
+		_expand_ingredient(recipe, String(id), int(recipe["inputs"][id]) * runs, state, depth)
 
 
-func _expand_ingredient(id: String, need: int, state: Dictionary, depth: int) -> void:
+func _expand_ingredient(recipe: Dictionary, id: String, need: int, state: Dictionary, depth: int) -> void:
 	if need <= 0 or not bool(state["ok"]):
 		return
 	var stock_used := int(state["stock_used"].get(id, 0))
-	var available := maxi(0, crafting_item_count(id) - stock_used)
+	var available := maxi(0, _crafting_item_count_for(recipe, id) - stock_used)
 	var from_stock := mini(available, need)
 	if from_stock > 0:
 		state["stock_used"][id] = stock_used + from_stock
@@ -1447,6 +1471,20 @@ func _expand_ingredient(id: String, need: int, state: Dictionary, depth: int) ->
 
 
 func _consume_crafting_item(id: String, amount: int) -> void:
+	if amount <= 0:
+		return
+	if id == "coal":
+		var raw_coal := item_count("coal") + storage_count("coal")
+		var coal_used := mini(raw_coal, amount)
+		_consume_raw_crafting_item("coal", coal_used)
+		var remaining := amount - coal_used
+		if remaining > 0:
+			_consume_raw_crafting_item("coke", int(ceil(float(remaining) * 0.3)))
+		return
+	_consume_raw_crafting_item(id, amount)
+
+
+func _consume_raw_crafting_item(id: String, amount: int) -> void:
 	## Consume cargo first, then pull the remainder from the current station store.
 	var from_cargo := mini(item_count(id), amount)
 	if from_cargo > 0:
@@ -1780,7 +1818,7 @@ func max_craftable(recipe_id: String) -> int:
 	var recipe := DB.recipe_by_id(recipe_id)
 	if recipe.is_empty() or not recipe_unlocked(recipe):
 		return 0
-	if not has_crafting_items(recipe.get("inputs", {})):
+	if not has_crafting_items_for(recipe, recipe.get("inputs", {})):
 		if String(recipe.get("category", "")) != "refine" \
 				or not bool(craft_plan(recipe, 1).get("ok", false)):
 			return 0
@@ -1797,7 +1835,7 @@ func max_craftable(recipe_id: String) -> int:
 		return best
 	var most := 999
 	for id in recipe.get("inputs", {}):
-		most = mini(most, int(crafting_item_count(String(id)) / maxi(1, int(recipe["inputs"][id]))))
+		most = mini(most, int(_crafting_item_count_for(recipe, String(id)) / maxi(1, int(recipe["inputs"][id]))))
 	var fee := craft_fee(recipe)
 	if fee > 0:
 		most = mini(most, credits / fee)
@@ -1826,7 +1864,7 @@ func _station_recipe_rank(recipe: Dictionary) -> int:
 		return 0
 	if not recipe_unlocked(recipe):
 		return 3
-	if has_crafting_items(recipe.get("inputs", {})):
+	if has_crafting_items_for(recipe, recipe.get("inputs", {})):
 		return 1
 	return 2
 
@@ -3471,14 +3509,32 @@ func _factory_buf_total(buf: Dictionary) -> int:
 	return total
 
 
-func _factory_buf_has(buf: Dictionary, inputs: Dictionary) -> bool:
+func _factory_buf_has(buf: Dictionary, inputs: Dictionary, allow_coke: bool = true) -> bool:
 	for id in inputs:
-		if int(buf.get(String(id), 0)) < int(inputs[id]):
+		var need := int(inputs[id])
+		if String(id) == "coal" and allow_coke:
+			var equivalent := int(buf.get("coal", 0)) \
+				+ int(floor(float(int(buf.get("coke", 0))) * 10.0 / 3.0))
+			if equivalent < need:
+				return false
+			continue
+		if int(buf.get(String(id), 0)) < need:
 			return false
 	return true
 
 
-func _factory_buf_take(buf: Dictionary, id: String, amount: int) -> void:
+func _factory_buf_take(buf: Dictionary, id: String, amount: int, allow_coke: bool = false) -> void:
+	if id == "coal" and allow_coke:
+		var coal_used := mini(int(buf.get("coal", 0)), amount)
+		_factory_buf_take_raw(buf, "coal", coal_used)
+		var remaining := amount - coal_used
+		if remaining > 0:
+			_factory_buf_take_raw(buf, "coke", int(ceil(float(remaining) * 0.3)))
+		return
+	_factory_buf_take_raw(buf, id, amount)
+
+
+func _factory_buf_take_raw(buf: Dictionary, id: String, amount: int) -> void:
 	var left := int(buf.get(id, 0)) - amount
 	if left <= 0:
 		buf.erase(id)
@@ -3532,7 +3588,7 @@ func _factory_pick_recipe(mode: String, buffer: Dictionary) -> Dictionary:
 	for recipe in DB.recipes_in(mode):
 		if not recipe_unlocked(recipe):
 			continue
-		if _factory_buf_has(buffer, recipe.get("inputs", {})):
+		if _factory_buf_has(buffer, recipe.get("inputs", {}), _recipe_allows_coke(recipe)):
 			return recipe
 	return {}
 
@@ -3849,7 +3905,7 @@ func _factory_process(system_id: String, st: Dictionary, cells: Dictionary, delt
 		if recipe.is_empty():
 			st["jobs"].erase(key)
 			continue
-		if not _factory_buf_has(inp, recipe.get("inputs", {})):
+		if not _factory_buf_has(inp, recipe.get("inputs", {}), _recipe_allows_coke(recipe)):
 			st["jobs"].erase(key)
 			continue
 		st["jobs"][key] = String(recipe.get("id", ""))
@@ -3864,7 +3920,7 @@ func _factory_process(system_id: String, st: Dictionary, cells: Dictionary, delt
 				st["progress"][key] = progress
 				continue
 			for id in recipe.get("inputs", {}):
-				_factory_buf_take(inp, String(id), int(recipe["inputs"][id]))
+				_factory_buf_take(inp, String(id), int(recipe["inputs"][id]), _recipe_allows_coke(recipe))
 			for id in recipe.get("outputs", {}):
 				_factory_buf_add(out, String(id), int(recipe["outputs"][id]), FACTORY_BUILDING_CAP)
 			buf["in"] = inp
@@ -4182,6 +4238,19 @@ func tick_upkeep(delta: float) -> void:
 
 func damage_player(amount: float) -> void:
 	_combat.damage_player(amount)
+
+
+func impact_damage(amount: float) -> void:
+	## Collision damage bypasses the combat lock; a rock is not incoming fire.
+	if amount <= 0.0 or debug_invulnerable:
+		return
+	_shield_delay = 4.0
+	var absorbed := minf(shield, amount)
+	shield -= absorbed
+	var leftover := amount - absorbed
+	if leftover > 0.0:
+		damage_hull(leftover)
+	changed.emit()
 
 
 func register_kill(system_id: String, faction_id: String = "", hp_max: float = 60.0) -> void:
@@ -5410,6 +5479,11 @@ func platform_claim_reason(system_id: String, site_id: String) -> String:
 
 
 # ---------------------------------------------------------------- systems / travel
+
+func jump_portal_direction(system_id: String) -> Vector2:
+	var angle := float(absi(hash("jump_portal:%s" % system_id)) % 360) * PI / 180.0
+	return Vector2(cos(angle), sin(angle))
+
 
 func system_unlocked(id: String) -> bool:
 	var data := DB.system_data(id)

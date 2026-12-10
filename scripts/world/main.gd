@@ -15,6 +15,7 @@ const LargeAsteroidScript := preload("res://scripts/world/large_asteroid.gd")
 const NpcShipScript := preload("res://scripts/world/npc_ship.gd")
 const CombatShipScript := preload("res://scripts/world/combat_ship.gd")
 const AnomalyScript := preload("res://scripts/world/anomaly.gd")
+const JumpPortalScript := preload("res://scripts/world/jump_portal.gd")
 const PiratePoiScript := preload("res://scripts/world/pirate_poi.gd")
 const SignalNodeScript := preload("res://scripts/world/signal_node.gd")
 const CargoCanisterScript := preload("res://scripts/world/cargo_canister.gd")
@@ -38,6 +39,10 @@ var _touch_layer: CanvasLayer
 var touch_controls
 var _mining_layer: CanvasLayer
 var _mining_view: Control
+var _jump_layer: CanvasLayer
+var _jump_root: Control
+var _jump_open := false
+var _jump_portals: Array = []
 var camera: Camera2D
 
 var asteroids: Array[Asteroid] = []
@@ -1121,9 +1126,13 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			return
 		if event.is_action_pressed("help"):
-			Game.toast.emit("W/S thrust  A/D turn  E mine  R scan  F dock  SPACE fire  P autopilot  ESC menu", Color("#4fd1ff"))
+			Game.toast.emit("W/S thrust  A/D turn  E mine  R scan  F dock  J jump  SPACE fire  P autopilot  ESC menu", Color("#4fd1ff"))
 			get_viewport().set_input_as_handled()
 			return
+	if _jump_open and event.is_action_pressed("pause"):
+		_close_jump_dialog()
+		get_viewport().set_input_as_handled()
+		return
 	if _game_started and not get_tree().paused and not Game.ui_capture_text and event.is_action_pressed("pause"):
 		_toggle_pause_menu()
 		get_viewport().set_input_as_handled()
@@ -1398,6 +1407,7 @@ func _clear_world() -> void:
 	pirate_pois.clear()
 	signal_nodes.clear()
 	combat_ships.clear()
+	_jump_portals.clear()
 	_micro_jump = {}
 	escorts.clear()
 	logistics_ships.clear()
@@ -1532,6 +1542,7 @@ func _build_world() -> void:
 	_spawn_escorts()
 	_spawn_logistics_ships()
 	_spawn_npc_outpost_stations()
+	_spawn_jump_portal(data)
 	Visuals.apply_system(Game.current_system, data)
 
 
@@ -1938,6 +1949,38 @@ func _tick_clearance_sites(delta: float) -> void:
 			poi.queue_free()
 
 
+func _spawn_jump_portal(data: Dictionary) -> void:
+	var direction := Game.jump_portal_direction(Game.current_system)
+	var portal_pos := direction * world_bound * 0.84
+	var portal: Variant = JumpPortalScript.new()
+	portal.configure(Game.current_system)
+	portal.position = portal_pos
+	_jump_portals.append(portal)
+	world_root.add_child(portal)
+
+	var side := Vector2(-direction.y, direction.x)
+	var bastion_pos := portal_pos - direction * 360.0 + side * 210.0
+	var bastion := _make_station(bastion_pos, "Bastion", "commerce", Game.current_system)
+	bastion.role = "commerce"
+	bastion.description = "A fortified Concord bastion watching the jump portal."
+	bastion.accent = Color("#ffcf6b")
+
+	var tier := int(data.get("tier", 0))
+	var faction := DB.system_faction(Game.current_system)
+	for i in range(2):
+		var guard: Variant = CombatShipScript.new()
+		guard.configure(self, "patrol", faction, Game.current_system, tier)
+		guard.position = portal_pos + side * (260.0 + 120.0 * float(i)) - direction * 80.0
+		var route: Array = []
+		for k in range(4):
+			var a := TAU * float(k) / 4.0 + float(i) * 0.7
+			route.append(portal_pos + Vector2(cos(a), sin(a)) * (280.0 + 60.0 * float(i)))
+		guard.patrol_route = route
+		guard.patrol_waypoint = i % route.size()
+		combat_ships.append(guard)
+		world_root.add_child(guard)
+
+
 func _spawn_patrols(data: Dictionary) -> void:
 	if _hub == null:
 		return
@@ -1948,13 +1991,34 @@ func _spawn_patrols(data: Dictionary) -> void:
 	var count := clampi(1 + tier / 2, 1, 2)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash("%s:patrols" % Game.current_system)
+	var route := _belt_patrol_route(data, rng)
 	for i in range(count):
 		var node: Variant = CombatShipScript.new()
 		node.configure(self, "patrol", faction_id, Game.current_system, tier)
-		var ang := rng.randf() * TAU
-		node.position = _hub.position + Vector2(cos(ang), sin(ang)) * rng.randf_range(430.0, 620.0) * world_scale
+		node.patrol_route = route
+		node.patrol_waypoint = i % maxi(1, route.size())
+		if route.is_empty():
+			var ang := rng.randf() * TAU
+			node.position = _hub.position + Vector2(cos(ang), sin(ang)) * rng.randf_range(430.0, 620.0) * world_scale
+		else:
+			node.position = Vector2(route[i % route.size()])
 		combat_ships.append(node)
 		world_root.add_child(node)
+
+
+func _belt_patrol_route(data: Dictionary, rng: RandomNumberGenerator) -> Array:
+	var route: Array = []
+	var belts: Array = data.get("belts", [])
+	if belts.is_empty():
+		return route
+	for i in range(4):
+		var belt: Dictionary = belts[i % belts.size()]
+		var center := _vec(belt.get("center", [0, 0])) * world_scale
+		var inner := float(belt.get("inner", 1300.0)) * world_scale
+		var outer := float(belt.get("outer", 1900.0)) * world_scale
+		var angle := rng.randf() * TAU
+		route.append(center + Vector2(cos(angle), sin(angle)) * rng.randf_range(inner, outer))
+	return route
 
 
 func _spawn_escorts() -> void:
@@ -2535,6 +2599,8 @@ func _place_ship_lineup() -> void:
 func _on_system_changed(_system_id: String) -> void:
 	if not _game_started:
 		return
+	if _jump_open:
+		_close_jump_dialog()
 	Game.clear_npc_offer()
 	Game.fuel_regen_rate = 0.0
 	Game.clear_combat()
@@ -3016,6 +3082,17 @@ func _update_prompt() -> void:
 		])
 		return
 
+	var portal = _nearest_jump_portal(300.0)
+	if portal != null and is_instance_valid(portal):
+		var destination := String(Game.nav_destination.get("system", ""))
+		if not destination.is_empty() and destination != Game.current_system:
+			hud.set_prompt("J   JUMP TO %s" % String(DB.system_data(destination).get("name", destination)).to_upper())
+		else:
+			hud.set_prompt("J   CHOOSE JUMP DESTINATION   -   %s" % String(portal.display_name).to_upper())
+		if Input.is_action_just_pressed("jump"):
+			_try_portal_jump()
+		return
+
 	var site = _nearest_large_asteroid()
 	if site != null and is_instance_valid(site):
 		var site_d: float = ship.global_position.distance_to(site.global_position)
@@ -3067,6 +3144,135 @@ func _update_prompt() -> void:
 			return
 
 	hud.set_prompt("")
+
+
+func _nearest_jump_portal(max_range: float):
+	if not is_instance_valid(ship):
+		return null
+	var best = null
+	var best_d := max_range * max_range
+	for node in _jump_portals:
+		if not is_instance_valid(node):
+			continue
+		var d: float = node.global_position.distance_squared_to(ship.global_position)
+		if d < best_d:
+			best_d = d
+			best = node
+	return best
+
+
+func _jump_destinations() -> Array:
+	var out: Array = []
+	for sid in DB.system_ids_sorted():
+		var id := String(sid)
+		if id == Game.current_system:
+			continue
+		out.append({
+			"id": id,
+			"name": String(DB.system_data(id).get("name", id)),
+			"reason": Game.jump_reason(id),
+			"cost": int(DB.system_data(id).get("jump_cost", 0)),
+		})
+	return out
+
+
+func _try_portal_jump() -> void:
+	if _jump_open:
+		return
+	var destination := String(Game.nav_destination.get("system", ""))
+	if not destination.is_empty() and destination != Game.current_system:
+		if Game.can_jump(destination):
+			Game.jump_to(destination)
+			return
+		var reason := Game.jump_reason(destination)
+		if not reason.is_empty():
+			Game.toast.emit(reason, Color("#ff6b6b"))
+	_open_jump_dialog()
+
+
+func _open_jump_dialog() -> void:
+	if _jump_open:
+		return
+	_jump_open = true
+	Game.ui_menu_open = true
+	_jump_layer = CanvasLayer.new()
+	_jump_layer.layer = 130
+	_jump_layer.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(_jump_layer)
+	_jump_root = Control.new()
+	_jump_root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_jump_root.process_mode = Node.PROCESS_MODE_ALWAYS
+	_jump_layer.add_child(_jump_root)
+	var shade := ColorRect.new()
+	shade.color = Color(0.0, 0.0, 0.0, 0.72)
+	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	shade.mouse_filter = Control.MOUSE_FILTER_STOP
+	_jump_root.add_child(shade)
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_jump_root.add_child(center)
+	var panel := PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.03, 0.06, 0.11, 0.98)
+	sb.border_color = Color(0.25, 0.5, 0.7, 0.8)
+	sb.set_border_width_all(1)
+	sb.set_corner_radius_all(12)
+	sb.content_margin_left = 24
+	sb.content_margin_right = 24
+	sb.content_margin_top = 20
+	sb.content_margin_bottom = 20
+	panel.add_theme_stylebox_override("panel", sb)
+	panel.custom_minimum_size = Vector2(620, 0)
+	center.add_child(panel)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 8)
+	panel.add_child(v)
+	_menu_label(v, "SELECT JUMP DESTINATION", 26, Color("#4fd1ff"))
+	_menu_label(v, "Choose a charted system. Locked routes show the missing requirement.", 11, Color("#7f90a8"))
+	var destinations := _jump_destinations()
+	if destinations.is_empty():
+		_menu_label(v, "NO CHARTED DESTINATIONS", 13, Color("#7f90a8"))
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(0, minf(560.0, 62.0 * float(maxi(1, destinations.size()))))
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	v.add_child(scroll)
+	var list := VBoxContainer.new()
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	list.add_theme_constant_override("separation", 4)
+	scroll.add_child(list)
+	for row in destinations:
+		var id := String(row.get("id", ""))
+		var label := "%s   //   %d cr" % [String(row.get("name", id)).to_upper(), int(row.get("cost", 0))]
+		var reason := String(row.get("reason", ""))
+		var button := _menu_button(list, label, Color("#4fd1ff") if reason.is_empty() else Color("#7f90a8"))
+		button.disabled = not reason.is_empty()
+		button.tooltip_text = reason if not reason.is_empty() else "Jump to %s" % String(row.get("name", id))
+		if reason.is_empty():
+			button.pressed.connect(_choose_jump_destination.bind(id))
+		elif not reason.is_empty():
+			_menu_label(list, "  " + reason, 10, Color("#ff6b6b"))
+	var close := _menu_button(v, "CANCEL", Color("#7f90a8"))
+	close.pressed.connect(_close_jump_dialog)
+
+
+func _choose_jump_destination(system_id: String) -> void:
+	_close_jump_dialog()
+	if Game.can_jump(system_id):
+		Game.jump_to(system_id)
+	else:
+		var reason := Game.jump_reason(system_id)
+		if not reason.is_empty():
+			Game.toast.emit(reason, Color("#ff6b6b"))
+
+
+func _close_jump_dialog() -> void:
+	if _jump_layer != null and is_instance_valid(_jump_layer):
+		_jump_layer.queue_free()
+	_jump_layer = null
+	_jump_root = null
+	_jump_open = false
+	Game.ui_menu_open = false
 
 
 func _dock(station: Station) -> void:
@@ -3650,6 +3856,30 @@ func _run_selftest() -> void:
 	failures += _expect(Game.current_system == "sol", "starts in Sol")
 	failures += _expect(Game.current_ship == "kestrel", "starts in Kestrel")
 	failures += _expect(is_equal_approx(Game.hull, 100.0), "starting hull 100")
+	failures += _expect(Ship.impact_damage_for_speed(100.0) == 0.0
+		and Ship.impact_damage_for_speed(320.0) > Ship.impact_damage_for_speed(240.0),
+		"asteroid impact damage scales with speed")
+	var impact_shield := Game.shield
+	var impact_hull := Game.hull
+	Game.shield = 20.0
+	Game.hull = 100.0
+	Game.hull_max = 100.0
+	Game.in_combat = false
+	Game.impact_damage(10.0)
+	failures += _expect(is_equal_approx(Game.shield, 10.0) and not Game.in_combat,
+		"asteroid impacts drain the shield without a combat lock")
+	Game.impact_damage(25.0)
+	failures += _expect(is_equal_approx(Game.shield, 0.0) and is_equal_approx(Game.hull, 85.0),
+		"asteroid impacts carry through to the hull")
+	Game.shield = impact_shield
+	Game.hull = impact_hull
+	var impact_items := Game.items.duplicate(true)
+	Game.items = { "hematite": 2, "coke": 1 }
+	failures += _expect(Game.can_craft(DB.recipe_by_id("iron")) and Game.crafting_item_count("coal") >= 1,
+		"coke substitutes for coal at 0.3 of the requirement")
+	Game._consume_crafting_item("coal", 1)
+	failures += _expect(Game.item_count("coke") == 0, "coke is consumed as the coal catalyst")
+	Game.items = impact_items
 	failures += _expect(DB.balance_mult("mining", "patch_richness", 1.0) >= 2.0,
 		"asteroid patches are 50% richer than before")
 
@@ -5451,7 +5681,8 @@ func _run_selftest() -> void:
 		and touch_mode_off == "off" and Game.touch_controls_mode() == "auto",
 		"touch controls setting cycles auto/on/off")
 	failures += _expect(InputMap.has_action("save_game") and InputMap.has_action("load_game")
-		and InputMap.has_action("help"), "documented hotkeys are bound")
+		and InputMap.has_action("help") and InputMap.has_action("jump"),
+		"documented hotkeys are bound")
 	failures += _expect(Game.rebind_action("autopilot", KEY_Z), "rebind an action")
 	failures += _expect(int(Game.key_bindings.get("autopilot", 0)) == KEY_Z, "rebound key is stored")
 
@@ -6504,6 +6735,31 @@ func _run_selftest() -> void:
 				and combat_node.global_position.distance_to(_hub.global_position) < 2200.0:
 			pirates_at_start += 1
 	failures += _expect(pirates_at_start == 0, "no pirates spawn at game start")
+
+	failures += _expect(_jump_portals.size() == 1
+		and Game.jump_portal_direction("sol").length() > 0.99,
+		"system spawns a physical jump portal")
+	var bastion_found := false
+	var routed_patrols := 0
+	for station_node in stations:
+		if is_instance_valid(station_node) and String(station_node.station_name) == "Bastion":
+			bastion_found = true
+	for combat_node in combat_ships:
+		if is_instance_valid(combat_node) and String(combat_node.role) == "patrol" \
+				and not combat_node.patrol_route.is_empty():
+			routed_patrols += 1
+	failures += _expect(bastion_found and routed_patrols >= 2,
+		"jump portals are guarded by a bastion and patrols")
+	var jump_destinations := _jump_destinations()
+	var has_proxima := false
+	var has_current := false
+	for row in jump_destinations:
+		if String(row.get("id", "")) == "proxima":
+			has_proxima = true
+		if String(row.get("id", "")) == Game.current_system:
+			has_current = true
+	failures += _expect(has_proxima and not has_current,
+		"jump portal lists destinations without the current system")
 
 	var micro_result := Game.scan_anomaly("sol", "micro_test_site", "micro_jump")
 	failures += _expect(bool(micro_result.get("micro_jump", false)),
