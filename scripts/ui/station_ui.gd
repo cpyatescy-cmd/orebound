@@ -982,6 +982,11 @@ func _build_sidebar() -> void:
 		_nav_category = String(_page_categories[_tab_index])
 	var normal_nav := _nav_style(false)
 	var hover_nav := _nav_style(false, true)
+	var nav_scale := _nav_scale()
+	var cat_font := int(round((15.0 if mobile else 12.0) * 1.25 * nav_scale))
+	var page_font := int(round((15.0 if mobile else 11.0) * 1.25 * nav_scale))
+	var cat_height := int(round((40.0 if mobile else 30.0) * nav_scale))
+	var page_height := int(round((38.0 if mobile else 26.0) * nav_scale))
 	var categories: Array = []
 	for c in _page_categories:
 		var cat := String(c)
@@ -992,12 +997,12 @@ func _build_sidebar() -> void:
 		cat_btn.text = String(cat)
 		cat_btn.flat = false
 		cat_btn.alignment = HORIZONTAL_ALIGNMENT_CENTER
-		cat_btn.add_theme_font_size_override("font_size", 15 if mobile else 12)
+		cat_btn.add_theme_font_size_override("font_size", cat_font)
 		cat_btn.add_theme_color_override("font_color", MUTED)
 		cat_btn.add_theme_color_override("font_hover_color", ACCENT)
 		cat_btn.add_theme_color_override("font_pressed_color", ACCENT)
 		cat_btn.add_theme_color_override("font_focus_color", ACCENT)
-		cat_btn.custom_minimum_size = Vector2(0, 40 if mobile else 30)
+		cat_btn.custom_minimum_size = Vector2(0, cat_height)
 		cat_btn.add_theme_stylebox_override("normal", normal_nav)
 		cat_btn.add_theme_stylebox_override("hover", hover_nav)
 		cat_btn.add_theme_stylebox_override("pressed", hover_nav)
@@ -1011,12 +1016,12 @@ func _build_sidebar() -> void:
 		btn.text = "%s  %s" % [_icons_for(i), String(_page_titles[i])]
 		btn.flat = false
 		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		btn.add_theme_font_size_override("font_size", 15 if mobile else 11)
+		btn.add_theme_font_size_override("font_size", page_font)
 		btn.add_theme_color_override("font_color", MUTED)
 		btn.add_theme_color_override("font_hover_color", ACCENT)
 		btn.add_theme_color_override("font_pressed_color", ACCENT)
 		btn.add_theme_color_override("font_focus_color", ACCENT)
-		btn.custom_minimum_size = Vector2(0, 38 if mobile else 26)
+		btn.custom_minimum_size = Vector2(0, page_height)
 		btn.add_theme_stylebox_override("normal", normal_nav)
 		btn.add_theme_stylebox_override("hover", hover_nav)
 		btn.add_theme_stylebox_override("pressed", hover_nav)
@@ -1137,6 +1142,12 @@ func _build_context_rail() -> void:
 	_label(_sidebar, "ESC   DEPART", 9, MUTED)
 	_label(_sidebar, "CTRL-CLICK   REPEAT BUILD", 9, MUTED)
 	_label(_sidebar, "DRAG HEADER / CORNER   MOVE / RESIZE", 9, MUTED)
+
+
+func _nav_scale() -> float:
+	## Scale the command bars with the station window so larger screens get
+	## proportionally larger labels instead of fixed-size tabs.
+	return clampf(_win_rect.size.x / 1188.0, 0.8, 1.4)
 
 
 func _nav_style(active: bool, hover: bool = false) -> StyleBoxFlat:
@@ -1289,7 +1300,6 @@ func _select_page_by_title(title: String) -> bool:
 func _build_refine_tab(v: VBoxContainer) -> void:
 	_section(v, "PRODUCTION", "A single queue services both refining and fabrication. The active job runs above while the next five requests wait below; click a recipe again to add runs to the same queued request.")
 	_production_queue_view(v)
-	_production_mode_tabs(v, "refine")
 	_recipe_search_bar(v, "refine")
 	_recipe_rows["refine"] = []
 	for recipe in Game.recipes_sorted_for_station("refine"):
@@ -1304,7 +1314,6 @@ func _build_refine_tab(v: VBoxContainer) -> void:
 func _build_fabricate_tab(v: VBoxContainer) -> void:
 	_section(v, "PRODUCTION", "A single queue services both refining and fabrication. The active job runs above while the next five requests wait below; click a recipe again to add runs to the same queued request.")
 	_production_queue_view(v)
-	_production_mode_tabs(v, "fabricate")
 	_recipe_search_bar(v, "fabricate")
 	_recipe_rows["fabricate"] = []
 	for recipe in Game.recipes_sorted_for_station("fabricate"):
@@ -1314,17 +1323,6 @@ func _build_fabricate_tab(v: VBoxContainer) -> void:
 	empty.visible = false
 	_recipe_empty["fabricate"] = empty
 	_apply_recipe_filter("fabricate")
-
-
-func _production_mode_tabs(v: VBoxContainer, active: String) -> void:
-	var tabs := HBoxContainer.new()
-	tabs.add_theme_constant_override("separation", 8)
-	v.add_child(tabs)
-	for mode in ["refine", "fabricate"]:
-		var caption := "REFINE" if mode == "refine" else "FABRICATE"
-		var btn := _button(tabs, caption, ACCENT if active == mode else MUTED, 160)
-		var target := Loc.t("tab.refine", "Refine") if mode == "refine" else Loc.t("tab.fabricate", "Fabricate")
-		btn.pressed.connect(func(): _select_page_by_title(target))
 
 
 func _production_queue_view(v: VBoxContainer) -> void:
