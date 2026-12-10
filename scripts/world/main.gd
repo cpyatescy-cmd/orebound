@@ -3329,6 +3329,8 @@ func _run_selftest() -> void:
 		"update service parses SHA256SUMS")
 
 	Game.reset_run()
+	var seeded_history := Game.price_history_for("sol", "food")
+	failures += _expect(seeded_history.size() >= 2, "new game seeds price history")
 	var start_credits := int(DB.balance.get("economy", {}).get("starting_credits", 250))
 	failures += _expect(Game.credits == start_credits, "starting credits %d" % start_credits)
 	failures += _expect(Game.skill_points == 1, "starting skill point")
@@ -4796,6 +4798,14 @@ func _run_selftest() -> void:
 				locked_name_visible = true
 	failures += _expect(not locked_header_visible, "mission log hides locked storylines")
 	failures += _expect(not locked_name_visible, "mission log omits locked storyline names")
+	var objective_text := String(story_hud._objectives_tab.text)
+	var text_parts := objective_text.split(" ")
+	var displayed_count := int(text_parts[text_parts.size() - 1]) if not text_parts.is_empty() else 0
+	failures += _expect(displayed_count >= 0 and displayed_count <= 4,
+		"mission log counts only displayed objectives")
+	story_hud.set_mining_mode(true)
+	failures += _expect(story_hud._log_layer.visible, "mission log stays visible in mining view")
+	story_hud.set_mining_mode(false)
 	story_hud.queue_free()
 	Game.story_state.progress["intro_campaign"] = 4
 	failures += _expect(Game.story_choose("intro_campaign", "concord"), "First Light closing choice applies")

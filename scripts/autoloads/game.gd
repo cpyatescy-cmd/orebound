@@ -271,6 +271,8 @@ func _ready() -> void:
 	_story.ensure_state()
 	_story.refresh_war()
 	_story.ensure_chapter_missions()
+	if price_history.is_empty():
+		seed_price_history()
 	record_price_snapshot()
 	set_physics_process(false)
 
@@ -4467,6 +4469,29 @@ func record_price_snapshot() -> void:
 	_economy.record_price_snapshot()
 
 
+func seed_price_history(points: int = MAX_PRICE_HISTORY) -> void:
+	## Give every known market a readable series so charts are never empty on a
+	## fresh run. The walk is deterministic per system/item.
+	for sid in DB.system_ids():
+		_seed_system_prices(String(sid), points)
+
+
+func _seed_system_prices(sid: String, points: int = MAX_PRICE_HISTORY) -> void:
+	var table: Dictionary = {}
+	for iid in DB.buyable_ids():
+		var item := String(iid)
+		var price := float(maxi(1, _economy.sell_price(item, 1, sid)))
+		var row: Array = []
+		var seed_value: int = absi((item + ":" + sid).hash()) % 97
+		for i in range(maxi(2, points)):
+			seed_value = (seed_value * 37 + 13) % 101
+			var drift := (float(seed_value) / 100.0 - 0.46) * maxf(1.0, price * 0.06)
+			price = maxf(1.0, price + drift)
+			row.append(int(round(price)))
+		table[item] = row
+	price_history[sid] = table
+
+
 func price_history_for(system_id: String, item_id: String) -> Array:
 	return _economy.price_history_for(system_id, item_id)
 
@@ -5403,6 +5428,8 @@ func jump_to(id: String) -> bool:
 	jumps += 1
 	if id not in discovered_systems:
 		discovered_systems.append(id)
+	if not price_history.has(id):
+		_seed_system_prices(id)
 	current_system = id
 	toast.emit("Fold complete: %s" % String(DB.system_data(id).get("name", id)), Color("#c79cff"))
 	system_changed.emit(id)
@@ -6142,6 +6169,7 @@ func reset_run() -> void:
 	anomalies_scanned = []
 	price_history = {}
 	_history_timer = 20.0
+	seed_price_history()
 	contraband_heat = {}
 	enforcement_fines = 0
 	trade_orders = []
@@ -6508,6 +6536,8 @@ func from_dict(d: Dictionary) -> void:
 	price_history = d.get("price_history", {})
 	if not (price_history is Dictionary):
 		price_history = {}
+	if price_history.is_empty():
+		seed_price_history()
 	_history_timer = 20.0
 	contraband_heat = d.get("contraband_heat", {})
 	if not (contraband_heat is Dictionary):

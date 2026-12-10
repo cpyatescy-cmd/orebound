@@ -3,12 +3,13 @@ class_name HUD
 ## In-flight heads-up display: ship status, objectives, contracts, tracked build,
 ## prompts, radar, and a notification bar that always renders above station menus.
 
-const ACCENT := Color("#4fd1ff")
-const GOLD := Color("#ffcf6b")
-const GREEN := Color("#6ee7a8")
-const RED := Color("#ff6b6b")
-const MUTED := Color("#7f90a8")
-const TEXT := Color("#dbe7f3")
+const ACCENT := Color("#54e6ff")
+const GOLD := Color("#ffb454")
+const GREEN := Color("#4dffa0")
+const RED := Color("#ff5470")
+const MUTED := Color("#5d7687")
+const TEXT := Color("#d5e9f4")
+const FAINT := Color("#314655")
 const PANEL_BG := Color(0.03, 0.06, 0.11, 0.82)
 
 const RECENT_OBJECTIVE_TIME := 5.0
@@ -78,6 +79,7 @@ var _first_log := true
 var _log_layer: CanvasLayer
 var _log_root: Control
 var _log_title: Label
+var _log_badge: Label
 var _objectives_scroll: ScrollContainer
 var _log_toggle: Button
 var _log_expanded := true
@@ -239,6 +241,8 @@ func _build_objectives_panel() -> void:
 	v.add_child(head)
 	_log_title = _label(head, "MISSION LOG", 13, ACCENT)
 	_log_title.visible = not mobile
+	_log_badge = _label(head, "ACTIVE 0", 9, GOLD)
+	_log_badge.tooltip_text = "Objectives currently displayed in this part."
 
 	var space := Control.new()
 	space.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1138,7 +1142,7 @@ func _process_ticker(delta: float) -> void:
 func _build_toast() -> void:
 	# A dedicated CanvasLayer on top of everything (station UI included).
 	_toast_layer = CanvasLayer.new()
-	_toast_layer.layer = 60
+	_toast_layer.layer = 200
 	add_child(_toast_layer)
 
 	_toast_panel = PanelContainer.new()
@@ -1368,9 +1372,11 @@ func _style_log_tabs() -> void:
 		[_story_tab, "story"],
 	]
 	var remaining := 0
-	for o in DB.objectives:
+	var part := Game.current_objective_part()
+	for o in Game.objectives_for_part(part):
 		if String(o.get("id", "")) not in Game.completed:
 			remaining += 1
+	remaining = mini(remaining, 4)
 	for pair in tabs:
 		var tab = pair[0]
 		if tab == null:
@@ -1386,6 +1392,8 @@ func _style_log_tabs() -> void:
 		tab.add_theme_color_override("font_focus_color", TEXT)
 	if _objectives_tab != null:
 		_objectives_tab.text = "%s %d" % [Loc.localize("OBJECTIVES"), remaining]
+	if _log_badge != null:
+		_log_badge.text = "ACTIVE %d" % remaining
 	if _contracts_tab != null:
 		_contracts_tab.text = "%s %d" % [Loc.localize("CONTRACTS"), Game.active_contracts.size()]
 	if _campaign_tab != null:
@@ -1618,7 +1626,8 @@ func _fill_objective_log() -> int:
 	var before := _objectives_box.get_child_count()
 	var part := Game.current_objective_part()
 	if part.is_empty():
-		return 0
+		_log_label("ALL OBJECTIVES COMPLETE", 11, GREEN)
+		return _objectives_box.get_child_count() - before
 	var part_objs := Game.objectives_for_part(part)
 	var part_title := ""
 	var part_done := 0
@@ -1627,20 +1636,22 @@ func _fill_objective_log() -> int:
 			part_done += 1
 		if part_title.is_empty():
 			part_title = String(o.get("part_title", ""))
-	_log_label("PART %s  //  %s   [%d / %d]" % [
-		part, part_title.to_upper(), part_done, part_objs.size(),
-	], 10, GOLD)
+	_log_label("PART %s  //  %s" % [part, part_title.to_upper()], 10, GOLD)
+	var active_part := mini(part_objs.size() - part_done, 4)
+	_log_label("%d DONE   //   %d ACTIVE" % [part_done, active_part], 9, FAINT)
 	var shown := 0
 	for o in part_objs:
 		var id := String(o["id"])
 		var done := id in Game.completed
+		if done and not _recent_completed.has(id):
+			continue
 		if not done and shown >= 4:
 			continue
 		var lbl: Label
 		if done:
-			lbl = _log_label("OK  " + String(o["text"]), 12, GREEN)
+			lbl = _log_label("✓  " + String(o["text"]), 12, GREEN)
 		else:
-			var text := "> " + String(o["text"])
+			var text := "▸  " + String(o["text"])
 			var progress := Game.objective_progress(o)
 			if int(progress["need"]) > 0:
 				text += "   [%d / %d]" % [int(progress["have"]), int(progress["need"])]
@@ -1849,7 +1860,8 @@ func set_hud_visible(value: bool) -> void:
 func set_mining_mode(enabled: bool) -> void:
 	_root.visible = not enabled
 	if _log_layer != null:
-		_log_layer.visible = not enabled
+		# The mission log stays readable while mining; only the flight chrome hides.
+		_log_layer.visible = true
 	# Keep the toast layer visible: cargo-full and volatile warnings must show
 	# above the mining view.
 	if _ticker_layer != null:
