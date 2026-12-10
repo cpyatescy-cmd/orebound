@@ -746,15 +746,30 @@ func _header(v: VBoxContainer) -> void:
 	if mobile:
 		sub.text = "  //  %s" % String(sys.get("name", Game.current_system)).to_upper()
 	else:
-		sub.text = "  //  %s  //  %s" % [
-			String(sys.get("name", Game.current_system)).to_upper(),
-			station_role,
-		]
+		sub.text = "  //  %s" % String(sys.get("name", Game.current_system)).to_upper()
+	title.tooltip_text = "%s\n%s" % [_station.station_name, station_role]
 	sub.add_theme_font_size_override("font_size", 13 if mobile else 12)
 	sub.add_theme_color_override("font_color", GREEN if player_owned else MUTED)
 	sub.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	h.add_child(sub)
+
+	if not mobile:
+		var reps := HBoxContainer.new()
+		reps.add_theme_constant_override("separation", 5)
+		reps.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		for fid in ["concord", "freeholders", "syndicate"]:
+			if not DB.factions.has(fid):
+				continue
+			var rep := Game.faction_rep(String(fid))
+			var chip := Label.new()
+			chip.text = "◆%d" % rep
+			chip.add_theme_font_size_override("font_size", 8)
+			chip.add_theme_color_override("font_color", DB.faction_color(String(fid)))
+			chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			chip.tooltip_text = "%s  //  %s" % [DB.faction_name(String(fid)), _standing(rep)]
+			reps.add_child(chip)
+		h.add_child(reps)
 
 	if Game.fuel < Game.fuel_max * 0.5:
 		var low := Label.new()
