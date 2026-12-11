@@ -18,6 +18,9 @@ dedicated server serves the dashboard.
 # connect to the running admin console from another terminal
 .\play.ps1 -Admin
 
+# stop the running server cleanly from another terminal
+.\play.ps1 -Stop
+
 # admin commands: help | status | players | mods | content | log | pvp
 #                 seed <n> | kick <peer> | say <text> | save | stop
 ```
@@ -29,13 +32,15 @@ or connect with `nc 127.0.0.1 8788` / Telnet. Server logging defaults to
 `user://logs/server.log`; `-LogFile` overrides the path, and `-Admin -Command status` runs a single
 command and exits.
 
-Stop the server cleanly with `.\play.ps1 -Admin -Command stop`, the `STOP` button/command on the
-dashboard, or by typing `stop` in the admin console. Ctrl-C force-terminates the process instead of
-running the normal shutdown path, so Godot may print harmless engine diagnostics such as
-`BUG: Unreferenced static string to 0: _net_id` or `Physics2DConstraintSolveIslands`.
+Stop the server cleanly with `.\play.ps1 -Stop` (or `.\play.bat -Stop`), the `STOP` button/command
+on the dashboard, or by typing `stop` in the admin console. Ctrl-C force-terminates the process
+instead of running the normal shutdown path, so Godot may print harmless engine diagnostics such
+as `BUG: Unreferenced static string to 0: _net_id` or `Physics2DConstraintSolveIslands`. Those
+messages come from Godot's C++ static teardown, not from game code, and cannot be suppressed by
+project settings.
 
 The server also prints a live dashboard URL of the form
-`http://127.0.0.1:8787/server.html?token=<admin-token>`. The page shows the player list, mode,
+`http://127.0.0.1:8787/server.html?token=<admin-token>`. The page shows the player list, session,
 uptime, seed, ledger totals, a streaming debug-log tail and an admin console for the same
 commands as the TCP console (`status`, `players`, `mods`, `content`, `pvp`, `seed`, `kick`,
 `say`, `save`, `stop`). Dashboard reads are open on localhost; command mutations require the

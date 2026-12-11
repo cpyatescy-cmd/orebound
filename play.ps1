@@ -24,6 +24,7 @@
 #   .\play.ps1 --autostart -Touch      force the mobile touch overlay on desktop
 #   .\play.ps1 -Server                run the headless dedicated server
 #   .\play.ps1 -Server -Port 8790 -Seed 12345
+#   .\play.ps1 -Stop                  stop the running dedicated server cleanly
 #   .\play.ps1 -Server -LogFile "C:\logs\orebound.log"
 #   .\play.ps1 -Admin                 connect to the running server's admin console
 #   .\play.ps1 -Admin -Command status run one admin command and exit
@@ -39,6 +40,10 @@ for ($i = 0; $i -lt $args.Count; $i++) {
     $raw = [string]$args[$i]
     $key = $raw.TrimStart("-").ToLower()
     if ($key -eq "admin") { $adminMode = $true }
+    if ($key -eq "stop") {
+        $adminMode = $true
+        if ([string]::IsNullOrWhiteSpace($adminCommand)) { $adminCommand = "stop" }
+    }
     if ($key -in @("command", "admincommand") -and $i + 1 -lt $args.Count) {
         $adminCommand = [string]$args[$i + 1]
         $i++
@@ -48,7 +53,7 @@ if ($adminMode) {
     $adminHost = "127.0.0.1"
     $adminPort = 8788
     Write-Host "Orebound admin console -> ${adminHost}:${adminPort}" -ForegroundColor Cyan
-    Write-Host "Commands: help, status, players, mods, content, log, mode <coop|versus>, seed <n>, kick <peer>, say <text>, save, stop" -ForegroundColor DarkGray
+    Write-Host "Commands: help, status, players, mods, content, log, pvp, seed <n>, kick <peer>, say <text>, save, stop" -ForegroundColor DarkGray
     try {
         $client = New-Object System.Net.Sockets.TcpClient
         $client.Connect($adminHost, $adminPort)
