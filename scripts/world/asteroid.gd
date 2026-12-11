@@ -435,7 +435,3 @@ func implode() -> void:
 	tween.tween_property(self, "modulate:a", 0.0, 0.6)
 	tween.chain().tween_callback(queue_free)
 
-
-func _deplete() -> void:
-	implode()
-

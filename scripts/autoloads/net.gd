@@ -143,6 +143,7 @@ func start_dedicated_server(p_name: String, p_mode: String, p_port: int, seed_va
 	if seed_value != 0:
 		Game.new_galaxy(seed_value)
 	_start_admin_console()
+	_start_stdin_reader()
 	ServerLog.info("Dedicated server mode=%s port=%d seed=%d mods=%d" % [mode, port, Game.galaxy_seed, DB.mods.size()])
 	print("============================================================")
 	print(" OREBOUND DEDICATED SERVER")

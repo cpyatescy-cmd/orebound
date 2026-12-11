@@ -163,7 +163,7 @@ Without these secrets the digest issue is used instead.
 1. runs `scripts/ci/bump_version.py` to increment the alpha number (or applies an exact
    `version` input such as `0.4alpha`);
 2. updates `project.godot`, `Game.VERSION`, the selftest version check,
-   `export_presets.cfg`, `README.md`, `docs/MOBILE.md` and `docs/CHANGELOG.md`;
+   `export_presets.cfg`, `README.md`, `docs/MOBILE.md`, `VERSION` and `docs/CHANGELOG.md`;
 3. commits and pushes the bump to `main`;
 4. calls the reusable release build with the new tag and asset prefix;
 5. publishes the versioned Windows, Linux and Android assets. A dispatch can set

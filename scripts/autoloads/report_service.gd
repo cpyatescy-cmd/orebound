@@ -920,6 +920,3 @@ func _last_line(output: Array) -> String:
 func _md_cell(text: String) -> String:
 	return text.replace("|", "\\|").replace("\n", " ").strip_edges()
 
-
-func _truncate(text: String, limit: int) -> String:
-	return text if text.length() <= limit else text.substr(0, limit) + "..."

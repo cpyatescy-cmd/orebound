@@ -1,5 +1,20 @@
 ﻿# Changelog
 
+## Unreleased
+
+- Flying into an asteroid now damages the ship, scaled by impact speed; shields absorb
+  the hit first and collisions do not trigger the combat docking lock.
+- Coke can replace coal as a recipe catalyst at 0.3 units per coal (rounded up), except in
+  recipes that produce coal or coke themselves.
+- Every system has a physical jump portal at the charted edge, guarded by a Bastion station
+  and patrol ships. Press **J** inside the portal to jump to a Star Map destination or pick
+  one from the routed-system list.
+- Patrols now sweep asteroid belts between deterministic waypoints instead of orbiting the
+  hub, and the dedicated server accepts admin commands typed on stdin.
+- Added NPC mining outposts, planetary research caches, micro-jump encounters and hidden
+  unscanned ore, and removed the initial pirate spawn at game start.
+- The opening objective chain now includes a hull-plate material gathering step.
+
 ## 0.4alpha9 graphics preview
 
 Graphics-preview build from the `graphics-phase1` branch for the 0.4alpha9 build
