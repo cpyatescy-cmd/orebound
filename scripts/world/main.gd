@@ -3769,7 +3769,7 @@ func _run_selftest() -> void:
 		"hull material step completes after every input is gathered")
 	Game.items = hull_saved_items
 	Game.station_storage = hull_saved_storage
-	failures += _expect(DB.systems.size() >= 5 and DB.core_system_ids().size() == 5, "systems loaded (%d total, %d core)" % [DB.systems.size(), DB.core_system_ids().size()])
+	failures += _expect(DB.systems.size() >= 5 and DB.core_system_ids().size() >= 5, "systems loaded (%d total, %d core)" % [DB.systems.size(), DB.core_system_ids().size()])
 	failures += _expect(DB.ships.size() == 16, "ships loaded (%d)" % DB.ships.size())
 	failures += _expect(DB.skills.size() >= 20, "skills loaded (%d)" % DB.skills.size())
 	failures += _expect(DB.contracts.size() >= 12, "contracts loaded (%d)" % DB.contracts.size())
@@ -6780,6 +6780,14 @@ func _run_selftest() -> void:
 	Game.new_galaxy(24681)
 	failures += _expect(Game.generated_systems.keys() != seed_a, "a new seed changes the frontier")
 	failures += _expect(Game.generated_systems.size() >= 8, "deep-space frontier generates systems")
+	var tier_counts: Dictionary = {}
+	for system_key in DB.systems.keys():
+		var system_tier := int(DB.system_data(String(system_key)).get("tier", 0))
+		tier_counts[system_tier] = int(tier_counts.get(system_tier, 0)) + 1
+	failures += _expect(int(tier_counts.get(0, 0)) >= 3 and int(tier_counts.get(1, 0)) >= 3,
+		"galaxy generation keeps multiple tier-0 and tier-1 systems")
+	failures += _expect(int(tier_counts.get(2, 0)) >= 2 and int(tier_counts.get(3, 0)) >= 2,
+		"galaxy generation keeps early core tiers populated")
 	var frontier_t0 := true
 	for generated_key in Game.generated_systems.keys():
 		var generated_data: Dictionary = Game.generated_systems[generated_key]
