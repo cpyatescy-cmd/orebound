@@ -1582,14 +1582,9 @@ func _update_log_panel_position() -> void:
 		var chat_h := 34.0 if _chat_minimized else 150.0
 		_chat_panel.custom_minimum_size = Vector2(chat_w, chat_h)
 		_chat_panel.size.x = chat_w
-		if docked:
-			var log_h := maxf(_objectives_panel.size.y,
-				_objectives_panel.get_combined_minimum_size().y)
-			var chat_y := log_top + log_h + 10.0
-			chat_y = minf(chat_y, vp.y - chat_h - bottom)
-			_chat_panel.position = Vector2(left, maxf(log_top, chat_y))
-		else:
-			_chat_panel.position = Vector2(left, vp.y - chat_h - bottom)
+		# Station UI keeps its mission log top-left; chat stays anchored to the
+		# bottom-left corner in both flight and docked layouts.
+		_chat_panel.position = Vector2(left, vp.y - chat_h - bottom)
 	if _offer_panel != null and is_instance_valid(_offer_panel):
 		if mobile:
 			var ow := minf(620.0, vp.x - 48.0)
