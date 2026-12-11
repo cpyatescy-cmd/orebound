@@ -20,8 +20,8 @@ signal dialogue_finished(source: String)
 const DEFAULT_SAVE_PATH := "user://orebound_save.json"
 const DEFAULT_BACKUP_PATH := "user://orebound_clone_backup.json"
 const STARTER_SYSTEM := "sol"
-const VERSION := "0.4alpha9"
-const VERSION_TAG := "v0.4alpha9"
+const VERSION := "0.4alpha10"
+const VERSION_TAG := "v0.4alpha10"
 const T0_BASE_ORES := ["coal", "hematite", "chalcopyrite", "bauxite", "quartz", "limestone", "ice", "rutile", "ilmenite", "chromite", "pentlandite", "cobalt", "lithium", "methane_ice", "rare_earth", "platinum", "iridium"]
 var save_path: String = DEFAULT_SAVE_PATH
 var backup_path: String = DEFAULT_BACKUP_PATH

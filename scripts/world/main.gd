@@ -3915,16 +3915,16 @@ func _run_selftest() -> void:
 	var hash_a := content_validator.content_hash({ "items": { "a": { "cat": "ore" } } })
 	var hash_b := content_validator.content_hash({ "items": { "a": { "cat": "refined" } } })
 	failures += _expect(hash_a != hash_b and hash_a.length() == 64, "content hash changes with data")
-	failures += _expect(Game.VERSION == "0.4alpha9"
-		and String(ProjectSettings.get_setting("application/config/version", "")) == "0.4alpha9",
-		"game version marker is 0.4alpha9")
+	failures += _expect(Game.VERSION == "0.4alpha10"
+		and String(ProjectSettings.get_setting("application/config/version", "")) == "0.4alpha10",
+		"game version marker is 0.4alpha10")
 	failures += _expect(FileAccess.get_file_as_string("res://VERSION").strip_edges() == Game.VERSION,
 		"VERSION file matches the game version")
 	var update_old := "0.4" + "alpha" + "1"
 	var update_new := "0.4" + "alpha" + "2"
 	failures += _expect(UpdateService.is_newer("v" + update_new, update_old)
 		and not UpdateService.is_newer(update_new, update_new)
-		and UpdateService.is_newer("0.5beta1", "0.4alpha9"),
+		and UpdateService.is_newer("0.5beta1", "0.4alpha10"),
 		"update service compares alpha/beta release versions")
 	failures += _expect(UpdateService.asset_suffix("Windows") == "-windows.exe"
 		and UpdateService.asset_suffix("Android") == "-android.apk",

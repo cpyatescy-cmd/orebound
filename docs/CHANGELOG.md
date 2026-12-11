@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4alpha10 — alpha release
 
 - Rebalanced galaxy generation: new galaxies spread generated systems across tiers 0-8 so the list
   no longer has a single tier-0 and tier-1 entry. Tiers 0-4 gain core systems with matching risk
