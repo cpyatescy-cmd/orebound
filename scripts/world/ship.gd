@@ -111,11 +111,17 @@ func _physics_process(delta: float) -> void:
 		return
 	if Input.is_action_just_pressed("autopilot"):
 		Game.toggle_autopilot()
-	var auto := Game.autopilot_enabled and Game.autopilot_available() \
-		and mining_target != null and is_instance_valid(mining_target)
+	var route_auto := Game.autopilot_enabled and Game.autopilot_available() \
+		and Game.jump_route_active() and Game.autopilot_route_target_valid
+	var auto := route_auto
+	var auto_target := Game.autopilot_route_target
+	if not auto and Game.autopilot_enabled and Game.autopilot_available() \
+			and mining_target != null and is_instance_valid(mining_target):
+		auto = true
+		auto_target = mining_target.global_position
 	var turn_in := Input.get_axis("turn_left", "turn_right")
 	if auto:
-		var to_target := mining_target.global_position - global_position
+		var to_target := auto_target - global_position
 		rotation = lerp_angle(rotation, to_target.angle(), clampf(delta * 3.0, 0.0, 1.0))
 	else:
 		rotation += turn_in * turn_rate * delta
@@ -127,8 +133,8 @@ func _physics_process(delta: float) -> void:
 
 	thrusting = Input.is_action_pressed("thrust")
 	if auto:
-		var reach := MINING_RANGE + mining_target.radius * mining_target.scale.x
-		var dist := global_position.distance_to(mining_target.global_position)
+		var reach := 170.0 if route_auto else MINING_RANGE + mining_target.radius * mining_target.scale.x
+		var dist := global_position.distance_to(auto_target)
 		thrusting = dist > reach + 70.0
 		if dist < reach + 20.0 and velocity.length() > 40.0:
 			velocity -= forward * 120.0 * delta

@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Manufacturing queues now survive save/load, keeping the active job and up to five
+  queued jobs.
+- Planets can host surface colonies with three upgrade tiers; colonies extract a
+  deterministic ore and ship it to station storage or the factory delivery point.
+- Escort wings gain wedge, line, echelon and box formations plus screen, attack and hold
+  standing orders, selectable from the Fleet tab.
+- The Star Map can plot and save multi-jump waypoint routes; with an Autopilot Core the ship
+  flies to the jump portal and folds through each waypoint automatically.
 - Flying into an asteroid now damages the ship, scaled by impact speed; shields absorb
   the hit first and collisions do not trigger the combat docking lock.
 - Coke can replace coal as a recipe catalyst at 0.3 units per coal (rounded up), except in

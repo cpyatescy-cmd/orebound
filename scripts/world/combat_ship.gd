@@ -271,12 +271,16 @@ func _patrol_ai(delta: float) -> void:
 
 
 func _escort_ai(delta: float) -> void:
-	var hostile = main.nearest_hostile(620.0)
+	var order := Game.escort_order
+	var search := 1600.0 if order == "attack" else 620.0
+	var hostile = main.nearest_hostile(search)
 	if hostile != null and is_instance_valid(hostile):
 		var to_target: Vector2 = hostile.global_position - global_position
 		var dist := to_target.length()
-		if dist > 260.0:
-			global_position += to_target / maxf(1.0, dist) * speed * delta
+		if order != "hold":
+			var standoff := 220.0 if order == "attack" else 260.0
+			if dist > standoff:
+				global_position += to_target / maxf(1.0, dist) * speed * delta
 		fire_timer -= delta
 		if fire_timer <= 0.0 and dist < 540.0:
 			fire_timer = randf_range(0.9, 1.5)
@@ -290,20 +294,25 @@ func _escort_ai(delta: float) -> void:
 				hostile.take_damage(damage * float(roll.get("impact", 1.0)))
 			if is_instance_valid(Audio):
 				Audio.play_at("pulse", global_position, 850.0)
-	else:
-		var slot := _escort_slot()
-		var to_slot: Vector2 = slot - global_position
-		if to_slot.length() > 46.0:
-			global_position += to_slot.normalized() * speed * delta
+		return
+	if order == "hold":
+		return
+	var slot := _escort_slot()
+	var to_slot: Vector2 = slot - global_position
+	if to_slot.length() > 46.0:
+		global_position += to_slot.normalized() * speed * delta
 
 
 func _escort_slot() -> Vector2:
+	if not is_instance_valid(main) or not is_instance_valid(main.ship):
+		return global_position
 	var forward: Vector2 = Vector2.RIGHT.rotated(main.ship.rotation)
 	var side: Vector2 = Vector2.DOWN.rotated(main.ship.rotation)
 	var idx := 0
 	if is_instance_valid(main) and main.escorts is Array:
 		idx = maxi(0, main.escorts.find(self) if main.escorts.has(self) else 0)
-	return main.ship.global_position - forward * (110.0 + idx * 42.0) + side * (70.0 + idx * 34.0)
+	var offset := Game.escort_slot_offset(idx)
+	return main.ship.global_position + forward * offset.x + side * offset.y
 
 
 func take_damage(amount: float) -> void:

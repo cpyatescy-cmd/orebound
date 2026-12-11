@@ -39,10 +39,10 @@ Reference games:
 | Player-to-player secure trade | EVE, Elite, NMS | No | Deferred - needs authoritative trade sessions |
 | Corporations / guilds / shared bank | EVE, Elite, NMS | No | Deferred - next social slice |
 | Player-posted contracts with escrow | EVE, Elite, Star Citizen | NPC contracts only | Deferred |
-| Manufacturing job queue | EVE, X4, Star Citizen | One timed job at a time | Deferred |
-| Planetary / colony industry | EVE, NMS, X4 | Planets are visual only | Deferred |
-| Fleet formations and commands | EVE, X4, Starsector | Officers, escorts and haulers | Deferred |
-| Autopilot multi-jump routes | Elite, EVE | Single jump from the star map | Deferred |
+| Manufacturing job queue | EVE, X4, Star Citizen | One timed job at a time | **Added** - active job plus five queued jobs, saved and resumed |
+| Planetary / colony industry | EVE, NMS, X4 | Planets are visual only | **Added** - one colony per planet, three tiers, deterministic ore shipped to storage |
+| Fleet formations and commands | EVE, X4, Starsector | Officers, escorts and haulers | **Added** - wedge/line/echelon/box formations with screen/attack/hold orders |
+| Autopilot multi-jump routes | Elite, EVE | Single jump from the star map | **Added** - saved waypoint routes; autopilot flies to the portal and folds through each system |
 | Territory / sovereignty | EVE, Dual Universe | Asteroid claims and outposts | Partial - no faction territory control |
 | Server-authoritative shared economy | EVE, Dual Universe | Host relays movement only | Deferred - infrastructure work |
 | Persistent cloud saves / matchmaking | EVE, NMS | Local saves and LAN invites | Out of scope by design |
@@ -80,13 +80,20 @@ Reference games:
 1. Corporations with tags, invites, roles, shared bank and corporation chat.
 2. Secure player-to-player trade with both sides confirming a host-validated offer.
 3. Player-posted courier, bounty and supply contracts backed by escrow.
-4. A manufacturing queue and station industry jobs with time/material efficiency.
-5. A host-authoritative shared order book so every player sees the same bids and asks.
-6. Planetary mining colonies and surface extraction.
-7. Multi-jump route plotting and autopilot.
-8. Fleet formations, standing orders and escort control.
-9. Server-owned economy ticks and persistent player factories.
-10. Corporation/faction territory influence and sovereignty.
+4. A host-authoritative shared order book so every player sees the same bids and asks.
+5. Server-owned economy ticks and persistent player factories.
+6. Corporation/faction territory influence and sovereignty.
+
+### Implemented in this pass
+
+- A persistent manufacturing queue: the active job and up to five queued jobs survive
+  save/load.
+- Planetary colonies: one colony per planet, three upgrade tiers, deterministic ore
+  selection and passive delivery into station storage or the factory delivery point.
+- Fleet formations and standing orders: wedge, line, echelon and box slots with screen,
+  attack and hold behaviour.
+- Multi-jump route plotting: queue discovered systems, save the route, and let the
+  autopilot fly to the portal and fold through each waypoint.
 
 ### Deliberately out of scope
 
@@ -121,6 +128,8 @@ Reference games:
 - Headless suite covers order escrow, cancellation, partial fills, stock limits, broker fees,
   insurance premium/payout/consumption, save/load round-trips, chat sanitisation and leaderboard
   order.
+- The suite also covers manufacturing-queue persistence, planetary colony build/upgrade and
+  production delivery, escort formation slots and orders, and multi-jump route advancement.
 - The suite also instantiates the station UI and confirms the market page builds its
   limit-order controls.
 - Local API smoke checks cover `/api/orders` and `/api/chat`.
