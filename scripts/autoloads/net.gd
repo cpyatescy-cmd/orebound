@@ -311,6 +311,15 @@ func _peer_address(peer_id: int) -> String:
 	return String(packet.get_remote_address())
 
 
+func _is_local_address(address: String) -> bool:
+	if address.is_empty():
+		return false
+	if address == "127.0.0.1" or address == "::1":
+		return true
+	var server_ip := local_ip()
+	return not server_ip.is_empty() and address == server_ip
+
+
 # ---------------------------------------------------------------- RPC
 
 @rpc("any_peer", "call_remote", "reliable")
@@ -341,13 +350,21 @@ func hello(p_name: String, token: String, content_hash: String = "", p_avatar: S
 		rpc_id(peer_id, "kicked", "Callsign already in use")
 		return
 	var address := _peer_address(peer_id)
-	if address == "127.0.0.1" or address == "::1" or address == local_ip():
-		rpc_id(peer_id, "kicked", "A player instance is already running on this machine")
-		return
-	for existing in peer_addresses.values():
-		if not String(existing).is_empty() and String(existing) == address:
-			rpc_id(peer_id, "kicked", "Another player is already connected from this machine")
+	if _is_local_address(address):
+		# A dedicated server may run one local player instance. A player-hosted
+		# game already has its one local player (the host), so it may not.
+		if not is_server:
+			rpc_id(peer_id, "kicked", "A player instance is already running on this machine")
 			return
+		for existing in peer_addresses.values():
+			if _is_local_address(String(existing)):
+				rpc_id(peer_id, "kicked", "Only one local player may join the dedicated server")
+				return
+	else:
+		for existing in peer_addresses.values():
+			if not String(existing).is_empty() and String(existing) == address:
+				rpc_id(peer_id, "kicked", "Another player is already connected from this machine")
+				return
 	_register_player(peer_id, clean_name, p_avatar, address)
 	print("[NET] %s joined as peer %d" % [clean_name, peer_id])
 	if ServerLog.enabled:

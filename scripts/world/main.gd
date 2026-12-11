@@ -7329,6 +7329,10 @@ func _run_selftest() -> void:
 
 	failures += _expect(Net.sanitize_chat("  hello\nworld\t ") == "hello world", "chat sanitises input")
 	failures += _expect(Net.sanitize_chat("x".repeat(400)).length() <= Net.CHAT_MAX_LEN, "chat caps message length")
+	failures += _expect(Net._is_local_address("127.0.0.1") and Net._is_local_address("::1"),
+		"loopback addresses count as local")
+	failures += _expect(not Net._is_local_address("203.0.113.9") and not Net._is_local_address(""),
+		"remote and empty addresses are not local")
 	Net.players = {
 		1: {"name": "Host", "system": "sol", "credits": 250, "score": 0, "host": true, "ready": true},
 		2: {"name": "Rival", "system": "sol", "credits": 250, "score": 9, "host": false, "ready": true},
