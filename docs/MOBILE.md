@@ -22,7 +22,7 @@ safe-area-aware HUD layout and an Android export preset. The game renderer is
   `TouchScreenButton` action nodes:
   - left thumb: a safe-area-aware analog stick — vertical is thrust/brake,
     horizontal is turn; push diagonally to thrust and turn at once
-  - right thumb: FIRE, MINE, SCAN, DOCK, AUTO
+  - right thumb: FIRE, MINE, SCAN, DOCK, JUMP, AUTO
   - top centre: pause / back
   - the stick is read directly in `_input` with explicit finger tracking, so it
     does not depend on `Control.gui_input` hit-testing; the capture radius is

@@ -46,6 +46,7 @@ def main() -> int:
         "scripts/world/main.gd",
         "README.md",
         "docs/MOBILE.md",
+        "VERSION",
     ]:
         text = read(path)
         write(path, text.replace(old, new))

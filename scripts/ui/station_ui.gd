@@ -4264,10 +4264,6 @@ func _craft_all(id: String) -> void:
 	Game.craft_max(id)
 
 
-func _track_recipe(id: String) -> void:
-	Game.set_tracked_recipe(id)
-
-
 func _buy(id: String, amount: int) -> void:
 	Game.buy(id, amount)
 
@@ -4618,10 +4614,10 @@ func _inputs_text(recipe: Dictionary) -> String:
 		var need := int(recipe["inputs"][id])
 		var text := "%s%s %d/%d" % [
 			tag, DB.item_name(id),
-			mini(Game.crafting_item_count(String(id)), need),
+			mini(Game.crafting_item_count_for(recipe, String(id)), need),
 			need,
 		]
-		if String(id) == "coal":
+		if String(id) == "coal" and Game.recipe_allows_coke(recipe):
 			text += " (or coke %d)" % int(ceil(float(need) * 0.3))
 		parts.append(text)
 	return "IN:  " + "   ".join(parts)
@@ -4637,7 +4633,7 @@ func _outputs_text(recipe: Dictionary) -> String:
 func _io_color(recipe: Dictionary) -> Color:
 	if not Game.recipe_unlocked(recipe):
 		return RED.darkened(0.15)
-	return GREEN if Game.has_crafting_items(recipe["inputs"]) else RED.darkened(0.15)
+	return GREEN if Game.has_crafting_items_for(recipe, recipe["inputs"]) else RED.darkened(0.15)
 
 
 func _ore_value_text(values: Dictionary) -> String:

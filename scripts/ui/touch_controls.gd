@@ -108,6 +108,7 @@ func _layout(vp: Vector2) -> void:
 		{ "action": "mine", "label": "MINE", "pos": Vector2(bx - 138.0 * s, by - 6.0 * s), "radius": 54.0 * s, "color": Color("#ffcf6b") },
 		{ "action": "scan", "label": "SCAN", "pos": Vector2(bx - 6.0 * s, by - 138.0 * s), "radius": 48.0 * s, "color": Color("#4fd1ff") },
 		{ "action": "dock", "label": "DOCK", "pos": Vector2(bx - 148.0 * s, by - 148.0 * s), "radius": 46.0 * s, "color": Color("#6ee7a8") },
+		{ "action": "jump", "label": "JUMP", "pos": Vector2(bx - 288.0 * s, by - 138.0 * s), "radius": 44.0 * s, "color": Color("#4fd1ff") },
 		{ "action": "autopilot", "label": "AUTO", "pos": Vector2(bx - 288.0 * s, by - 6.0 * s), "radius": 40.0 * s, "color": Color("#c79cff") },
 		{ "action": "pause", "label": "II", "pos": Vector2(vp.x * 0.5, 34.0 * s + top), "radius": 30.0 * s, "color": Color("#7f90a8") },
 	]

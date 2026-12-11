@@ -79,13 +79,14 @@ Mobile setup and exports are covered in [docs/MOBILE.md](docs/MOBILE.md).
 | `R` | Scan ore, signals, anomalies or cargo |
 | `Space` | Fire at the nearest hostile in range |
 | `F` | Dock at a station |
+| `J` | Jump from a portal (direct with a Star Map destination, otherwise choose a system) |
 | `B` | Deploy an outpost kit or anchor a mining platform |
 | `P` | Toggle autopilot (needs an Autopilot Core) |
 | `F5` / `F9` | Save / load |
 | `Esc` | In-game menu or close the station |
 | `T` | Sector chat in multiplayer |
-| Gamepad | Left stick turns, triggers/A thrust, B brake, X mine, Y dock, LB scan, RB fire |
-| Touch | Left stick moves, right thumb FIRE/MINE/SCAN/DOCK/AUTO, top-centre pause |
+| Gamepad | Left stick turns, triggers/A thrust, B brake, X mine, Y dock, LB scan, RB fire, D-pad up jump |
+| Touch | Left stick moves, right thumb FIRE/MINE/SCAN/DOCK/JUMP/AUTO, top-centre pause |
 
 ## Documentation
 

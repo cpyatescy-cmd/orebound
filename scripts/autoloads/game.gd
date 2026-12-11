@@ -1184,10 +1184,20 @@ func _recipe_allows_coke(recipe: Dictionary) -> bool:
 	return not outputs.has("coke") and not outputs.has("coal")
 
 
+func recipe_allows_coke(recipe: Dictionary) -> bool:
+	## Public wrapper for UI: a recipe may not use coke to make coal or coke.
+	return _recipe_allows_coke(recipe)
+
+
 func _crafting_item_count_for(recipe: Dictionary, id: String) -> int:
 	if id == "coal" and not _recipe_allows_coke(recipe):
 		return item_count(id) + storage_count(id)
 	return crafting_item_count(id)
+
+
+func crafting_item_count_for(recipe: Dictionary, id: String) -> int:
+	## Public wrapper: counts coke equivalents only when the recipe permits it.
+	return _crafting_item_count_for(recipe, id)
 
 
 func has_crafting_items_for(recipe: Dictionary, cost: Dictionary) -> bool:
@@ -1308,16 +1318,6 @@ func craft_fee(recipe: Dictionary, runs: int = 1) -> int:
 		value += DB.item_value(String(id)) * int(recipe["outputs"][id])
 	var rate := float(DB.balance.get("economy", {}).get(key, 0.08))
 	return maxi(1, int(round(float(value) * rate))) * maxi(1, runs)
-
-
-func _net_volume(recipe: Dictionary) -> int:
-	var out_v := 0
-	var in_v := 0
-	for id in recipe.get("outputs", {}):
-		out_v += DB.item_volume(id) * int(recipe["outputs"][id])
-	for id in recipe.get("inputs", {}):
-		in_v += DB.item_volume(id) * int(recipe["inputs"][id])
-	return out_v - in_v
 
 
 func _craft_block_reason(recipe: Dictionary) -> String:
@@ -1495,18 +1495,6 @@ func _consume_raw_crafting_item(id: String, amount: int) -> void:
 		store.erase(id)
 	else:
 		store[id] = store_left
-
-
-func _apply_recipe(recipe: Dictionary) -> void:
-	# Immediate application; kept for callers that need an instant result.
-	for id in recipe.get("inputs", {}):
-		_consume_crafting_item(String(id), int(recipe["inputs"][id]))
-	_grant_outputs(recipe)
-
-
-func _grant_outputs(recipe: Dictionary, runs: int = 1) -> void:
-	for id in recipe.get("outputs", {}):
-		_grant_item(String(id), int(recipe["outputs"][id]) * runs)
 
 
 func _grant_item(id: String, amount: int) -> void:

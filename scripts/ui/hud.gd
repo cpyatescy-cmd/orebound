@@ -1421,7 +1421,7 @@ func _refresh_tracked() -> void:
 	var lines := PackedStringArray()
 	for id in recipe.get("inputs", {}):
 		var need := int(recipe["inputs"][id])
-		var have := Game.crafting_item_count(String(id))
+		var have := Game.crafting_item_count_for(recipe, String(id))
 		lines.append("  %s   %d/%d" % [DB.item_name(String(id)), mini(have, need), need])
 	var outputs := PackedStringArray()
 	for id in recipe.get("outputs", {}):

@@ -1651,13 +1651,6 @@ func _spawn_signal_nodes(_data: Dictionary) -> void:
 			world_root.add_child(guard)
 
 
-func _signal_node_for(node_id: String):
-	for node in signal_nodes:
-		if is_instance_valid(node) and String(node.node_id) == node_id:
-			return node
-	return null
-
-
 func nearest_signal_node(max_range: float):
 	if not is_instance_valid(ship):
 		return null
@@ -1671,31 +1664,6 @@ func nearest_signal_node(max_range: float):
 			best_d = d
 			best = node
 	return best
-
-
-func _spawn_hostiles(data: Dictionary) -> void:
-	var starter := _is_starter_system()
-	var core := bool(data.get("core", false))
-	var tier := int(data.get("tier", 0))
-	var risk := Game.system_risk(Game.current_system)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = hash("%s:hostiles" % Game.current_system)
-	var core_bonus := 0 if starter else (rng.randi_range(1, 2) if core else 0)
-	var war_bonus := Game.war_spawn_bonus(Game.current_system)
-	var count := clampi(1 + tier + int(risk * 6.0) + core_bonus + war_bonus, 1, _initial_hostile_cap(core))
-	for i in range(count):
-		var npc: Variant = CombatShipScript.new()
-		var archetype := _war_archetype() if war_bonus > 0 else ""
-		if archetype.is_empty() and core and i == 0 and tier >= 3 and rng.randf() < 0.4:
-			archetype = "caretaker_prime"
-		var profile := _pirate_profile(rng)
-		npc.configure(self, "hostile", DB.system_faction(Game.current_system), Game.current_system, tier,
-			archetype, String(profile["size"]), float(profile["power"]))
-		var anchor := _hub.position if _hub != null else Vector2.ZERO
-		var ang := rng.randf() * TAU
-		npc.position = anchor + Vector2(cos(ang), sin(ang)) * rng.randf_range(900.0, 1800.0) * world_scale
-		combat_ships.append(npc)
-		world_root.add_child(npc)
 
 
 func _hostile_count() -> int:
@@ -1769,13 +1737,6 @@ func _pirate_double_chance(core: bool) -> float:
 	var chance := float(spawns.get(key, 0.0))
 	# Bigger hulls attract group spawns rather than lone raiders.
 	return clampf(chance + (_player_power_ratio() - 1.0) * 0.04, 0.0, 0.75)
-
-
-func _initial_hostile_cap(core: bool) -> int:
-	var spawns := _spawn_config()
-	var key := "starter_initial_cap" if _is_starter_system() else ("core_initial_cap" if core else "frontier_initial_cap")
-	var base := int(spawns.get(key, 3))
-	return clampi(base + _capability_cap_bonus(), 1, 16)
 
 
 func _initial_pirate_delay() -> float:
@@ -3627,6 +3588,8 @@ func _run_selftest() -> void:
 	failures += _expect(Game.VERSION == "0.4alpha9"
 		and String(ProjectSettings.get_setting("application/config/version", "")) == "0.4alpha9",
 		"game version marker is 0.4alpha9")
+	failures += _expect(FileAccess.get_file_as_string("res://VERSION").strip_edges() == Game.VERSION,
+		"VERSION file matches the game version")
 	var update_old := "0.4" + "alpha" + "1"
 	var update_new := "0.4" + "alpha" + "2"
 	failures += _expect(UpdateService.is_newer("v" + update_new, update_old)
@@ -3700,6 +3663,21 @@ func _run_selftest() -> void:
 	Game._consume_crafting_item("coal", 1)
 	failures += _expect(Game.item_count("coke") == 0, "coke is consumed as the coal catalyst")
 	Game.items = impact_items
+	var coke_make_recipe := DB.recipe_by_id("coke")
+	var coke_store := Game._storage_for(Game.current_system)
+	var saved_coke_store := coke_store.duplicate(true)
+	coke_store.clear()
+	Game.items = { "coke": 20 }
+	failures += _expect(not Game.can_craft(coke_make_recipe)
+		and Game.crafting_item_count_for(coke_make_recipe, "coal") == 0,
+		"coke cannot replace coal in a coke recipe")
+	failures += _expect(Game.recipe_allows_coke(DB.recipe_by_id("iron"))
+		and not Game.recipe_allows_coke(coke_make_recipe),
+		"only recipes that do not output coal or coke accept coke")
+	Game.items = impact_items
+	coke_store.clear()
+	for key in saved_coke_store:
+		coke_store[key] = saved_coke_store[key]
 	failures += _expect(DB.balance_mult("mining", "patch_richness", 1.0) >= 2.0,
 		"asteroid patches are 50% richer than before")
 
@@ -5331,13 +5309,16 @@ func _run_selftest() -> void:
 	touch_layer.layer = 20
 	add_child(touch_layer)
 	touch_layer.add_child(touch_test)
-	failures += _expect(not touch_test.enabled and touch_test._buttons.size() == 6,
+	failures += _expect(not touch_test.enabled and touch_test._buttons.size() == 7,
 		"touch overlay builds its action cluster and stays off on desktop")
 	var fire_btn: TouchScreenButton = touch_test._touch_buttons.get("btn:fire", null)
 	failures += _expect(fire_btn != null and fire_btn.action == "fire" and fire_btn.shape != null,
 		"touch FIRE is a real TouchScreenButton action")
-	failures += _expect(touch_test._touch_buttons.size() == 6,
-		"touch action cluster has fire, mine, scan, dock, auto and pause")
+	var jump_btn: TouchScreenButton = touch_test._touch_buttons.get("btn:jump", null)
+	failures += _expect(jump_btn != null and jump_btn.action == "jump",
+		"touch JUMP is a real TouchScreenButton action")
+	failures += _expect(touch_test._touch_buttons.size() == 7,
+		"touch action cluster has fire, mine, scan, dock, jump, auto and pause")
 	touch_test.visible = true
 	touch_test._visible_now = true
 	touch_test._layout(touch_test._viewport_size())
@@ -6523,6 +6504,13 @@ func _run_selftest() -> void:
 			has_current = true
 	failures += _expect(has_proxima and not has_current,
 		"jump portal lists destinations without the current system")
+	_open_jump_dialog()
+	failures += _expect(_jump_open and _jump_layer != null and _jump_root != null
+		and Game.ui_menu_open,
+		"jump portal dialog opens with a destination list")
+	_close_jump_dialog()
+	failures += _expect(not _jump_open and _jump_layer == null and not Game.ui_menu_open,
+		"jump portal dialog closes and releases the menu lock")
 
 	var micro_result := Game.scan_anomaly("sol", "micro_test_site", "micro_jump")
 	failures += _expect(bool(micro_result.get("micro_jump", false)),
