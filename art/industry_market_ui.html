@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Orebound — Industry &amp; Exchange Concept</title>
+<style>
+  :root{
+    --bg:#05080b;
+    --panel:#0a1016;
+    --panel2:#0d151d;
+    --line:#16242f;
+    --line2:#22384a;
+    --cyan:#54e6ff;
+    --cyan-dim:#2a8ea6;
+    --amber:#ffb454;
+    --green:#4dffa0;
+    --red:#ff5470;
+    --magenta:#d65cff;
+    --text:#d5e9f4;
+    --muted:#5d7687;
+    --faint:#314655;
+    --font:"Bahnschrift","Segoe UI",system-ui,sans-serif;
+    --mono:"Consolas","SFMono-Regular",ui-monospace,monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{
+    background:
+      radial-gradient(1200px 700px at 70% -10%, rgba(42,142,166,.10), transparent 60%),
+      radial-gradient(900px 600px at -10% 110%, rgba(255,180,84,.06), transparent 55%),
+      var(--bg);
+    color:var(--text);
+    font-family:var(--font);
+    overflow:hidden;
+    letter-spacing:.02em;
+    -webkit-font-smoothing:antialiased;
+  }
+  body::before{
+    content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
+    background-image:
+      linear-gradient(rgba(84,230,255,.035) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(84,230,255,.035) 1px, transparent 1px);
+    background-size:44px 44px;
+    mask-image:radial-gradient(circle at 50% 40%, #000 30%, transparent 85%);
+  }
+  .app{
+    position:relative;z-index:1;
+    height:100vh;display:grid;
+    grid-template-rows:64px 1fr 34px;
+    padding:14px 18px 10px;
+    gap:12px;
+  }
+
+  /* ---------- top bar ---------- */
+  .topbar{
+    display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:26px;
+    border:1px solid var(--line);
+    background:linear-gradient(180deg, rgba(13,21,29,.95), rgba(8,13,18,.92));
+    padding:0 20px;position:relative;
+    clip-path:polygon(0 0,100% 0,100% calc(100% - 10px),calc(100% - 14px) 100%,0 100%);
+  }
+  .topbar::after{
+    content:"";position:absolute;left:0;right:14px;bottom:0;height:1px;
+    background:linear-gradient(90deg,var(--cyan),transparent 55%);
+    opacity:.55;
+  }
+  .brand{display:flex;align-items:center;gap:12px}
+  .brand .mark{
+    width:30px;height:30px;position:relative;flex:0 0 auto;
+    border:1px solid var(--cyan);transform:rotate(45deg);
+    box-shadow:0 0 16px rgba(84,230,255,.35), inset 0 0 10px rgba(84,230,255,.25);
+  }
+  .brand .mark::after{
+    content:"";position:absolute;inset:7px;background:var(--cyan);
+    opacity:.8;box-shadow:0 0 12px var(--cyan);
+  }
+  .brand b{font-size:17px;letter-spacing:.34em;font-weight:600}
+  .brand small{display:block;color:var(--muted);font-size:9px;letter-spacing:.32em;margin-top:2px}
+
+  .tabs{display:flex;gap:6px;justify-content:center}
+  .tab{
+    font-size:11px;letter-spacing:.22em;color:var(--muted);
+    padding:9px 18px;border:1px solid transparent;
+    clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px);
+    cursor:default;position:relative;
+  }
+  .tab.active{
+    color:#eafcff;border-color:var(--line2);
+    background:linear-gradient(180deg, rgba(84,230,255,.14), rgba(84,230,255,.03));
+    box-shadow:inset 0 -2px 0 var(--cyan);
+  }
+  .tab.active::before{
+    content:"";position:absolute;top:0;left:9px;right:9px;height:1px;
+    background:var(--cyan);box-shadow:0 0 8px var(--cyan);
+  }
+
+  .topright{display:flex;align-items:center;gap:22px}
+  .credits{display:flex;align-items:center;gap:9px}
+  .credits .hex{
+    width:22px;height:22px;background:linear-gradient(160deg,var(--amber),#8a5a12);
+    clip-path:polygon(50% 0,93% 25%,93% 75%,50% 100%,7% 75%,7% 25%);
+    box-shadow:0 0 12px rgba(255,180,84,.4);
+  }
+  .credits .val{font-family:var(--mono);font-size:19px;color:#fff2dd;font-weight:700;letter-spacing:.04em}
+  .credits .unit{font-size:9px;color:var(--amber);letter-spacing:.24em;margin-left:5px}
+
+  .reps{display:flex;gap:12px;align-items:center}
+  .rep{display:grid;gap:3px;min-width:62px}
+  .rep .row{display:flex;align-items:center;gap:6px}
+  .rep .dot{width:9px;height:9px;flex:0 0 auto;transform:rotate(45deg);border:1px solid currentColor}
+  .rep .nm{font-size:8.5px;letter-spacing:.16em;color:var(--muted)}
+  .rep .bar{height:3px;background:#132029;overflow:hidden}
+  .rep .bar i{display:block;height:100%;box-shadow:0 0 8px currentColor}
+  .rep.c1{color:var(--cyan)} .rep.c1 i{width:72%;background:var(--cyan)}
+  .rep.c2{color:var(--green)} .rep.c2 i{width:48%;background:var(--green)}
+  .rep.c3{color:var(--magenta)} .rep.c3 i{width:31%;background:var(--magenta)}
+
+  .loc{text-align:right;border-left:1px solid var(--line);padding-left:20px}
+  .loc b{font-size:11px;letter-spacing:.22em;display:block}
+  .loc small{font-size:8.5px;color:var(--muted);letter-spacing:.18em}
+
+  /* ---------- main ---------- */
+  .main{
+    display:grid;grid-template-columns:1.62fr 1fr;gap:14px;min-height:0;
+  }
+  .panel{
+    border:1px solid var(--line);
+    background:
+      linear-gradient(180deg, rgba(13,21,29,.92), rgba(7,11,16,.96));
+    position:relative;min-height:0;display:flex;flex-direction:column;
+  }
+  .panel::before{
+    content:"";position:absolute;top:-1px;left:-1px;width:22px;height:22px;
+    border-top:1px solid var(--cyan);border-left:1px solid var(--cyan);opacity:.7;
+  }
+  .panel::after{
+    content:"";position:absolute;bottom:-1px;right:-1px;width:22px;height:22px;
+    border-bottom:1px solid var(--cyan-dim);border-right:1px solid var(--cyan-dim);opacity:.5;
+  }
+  .phead{
+    display:flex;align-items:center;justify-content:space-between;
+    padding:12px 16px;border-bottom:1px solid var(--line);flex:0 0 auto;
+  }
+  .phead h2{font-size:12px;letter-spacing:.26em;font-weight:600;display:flex;align-items:center;gap:10px}
+  .phead h2 .idx{color:var(--cyan);font-family:var(--mono);font-size:10px;border:1px solid var(--line2);padding:2px 6px}
+  .phead .meta{font-size:8.5px;color:var(--muted);letter-spacing:.18em;text-align:right;line-height:1.6}
+
+  /* ---------- tree ---------- */
+  .tree{
+    flex:1 1 auto;min-height:0;position:relative;
+    padding:16px 18px 6px;display:flex;flex-direction:column;
+  }
+  .tree svg.wires{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+  .stages{
+    position:relative;z-index:2;display:grid;
+    grid-template-columns:1fr 1fr 1fr;gap:12px;min-height:0;
+  }
+  .stage{display:flex;flex-direction:column;gap:9px;min-width:0}
+  .stage-label{
+    font-size:8.5px;letter-spacing:.26em;color:var(--faint);
+    border-bottom:1px solid var(--line);padding-bottom:6px;margin-bottom:2px;
+    display:flex;justify-content:space-between;
+  }
+  .stage-label b{color:var(--cyan-dim);font-weight:600}
+
+  .node{
+    border:1px solid var(--line2);background:var(--panel2);
+    padding:9px 10px;position:relative;min-width:0;
+    clip-path:polygon(0 0,calc(100% - 10px) 0,100% 10px,100% 100%,10px 100%,0 calc(100% - 10px));
+  }
+  .node .nt{display:flex;align-items:center;justify-content:space-between;gap:6px}
+  .node .nm{font-size:11px;letter-spacing:.08em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .node .qty{font-family:var(--mono);font-size:9px;color:var(--muted)}
+  .node .sub{font-size:8px;letter-spacing:.16em;color:var(--faint);margin-top:3px}
+  .node.ore{background:linear-gradient(180deg,#0b1219,#0a0f15)}
+  .node.ore .chip{
+    width:12px;height:12px;flex:0 0 auto;transform:rotate(45deg);
+    border:1px solid currentColor;box-shadow:0 0 8px currentColor;opacity:.85;
+  }
+  .node.active{
+    border-color:rgba(84,230,255,.55);
+    box-shadow:0 0 0 1px rgba(84,230,255,.12), 0 0 22px rgba(84,230,255,.10) inset;
+  }
+  .node.active::after{
+    content:"";position:absolute;top:0;left:0;width:3px;height:100%;
+    background:var(--cyan);box-shadow:0 0 10px var(--cyan);
+  }
+  .node.done{border-color:rgba(77,255,160,.35)}
+  .node.done .nm{color:#bfffd9}
+  .st{font-size:8px;letter-spacing:.14em;padding:2px 5px;border:1px solid currentColor}
+  .st.run{color:var(--cyan)} .st.ok{color:var(--green)} .st.idle{color:var(--faint)}
+
+  .timer{margin-top:7px}
+  .timer .track{height:4px;background:#101c25;position:relative;overflow:hidden}
+  .timer .fill{
+    height:100%;background:linear-gradient(90deg,var(--cyan-dim),var(--cyan));
+    box-shadow:0 0 10px rgba(84,230,255,.6);width:0;animation:grow 1.1s ease-out forwards;
+  }
+  .timer.amber .fill{background:linear-gradient(90deg,#8a5a12,var(--amber));box-shadow:0 0 10px rgba(255,180,84,.55)}
+  .timer.green .fill{background:linear-gradient(90deg,#1e7a4d,var(--green));box-shadow:0 0 10px rgba(77,255,160,.5)}
+  .timer .info{display:flex;justify-content:space-between;margin-top:4px;font-size:8px;letter-spacing:.12em;color:var(--muted)}
+  .timer .info b{font-family:var(--mono);color:var(--text);font-weight:600}
+
+  @keyframes grow{from{width:0}}
+
+  /* job rows */
+  .jobs{margin-top:auto;border-top:1px solid var(--line);padding-top:11px;display:grid;gap:7px}
+  .jobs .jh{display:flex;justify-content:space-between;font-size:8.5px;letter-spacing:.22em;color:var(--faint);margin-bottom:1px}
+  .job{display:grid;grid-template-columns:74px 1fr 62px;align-items:center;gap:10px;
+    border:1px solid var(--line);background:rgba(10,16,22,.7);padding:6px 9px}
+  .job .jl{font-size:9px;letter-spacing:.16em;color:var(--cyan-dim)}
+  .job .jm{font-size:9.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .job .jm b{color:var(--text);font-weight:500}
+  .job .jp{font-family:var(--mono);font-size:9px;text-align:right;color:var(--green)}
+
+  /* ---------- market ---------- */
+  .market .phead h2 .idx{color:var(--green);border-color:rgba(77,255,160,.3)}
+  .mkt{padding:12px 14px 8px;display:flex;flex-direction:column;gap:11px;min-height:0;flex:1 1 auto;overflow:hidden}
+  .symrow{display:flex;align-items:flex-end;justify-content:space-between;gap:10px}
+  .sym .s1{font-size:15px;letter-spacing:.14em;font-weight:600}
+  .sym .s2{font-size:8px;letter-spacing:.2em;color:var(--muted);margin-top:2px}
+  .price{text-align:right}
+  .price .p1{font-family:var(--mono);font-size:22px;color:#fff;font-weight:700}
+  .price .p2{font-family:var(--mono);font-size:10px;color:var(--green);letter-spacing:.06em}
+  .price .p2.dn{color:var(--red)}
+
+  .chartbox{position:relative;border:1px solid var(--line);background:rgba(6,10,14,.75);padding:8px 6px 4px}
+  .chartbox .lbl{position:absolute;top:6px;left:9px;font-size:8px;letter-spacing:.2em;color:var(--faint);z-index:2}
+  .chartbox .ohlc{position:absolute;top:6px;right:9px;font-family:var(--mono);font-size:8px;color:var(--muted);z-index:2}
+  #chart{display:block;width:100%;height:158px}
+  .scan{position:absolute;top:0;bottom:0;width:1px;background:linear-gradient(180deg,transparent,var(--cyan),transparent);
+    opacity:.5;animation:scan 5.5s linear infinite;pointer-events:none}
+  @keyframes scan{0%{left:6%}100%{left:97%}}
+
+  .heat .hh{display:flex;justify-content:space-between;font-size:8px;letter-spacing:.2em;color:var(--faint);margin-bottom:6px}
+  .heat .hh b{color:var(--cyan-dim);font-weight:600}
+  #heatgrid{display:grid;grid-template-columns:repeat(12,1fr);gap:3px}
+  #heatgrid i{display:block;aspect-ratio:1.7/1;background:#0d1720}
+
+  .calc{border:1px solid var(--line);background:rgba(10,16,22,.7);padding:9px 11px;display:grid;gap:7px}
+  .calc .ch{display:flex;justify-content:space-between;font-size:8.5px;letter-spacing:.2em;color:var(--faint)}
+  .calc .ch b{color:var(--amber);font-weight:600}
+  .calc .cr{display:flex;justify-content:space-between;font-size:9.5px;color:var(--muted)}
+  .calc .cr b{font-family:var(--mono);color:var(--text);font-weight:600}
+  .cap{height:6px;background:#101c25;margin-top:2px;position:relative;overflow:hidden}
+  .cap i{display:block;height:100%;width:74%;background:linear-gradient(90deg,var(--amber),#ffe0a8);box-shadow:0 0 10px rgba(255,180,84,.5)}
+  .cap.blue i{background:linear-gradient(90deg,var(--cyan-dim),var(--cyan));box-shadow:0 0 10px rgba(84,230,255,.5)}
+  .calc .note{font-size:7.5px;letter-spacing:.14em;color:var(--faint)}
+
+  /* ---------- footer ---------- */
+  .statusbar{
+    display:flex;align-items:center;justify-content:space-between;
+    border-top:1px solid var(--line);padding-top:7px;
+    font-size:8.5px;letter-spacing:.2em;color:var(--faint);
+  }
+  .statusbar .hints{display:flex;gap:18px}
+  .statusbar b{color:var(--cyan-dim);font-weight:600}
+  .statusbar .on{color:var(--green)}
+  @media (max-width:1100px){
+    .statusbar .hints span:nth-child(n+3){display:none}
+    .reps{display:none}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- ================= TOP BAR ================= -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="mark"></div>
+      <div>
+        <b>OREBOUND</b>
+        <small>FRONTIER INDUSTRIAL OS</small>
+      </div>
+    </div>
+
+    <nav class="tabs">
+      <div class="tab">SYSTEM</div>
+      <div class="tab">MARKET</div>
+      <div class="tab active">INDUSTRY</div>
+      <div class="tab">FLEET</div>
+      <div class="tab">MAP</div>
+    </nav>
+
+    <div class="topright">
+      <div class="credits">
+        <div class="hex"></div>
+        <span class="val">148,250</span>
+        <span class="unit">CR</span>
+      </div>
+      <div class="reps">
+        <div class="rep c1">
+          <div class="row"><span class="dot"></span><span class="nm">CONCORD</span></div>
+          <div class="bar"><i></i></div>
+        </div>
+        <div class="rep c2">
+          <div class="row"><span class="dot"></span><span class="nm">FREEHOLD</span></div>
+          <div class="bar"><i></i></div>
+        </div>
+        <div class="rep c3">
+          <div class="row"><span class="dot"></span><span class="nm">CINDER</span></div>
+          <div class="bar"><i></i></div>
+        </div>
+      </div>
+      <div class="loc">
+        <b>SOL / VESTA</b>
+        <small>STATION FABRICATOR · T0</small>
+      </div>
+    </div>
+  </header>
+
+  <!-- ================= MAIN ================= -->
+  <div class="main">
+
+    <!-- ---------- INDUSTRY TREE ---------- -->
+    <section class="panel industry">
+      <div class="phead">
+        <h2><span class="idx">01</span> INDUSTRIAL FABRICATION TREE</h2>
+        <div class="meta">THROUGHPUT 82% · 3 JOBS ACTIVE<br>QUEUE 5 / 5 SLOTS</div>
+      </div>
+
+      <div class="tree">
+        <svg class="wires" id="wires" preserveAspectRatio="none"></svg>
+
+        <div class="stages">
+          <!-- raw ore -->
+          <div class="stage">
+            <div class="stage-label"><span>RAW ORE</span><b>12 TYPES</b></div>
+            <div class="node ore active" style="color:var(--amber)">
+              <div class="nt"><span class="chip"></span><span class="nm">HEMATITE</span></div>
+              <div class="sub">IRON BEARING · 18.4 t</div>
+            </div>
+            <div class="node ore active" style="color:#ff8b5e">
+              <div class="nt"><span class="chip"></span><span class="nm">CHALCOPYRITE</span></div>
+              <div class="sub">COPPER SULFIDE · 9.1 t</div>
+            </div>
+            <div class="node ore" style="color:#b9d4ff">
+              <div class="nt"><span class="chip"></span><span class="nm">QUARTZ</span></div>
+              <div class="sub">SILICATE · 22.0 t</div>
+            </div>
+            <div class="node ore" style="color:#9dffb0">
+              <div class="nt"><span class="chip"></span><span class="nm">RUTILE</span></div>
+              <div class="sub">TITANIUM · 4.6 t</div>
+            </div>
+            <div class="node ore" style="color:#8f8f8f">
+              <div class="nt"><span class="chip"></span><span class="nm">COAL</span></div>
+              <div class="sub">CARBON · 30.0 t</div>
+            </div>
+          </div>
+
+          <!-- refine -->
+          <div class="stage">
+            <div class="stage-label"><span>REFINE</span><b>SMELT</b></div>
+            <div class="node active">
+              <div class="nt"><span class="nm">STEEL INGOT</span><span class="st run">RUN</span></div>
+              <div class="sub">Fe + C → ALLOY</div>
+              <div class="timer">
+                <div class="track"><div class="fill" style="animation-delay:.10s" data-w="62"></div></div>
+                <div class="info"><span>BATCH 12</span><b>62%</b></div>
+              </div>
+            </div>
+            <div class="node active">
+              <div class="nt"><span class="nm">COPPER WIRE</span><span class="st run">RUN</span></div>
+              <div class="sub">Cu → DRAWN</div>
+              <div class="timer green">
+                <div class="track"><div class="fill" style="animation-delay:.18s" data-w="81"></div></div>
+                <div class="info"><span>BATCH 8</span><b>81%</b></div>
+              </div>
+            </div>
+            <div class="node done">
+              <div class="nt"><span class="nm">SILICON WAFER</span><span class="st ok">DONE</span></div>
+              <div class="sub">Si → DOPED</div>
+              <div class="timer green">
+                <div class="track"><div class="fill" style="animation-delay:.26s" data-w="100"></div></div>
+                <div class="info"><span>BATCH 6</span><b>100%</b></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- components -->
+          <div class="stage">
+            <div class="stage-label"><span>FABRICATE</span><b>COMPONENTS</b></div>
+            <div class="node">
+              <div class="nt"><span class="nm">HULL PLATE</span><span class="st idle">IDLE</span></div>
+              <div class="sub">STEEL + CERAMIC</div>
+              <div class="timer amber">
+                <div class="track"><div class="fill" style="animation-delay:.16s" data-w="38"></div></div>
+                <div class="info"><span>NEED 8 STEEL</span><b>38%</b></div>
+              </div>
+            </div>
+            <div class="node active">
+              <div class="nt"><span class="nm">CIRCUIT</span><span class="st run">RUN</span></div>
+              <div class="sub">WAFER + WIRE</div>
+              <div class="timer">
+                <div class="track"><div class="fill" style="animation-delay:.22s" data-w="55"></div></div>
+                <div class="info"><span>BATCH 4</span><b>55%</b></div>
+              </div>
+            </div>
+            <div class="node">
+              <div class="nt"><span class="nm">THRUSTER</span><span class="st idle">LOCKED</span></div>
+              <div class="sub">STEEL + CIRCUIT</div>
+              <div class="timer amber">
+                <div class="track"><div class="fill" style="animation-delay:.30s" data-w="12"></div></div>
+                <div class="info"><span>NEED 2 CIRCUIT</span><b>12%</b></div>
+              </div>
+            </div>
+            <div class="node" style="border-color:rgba(84,230,255,.25);background:linear-gradient(180deg,rgba(84,230,255,.07),rgba(10,16,22,.9))">
+              <div class="nt"><span class="nm">SCOUT HULL</span><span class="st run">GOAL</span></div>
+              <div class="sub">3×PLATE 2×CIRCUIT 1×THRUSTER</div>
+              <div class="timer">
+                <div class="track"><div class="fill" style="animation-delay:.36s" data-w="44"></div></div>
+                <div class="info"><span>ASSEMBLY</span><b>44%</b></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- active job queue -->
+        <div class="jobs">
+          <div class="jh"><span>ACTIVE PRODUCTION QUEUE</span><span>REFINE / FABRICATE</span></div>
+          <div class="job">
+            <span class="jl">REFINE</span>
+            <span class="jm"><b>Steel Ingot</b> ×12 · hematite 20 + coal 10</span>
+            <span class="jp">04.2 s</span>
+          </div>
+          <div class="job">
+            <span class="jl">FABRICATE</span>
+            <span class="jm"><b>Circuit</b> ×4 · wafer 6 + wire 8</span>
+            <span class="jp">02.1 s</span>
+          </div>
+          <div class="job">
+            <span class="jl">FABRICATE</span>
+            <span class="jm"><b>Hull Plate</b> ×3 · steel 8 + ceramic 4</span>
+            <span class="jp">09.6 s</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ---------- MARKET ---------- -->
+    <aside class="panel market">
+      <div class="phead">
+        <h2><span class="idx">02</span> INTERSTELLAR EXCHANGE</h2>
+        <div class="meta">SOL HUB · LIVE<br>SESSION 04:12:38</div>
+      </div>
+
+      <div class="mkt">
+        <div class="symrow">
+          <div class="sym">
+            <div class="s1">STEEL / CR</div>
+            <div class="s2">SOL · VESTA · 24H</div>
+          </div>
+          <div class="price">
+            <div class="p1">41.82</div>
+            <div class="p2">▲ 4.61% · +1.84</div>
+          </div>
+        </div>
+
+        <div class="chartbox">
+          <span class="lbl">PRICE ACTION</span>
+          <span class="ohlc">O 39.98  H 42.30  L 39.10</span>
+          <svg id="chart" viewBox="0 0 520 158" preserveAspectRatio="none"></svg>
+          <div class="scan"></div>
+        </div>
+
+        <div class="heat">
+          <div class="hh"><span>SUPPLY / DEMAND HEATMAP</span><b>BID PRESSURE</b></div>
+          <div id="heatgrid"></div>
+        </div>
+
+        <div class="calc">
+          <div class="ch"><span>CARGO WEIGHT CALCULATOR</span><b>MASS DRIVER</b></div>
+          <div class="cr"><span>Hold cargo</span><b>312 / 420 t</b></div>
+          <div class="cap"><i></i></div>
+          <div class="cr"><span>Jump mass</span><b>388 t</b></div>
+          <div class="cap blue"><i style="width:88%"></i></div>
+          <div class="cr"><span>Estimated fuel</span><b>14.6 LY</b></div>
+          <div class="note">CAPACITY 74% · WITHIN SAFE JUMP LIMIT</div>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- ================= FOOTER ================= -->
+  <footer class="statusbar">
+    <div class="hints">
+      <span><b>[E]</b> MINE</span>
+      <span><b>[TAB]</b> CYCLE PANEL</span>
+      <span><b>[Q]</b> TRACK RECIPE</span>
+      <span><b>[ESC]</b> UNDOCK</span>
+    </div>
+    <div><span class="on">●</span> LINK STABLE &nbsp;·&nbsp; 3 JOBS &nbsp;·&nbsp; 869 CHECKS PASS</div>
+  </footer>
+</div>
+
+<script>
+(function(){
+  // ---- timer fills from data-w ----
+  document.querySelectorAll('.fill[data-w]').forEach(function(el){
+    el.style.width = el.getAttribute('data-w') + '%';
+  });
+
+  // ---- candlestick chart ----
+  var chart = document.getElementById('chart');
+  var W = 520, H = 158, pad = 10;
+  var n = 34, cw = (W - pad*2) / n;
+  var seed = 7;
+  function rnd(){ seed = (seed * 9301 + 49297) % 233280; return seed / 233280; }
+  var price = 34.5, prices = [];
+  for (var i=0;i<n;i++){
+    var drift = (rnd()-0.46) * 1.5 + 0.18;
+    price = Math.max(30, Math.min(46, price + drift));
+    prices.push(price);
+  }
+  var min = Math.min.apply(null, prices) - 1.2;
+  var max = Math.max.apply(null, prices) + 1.2;
+  function y(v){ return H - pad - ((v-min)/(max-min))*(H-pad*2); }
+  var ns = 'http://www.w3.org/2000/svg';
+  function el(tag, attrs){ var e=document.createElementNS(ns,tag); for(var k in attrs){ e.setAttribute(k, attrs[k]); } return e; }
+
+  // grid
+  for (var g=0; g<=4; g++){
+    var gy = pad + (H-pad*2)*g/4;
+    chart.appendChild(el('line',{x1:pad,y1:gy,x2:W-pad,y2:gy,stroke:'#12202b','stroke-width':'1'}));
+  }
+  var prev = null;
+  for (var i2=0;i2<n;i2++){
+    var open = prev === null ? prices[i2]-0.4 : prev;
+    var close = prices[i2];
+    var hi = Math.max(open,close) + rnd()*0.9;
+    var lo = Math.min(open,close) - rnd()*0.9;
+    var x = pad + i2*cw + cw*0.5;
+    var up = close >= open;
+    var col = up ? '#4dffa0' : '#ff5470';
+    chart.appendChild(el('line',{x1:x,y1:y(hi),x2:x,y2:y(lo),stroke:col,'stroke-width':'1',opacity:'0.85'}));
+    var top = y(Math.max(open,close)), hgt = Math.max(1.4, Math.abs(y(open)-y(close)));
+    chart.appendChild(el('rect',{x:x-cw*0.28,y:top,width:cw*0.56,height:hgt,fill:col,opacity:up?'0.85':'0.9'}));
+    prev = close;
+  }
+  // current price line
+  var last = prices[n-1];
+  chart.appendChild(el('line',{x1:pad,y1:y(last),x2:W-pad,y2:y(last),stroke:'#54e6ff','stroke-width':'1','stroke-dasharray':'4 4',opacity:'0.7'}));
+  var lx = pad + (n-1)*cw + cw*0.5;
+  chart.appendChild(el('circle',{cx:lx,cy:y(last),r:'3',fill:'#54e6ff'}));
+  chart.appendChild(el('circle',{cx:lx,cy:y(last),r:'7',fill:'none',stroke:'#54e6ff',opacity:'0.35'}));
+
+  // ---- heatmap ----
+  var grid = document.getElementById('heatgrid');
+  var colors = [
+    '#0e2a2f','#124447','#176b63','#1f8f6f','#35b978',
+    '#7fcf6a','#c9c35a','#e6a04e','#e0704f','#c94a63','#a6366f'
+  ];
+  for (var h=0; h<60; h++){
+    var i = document.createElement('i');
+    var v = (Math.sin(h*1.7) * 0.5 + 0.5) * 0.7 + rnd()*0.3;
+    var idx = Math.max(0, Math.min(colors.length-1, Math.floor(v*colors.length)));
+    i.style.background = colors[idx];
+    i.style.opacity = 0.55 + v*0.45;
+    i.title = 'Demand ' + Math.round(v*100) + '%';
+    grid.appendChild(i);
+  }
+
+  // ---- wires between stages ----
+  var svg = document.getElementById('wires');
+  function wire(x1,y1,x2,y2,op){
+    var p = document.createElementNS(ns,'path');
+    var mx = (x1+x2)/2;
+    p.setAttribute('d','M '+x1+' '+y1+' C '+mx+' '+y1+', '+mx+' '+y2+', '+x2+' '+y2);
+    p.setAttribute('fill','none');
+    p.setAttribute('stroke','#2a8ea6');
+    p.setAttribute('stroke-width','1');
+    p.setAttribute('opacity', op);
+    svg.appendChild(p);
+  }
+  // approximate stage boundaries
+  setTimeout(function(){
+    var box = svg.getBoundingClientRect();
+    if (!box.width) return;
+    svg.setAttribute('viewBox','0 0 '+box.width+' '+box.height);
+    var c1 = box.width*0.165, c2 = box.width*0.5, c3 = box.width*0.835;
+    wire(c1, box.height*0.28, c2, box.height*0.22, '0.45');
+    wire(c1, box.height*0.50, c2, box.height*0.48, '0.30');
+    wire(c1, box.height*0.70, c2, box.height*0.72, '0.22');
+    wire(c2, box.height*0.38, c3, box.height*0.28, '0.45');
+    wire(c2, box.height*0.62, c3, box.height*0.56, '0.35');
+    wire(c2, box.height*0.82, c3, box.height*0.82, '0.22');
+  }, 60);
+})();
+</script>
+</body>
+</html>
