@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Added a host-authoritative **social ledger** for corporations, player-posted contracts and
+  secure pilot trade. Single-player uses a local ledger; hosts and dedicated servers own the
+  authoritative copy.
+- Corporations support tags, invites, roles, a shared credit bank and corporation chat.
+- Player supply contracts escrow the reward and clear cargo/reward through the host.
+- Secure trade escrows both sides and swaps credits for cargo atomically.
 - Manufacturing queues now survive save/load, keeping the active job and up to five
   queued jobs.
 - Planets can host surface colonies with three upgrade tiers; colonies extract a

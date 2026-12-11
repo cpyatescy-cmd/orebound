@@ -96,18 +96,17 @@ Implemented here:
 | Planetary colonies | EVE, NMS, X4 | **Implemented** - one colony per planet, three tiers, deterministic ore and passive storage delivery |
 | Fleet formations and orders | EVE, X4, Starsector | **Implemented** - wedge/line/echelon/box formations with screen/attack/hold orders |
 | Autopilot jump routes | Elite, EVE | **Implemented** - saved waypoint queues, portal homing and automatic folds |
-| Corporations / guilds | EVE, Elite, No Man's Sky | **Missing** - next social slice: tags, invites, roles, shared bank and corporation chat |
-| Player-to-player trade / posted contracts | EVE, Elite, Star Citizen | **Missing** - next economy slice: host-validated secure trade and escrowed player contracts |
+| Corporations / guilds | EVE, Elite, No Man's Sky | **Implemented** - tags, invites, roles, shared credit bank and corporation chat on the host ledger |
+| Player-to-player trade / posted contracts | EVE, Elite, Star Citizen | **Implemented** - host-brokered secure trade and escrowed supply contracts, with local fallback |
 | Smuggling, piracy risk, contraband | Starsector, EVE | **Implemented** — black market, contraband heat, customs scans, confiscation and fines |
 | Audio, music, localisation, controller | All commercial titles | **Partial** — procedural SFX, full gamepad menu/grid navigation, and English/Spanish static UI text; no recorded music and dynamic generated strings remain English |
 | Multiplayer | EVE Online | **Scaffolded** — direct host/client invite codes, eight-player capacity, co-op/versus modes, remote ship proxies, headless dedicated server, admin console and server APIs; full state authority and central matchmaking remain future work |
 | Galaxy scale, belts and claims | Elite, EVE, X4 | **Implemented** - 3.5x scaled systems with multiple planets, static core mining/commerce stations, named belt rings, communal Sol, purchasable asteroid claims and one player factory per system |
 | Seed-based procedural frontier | No Man's Sky, Elite | **Implemented** — deterministic deep-space systems, high-risk tiers, deep-space jump charts and map positions |
 
-The highest-value next slice is the remaining social/economy layer: corporations with shared
-banks, secure player-to-player trade, escrowed player contracts, and a host-authoritative shared
-order book. The long-term infrastructure goal remains server-owned economy ticks, persistent
-player factories, interest management and central matchmaking.
+The highest-value next slice is the host-authoritative economy layer: a shared order book,
+server-owned economy ticks and persistent player factories, and corporation/faction territory
+influence. The long-term infrastructure goal remains a central authoritative backend.
 
 See `docs/feature_comparison.md` for the full reference-game matrix and prioritised gap list.
 
@@ -165,8 +164,8 @@ All ten local roadmap items - belt logistics, factory damage, physical logistics
 progression, faction warfare, deeper economy, presentation, ship fitting, persistent UI and
 accessibility - are implemented and covered by the test suite. The newer galaxy-scale, claims,
 seed-based frontier, factory API, eight-player host/client/server scaffold, persistent
-manufacturing queue, planetary colonies, fleet formations/orders and autopilot jump routes
-are also in place.
+manufacturing queue, planetary colonies, fleet formations/orders, autopilot jump routes and
+the host-authoritative corporation/trade/contract ledger are also in place.
 
 **Out of scope:** cloud saves and profiles (versioned cloud slots, Steam Cloud/WebDAV sync) and
 a fully authoritative central multiplayer backend with matchmaking.

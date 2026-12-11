@@ -36,9 +36,9 @@ Reference games:
 | Multiplayer host/join | EVE, Elite, NMS | Eight-player host/client scaffold | Yes |
 | Text chat and direct messages | EVE, Elite, NMS | No | **Added** - sector chat, `/w`, `/who`, `/leaderboard`, `/me` |
 | Leaderboards | EVE, Elite, NMS | Score state only | **Added** - sorted session leaderboard in Fleet and chat |
-| Player-to-player secure trade | EVE, Elite, NMS | No | Deferred - needs authoritative trade sessions |
-| Corporations / guilds / shared bank | EVE, Elite, NMS | No | Deferred - next social slice |
-| Player-posted contracts with escrow | EVE, Elite, Star Citizen | NPC contracts only | Deferred |
+| Player-to-player secure trade | EVE, Elite, NMS | No | **Added** - host-brokered credit/cargo trades with escrowed assets |
+| Corporations / guilds / shared bank | EVE, Elite, NMS | No | **Added** - tags, invites, roles, shared credit bank and corporation chat |
+| Player-posted contracts with escrow | EVE, Elite, Star Citizen | NPC contracts only | **Added** - supply contracts with host escrow, accept/deliver/cancel |
 | Manufacturing job queue | EVE, X4, Star Citizen | One timed job at a time | **Added** - active job plus five queued jobs, saved and resumed |
 | Planetary / colony industry | EVE, NMS, X4 | Planets are visual only | **Added** - one colony per planet, three tiers, deterministic ore shipped to storage |
 | Fleet formations and commands | EVE, X4, Starsector | Officers, escorts and haulers | **Added** - wedge/line/echelon/box formations with screen/attack/hold orders |
@@ -77,15 +77,18 @@ Reference games:
 
 ### Next priorities
 
-1. Corporations with tags, invites, roles, shared bank and corporation chat.
-2. Secure player-to-player trade with both sides confirming a host-validated offer.
-3. Player-posted courier, bounty and supply contracts backed by escrow.
-4. A host-authoritative shared order book so every player sees the same bids and asks.
-5. Server-owned economy ticks and persistent player factories.
-6. Corporation/faction territory influence and sovereignty.
+1. A host-authoritative shared order book so every player sees the same bids and asks.
+2. Server-owned economy ticks and persistent player factories.
+3. Corporation/faction territory influence and sovereignty.
 
-### Implemented in this pass (colonies, fleets, routes and queues)
+### Implemented in this pass (server ledger, colonies, fleets, routes and queues)
 
+- A host-authoritative social ledger that runs on player hosts and dedicated servers,
+  with a local fallback for single-player.
+- Corporations with tags, invites, roles, a shared credit bank and corporation chat.
+- Player-posted supply contracts with escrowed rewards and host-side delivery clearing.
+- Secure pilot trade: the host escrows the buyer's credits and the seller's cargo,
+  then clears the swap atomically.
 - A persistent manufacturing queue: the active job and up to five queued jobs survive
   save/load.
 - Planetary colonies: one colony per planet, three upgrade tiers, deterministic ore
@@ -130,6 +133,8 @@ Reference games:
   order.
 - The suite also covers manufacturing-queue persistence, planetary colony build/upgrade and
   production delivery, escort formation slots and orders, and multi-jump route advancement.
+- Ledger checks cover local fallback, corporation creation and bank deposits/withdrawals,
+  contract escrow/refund, serialization and the single-player trade guard.
 - The suite also instantiates the station UI and confirms the market page builds its
   limit-order controls.
 - Local API smoke checks cover `/api/orders` and `/api/chat`.

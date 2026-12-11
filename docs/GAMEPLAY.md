@@ -219,6 +219,27 @@ Multiplayer adds **sector chat**: press `T`, type, and press Enter. Commands are
 session leaderboard, and `/api/orders` plus `/api/chat` expose exchange and social snapshots.
 See `docs/feature_comparison.md` for the full comparison and the remaining gap list.
 
+### Social ledger: corporations, contracts and secure trade
+
+The **Ledger** tab under **Market** runs in one of three modes: **LOCAL** in single-player,
+**SERVER** on a player host, or **CLIENT** when connected to a host or dedicated server. The host
+owns the ledger in multiplayer; clients send requests and receive authoritative snapshots.
+
+- **Corporations** - found a corporation with a name and 2-5 character tag, invite pilots in the
+  same system, accept invites, leave, and promote members to officer. All members share a
+  corporation credit bank and a corporation chat channel.
+- **Player contracts** - post a supply contract for an item, quantity and credit reward. The
+  reward is escrowed. Another pilot accepts, delivers the cargo, and the host ledger clears the
+  reward and cargo. Posters can cancel open contracts for a refund.
+- **Secure trade** - propose a credit-for-cargo trade to another pilot in the same system. The
+  buyer's credits and the seller's cargo are held by the host, then swapped atomically on accept
+  or refunded on decline/expiry.
+
+The host ledger prevents double-spending of escrowed assets, but it is not a full anti-cheat
+layer: clients still report their own cargo and credit totals, so the model assumes a trusted
+LAN/co-op group. A dedicated server persists the ledger to
+`user://orebound_server_ledger.json`; a player host includes it in the normal save.
+
 ### Skills, ships and storage
 
 - Objectives and contracts award **skill points** and reputation.
