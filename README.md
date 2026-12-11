@@ -30,8 +30,8 @@ being tuned and the story is still growing.
 - **Plot multi-jump routes** and let the autopilot fold through each waypoint.
 - **Run a living economy** with faction traffic, events, price pressure, limit orders, smuggling
   and station needs.
-- **Build a corporation** with a shared bank and chat, post escrowed player contracts and
-  trade securely through the host ledger.
+- **Build a corporation** with a shared bank and chat, post escrowed player contracts,
+  trade securely through the host ledger, and contest system influence.
 - **Fly 16 hulls** across general, combat, hauling and mining classes in S/M/L/XL sizes, with
   licenses, construction and size-gated refits.
 - **Fight or run** with shields, momentum-based targeting, pirate packs that scale to your hull,
@@ -112,7 +112,7 @@ Mobile setup and exports are covered in [docs/MOBILE.md](docs/MOBILE.md).
 
 Orebound is a public alpha at **0.4alpha9**.
 
-- The headless suite currently runs **980 checks with 0 failures**.
+- The headless suite currently runs **990 checks with 0 failures**.
 - CI runs on every push and pull request.
 - A nightly prerelease builds Windows, Linux and Android.
 - A weekly versioned release bumps the alpha number and publishes the same platform set.

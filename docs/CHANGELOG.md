@@ -8,6 +8,10 @@
 - Corporations support tags, invites, roles, a shared credit bank and corporation chat.
 - Player supply contracts escrow the reward and clear cargo/reward through the host.
 - Secure trade escrows both sides and swaps credits for cargo atomically.
+- Added a host-owned shared order book with escrowed buy/sell orders and crossing-order
+  matching.
+- Added corporation territory influence: fortify systems, control the highest-influence
+  system and earn a jump discount there.
 - Manufacturing queues now survive save/load, keeping the active job and up to five
   queued jobs.
 - Planets can host surface colonies with three upgrade tiers; colonies extract a

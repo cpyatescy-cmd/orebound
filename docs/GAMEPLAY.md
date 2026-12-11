@@ -219,7 +219,7 @@ Multiplayer adds **sector chat**: press `T`, type, and press Enter. Commands are
 session leaderboard, and `/api/orders` plus `/api/chat` expose exchange and social snapshots.
 See `docs/feature_comparison.md` for the full comparison and the remaining gap list.
 
-### Social ledger: corporations, contracts and secure trade
+### Social ledger: corporations, contracts, trade and territory
 
 The **Ledger** tab under **Market** runs in one of three modes: **LOCAL** in single-player,
 **SERVER** on a player host, or **CLIENT** when connected to a host or dedicated server. The host
@@ -234,6 +234,12 @@ owns the ledger in multiplayer; clients send requests and receive authoritative 
 - **Secure trade** - propose a credit-for-cargo trade to another pilot in the same system. The
   buyer's credits and the seller's cargo are held by the host, then swapped atomically on accept
   or refunded on decline/expiry.
+- **Shared order book** - place escrowed buy and sell orders in the current system. The host
+  matches crossing orders and clears credits/cargo atomically; orders can be cancelled for a
+  refund.
+- **Territory** - a corporation can spend 500 cr from its bank to fortify the current system.
+  The corporation with the highest influence controls it, and members receive a 10% jump
+  discount into a controlled system.
 
 The host ledger prevents double-spending of escrowed assets, but it is not a full anti-cheat
 layer: clients still report their own cargo and credit totals, so the model assumes a trusted

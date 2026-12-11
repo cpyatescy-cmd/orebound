@@ -39,6 +39,9 @@ over the existing RPC channel.
 - Corporations support tags, invites, roles, a shared credit bank and corporation chat.
 - Player supply contracts escrow the reward and clear cargo/reward on delivery.
 - Secure trade escrows the buyer's credits and the seller's cargo, then swaps atomically.
+- A shared order book holds escrowed buy/sell orders and matches crossing orders on the host.
+- Corporations can fortify systems; the highest influence controls the system and grants its
+  members a jump discount.
 
 The host ledger prevents escrow double-spends, but clients still report their own cargo and
 credit totals, so this is a trusted-LAN co-op model rather than a full anti-cheat layer. A
