@@ -33,12 +33,24 @@ Merge rules:
   started with `--server`; normal single-player and hosted games ignore it.
 
 The example folder is disabled by default. Set `"enabled": true` to try it.
-The bundled `test_green_npcs.mod.json` is a runtime server mod. It is not
-auto-loaded; browse to it on the dedicated-server dashboard **MODS** tab and
-activate it. Activation notifies connected pilots and reconnects them with the
-updated content hash; new joiners receive the runtime patch during handshake.
+Runtime server mods are `.mod.json` packages activated from the dedicated-server
+dashboard **MODS** tab. They are not auto-loaded. Activation notifies connected
+pilots and reconnects them with the updated content hash; new joiners receive the
+runtime patch during handshake. A runtime mod can be deactivated from the same
+tab, which restores the base content set and reconnects everyone again.
+
 Runtime packages carry `id`, `name`, `version`, `description` and a `balance`
-patch (currently used for `npc_ship_color`).
+patch. Supported keys include `npc_ship_color`, `support_repair_enabled`,
+`support_repair_radius`, `support_repair_amount`, `support_repair_interval`,
+`support_repair_credits` and `allow_t0_construction`.
+
+Bundled runtime packages:
+
+- `test_green_npcs.mod.json` — all NPC ships render green.
+- `support_repair.mod.json` — repairs nearby friendly/civilian NPC hulls and pays
+  the pilot credits for the service.
+- `t0_platforms.mod.json` — allows player factories, asteroid claims and mining
+  platforms in tier-0 communal systems such as Sol.
 
 At startup the merged content set is validated. Malformed IDs, duplicate array IDs, missing item,
 skill, blueprint, system or faction references, and unknown effect values are printed as

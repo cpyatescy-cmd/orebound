@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- The dedicated server is no longer registered as a player: it is excluded from online counts,
+  the player roster, the dashboard and station leaderboards. Eight real clients can join.
+- Sector chat now stays visible inside the station UI, either expanded or minimised, and can be
+  opened with **T** while docked.
+- Random anomaly sites now render type-appropriate procedural models: freighter and warship
+  wrecks, hulk clusters, research caches, beacons, rifts and crystalline xenoliths.
+- Runtime server mods can be deactivated from the dashboard **MODS** tab. Deactivation restores the
+  base content hash and reconnects pilots. Added `mods/support_repair.mod.json`, which repairs
+  nearby friendly/civilian NPC hulls for credits, and `mods/t0_platforms.mod.json`, which allows
+  factories, claims and mining platforms in tier-0 systems.
+- Server admin broadcasts are now labelled `[Server-Admin]` in chat and notices.
 - Unified online sessions: the co-op/versus split and mode command are gone. Every session shares
   one galaxy, and player-vs-player damage is only accepted in tier 2+ systems (tier 0-1 is safe).
 - The dedicated-server dashboard now renders every read feed graphically: market prices, spreads,

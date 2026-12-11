@@ -5421,7 +5421,10 @@ func is_core_system(system_id: String) -> bool:
 func can_own_system(system_id: String = "") -> bool:
 	if system_id.is_empty():
 		system_id = current_system
-	return bool(DB.system_data(system_id).get("claimable", false)) and system_id != "sol"
+	var data := DB.system_data(system_id)
+	if bool(DB.balance.get("allow_t0_construction", false)) and int(data.get("tier", 99)) == 0:
+		return true
+	return bool(data.get("claimable", false)) and system_id != "sol"
 
 
 func outpost_limit() -> int:
@@ -5432,7 +5435,7 @@ func outpost_deploy_reason(system_id: String = "") -> String:
 	if system_id.is_empty():
 		system_id = current_system
 	if not can_own_system(system_id):
-		return "Sol is communal space - no player-owned factories"
+		return "communal space - no player-owned factories"
 	if outpost_count(system_id) >= OUTPOST_LIMIT_PER_SYSTEM:
 		return "One player-owned factory per system"
 	if item_count("outpost_kit") <= 0:

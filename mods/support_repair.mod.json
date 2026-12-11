@@ -1,0 +1,14 @@
+{
+  "id": "support_repair",
+  "name": "Support Repair Contract",
+  "version": "1.0.0",
+  "author": "Orebound",
+  "description": "Runtime server mod. Repairs nearby friendly and civilian NPC hulls every couple of seconds and pays the pilot credits for the service. Activate from the dedicated-server MODS tab.",
+  "balance": {
+    "support_repair_enabled": true,
+    "support_repair_radius": 900.0,
+    "support_repair_amount": 8.0,
+    "support_repair_interval": 2.0,
+    "support_repair_credits": 2.0
+  }
+}

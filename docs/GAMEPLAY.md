@@ -216,10 +216,11 @@ is self-insured, so a policy cannot be farmed for free credits.
 
 Multiplayer adds **sector chat**: press `T`, type, and press Enter. Commands are `/help`, `/who`,
 `/leaderboard`, `/w <pilot> <text>` and `/me <action>`. Chat sits in the bottom-left corner and
-can be collapsed with its minimize button; while docked it appears below the left-hand mission
-log. The Fleet tab lists online pilots and the session leaderboard, and `/api/orders` plus
-`/api/chat` expose exchange and social snapshots. See `docs/feature_comparison.md` for the full
-comparison and the remaining gap list.
+can be collapsed with its minimize button; it stays visible and can be opened while docked,
+appearing below the left-hand mission log. Admin broadcast messages are labelled
+`[Server-Admin]`. The Fleet tab lists online pilots and the session leaderboard, and
+`/api/orders` plus `/api/chat` expose exchange and social snapshots. See
+`docs/feature_comparison.md` for the full comparison and the remaining gap list.
 
 ### Social ledger: corporations, contracts, trade and territory
 
@@ -587,6 +588,9 @@ nearer search band and the deep band. Anomalies stay off the minimap until the s
 scanner range; once noticed, an off-screen site gets a gold screen-edge arrow with its name
 and distance. Fly close and press **R** to salvage. Each site has deterministic loot, credit
 and research payouts and a possible hull hazard, and is marked resolved permanently in the save.
+Each anomaly type renders a matching procedural model: broken freighter and warship hulls,
+clustered hulk wrecks, a solar-panelled research cache, a dish beacon, a fold ring or crystal
+shards.
 
 Each planet also seeds a one-shot **Research Cache** in nearby orbit, positioned randomly per
 galaxy seed; scanning it pays research and a little salvage. Rare systems additionally hide a

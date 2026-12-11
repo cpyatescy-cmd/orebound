@@ -10,6 +10,7 @@ var faction_id := "concord"
 var role := "miner"
 var system_id := "sol"
 var color := Color("#4fd1ff")
+var _base_color := Color("#4fd1ff")
 var display_name := "Faction Ship"
 var state := "seek"
 var timer := 0.0
@@ -50,6 +51,7 @@ func configure(p_main, p_faction: String, p_role: String, p_system: String) -> v
 	else:
 		state = "seek"
 	var npc_tint := String(DB.balance.get("npc_ship_color", ""))
+	_base_color = color
 	if not npc_tint.is_empty():
 		color = Color(npc_tint)
 
@@ -59,6 +61,10 @@ func set_npc_color(npc_color: Color) -> void:
 	if _tag != null and is_instance_valid(_tag):
 		_tag.add_theme_color_override("font_color", color)
 	queue_redraw()
+
+
+func reset_npc_color() -> void:
+	set_npc_color(_base_color)
 
 
 func _ready() -> void:

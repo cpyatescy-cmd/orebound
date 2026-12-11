@@ -14,6 +14,7 @@ signal invite_ready(code: String)
 signal notice(text: String)
 signal chat_received(from_name: String, text: String, channel: String)
 signal mod_activated(package: Dictionary)
+signal mod_deactivated(id: String)
 
 const MAX_PLAYERS := 8
 const DEFAULT_PORT := 8790
@@ -97,7 +98,12 @@ func connection_ready() -> bool:
 
 
 func online_count() -> int:
-	return players.size()
+	var count := 0
+	for peer_id in players.keys():
+		if is_server and int(peer_id) == 1:
+			continue
+		count += 1
+	return count
 
 
 func host_game(p_name: String, p_port: int = DEFAULT_PORT, p_avatar: String = "vey") -> bool:
@@ -122,7 +128,8 @@ func host_game(p_name: String, p_port: int = DEFAULT_PORT, p_avatar: String = "v
 	peer_addresses.clear()
 	scores.clear()
 	_bind_multiplayer()
-	_register_player(1, host_name, p_avatar)
+	if not is_server:
+		_register_player(1, host_name, p_avatar)
 	started_at = Time.get_ticks_msec()
 	_append_chat("SYSTEM", "Channel online. Press T to chat. /help lists commands.", "system")
 	invite_ready.emit(invite_code)
@@ -620,10 +627,10 @@ func publish_local_state() -> void:
 		if ship_obj != null and is_instance_valid(ship_obj):
 			pos = ship_obj.global_position
 			rot = ship_obj.rotation
-	if is_host:
+	if is_host and not is_server:
 		_apply_remote_state(1, pos, rot, Game.current_system, Game.credits)
 		rpc("apply_remote_state", 1, pos, rot, Game.current_system, Game.credits)
-	else:
+	elif not is_host:
 		rpc_id(1, "submit_state", pos, rot, Game.current_system, Game.credits)
 
 
@@ -648,7 +655,7 @@ func activate_runtime_mod(package: Dictionary) -> Dictionary:
 	players.clear()
 	peer_addresses.clear()
 	scores.clear()
-	if host_record is Dictionary and not host_record.is_empty():
+	if host_record is Dictionary and not host_record.is_empty() and not is_server:
 		players[1] = host_record
 		peer_addresses["1"] = ""
 		scores["1"] = 0
@@ -661,6 +668,45 @@ func activate_runtime_mod(package: Dictionary) -> Dictionary:
 		ServerLog.info("Runtime mod activated: %s (%d clients reconnecting)" % [id, clients])
 	return {
 		"ok": true, "id": id, "clients": clients,
+		"content_hash": DB.content_hash,
+	}
+
+
+func deactivate_runtime_mod(id: String = "") -> Dictionary:
+	## Host/server-only. Restores the base content set, asks clients to do the
+	## same and reconnect, and clears their roster entries so rejoin succeeds.
+	if not (is_host or is_server):
+		return { "ok": false, "error": "only the host or dedicated server can deactivate mods" }
+	if not DB.has_runtime_mod():
+		return { "ok": false, "error": "no runtime mod is active" }
+	var active_id := String(DB.runtime_mod_package.get("id", ""))
+	if not id.is_empty() and id != active_id:
+		return { "ok": false, "error": "mod is not active" }
+	if not DB.deactivate_runtime_balance_mod(active_id):
+		return { "ok": false, "error": "mod could not be deactivated" }
+	var clients := 0
+	for peer_id in players.keys():
+		var pid := int(peer_id)
+		if pid == 1:
+			continue
+		rpc_id(pid, "mod_deactivate", active_id)
+		clients += 1
+	var host_record = players.get(1, {})
+	players.clear()
+	peer_addresses.clear()
+	scores.clear()
+	if host_record is Dictionary and not host_record.is_empty() and not is_server:
+		players[1] = host_record
+		peer_addresses["1"] = ""
+		scores["1"] = 0
+	players_changed.emit(players)
+	rpc("sync_players", players)
+	mod_deactivated.emit(active_id)
+	notice.emit("Server mod deactivated: %s. %d pilot(s) reconnecting." % [active_id, clients])
+	if ServerLog.enabled:
+		ServerLog.info("Runtime mod deactivated: %s (%d clients reconnecting)" % [active_id, clients])
+	return {
+		"ok": true, "id": active_id, "clients": clients,
 		"content_hash": DB.content_hash,
 	}
 
@@ -701,6 +747,19 @@ func mod_rejoin(package: Dictionary) -> void:
 	_rejoin_avatar = _pending_avatar
 	_rejoin_timer = 2.0
 	notice.emit("Server activated %s. Reconnecting to receive the new mod set…" % String(package.get("name", package.get("id", "mod"))))
+
+
+@rpc("authority", "call_remote", "reliable")
+func mod_deactivate(id: String) -> void:
+	if not DB.deactivate_runtime_balance_mod(id):
+		notice.emit("Server mod could not be deactivated locally")
+		return
+	mod_deactivated.emit(id)
+	_rejoin_code = invite_code
+	_rejoin_name = _pending_name
+	_rejoin_avatar = _pending_avatar
+	_rejoin_timer = 2.0
+	notice.emit("Server deactivated %s. Reconnecting with base content..." % id)
 
 
 # ---------------------------------------------------------------- chat / social
@@ -758,7 +817,12 @@ func chat_lines(limit: int = 8) -> Array:
 			String(entry.get("time", "")), String(entry.get("from", "")), String(entry.get("text", "")),
 		]
 		if String(entry.get("channel", "")) == "system":
-			line = "[%s] %s" % [String(entry.get("time", "")), String(entry.get("text", ""))]
+			if String(entry.get("from", "")) == "SYSTEM":
+				line = "[%s] %s" % [String(entry.get("time", "")), String(entry.get("text", ""))]
+			else:
+				line = "[%s] %s %s" % [
+					String(entry.get("time", "")), String(entry.get("from", "")), String(entry.get("text", "")),
+				]
 		elif String(entry.get("channel", "")) == "emote":
 			line = "[%s] * %s %s" % [
 				String(entry.get("time", "")), String(entry.get("from", "")), String(entry.get("text", "")),
@@ -959,6 +1023,8 @@ func server_snapshot() -> Dictionary:
 func players_snapshot() -> Array:
 	var out: Array = []
 	for peer_id in players.keys():
+		if is_server and int(peer_id) == 1:
+			continue
 		var p: Dictionary = players[peer_id]
 		out.append({
 			"peer_id": int(peer_id),
@@ -1047,8 +1113,8 @@ func run_command(line: String) -> String:
 				out = "usage: say <text>"
 			else:
 				if active():
-					rpc("server_message", text)
-				_broadcast_chat("ADMIN", text, "system")
+					rpc("server_message", "[Server-Admin] %s" % text)
+				_broadcast_chat("[Server-Admin]", text, "system")
 				out = "broadcast: %s" % text
 		"save":
 			out = "save ok" if Game.save_game() else "save failed"
