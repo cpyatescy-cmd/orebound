@@ -38,6 +38,8 @@ being tuned and the story is still growing.
   escorts, officers and bounty contracts.
 - **Follow the story** through the First Light introduction and three interlocking arcs.
 - **Play together** in co-op or versus, or run a headless dedicated server.
+- **Monitor and administer** the server from a live browser dashboard with players, stats,
+  debug-log tail and admin commands.
 
 ## Gallery
 
@@ -112,7 +114,7 @@ Mobile setup and exports are covered in [docs/MOBILE.md](docs/MOBILE.md).
 
 Orebound is a public alpha at **0.4alpha9**.
 
-- The headless suite currently runs **990 checks with 0 failures**.
+- The headless suite currently runs **976 checks with 0 failures**.
 - CI runs on every push and pull request.
 - A nightly prerelease builds Windows, Linux and Android.
 - A weekly versioned release bumps the alpha number and publishes the same platform set.

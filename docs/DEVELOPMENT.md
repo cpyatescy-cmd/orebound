@@ -14,8 +14,6 @@ tools/report_relay/        Cloudflare Worker for anonymous client reports
 docs/MOBILE.md             Android Studio/JDK 17 build guide
 docs/REPORTING.md          Crash-report payload, queue and transport guide
 docs/AUTOMATION.md         Public reporting, triage, autofix and nightly pipelines
-tools/capture_visuals.ps1  Captures flight/belt/hub/combat/gallery/ships/station/factory/menu
-assets/visuals/            Optional pre-rendered art sets (see its README)
 scenes/main.tscn           Single root node; the world is built in code
 scripts/
   autoloads/
@@ -34,14 +32,6 @@ scripts/
     net.gd                 Host/client invite codes, eight-player RPC relay, sector chat,
                            leaderboard, dedicated server, admin console and snapshots
     market_api.gd          Local HTTP API for markets, factories, orders, chat and server data
-    visuals.gd             Filmic presentation stack: glow, grading, vignette, procedural
-                           nebula and 2D practical lights, with auto/high/balanced/low tiers
-  world/views/
-    unit_view.gd           Shared optional sprite layer (albedo/normal/specular) + fallback rules
-    hull_art.gd            Twelve reference hull silhouettes (six player/NPC, six pirate)
-    ship_view.gd           Player hull, shield ring and weapon feedback
-    station_view.gd        Station hull and docking envelope
-    asteroid_view.gd       Faceted rock, ore patches, volatile warning and burst rings
   world/
     main.gd                Builds systems, flight loop, docking, outposts, faction ships,
                            pirates, escorts, anomalies and the selftest
@@ -56,8 +46,7 @@ scripts/
     anomaly.gd             Pulsing derelict / anomaly salvage sites
     logistics_ship.gd      Visible hauler, ore-barge and export freighter traffic
     station.gd             Modular industrial hub / outpost models and docking radius
-    starfield.gd            Parallax star layers with colour temperature and halos
-    nebula_backdrop.gd      Procedural nebula backdrop (NoiseTexture2D + shader)
+    starfield.gd           Parallax star layers
     cosmetics.gd           Star, planet and survey-beacon props
   ui/
     hud.gd                 Status, hull/shield/cargo/fuel, heat, platforms, events,
@@ -83,7 +72,6 @@ scripts/
     contract_service.gd    Timed and bounty contracts
     outfitting_service.gd  Loadouts and blueprint research
     economy_service.gd     Prices, factions, events, trade, smuggling and shortages
-    visual_assets.gd       Optional albedo/normal/specular resolver for presentation views
     game_crash_logger.gd   Godot Logger bridge for engine errors and stack traces
     mod_loader.gd          Data-only mod discovery and JSON merge rules
 data/
@@ -182,15 +170,24 @@ http://127.0.0.1:8787/api/chat
 http://127.0.0.1:8787/api/mods
 http://127.0.0.1:8787/api/content
 http://127.0.0.1:8787/api/server
+http://127.0.0.1:8787/api/server/dashboard
+http://127.0.0.1:8787/api/server/logs
 http://127.0.0.1:8787/api/players
 http://127.0.0.1:8787/api/health
 ```
 
-Open `http://127.0.0.1:8787/` in a browser for links to both auto-refreshing pages, or open
-`web/market.html` / `web/factory.html` directly. The market page shows buy/sell prices, stock,
-pressure and event modifiers; the factory page shows factory status, module health,
-per-item/per-recipe production rates, asteroid claims, platform reserves, and connected-player/
-server data. Both pages refresh automatically and use CORS-friendly JSON.
+Open `http://127.0.0.1:8787/` in a browser for links to the auto-refreshing pages, or open
+`web/market.html`, `web/factory.html` and `web/server.html` directly. The market page shows
+buy/sell prices, stock, pressure and event modifiers; the factory page shows factory status,
+module health, per-item/per-recipe production rates, asteroid claims, platform reserves, and
+connected-player/server data. The server page shows players, server stats, live debug-log tail
+and an admin console; it takes the `?token=` value printed by the dedicated server. All pages
+refresh automatically and use CORS-friendly JSON.
+
+Admin command requests are `POST /api/admin/command` with an `X-Admin-Token` header and a JSON
+body such as `{"command":"status"}`. The token is generated when a host or dedicated server
+starts and is printed in the console as part of the `/server.html?token=...` URL. The API binds
+to `127.0.0.1` only.
 
 ## Debug and crash logs
 
@@ -257,7 +254,7 @@ construction, and save/load round-tripping with the versioned schema:
 .\play.ps1 -Headless -Test
 ```
 
-The current suite is **883 checks, 0 failures**.
+The current suite is **869 checks, 0 failures**.
 
 You can also regenerate the preview images:
 
