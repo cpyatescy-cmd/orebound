@@ -215,9 +215,11 @@ insurance for 8% of the hull value that pays 55% if that ship is destroyed. The 
 is self-insured, so a policy cannot be farmed for free credits.
 
 Multiplayer adds **sector chat**: press `T`, type, and press Enter. Commands are `/help`, `/who`,
-`/leaderboard`, `/w <pilot> <text>` and `/me <action>`. The Fleet tab lists online pilots and the
-session leaderboard, and `/api/orders` plus `/api/chat` expose exchange and social snapshots.
-See `docs/feature_comparison.md` for the full comparison and the remaining gap list.
+`/leaderboard`, `/w <pilot> <text>` and `/me <action>`. Chat sits in the bottom-left corner and
+can be collapsed with its minimize button; while docked it appears below the left-hand mission
+log. The Fleet tab lists online pilots and the session leaderboard, and `/api/orders` plus
+`/api/chat` expose exchange and social snapshots. See `docs/feature_comparison.md` for the full
+comparison and the remaining gap list.
 
 ### Social ledger: corporations, contracts, trade and territory
 

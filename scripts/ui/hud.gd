@@ -55,6 +55,9 @@ var _nav_text: Label
 var _chat_panel: PanelContainer
 var _chat_label: Label
 var _chat_input: LineEdit
+var _chat_body: VBoxContainer
+var _chat_minimize_btn: Button
+var _chat_minimized := false
 
 var _track_box: VBoxContainer
 var _track_name: Label
@@ -98,8 +101,6 @@ var _toast_tween: Tween
 var _toast_y := TOAST_HOME_Y
 var _toast_width := 800.0
 var _status_panel: Control
-var _help_panel: Control
-var _last_layout_viewport := Vector2.ZERO
 var _last_touch_ui := false
 
 var _ticker_layer: CanvasLayer
@@ -474,13 +475,6 @@ func _apply_log_visibility() -> void:
 
 
 func _build_bottom_bar() -> void:
-	var help := _panel(_root, Vector2(18, 744), Vector2(0, 0))
-	_help_panel = help.get_parent() as Control
-	_label(help, "W / S   thrust / brake", 11, MUTED)
-	_label(help, "A / D   rotate      E   mining view", 11, MUTED)
-	_label(help, "R   scan / analyse      F   dock      J   jump portal", 11, MUTED)
-	_label(help, "SPACE   fire weapons      B   deploy      F5 / F9 save / load", 11, MUTED)
-
 	_prompt = Label.new()
 	_prompt.position = Vector2(380, 688)
 	_prompt.size = Vector2(840, 30)
@@ -565,8 +559,8 @@ func _build_ticker() -> void:
 
 func _build_chat() -> void:
 	_chat_panel = PanelContainer.new()
-	_chat_panel.position = Vector2(380, 520)
-	_chat_panel.custom_minimum_size = Vector2(382, 150)
+	_chat_panel.position = Vector2(18, 700)
+	_chat_panel.custom_minimum_size = Vector2(420, 150)
 	_chat_panel.visible = false
 	_chat_panel.mouse_filter = Control.MOUSE_FILTER_PASS
 	var sb := StyleBoxFlat.new()
@@ -585,30 +579,57 @@ func _build_chat() -> void:
 	v.add_theme_constant_override("separation", 4)
 	_chat_panel.add_child(v)
 	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 6)
 	v.add_child(head)
 	_label(head, "SECTOR CHAT", 11, ACCENT)
 	var hint := _label(head, "T to talk", 10, MUTED)
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_chat_minimize_btn = Button.new()
+	_chat_minimize_btn.text = "-"
+	_chat_minimize_btn.flat = true
+	_chat_minimize_btn.focus_mode = Control.FOCUS_NONE
+	_chat_minimize_btn.custom_minimum_size = Vector2(24, 20)
+	_chat_minimize_btn.add_theme_font_size_override("font_size", 13)
+	_chat_minimize_btn.add_theme_color_override("font_color", MUTED)
+	_chat_minimize_btn.tooltip_text = "Minimize sector chat"
+	_chat_minimize_btn.pressed.connect(_toggle_chat_minimized)
+	head.add_child(_chat_minimize_btn)
 
+	_chat_body = VBoxContainer.new()
+	_chat_body.add_theme_constant_override("separation", 4)
+	v.add_child(_chat_body)
 	_chat_label = Label.new()
-	_chat_label.custom_minimum_size = Vector2(360, 92)
+	_chat_label.custom_minimum_size = Vector2(330, 92)
 	_chat_label.add_theme_font_size_override("font_size", 11)
 	_chat_label.add_theme_color_override("font_color", TEXT)
 	_chat_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_chat_label.clip_text = true
 	_chat_label.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 	_chat_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	v.add_child(_chat_label)
+	_chat_body.add_child(_chat_label)
 
 	_chat_input = LineEdit.new()
 	_chat_input.visible = false
 	_chat_input.placeholder_text = "Message  //  Enter sends  //  Esc cancels"
-	_chat_input.custom_minimum_size = Vector2(360, 26)
+	_chat_input.custom_minimum_size = Vector2(330, 26)
 	_chat_input.add_theme_font_size_override("font_size", 12)
 	_chat_input.text_submitted.connect(_submit_chat)
 	_chat_input.focus_exited.connect(_close_chat_input)
-	v.add_child(_chat_input)
+	_chat_body.add_child(_chat_input)
+
+
+func _toggle_chat_minimized() -> void:
+	_chat_minimized = not _chat_minimized
+	if _chat_body != null and is_instance_valid(_chat_body):
+		_chat_body.visible = not _chat_minimized
+	if _chat_minimize_btn != null and is_instance_valid(_chat_minimize_btn):
+		_chat_minimize_btn.text = "+" if _chat_minimized else "-"
+		_chat_minimize_btn.tooltip_text = "Expand sector chat" if _chat_minimized else "Minimize sector chat"
+	if _chat_panel != null and is_instance_valid(_chat_panel):
+		_chat_panel.custom_minimum_size = Vector2(0, 34 if _chat_minimized else 150)
+	_last_log_viewport = Vector2.ZERO
+	_update_log_panel_position()
 
 
 func _build_npc_offer() -> void:
@@ -1173,12 +1194,15 @@ func _on_chat_received(_from_name: String, _text: String, _channel: String) -> v
 func _update_chat_visibility() -> void:
 	if _chat_panel == null:
 		return
-	var should_show := Net.active() and Game.current_station_key.is_empty() \
+	var docked := not Game.current_station_key.is_empty()
+	var should_show := Net.active() and not (docked and Game.is_mobile()) \
 		and not Game.ui_menu_open and not get_tree().paused and not Game.dialogue_busy()
 	if _chat_panel.visible != should_show:
 		_chat_panel.visible = should_show
 		if should_show:
 			_refresh_chat()
+			_last_log_viewport = Vector2.ZERO
+			_update_log_panel_position()
 	if not should_show and _chat_input != null and _chat_input.visible:
 		_close_chat_input()
 
@@ -1523,13 +1547,16 @@ func _update_log_panel_position() -> void:
 	if width <= 1.0:
 		width = 358.0
 	width = maxf(width, 358.0)
-	# Top-left status, top-right mission log and the flight prompts.
+	# Top-left status, top-right mission log in flight; docked mission log moves
+	# to the left column with sector chat below it.
 	if _status_panel != null and is_instance_valid(_status_panel):
 		_status_panel.position = Vector2(left, top)
-	_objectives_panel.position = Vector2(maxf(left, vp.x - width - right), top)
-	if _help_panel != null and is_instance_valid(_help_panel):
-		_help_panel.visible = not touch and not dialogue
-		_help_panel.position = Vector2(left, vp.y - 156.0 - bottom)
+	var docked := not Game.current_station_key.is_empty()
+	var log_top := top
+	if docked:
+		_objectives_panel.position = Vector2(left, log_top)
+	else:
+		_objectives_panel.position = Vector2(maxf(left, vp.x - width - right), top)
 	if _prompt != null and is_instance_valid(_prompt):
 		var prompt_w := 600.0 if touch else 840.0
 		_prompt.size.x = prompt_w
@@ -1553,8 +1580,19 @@ func _update_log_panel_position() -> void:
 			_toast_y = _toast_home_y()
 			_toast_panel.position.y = _toast_y
 	if _chat_panel != null and is_instance_valid(_chat_panel):
-		var chat_w := 560.0 if mobile else 840.0
-		_chat_panel.position = Vector2((vp.x - chat_w) * 0.5, vp.y - (360.0 if mobile else 380.0) - bottom)
+		var chat_w := minf(358.0 if docked else (420.0 if not mobile else 560.0),
+			maxf(240.0, vp.x - left - right))
+		var chat_h := 34.0 if _chat_minimized else 150.0
+		_chat_panel.custom_minimum_size = Vector2(chat_w, chat_h)
+		_chat_panel.size.x = chat_w
+		if docked:
+			var log_h := maxf(_objectives_panel.size.y,
+				_objectives_panel.get_combined_minimum_size().y)
+			var chat_y := log_top + log_h + 10.0
+			chat_y = minf(chat_y, vp.y - chat_h - bottom)
+			_chat_panel.position = Vector2(left, maxf(log_top, chat_y))
+		else:
+			_chat_panel.position = Vector2(left, vp.y - chat_h - bottom)
 	if _offer_panel != null and is_instance_valid(_offer_panel):
 		if mobile:
 			var ow := minf(620.0, vp.x - 48.0)
@@ -1616,7 +1654,7 @@ func _update_docked_state() -> void:
 		if _log_title != null:
 			_log_title.text = "MISSION LOG  //  DOCKED"
 		if _objectives_scroll != null:
-			_objectives_scroll.custom_minimum_size = Vector2(330, 430)
+			_objectives_scroll.custom_minimum_size = Vector2(330, 300)
 	else:
 		_log_expanded = not Game.is_mobile()
 		if _log_title != null:

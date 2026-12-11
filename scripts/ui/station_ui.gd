@@ -278,14 +278,15 @@ func _input(event: InputEvent) -> void:
 		if _dragging:
 			var delta: Vector2 = mouse - _drag_mouse
 			var pos: Vector2 = _drag_origin + delta
-			pos.x = clampf(pos.x, 6.0, maxf(6.0, vp.x - _log_reserve() - MIN_WINDOW.x - 6.0))
+			pos.x = clampf(pos.x, _log_reserve() + 18.0,
+				maxf(_log_reserve() + 18.0, vp.x - MIN_WINDOW.x - 18.0))
 			pos.y = clampf(pos.y, 6.0, vp.y - _win_rect.size.y - 6.0)
 			_win_rect.position = pos
 			_apply_window_rect()
 		elif _resizing:
 			var delta: Vector2 = mouse - _drag_mouse
 			var max_size := Vector2(
-				vp.x - _win_rect.position.x - _log_reserve() - 6.0,
+				vp.x - _win_rect.position.x - 18.0,
 				vp.y - _win_rect.position.y - 6.0
 			)
 			var sz: Vector2 = _drag_size + delta
@@ -363,15 +364,14 @@ func _mobile() -> bool:
 
 
 func _available_window_width(vp: Vector2) -> float:
-	# Pages share one width and always stop short of the mission-log reserve
-	# and the device's reported safe area (notch / rounded corners).
+	# The station pane sits to the right of the left-hand mission-log/chat rail.
 	var safe := Game.display_safe_insets(vp)
-	return maxf(0.0, vp.x - _win_rect.position.x - _log_reserve() - 6.0 - safe.z)
+	return maxf(0.0, vp.x - _win_rect.position.x - 18.0 - safe.z)
 
 
 func _log_reserve() -> float:
-	# Mobile/tablet stations use the full width; the mission log is hidden
-	# while docked so the station has the whole safe area.
+	# Desktop stations reserve the left column for the mission log and chat.
+	# Mobile/tablet stations use the full width and hide the docked log.
 	return 0.0 if Game.is_mobile() else MISSION_LOG_RESERVE
 
 
@@ -429,11 +429,11 @@ func _on_window_changed() -> void:
 	var safe := Game.display_safe_insets(vp)
 	var old_max_y := old_vp.y - _win_rect.position.y - 6.0
 	var fill_y := _win_rect.size.y >= old_max_y - 8.0
-	_win_rect.position.x = clampf(_win_rect.position.x, 6.0 + safe.x,
-		maxf(6.0 + safe.x, vp.x - MIN_WINDOW.x - _log_reserve() - 6.0 - safe.z))
+	_win_rect.position.x = clampf(_win_rect.position.x, _log_reserve() + 18.0 + safe.x,
+		maxf(_log_reserve() + 18.0 + safe.x, vp.x - MIN_WINDOW.x - 18.0 - safe.z))
 	_win_rect.position.y = clampf(_win_rect.position.y, 6.0 + safe.y,
 		maxf(6.0 + safe.y, vp.y - MIN_WINDOW.y - 6.0 - safe.w))
-	# Width is derived from the reserved mission-log gutter, never from page content.
+	# Width is derived from the space between the left rail and the right edge.
 	_win_rect.size.x = _available_window_width(vp)
 	var max_h := maxf(MIN_WINDOW.y, vp.y - _win_rect.position.y - 6.0 - safe.w)
 	if fill_y:
@@ -458,7 +458,7 @@ func _apply_window_rect() -> void:
 		_win_rect = _mobile_window_rect(vp)
 		_refresh_content_width_and_queue()
 	elif not _factory_mode:
-		_win_rect.position.x = maxf(_win_rect.position.x, 6.0 + safe.x)
+		_win_rect.position.x = maxf(_win_rect.position.x, _log_reserve() + 18.0 + safe.x)
 		_win_rect.position.y = maxf(_win_rect.position.y, 6.0 + safe.y)
 		_win_rect.size.x = _available_window_width(vp)
 		_refresh_content_width_and_queue()
@@ -619,8 +619,8 @@ func _rebuild() -> void:
 	if _mobile():
 		_win_rect = _mobile_window_rect(vp)
 	else:
-		_win_rect.position.x = clampf(_win_rect.position.x, 6.0,
-			maxf(6.0, vp.x - MIN_WINDOW.x - _log_reserve() - 6.0))
+		_win_rect.position.x = clampf(_win_rect.position.x, _log_reserve() + 18.0,
+			maxf(_log_reserve() + 18.0, vp.x - MIN_WINDOW.x - 18.0))
 		_win_rect.position.y = clampf(_win_rect.position.y, 6.0, vp.y - MIN_WINDOW.y - 6.0)
 		_win_rect.size.x = _available_window_width(vp)
 		_win_rect.size.y = clampf(_win_rect.size.y, MIN_WINDOW.y, vp.y - _win_rect.position.y - 6.0)
@@ -1315,8 +1315,8 @@ func _set_factory_mode(enabled: bool) -> void:
 			main.hud.set_factory_mode(true)
 	else:
 		var vp := _viewport_size()
-		_win_rect.position.x = clampf(_win_rect.position.x, 6.0,
-			maxf(6.0, vp.x - MIN_WINDOW.x - _log_reserve() - 6.0))
+		_win_rect.position.x = clampf(_win_rect.position.x, _log_reserve() + 18.0,
+			maxf(_log_reserve() + 18.0, vp.x - MIN_WINDOW.x - 18.0))
 		_win_rect.position.y = clampf(_win_rect.position.y, 6.0,
 			maxf(6.0, vp.y - MIN_WINDOW.y - 6.0))
 		_win_rect.size.x = _available_window_width(vp)

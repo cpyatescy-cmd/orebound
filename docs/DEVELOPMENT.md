@@ -187,7 +187,8 @@ refresh automatically and use CORS-friendly JSON.
 Admin command requests are `POST /api/admin/command` with an `X-Admin-Token` header and a JSON
 body such as `{"command":"status"}`. The token is generated when a host or dedicated server
 starts and is printed in the console as part of the `/server.html?token=...` URL. The API binds
-to `127.0.0.1` only.
+to `127.0.0.1` only. A client joining a session stops its local API so the host remains the only
+live server instance.
 
 ## Debug and crash logs
 
