@@ -7152,6 +7152,11 @@ func _run_selftest() -> void:
 	failures += _expect(Net.players_snapshot().size() == 1
 		and int(Net.players_snapshot()[0].get("peer_id", 0)) == 2,
 		"dedicated server is hidden from the player roster")
+	failures += _expect(Net._admin_default_spawn_peer() == 2,
+		"admin spawn defaults to the first active client")
+	Net.players.clear()
+	failures += _expect(Net.run_command("spawn pod credits 10").contains("no active player"),
+		"spawn requires an active pilot target")
 	Net.is_server = false
 	Net.players = {1: {"name": "Host", "system": "sol", "credits": 250, "score": 0, "host": true, "ready": true}}
 	Net.started_at = Time.get_ticks_msec()

@@ -1049,6 +1049,59 @@ func _admin_game_main():
 	return null
 
 
+func _admin_main_has_world() -> bool:
+	var main = _admin_game_main()
+	if main == null:
+		return false
+	var ship = main.get("ship")
+	return ship != null and is_instance_valid(ship)
+
+
+func _admin_default_spawn_peer() -> int:
+	if is_host and not is_server and _admin_main_has_world():
+		return 1
+	for peer_id in players.keys():
+		if int(peer_id) != 1:
+			return int(peer_id)
+	return 1 if is_host and not is_server else 0
+
+
+func _admin_dispatch(action: String, data: Dictionary, target_peer: int) -> String:
+	if target_peer <= 0:
+		return "no active player target"
+	if target_peer == 1 and not is_server:
+		return _admin_apply_action(action, data)
+	if not players.has(target_peer):
+		return "no active player #%d" % target_peer
+	rpc_id(target_peer, "admin_action", action, data)
+	var rec: Dictionary = players.get(target_peer, {})
+	return "queued %s for #%d %s" % [action, target_peer, String(rec.get("name", "Pilot"))]
+
+
+func _admin_apply_action(action: String, data: Dictionary) -> String:
+	var main = _admin_game_main()
+	if main == null:
+		return "spawn/grant requires a live game world"
+	match action:
+		"spawn_ship":
+			return String(main.admin_spawn_ship(String(data.get("kind", "pirate")), int(data.get("tier", -1))))
+		"spawn_station":
+			return String(main.admin_spawn_station(String(data.get("tier", "hub")), String(data.get("name", ""))))
+		"spawn_pod":
+			return String(main.admin_spawn_pod(String(data.get("item", "credits")),
+				int(data.get("amount", 0)), int(data.get("credits", 0))))
+		"grant":
+			return String(main.admin_grant(String(data.get("item", "credits")), int(data.get("amount", 0))))
+	return "unknown admin action"
+
+
+@rpc("authority", "call_remote", "reliable")
+func admin_action(action: String, data: Dictionary) -> void:
+	var result := _admin_apply_action(action, data)
+	notice.emit("[Server-Admin] %s" % result)
+	print("[ADMIN] %s" % result)
+
+
 func run_command(line: String) -> String:
 	var trimmed := line.strip_edges()
 	if trimmed.is_empty():
@@ -1056,11 +1109,18 @@ func run_command(line: String) -> String:
 	var bits := trimmed.split(" ", false)
 	var cmd := String(bits[0]).to_lower()
 	var args := bits.slice(1)
-	var admin_main = _admin_game_main()
+	var command_args := args.duplicate()
+	var target_peer := 0
+	for i in range(command_args.size() - 1):
+		if String(command_args[i]).to_lower() == "peer" and String(command_args[i + 1]).is_valid_int():
+			target_peer = int(command_args[i + 1])
+			command_args.remove_at(i + 1)
+			command_args.remove_at(i)
+			break
 	var out := ""
 	match cmd:
 		"help":
-			out = "commands: help | status | players | mods | content | log | pvp | spawn <ship|station|pod> | give <item|credits> <n> | seed <n> | kick <peer> | say <text> | save | stop"
+			out = "commands: help | status | players | mods | content | log | pvp | spawn <ship|station|pod> [peer <id>] | give <item|credits> <n> [peer <id>] | seed <n> | kick <peer> | say <text> | save | stop"
 		"status":
 			var snap := server_snapshot()
 			out = "mode=%s online=%d/%d seed=%d port=%d uptime=%ds" % [
@@ -1101,34 +1161,51 @@ func run_command(line: String) -> String:
 		"pvp":
 			out = "PVP: allowed in tier %d+ systems only (system tiers gate player damage)." % PVP_MIN_TIER
 		"spawn":
-			if admin_main == null:
-				out = "spawn requires a live hosted game world"
-			elif args.is_empty():
-				out = "usage: spawn ship <kind> [tier] | spawn station [tier] [name] | spawn pod <item|credits> <amount> [credits]"
+			if command_args.is_empty():
+				out = "usage: spawn ship <kind> [tier] | spawn station [tier] [name] | spawn pod <item|credits> <amount> [credits] | add peer <id>"
 			else:
-				var what := String(args[0]).to_lower()
-				if what == "ship":
-					var kind := String(args[1]) if args.size() > 1 else "pirate"
-					var ship_tier := int(args[2]) if args.size() > 2 and String(args[2]).is_valid_int() else -1
-					out = String(admin_main.admin_spawn_ship(kind, ship_tier))
-				elif what == "station":
-					var st_tier := String(args[1]).to_lower() if args.size() > 1 else "hub"
-					var st_name := " ".join(args.slice(2)) if args.size() > 2 else ""
-					out = String(admin_main.admin_spawn_station(st_tier, st_name))
-				elif what == "pod":
-					var item_id := String(args[1]) if args.size() > 1 else "credits"
-					var amount := int(args[2]) if args.size() > 2 and String(args[2]).is_valid_int() else 0
-					var credits := int(args[3]) if args.size() > 3 and String(args[3]).is_valid_int() else 0
-					out = String(admin_main.admin_spawn_pod(item_id, amount, credits))
+				var spawn_target := target_peer if target_peer > 0 else _admin_default_spawn_peer()
+				if spawn_target <= 0:
+					out = "no active player to spawn near (connect a pilot or add peer <id>)"
 				else:
-					out = "usage: spawn ship <kind> [tier] | spawn station [tier] [name] | spawn pod <item|credits> <amount> [credits]"
+					var what := String(command_args[0]).to_lower()
+					var spawn_data := {}
+					var action := ""
+					if what == "ship":
+						action = "spawn_ship"
+						spawn_data = {
+							"kind": String(command_args[1]) if command_args.size() > 1 else "pirate",
+							"tier": int(command_args[2]) if command_args.size() > 2 and String(command_args[2]).is_valid_int() else -1,
+						}
+					elif what == "station":
+						action = "spawn_station"
+						spawn_data = {
+							"tier": String(command_args[1]).to_lower() if command_args.size() > 1 else "hub",
+							"name": " ".join(command_args.slice(2)) if command_args.size() > 2 else "",
+						}
+					elif what == "pod":
+						action = "spawn_pod"
+						spawn_data = {
+							"item": String(command_args[1]) if command_args.size() > 1 else "credits",
+							"amount": int(command_args[2]) if command_args.size() > 2 and String(command_args[2]).is_valid_int() else 0,
+							"credits": int(command_args[3]) if command_args.size() > 3 and String(command_args[3]).is_valid_int() else 0,
+						}
+					else:
+						out = "usage: spawn ship <kind> [tier] | spawn station [tier] [name] | spawn pod <item|credits> <amount> [credits] | add peer <id>"
+					if not action.is_empty():
+						out = String(_admin_dispatch(action, spawn_data, spawn_target))
 		"give", "grant":
-			if admin_main == null:
-				out = "give requires a live hosted game world"
-			elif args.size() < 2 or not String(args[1]).is_valid_int():
-				out = "usage: give <item|credits> <positive amount>"
+			if command_args.size() < 2 or not String(command_args[1]).is_valid_int():
+				out = "usage: give <item|credits> <positive amount> [peer <id>]"
 			else:
-				out = String(admin_main.admin_grant(String(args[0]), int(args[1])))
+				var grant_target := target_peer if target_peer > 0 else _admin_default_spawn_peer()
+				if grant_target <= 0:
+					out = "no active player to grant to (connect a pilot or add peer <id>)"
+				else:
+					out = String(_admin_dispatch("grant", {
+						"item": String(command_args[0]),
+						"amount": int(command_args[1]),
+					}, grant_target))
 		"seed":
 			if args.is_empty() or not String(args[0]).is_valid_int():
 				out = "usage: seed <number>"
