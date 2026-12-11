@@ -45,6 +45,7 @@ var base_content_hash: String = ""
 var runtime_mod_package: Dictionary = {}
 var _runtime_mod_active := false
 var _content_base: Dictionary = {}
+var _pristine_base: Dictionary = {}
 var _mod_loader = ModLoaderScript.new()
 var _validator = ContentValidatorScript.new()
 
@@ -104,6 +105,7 @@ func _ready() -> void:
 		content_warnings.append(String(warning))
 	content_hash = _validator.content_hash(base)
 	_content_base = base.duplicate(true)
+	_pristine_base = base.duplicate(true)
 	base_content_hash = content_hash
 
 	items = base.get("items", {})
@@ -199,9 +201,9 @@ func has_runtime_mod() -> bool:
 
 
 func activate_runtime_balance_mod(package: Dictionary) -> bool:
-	## Apply a server-supplied balance patch at runtime. This is intentionally
-	## narrow: the shared dashboard test mods only need balance keys such as
-	## npc_ship_color. Clients receive the same package and derive the same hash.
+	## Apply a server-supplied balance patch at runtime. The patch is applied to
+	## a pristine copy of the loaded content set, so activating another package
+	## or deactivating restores the base data cleanly.
 	if package.is_empty():
 		return false
 	var id := String(package.get("id", "")).strip_edges()
@@ -210,20 +212,18 @@ func activate_runtime_balance_mod(package: Dictionary) -> bool:
 	var patch = package.get("balance", {})
 	if not (patch is Dictionary) or (patch as Dictionary).is_empty():
 		return false
-	var tint = patch.get("npc_ship_color", null)
-	if tint != null and not Color.html_is_valid(String(tint)):
+	if not _runtime_patch_valid(patch):
 		return false
-	if _content_base.is_empty():
+	if _pristine_base.is_empty():
 		return false
+	_content_base = _pristine_base.duplicate(true)
 	var base_balance: Dictionary = _content_base.get("balance", {})
 	_content_base["balance"] = _mod_loader._merge_value(base_balance, patch)
 	balance = (_content_base.get("balance", {}) as Dictionary).duplicate(true)
 	content_hash = _validator.content_hash(_content_base)
 	_runtime_mod_active = true
 	runtime_mod_package = package.duplicate(true)
-	for i in range(mods.size() - 1, -1, -1):
-		if String(mods[i].get("id", "")) == id:
-			mods.remove_at(i)
+	_remove_runtime_mod_entries()
 	mods.append({
 		"id": id,
 		"name": String(package.get("name", id)),
@@ -235,6 +235,40 @@ func activate_runtime_balance_mod(package: Dictionary) -> bool:
 		"data_files": ["balance"],
 		"runtime": true,
 	})
+	return true
+
+
+func deactivate_runtime_balance_mod(id: String = "") -> bool:
+	if not _runtime_mod_active or _pristine_base.is_empty():
+		return false
+	if not id.is_empty() and String(runtime_mod_package.get("id", "")) != id:
+		return false
+	_content_base = _pristine_base.duplicate(true)
+	balance = (_content_base.get("balance", {}) as Dictionary).duplicate(true)
+	content_hash = _validator.content_hash(_content_base)
+	_runtime_mod_active = false
+	runtime_mod_package.clear()
+	_remove_runtime_mod_entries()
+	return true
+
+
+func _remove_runtime_mod_entries() -> void:
+	for i in range(mods.size() - 1, -1, -1):
+		if bool(mods[i].get("runtime", false)):
+			mods.remove_at(i)
+
+
+func _runtime_patch_valid(patch: Dictionary) -> bool:
+	var tint = patch.get("npc_ship_color", null)
+	if tint != null and not Color.html_is_valid(String(tint)):
+		return false
+	if patch.has("support_repair_enabled") and not (patch["support_repair_enabled"] is bool):
+		return false
+	for key in ["support_repair_radius", "support_repair_amount", "support_repair_interval", "support_repair_credits"]:
+		if patch.has(key) and not (patch[key] is float or patch[key] is int):
+			return false
+	if patch.has("allow_t0_construction") and not (patch["allow_t0_construction"] is bool):
+		return false
 	return true
 
 

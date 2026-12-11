@@ -458,6 +458,7 @@ function renderMods(data){
     if(m.runtime)tags.push(pill('RUNTIME','ok'));
     if(m.server_only)tags.push(pill('SERVER ONLY','warn'));
     if(m.version)tags.push('<span class="pill">v'+esc(m.version)+'</span>');
+    if(m.runtime)tags.push('<button class="mini danger" onclick="deactivateMod(\''+String(m.id||'').replace(/[^a-zA-Z0-9_-]/g,'')+'\')">DEACTIVATE</button>');
     return '<div class="modrow"><div class="body"><div class="name">'+esc(m.name||m.id||'mod')+'</div>'+
       '<div class="note" style="margin-top:4px">'+esc(m.id||'')+(m.author?' · '+esc(m.author):'')+'</div>'+
       (m.description?'<div class="desc">'+esc(m.description)+'</div>':'')+'</div><div class="row">'+tags.join(' ')+'</div></div>';
@@ -554,6 +555,25 @@ async function activateMod(){
       $('modstatus').textContent='Activation failed: '+(data.error||JSON.stringify(data));
     }
   }catch(e){$('modstatus').textContent='Activation failed: '+e.message;}
+}
+async function deactivateMod(id){
+  if(!id||!confirm('Deactivate '+id+'? Connected pilots will reconnect with the base content set.'))return;
+  saveToken();
+  $('modstatus').textContent='Deactivating '+id+'…';
+  try{
+    const r=await fetch('/api/admin/mod/deactivate',{
+      method:'POST',
+      headers:{'Content-Type':'application/json','X-Admin-Token':token},
+      body:JSON.stringify({id})
+    });
+    const data=await r.json();
+    if(data.ok){
+      $('modstatus').textContent='Deactivated '+data.id+' — '+data.clients+' pilot(s) reconnecting. Hash '+String(data.content_hash||'').slice(0,12);
+      refresh();
+    }else{
+      $('modstatus').textContent='Deactivation failed: '+(data.error||JSON.stringify(data));
+    }
+  }catch(e){$('modstatus').textContent='Deactivation failed: '+e.message;}
 }
 refresh();setInterval(refresh,1500);
 </script>

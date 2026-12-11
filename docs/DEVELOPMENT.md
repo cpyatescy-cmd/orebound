@@ -187,7 +187,9 @@ counts — plus server stats, a live debug-log tail and an admin console. It tak
 value printed by the dedicated server. All pages refresh automatically and use CORS-friendly JSON.
 
 Admin command requests are `POST /api/admin/command` with an `X-Admin-Token` header and a JSON
-body such as `{"command":"status"}`. The token is generated when a host or dedicated server
+body such as `{"command":"status"}`. Runtime mod activation and deactivation use
+`POST /api/admin/mod/activate` with `{"package": {...}}` and `POST /api/admin/mod/deactivate`
+with `{"id": "..."}`. The token is generated when a host or dedicated server
 starts and is printed in the console as part of the `/server.html?token=...` URL. The API binds
 to `127.0.0.1` only. A client joining a session stops its local API so the host remains the only
 live server instance.

@@ -13,6 +13,7 @@ var faction_id := ""
 var system_id := "sol"
 var display_name := "Raider"
 var color := RED
+var _base_color := RED
 var hp := 60.0
 var hp_max := 60.0
 var damage := 7.0
@@ -90,6 +91,7 @@ func configure(p_main, p_role: String, p_faction: String, p_system: String, tier
 		display_name += "  [%s]" % size_id.to_upper()
 	hp_max *= DB.balance_mult("combat", "enemy_hp")
 	damage *= DB.balance_mult("combat", "enemy_damage")
+	_base_color = color
 	var npc_tint := String(DB.balance.get("npc_ship_color", ""))
 	if not npc_tint.is_empty():
 		color = Color(npc_tint)
@@ -101,6 +103,10 @@ func set_npc_color(npc_color: Color) -> void:
 	if _label != null and is_instance_valid(_label):
 		_label.add_theme_color_override("font_color", color)
 	queue_redraw()
+
+
+func reset_npc_color() -> void:
+	set_npc_color(_base_color)
 
 
 func _ready() -> void:

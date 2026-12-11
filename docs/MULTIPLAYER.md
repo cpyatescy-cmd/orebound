@@ -3,10 +3,10 @@
 ## Multiplayer and the dedicated server
 
 Multiplayer is a direct host/client scaffold designed for up to eight players. The host generates an `OB1-...` invite code that encodes the LAN address, port and session token, and **copies it to the clipboard automatically** when you press HOST SESSION. There is no co-op/versus split: every session is the same shared galaxy, and player-vs-player damage is governed by the current system's tier. Tier 0-1 space is protected; PVP is only allowed from tier 2 outward. Remote player ships are highlighted red in PVP systems. Joining an invite opens a **pilot prompt** for a callsign and portrait. Callsigns are unique
-on the server (case-insensitive), and the host allows one player per machine/connection; the
-server machine may run exactly one host player. A pilot kicked by an admin is returned to the
-main menu. Clients joining a session stop their local market/API web server; only the host or
-dedicated server serves the dashboard.
+on the server (case-insensitive), and the host allows one player per machine/connection. The
+dedicated server itself is not counted as a player; the server machine may still run one local
+client. A pilot kicked by an admin is returned to the main menu. Clients joining a session stop
+their local market/API web server; only the host or dedicated server serves the dashboard.
 
 ```powershell
 # host from the main menu, or run a dedicated headless server
@@ -55,12 +55,16 @@ tab.
 The **MODS** tab can activate a runtime server mod by browsing to a `.mod.json` package.
 Activation applies its balance patch live; connected pilots receive a notification and
 automatically reconnect with the new content hash. Pilots joining later receive the runtime
-patch during the handshake. The bundled `mods/test_green_npcs.mod.json` turns all NPC ships
-green and is inactive until activated this way.
+patch during the handshake. Active runtime mods have a **DEACTIVATE** button, which restores
+the base content hash and reconnects everyone again. Bundled packages include
+`test_green_npcs.mod.json`, `support_repair.mod.json` (repairs nearby friendly NPCs for credits)
+and `t0_platforms.mod.json` (allows factories, claims and platforms in tier-0 systems).
 
 In flight, press `T` to open sector chat. The host relays sanitised messages to every peer.
 `/who`, `/leaderboard`, `/w <pilot> <text>` and `/me <action>` cover roster, scores, direct
 messages and emotes. The Fleet tab shows the same online roster and leaderboard while docked.
+Sector chat remains visible while docked, either expanded or minimised, and `T` still opens the
+input. Admin broadcasts are labelled `[Server-Admin]`.
 
 ## Server-authoritative social ledger
 

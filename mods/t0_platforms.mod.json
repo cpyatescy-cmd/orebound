@@ -1,0 +1,10 @@
+{
+  "id": "t0_platforms",
+  "name": "T0 Construction License",
+  "version": "1.0.0",
+  "author": "Orebound",
+  "description": "Runtime server mod. Allows player-owned outposts, factory construction, asteroid claims and mining platforms in tier-0 communal systems such as Sol.",
+  "balance": {
+    "allow_t0_construction": true
+  }
+}

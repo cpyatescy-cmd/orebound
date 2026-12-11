@@ -573,7 +573,7 @@ func _build_chat() -> void:
 	sb.content_margin_top = 7
 	sb.content_margin_bottom = 7
 	_chat_panel.add_theme_stylebox_override("panel", sb)
-	_root.add_child(_chat_panel)
+	_log_root.add_child(_chat_panel)
 
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 4)
@@ -1194,9 +1194,7 @@ func _on_chat_received(_from_name: String, _text: String, _channel: String) -> v
 func _update_chat_visibility() -> void:
 	if _chat_panel == null:
 		return
-	var docked := not Game.current_station_key.is_empty()
-	var should_show := Net.active() and not (docked and Game.is_mobile()) \
-		and not Game.ui_menu_open and not get_tree().paused and not Game.dialogue_busy()
+	var should_show := Net.active() and not Game.ui_menu_open and not Game.dialogue_busy()
 	if _chat_panel.visible != should_show:
 		_chat_panel.visible = should_show
 		if should_show:
@@ -1324,8 +1322,7 @@ func _process(delta: float) -> void:
 	_update_tracked_ore_markers()
 	_update_combat_status()
 	if Net.active() and Input.is_action_just_pressed("chat") and _chat_input != null and not _chat_input.visible \
-			and Game.current_station_key.is_empty() and not Game.ui_menu_open \
-			and not get_tree().paused and not Game.dialogue_busy():
+			and not Game.ui_menu_open and not Game.dialogue_busy() and not Game.ui_capture_text:
 		_open_chat()
 	if _chat_input != null and _chat_input.visible and Input.is_action_just_pressed("ui_cancel"):
 		_close_chat_input()

@@ -103,6 +103,7 @@ var _dev_menu: PopupMenu
 var _dev_system_menu: PopupMenu
 var _remote_ships: Dictionary = {}
 var _npc_offer_timer := 16.0
+var _support_repair_timer := 0.0
 var _net_layer: CanvasLayer
 var _net_panel: PanelContainer
 var _net_label: Label
@@ -1333,6 +1334,7 @@ func _connect_network_signals() -> void:
 	Net.invite_ready.connect(_on_net_invite_ready)
 	Net.disconnected.connect(_on_net_disconnected)
 	Net.mod_activated.connect(_on_net_mod_activated)
+	Net.mod_deactivated.connect(_on_net_mod_deactivated)
 
 
 func _on_net_welcome(seed_value: int, _game_mode: String) -> void:
@@ -1426,6 +1428,15 @@ func _on_net_mod_activated(_package: Dictionary) -> void:
 			node.set_npc_color(npc_color)
 
 
+func _on_net_mod_deactivated(_id: String) -> void:
+	for node in combat_ships:
+		if is_instance_valid(node) and node.has_method("reset_npc_color"):
+			node.reset_npc_color()
+	for node in get_tree().get_nodes_in_group("npc_ships"):
+		if is_instance_valid(node) and node.has_method("reset_npc_color"):
+			node.reset_npc_color()
+
+
 func _remove_remote_ship(peer_id: int) -> void:
 	if _remote_ships.has(peer_id):
 		var node = _remote_ships[peer_id]
@@ -1461,6 +1472,55 @@ func _tick_npc_requests(delta: float) -> void:
 		_npc_offer_timer = randf_range(45.0, 85.0)
 	else:
 		_npc_offer_timer = 8.0
+
+
+func _tick_support_repair(delta: float) -> void:
+	## Optional support mod: repair nearby friendly NPC hulls and pay the pilot
+	## for the service. All tuning comes from the balance patch.
+	if not bool(DB.balance.get("support_repair_enabled", false)):
+		return
+	_support_repair_timer -= delta
+	if _support_repair_timer > 0.0:
+		return
+	var interval := maxf(0.5, float(DB.balance.get("support_repair_interval", 2.0)))
+	_support_repair_timer = interval
+	if not is_instance_valid(ship):
+		return
+	var radius := maxf(0.0, float(DB.balance.get("support_repair_radius", 900.0)))
+	var amount := maxf(0.0, float(DB.balance.get("support_repair_amount", 6.0)))
+	var pay_rate := maxf(0.0, float(DB.balance.get("support_repair_credits", 3.0)))
+	if amount <= 0.0 or radius <= 0.0:
+		return
+	var repaired := 0.0
+	var center := ship.global_position
+	for node in get_tree().get_nodes_in_group("npc_ships"):
+		repaired += _repair_support_target(node, center, radius, amount)
+	for node in combat_ships:
+		if not is_instance_valid(node) or String(node.role) == "hostile":
+			continue
+		repaired += _repair_support_target(node, center, radius, amount)
+	if repaired <= 0.0:
+		return
+	var payout := int(round(repaired * pay_rate))
+	if payout > 0:
+		Game.credits += payout
+	Game.toast.emit("SUPPORT REPAIR  //  +%d HULL  //  +%d cr" % [int(round(repaired)), payout], Color("#6ee7a8"))
+
+
+func _repair_support_target(node, center: Vector2, radius: float, amount: float) -> float:
+	if node == null or not is_instance_valid(node):
+		return 0.0
+	if node.global_position.distance_to(center) > radius:
+		return 0.0
+	var current_hp := float(node.get("hp"))
+	var max_hp := float(node.get("hp_max"))
+	if current_hp >= max_hp or max_hp <= 0.0:
+		return 0.0
+	var healed := minf(amount, max_hp - current_hp)
+	node.set("hp", current_hp + healed)
+	if node.has_method("queue_redraw"):
+		node.queue_redraw()
+	return healed
 
 
 func _nearest_npc(max_range: float = 900.0):
@@ -2829,6 +2889,7 @@ func _process(delta: float) -> void:
 	Game.set_system_ship_count(Game.current_system, resource_ship_count())
 	Game.contract_tick()
 	_tick_npc_requests(delta)
+	_tick_support_repair(delta)
 	_tick_pirate_spawns(delta)
 	_tick_micro_jump()
 	_tick_clearance_sites(delta)
@@ -6987,11 +7048,30 @@ func _run_selftest() -> void:
 	failures += _expect(Net.content_matches(DB.content_hash), "network accepts matching content")
 	failures += _expect(not Net.content_matches("deadbeef"), "network rejects mismatched content")
 	Net.mode = Net.MODE_ONLINE
+	Net.is_server = true
+	Net.players = {
+		1: {"name": "Orebound Dedicated", "system": "sol", "credits": 0, "score": 0, "host": true, "ready": true},
+		2: {"name": "Client", "system": "sol", "credits": 250, "score": 0, "host": false, "ready": true},
+	}
+	failures += _expect(Net.online_count() == 1, "dedicated server is not counted as a player")
+	failures += _expect(Net.players_snapshot().size() == 1
+		and int(Net.players_snapshot()[0].get("peer_id", 0)) == 2,
+		"dedicated server is hidden from the player roster")
+	Net.is_server = false
 	Net.players = {1: {"name": "Host", "system": "sol", "credits": 250, "score": 0, "host": true, "ready": true}}
 	Net.started_at = Time.get_ticks_msec()
 	var admin_status := Net.run_command("status")
 	failures += _expect(admin_status.contains("mode=online") and admin_status.contains("online=1"),
 		"headless admin console reports status")
+	Net.mode = "off"
+	var peer_backup = Net.multiplayer.multiplayer_peer
+	Net.multiplayer.multiplayer_peer = null
+	Net.run_command("say maintenance window")
+	Net.multiplayer.multiplayer_peer = peer_backup
+	var admin_chat := Net.chat_lines(1)
+	failures += _expect(admin_chat.size() > 0 and String(admin_chat[0]).contains("[Server-Admin]"),
+		"server broadcasts are prefixed with [Server-Admin]")
+	Net.mode = Net.MODE_ONLINE
 	failures += _expect(not Net.pvp_allowed("sol") and not Net.pvp_allowed("proxima"),
 		"PVP is disabled in tier 0-1 systems")
 	failures += _expect(Net.pvp_allowed("vega") and Net.pvp_allowed("tau_ceti"),
@@ -7388,6 +7468,37 @@ func _run_selftest() -> void:
 		and String(merged_mod["recipes"][1]["id"]) == "y", "mod arrays merge by id and append")
 	failures += _expect(DB.mods is Array and DB.mod_by_id("orebound_example").is_empty(),
 		"disabled example mod is not loaded")
+	var base_hash := DB.base_content_hash
+	var runtime_pkg := {
+		"id": "selftest_runtime",
+		"name": "Selftest Runtime",
+		"balance": {
+			"allow_t0_construction": true,
+			"support_repair_enabled": true,
+			"support_repair_radius": 900.0,
+			"support_repair_amount": 8.0,
+			"support_repair_interval": 2.0,
+			"support_repair_credits": 2.0,
+		},
+	}
+	failures += _expect(DB.activate_runtime_balance_mod(runtime_pkg), "runtime mod activates")
+	failures += _expect(DB.has_runtime_mod() and DB.content_hash != base_hash,
+		"runtime mod changes the content hash")
+	failures += _expect(Game.can_own_system("sol"), "T0 construction mod unlocks communal systems")
+	failures += _expect(DB.deactivate_runtime_balance_mod("selftest_runtime"), "runtime mod deactivates")
+	failures += _expect(not DB.has_runtime_mod() and DB.content_hash == base_hash,
+		"runtime mod deactivation restores the base hash")
+	failures += _expect(not Game.can_own_system("sol"), "T0 construction reverts on deactivation")
+	var support_npc: Variant = NpcShipScript.new()
+	support_npc.configure(self, "concord", "trader", "sol")
+	add_child(support_npc)
+	support_npc.global_position = Vector2(120, 0)
+	support_npc.hp = support_npc.hp_max - 12.0
+	var healed := _repair_support_target(support_npc, Vector2.ZERO, 900.0, 5.0)
+	failures += _expect(is_equal_approx(healed, 5.0)
+		and is_equal_approx(support_npc.hp, support_npc.hp_max - 7.0),
+		"support repair heals a nearby friendly NPC")
+	support_npc.queue_free()
 	ServerLog.start("user://logs/selftest_server.log")
 	ServerLog.info("selftest logging")
 	var log_written := FileAccess.file_exists("user://logs/selftest_server.log")
