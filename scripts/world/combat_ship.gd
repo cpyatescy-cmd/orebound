@@ -90,6 +90,9 @@ func configure(p_main, p_role: String, p_faction: String, p_system: String, tier
 		display_name += "  [%s]" % size_id.to_upper()
 	hp_max *= DB.balance_mult("combat", "enemy_hp")
 	damage *= DB.balance_mult("combat", "enemy_damage")
+	var npc_tint := String(DB.balance.get("npc_ship_color", ""))
+	if not npc_tint.is_empty():
+		color = Color(npc_tint)
 	hp = hp_max
 
 
