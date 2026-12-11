@@ -906,7 +906,7 @@ func _refresh_pause_menu() -> void:
 	v.add_child(HSeparator.new())
 	var quit_menu := _menu_button(v, "QUIT TO TITLE SCREEN", Color("#ff6b6b"))
 	quit_menu.pressed.connect(_quit_to_main_menu)
-	var hint := _menu_label(v, "ESC toggles this menu in flight. The station header MENU button toggles it while docked.", 10, Color("#7f90a8"))
+	var hint := _menu_label(v, "ESC toggles this menu in flight or while docked. The station header MENU button also works.", 10, Color("#7f90a8"))
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 
 
@@ -1232,6 +1232,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 	if _jump_open and event.is_action_pressed("pause"):
 		_close_jump_dialog()
+		get_viewport().set_input_as_handled()
+		return
+	if _pause_layer != null and event.is_action_pressed("pause"):
+		_close_pause_menu()
 		get_viewport().set_input_as_handled()
 		return
 	if _game_started and not get_tree().paused and not Game.ui_capture_text and event.is_action_pressed("pause"):

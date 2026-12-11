@@ -92,7 +92,7 @@ Mobile setup and exports are covered in [docs/MOBILE.md](docs/MOBILE.md).
 | `B` | Deploy an outpost kit or anchor a mining platform |
 | `P` | Toggle autopilot (needs an Autopilot Core) |
 | `F5` / `F9` | Save / load |
-| `Esc` | In-game menu or close the station |
+| `Esc` | Open the in-game menu (also while docked) |
 | `T` | Sector chat in multiplayer |
 | Gamepad | Left stick turns, triggers/A thrust, B brake, X mine, Y dock, LB scan, RB fire, D-pad up jump |
 | Touch | Left stick moves, right thumb FIRE/MINE/SCAN/DOCK/JUMP/AUTO, top-centre pause |
@@ -115,7 +115,7 @@ Mobile setup and exports are covered in [docs/MOBILE.md](docs/MOBILE.md).
 
 Orebound is a public alpha at **0.4alpha9**.
 
-- The headless suite currently runs **992 checks with 0 failures**.
+- The headless suite currently runs **978 checks with 0 failures**.
 - CI runs on every push and pull request.
 - A nightly prerelease builds Windows, Linux and Android.
 - A weekly versioned release bumps the alpha number and publishes the same platform set.
