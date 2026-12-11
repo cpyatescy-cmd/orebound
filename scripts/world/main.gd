@@ -6509,11 +6509,15 @@ func _run_selftest() -> void:
 				dest_entry = entry
 				break
 		if not dest_entry.is_empty():
+			var expected_pos := Vector2(dest_entry.get("pos", Vector2.ZERO))
 			test_ui._toggle_local_destination(dest_entry)
-			var set_ok := String(Game.nav_destination.get("id", "")) == String(dest_entry.get("key", ""))
+			var set_ok := (
+				String(Game.nav_destination.get("id", "")) == String(dest_entry.get("key", ""))
+				and Game.nav_destination_pos() == expected_pos
+			)
 			test_ui._toggle_local_destination(dest_entry)
 			var clear_ok := Game.nav_destination.is_empty()
-			failures += _expect(set_ok and clear_ok, "destination toggle sets and clears")
+			failures += _expect(set_ok and clear_ok, "destination toggle sets position and clears")
 	test_ui._starmap_local = false
 	test_ui._rebuild()
 	var outfitting_index := test_ui._page_titles.find(Loc.t("tab.outfitting", "Outfitting"))

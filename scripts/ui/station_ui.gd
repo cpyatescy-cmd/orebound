@@ -3608,7 +3608,7 @@ func _pick_local_entry(entry: Dictionary) -> void:
 
 
 func _set_local_destination(entry: Dictionary) -> void:
-	var raw_pos = entry.get("pos", Vector2.ZERO)
+	var raw_pos: Variant = entry.get("pos", Vector2.ZERO)
 	var pos := Vector2.ZERO
 	if raw_pos is Vector2:
 		pos = raw_pos
