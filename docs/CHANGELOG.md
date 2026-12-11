@@ -10,7 +10,7 @@
   and patrol ships. Press **J** inside the portal to jump to a Star Map destination or pick
   one from the routed-system list.
 - Patrols now sweep asteroid belts between deterministic waypoints instead of orbiting the
-  hub, and the dedicated server accepts admin commands typed on stdin.
+  hub.
 - Added NPC mining outposts, planetary research caches, micro-jump encounters and hidden
   unscanned ore, and removed the initial pirate spawn at game start.
 - The opening objective chain now includes a hull-plate material gathering step.
