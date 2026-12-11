@@ -580,6 +580,11 @@ superalloys/automation → ion drives/station cores → Sovereign.
 
 ### Exploration, anomalies and salvage
 
+New galaxies combine the hand-authored core systems with 14 generated systems spread across tiers
+0-8, so tier 0 and tier 1 each contain several charted systems rather than a single entry. The
+higher-tier generated systems remain the frontier; lower-tier generated systems are marked core,
+use safe traffic settings and require the same jump skills as their hand-authored neighbours.
+
 Every system spawns three to six hidden **anomalies**: derelict freighters, unstable wrecks,
 xenoliths, ghost beacons and hulk clusters. Their type and position are randomised per galaxy
 seed, so an unstable wreck is not always in the same place in every run, while staying stable

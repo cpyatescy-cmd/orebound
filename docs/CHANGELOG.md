@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Rebalanced galaxy generation: new galaxies spread generated systems across tiers 0-8 so the list
+  no longer has a single tier-0 and tier-1 entry. Tiers 0-4 gain core systems with matching risk
+  and jump unlocks instead of appearing only once.
 - Added admin spawn/grant controls to the console and dashboard: ships, stations, cargo pods with
   materials/credits, and direct item or credit grants. Commands can target a specific connected
   pilot (`peer <id>` or the dashboard selector); a dedicated server defaults to the first client.

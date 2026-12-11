@@ -23,17 +23,25 @@ const ORE_POOL := [
 	"rare_earth", "platinum", "iridium", "ilmenite",
 ]
 const T0_ORES := ["coal", "hematite", "chalcopyrite", "bauxite", "quartz", "limestone", "ice", "rutile", "ilmenite", "chromite", "pentlandite", "cobalt", "lithium", "methane_ice", "rare_earth", "platinum", "iridium"]
-const RISK_SKILLS := ["astrogation4", "astrogation4", "astrogation5", "astrogation6", "astrogation7"]
+## Balanced tier spread for a new galaxy. Higher tiers are generated first so
+## the frontier seed remains stable; two extra systems are added at tiers 0-4
+## so the starmap does not collapse to a single tier-0/tier-1 entry.
+const TIER_PLAN := [5, 6, 7, 8, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4]
+const TIER_RISK := [0.0, 0.05, 0.09, 0.12, 0.18, 0.24, 0.30, 0.38, 0.46]
+const TIER_UNLOCKS := ["", "astrogation1", "astrogation2", "astrogation3", "astrogation4",
+	"astrogation5", "astrogation6", "astrogation7", "astrogation7"]
 
 
-func generate(seed_value: int, count: int = 8) -> Dictionary:
+func generate(seed_value: int, count: int = -1) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
 	var out: Dictionary = {}
 	var used_names: Dictionary = {}
 	var used_ids: Dictionary = {}
+	if count < 0:
+		count = TIER_PLAN.size()
 	for i in range(count):
-		var tier := clampi(5 + i / 3, 5, 8)
+		var tier := int(TIER_PLAN[i]) if i < TIER_PLAN.size() else clampi(5 + i / 3, 5, 8)
 		var id := _unique_id(rng, used_ids)
 		var sys_name := _unique_name(rng, used_names)
 		out[id] = _make_system(rng, id, sys_name, tier, i, count)
@@ -153,17 +161,25 @@ func _make_system(rng: RandomNumberGenerator, id: String, sys_name: String, tier
 			prices[String(ore)] = snappedf(rng.randf_range(0.62, 1.25), 0.05)
 
 	var map_angle := TAU * float(index) / float(maxi(1, total)) + rng.randf_range(-0.18, 0.18)
-	var map_dist := 1.0 + float(tier - 4) * 0.28 + rng.randf_range(-0.08, 0.12)
+	var map_dist := 0.55 + float(tier) * 0.16 + rng.randf_range(-0.05, 0.06)
 	var galaxy_pos := [cos(map_angle) * map_dist, sin(map_angle) * map_dist]
-	var risk_skill: String = String(RISK_SKILLS[clampi(tier - 4, 0, RISK_SKILLS.size() - 1)])
+	var risk_skill: String = String(TIER_UNLOCKS[clampi(tier, 0, TIER_UNLOCKS.size() - 1)])
+	var core := tier <= 4
+	var description := ""
+	if core:
+		description = "A charted %s system with %d asteroid belts, regular traffic and open claims." % [
+			["home", "near-core", "core", "developed", "frontier"][clampi(tier, 0, 4)], belts.size(),
+		]
+	else:
+		description = "Uncharted %s space. %s asteroid belts, high-risk traffic and open claims for anyone bold enough to hold them." % [
+			["frontier", "deep-void", "dark-sector", "rim"][clampi(tier - 5, 0, 3)], tier - 3,
+		]
 
 	return {
 		"name": sys_name,
 		"tier": tier,
 		"faction": ["freeholders", "syndicate", "concord"][rng.randi() % 3],
-		"description": "Uncharted %s space. %s asteroid belts, high-risk traffic and open claims for anyone bold enough to hold them." % [
-			["frontier", "deep-void", "dark-sector", "rim"][clampi(tier - 5, 0, 3)], tier - 3,
-		],
+		"description": description,
 		"star_color": STAR_COLORS[rng.randi() % STAR_COLORS.size()],
 		"star_radius": radius,
 		"planet": {
@@ -183,7 +199,8 @@ func _make_system(rng: RandomNumberGenerator, id: String, sys_name: String, tier
 		"jump_cost": 150 + tier * 45,
 		"unlocked_by": risk_skill,
 		"claimable": true,
-		"risk": 0.18 + float(tier - 5) * 0.11,
+		"core": core,
+		"risk": float(TIER_RISK[clampi(tier, 0, TIER_RISK.size() - 1)]),
 		"generated": true,
 		"galaxy_pos": galaxy_pos,
 	}
