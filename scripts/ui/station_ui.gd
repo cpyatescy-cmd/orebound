@@ -299,7 +299,8 @@ func _input(event: InputEvent) -> void:
 		_resizing = false
 	elif event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_ESCAPE:
-			_request_depart()
+			if main != null and main.has_method("_toggle_pause_menu"):
+				main._toggle_pause_menu()
 			get_viewport().set_input_as_handled()
 
 
@@ -950,7 +951,7 @@ func _footer(v: VBoxContainer) -> void:
 	if _mobile():
 		l.text = "v%s" % Game.VERSION
 	else:
-		l.text = "v%s  •  Drag the header to move this window  •  drag the lower-right corner to resize height  •  Esc to depart  •  Ctrl-click a build button to run it repeatedly" % Game.VERSION
+		l.text = "v%s  •  Drag the header to move this window  •  drag the lower-right corner to resize height  •  Esc opens the menu  •  Ctrl-click a build button to run it repeatedly" % Game.VERSION
 	l.add_theme_font_size_override("font_size", 10 if _mobile() else 9)
 	l.add_theme_color_override("font_color", FAINT)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1200,7 +1201,7 @@ func _build_context_rail() -> void:
 		shown += 1
 
 	_rail_heading("SHORTCUTS")
-	_label(_sidebar, "ESC   DEPART", 9, MUTED)
+	_label(_sidebar, "ESC   MAIN MENU", 9, MUTED)
 	_label(_sidebar, "CTRL-CLICK   REPEAT BUILD", 9, MUTED)
 	_label(_sidebar, "DRAG HEADER / CORNER   MOVE / RESIZE", 9, MUTED)
 

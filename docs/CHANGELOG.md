@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Esc** now always opens the in-game menu, including while docked. Departing a station is done
+  with the **DEPART** button; the old Esc-to-depart shortcut was removed.
 - Objective and mission descriptions now give general instructions instead of listing specific
   keys or controls.
 - Joining an invite now opens a pilot prompt for callsign and portrait. Callsigns are unique,
