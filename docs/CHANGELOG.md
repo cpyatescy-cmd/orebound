@@ -8,8 +8,9 @@
   stock and pressure; factory power, health, module grids and production; order-book depth; player
   credit bars; chat/leaderboard; galaxy tiers and PVP zones; mod cards and content-count charts.
 - The dedicated-server startup banner now prints `.\play.bat -Stop` for a clean shutdown.
-  `.\play.ps1 -Stop` is a one-command shortcut for the same thing; Ctrl-C remains a forced quit
-  and can make Godot print harmless `Unreferenced static string` shutdown diagnostics.
+  `.\play.ps1 -Stop` is a one-command shortcut for the same thing. The launcher also filters
+  Godot's known `Unreferenced static string` shutdown lines, which are engine teardown noise
+  produced by a forced Ctrl-C rather than a game error.
 - The dedicated-server dashboard **MODS** tab can browse to a runtime mod file and activate it.
   Activation applies the patch live, notifies connected pilots and reconnects them with the new
   content hash; late joiners receive the patch during handshake.

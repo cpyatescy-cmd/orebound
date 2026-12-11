@@ -36,8 +36,8 @@ Stop the server cleanly with `.\play.ps1 -Stop` (or `.\play.bat -Stop`), the `ST
 on the dashboard, or by typing `stop` in the admin console. Ctrl-C force-terminates the process
 instead of running the normal shutdown path, so Godot may print harmless engine diagnostics such
 as `BUG: Unreferenced static string to 0: _net_id` or `Physics2DConstraintSolveIslands`. Those
-messages come from Godot's C++ static teardown, not from game code, and cannot be suppressed by
-project settings.
+messages come from Godot's C++ static teardown, not from game code. The launcher filters those two
+known shutdown lines from the console; run the engine binary directly if you need the raw output.
 
 The server also prints a live dashboard URL of the form
 `http://127.0.0.1:8787/server.html?token=<admin-token>`. The page shows the player list, session,

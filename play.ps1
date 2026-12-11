@@ -129,6 +129,7 @@ if (-not $godot) {
 
 $engine = @("--path", $PSScriptRoot)
 $user = @()
+$editorMode = $false
 $valueFlags = @{
     "mode" = "--mode"
     "port" = "--port"
@@ -143,7 +144,7 @@ for ($i = 0; $i -lt $args.Count; $i++) {
     $key = $a.TrimStart("-").ToLower()
     switch ($key) {
         "headless"   { $engine += "--headless" }
-        "editor"     { $engine += "--editor" }
+        "editor"     { $editorMode = $true; $engine += "--editor" }
         "test"       { $user += "--selftest" }
         "selftest"   { $user += "--selftest" }
         "screenshot" { $user += "--screenshot" }
@@ -188,5 +189,16 @@ $all = $engine
 if ($user.Count -gt 0) { $all += "--"; $all += $user }
 
 Write-Host "Using $godot" -ForegroundColor DarkGray
-$proc = Start-Process -FilePath $godot -ArgumentList $all -NoNewWindow -Wait -PassThru
-exit $proc.ExitCode
+if ($editorMode) {
+    $proc = Start-Process -FilePath $godot -ArgumentList $all -NoNewWindow -Wait -PassThru
+    exit $proc.ExitCode
+}
+# Run through a line filter so Godot's known static-StringName teardown
+# diagnostics do not obscure real output when the process is force-quit.
+& $godot @all 2>&1 | ForEach-Object {
+    $line = [string]$_
+    if ($line -match 'BUG: Unreferenced static string to 0:') { return }
+    if ($line -match '^\s*at: unref \(core/string/string_name\.cpp') { return }
+    Write-Output $line
+}
+exit $LASTEXITCODE
