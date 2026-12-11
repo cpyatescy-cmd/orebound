@@ -39,9 +39,6 @@ var _pending_name := "Pilot"
 var _pending_code := ""
 var _publish_timer := 0.0
 var _signals_bound := false
-var _stdin_thread: Thread
-var _stdin_mutex := Mutex.new()
-var _stdin_lines: Array = []
 var _admin_server := TCPServer.new()
 var _admin_clients: Array = []
 var _admin_buffers: Dictionary = {}
@@ -58,7 +55,6 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	_poll_stdin()
 	_poll_admin()
 	_publish_timer += delta
 	if active() and _publish_timer >= 0.1:
@@ -143,7 +139,6 @@ func start_dedicated_server(p_name: String, p_mode: String, p_port: int, seed_va
 	if seed_value != 0:
 		Game.new_galaxy(seed_value)
 	_start_admin_console()
-	_start_stdin_reader()
 	ServerLog.info("Dedicated server mode=%s port=%d seed=%d mods=%d" % [mode, port, Game.galaxy_seed, DB.mods.size()])
 	print("============================================================")
 	print(" OREBOUND DEDICATED SERVER")
@@ -875,31 +870,3 @@ func _poll_admin() -> void:
 				peer.put_data((result + "\n> ").to_utf8_buffer())
 		_admin_buffers[client] = buf
 
-
-func _start_stdin_reader() -> void:
-	if not OS.has_method("read_string_from_stdin"):
-		return
-	if _stdin_thread != null and _stdin_thread.is_started():
-		return
-	_stdin_thread = Thread.new()
-	_stdin_thread.start(func():
-		while true:
-			var line = OS.call("read_string_from_stdin")
-			if line == null or String(line).is_empty():
-				break
-			_stdin_mutex.lock()
-			_stdin_lines.append(String(line))
-			_stdin_mutex.unlock()
-	)
-
-
-func _poll_stdin() -> void:
-	if _stdin_lines.is_empty():
-		return
-	var lines: Array = []
-	_stdin_mutex.lock()
-	lines = _stdin_lines.duplicate()
-	_stdin_lines.clear()
-	_stdin_mutex.unlock()
-	for line in lines:
-		run_command(String(line))
