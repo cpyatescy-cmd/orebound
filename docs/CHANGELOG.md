@@ -1,4 +1,4 @@
-# Changelog
+﻿# Changelog
 
 ## Unreleased
 
@@ -56,6 +56,12 @@
   unscanned ore, and removed the initial pirate spawn at game start.
 - The opening objective chain now includes a hull-plate material gathering step.
 
+## 0.4alpha9 graphics preview
+
+Graphics-preview build from the `graphics-phase1` branch for the 0.4alpha9 build
+train. Mirrors the intro redesign with the filmic presentation stack, the
+reference-sheet art pass and the station/hull scale changes.
+
 ## 0.4alpha9 - alpha release
 
 - Rebuilt the opening objective chain as a five-part tour of the starting system:
@@ -70,32 +76,42 @@
 - The mission log now groups the current part, shows its part title and completion count,
   and only advances to the next objective when the current one is done.
 
-## 0.4alpha6 — weekly release
+## 0.4alpha6 graphics preview
+
+Graphics-preview build from the `graphics-phase1` branch for the 0.4alpha6 build
+train. Adds the filmic presentation stack, the reference-sheet art pass,
+station/hull scale changes, and the fixes listed under Unreleased.
+
+## 0.4alpha6 - weekly release
 
 Automated weekly build.
 
-## 0.4alpha5 — weekly release
+## 0.4alpha5 - weekly release
 
 Automated weekly build.
 
-## 0.4alpha4 — weekly release
+## 0.4alpha4 - weekly release
 
 Automated weekly build.
 
-## 0.4alpha3 — weekly release
+## 0.4alpha3 â€” weekly release
 
 Automated weekly build.
 
-## 0.4alpha2 — weekly release
+## 0.4alpha2 â€” weekly release
 
 Automated weekly build.
 
-## 0.4alpha1 — weekly release
+## 0.4alpha1 â€” weekly release
 
 Automated weekly build.
 
-## 0.4alpha8 — alpha release
+## 0.4alpha8 â€” alpha release
 
+- (Fork `graphics-phase1`) Stations render 10% larger for a stronger sense of
+  scale while the docking radius stays exact. Hull class scale now spans S 0.78,
+  M 1.18, L 1.72 and XL 2.25-2.35, roughly doubling the old S-to-XL spread.
+  Added a `--ships` screenshot lineup.
 - Tracked refining recipes now resolve their inputs back to base ores and show gold direction
   markers to asteroids carrying those ores. The minimap pulses the same rocks.
 - Redesigned early refining and fabrication around four ore roles: **metal**, **mineral**,
@@ -110,9 +126,8 @@ Automated weekly build.
   recipe again adds runs to its existing queued request instead of creating a new one.
 
 ## 0.4alpha7 - alpha release
-
 - Asteroids now yield **stone** when the mining beam is aimed at the body outside the ore
-  patches. Stone refines into limestone (3 stone → 2 limestone), opening a second supply route
+  patches. Stone refines into limestone (3 stone â†’ 2 limestone), opening a second supply route
   for flux, glass and ceramics.
 - Cutting stone can start fractures. Structural instability accumulates per asteroid, warns at
   75%, and collapses the rock at 100% even when ore patches are still full.
@@ -146,6 +161,23 @@ Automated weekly build.
   so the confirmation is visible above the pause shade.
 - The market has separate BUY and SELL tabs. The SELL tab lists both ship cargo
   and station storage, and storage stacks can be sold directly.
+- (Fork `graphics-phase1`) Rebuilt the procedural art from the supplied reference
+  boards: six asteroid ore families, six player/NPC hull silhouettes plus six
+  pirate silhouettes (`hull_art.gd`), and six station archetypes (transit,
+  bastion, refinery, research, habitat, shipyard). Added `--hub`, `--combat`
+  and `--gallery` screenshot presets, the last staging all six station
+  archetypes side by side. All art remains procedural; the sprite seam still applies.
+- (Fork `graphics-phase1`) Presentation is split from simulation for ships,
+  stations and asteroids. Drawing lives in `scripts/world/views/`, optional
+  `assets/visuals/<kind>/<id>/` albedo/normal/specular sets are resolved by
+  `VisualAssets`, and every object falls back to the existing procedural art when
+  a set is missing or the visual tier is low. Added a `--belt` screenshot preset
+  and `tools/capture_visuals.ps1` for manual visual regression.
+- (Fork `graphics-phase0`) Added an optional filmic presentation pass: a procedural
+  nebula backdrop, glow and colour grading, a soft vignette, brighter colour-varied
+  stars with halos, and 2D practical lights on stations and the ship engine. A
+  `VISUALS` setting cycles auto/high/balanced/low in the main and pause menus; auto
+  uses high on desktop and balanced on mobile, and low restores the flat renderer.
 - CI and release workflows use the Node 24 action majors (`checkout@v7`,
   `setup-python@v7`, `setup-node@v7`, `cache@v6`, `upload-artifact@v7`,
   `download-artifact@v8`, `setup-java@v6`), removing the Node 20 deprecation notices.
@@ -197,12 +229,12 @@ Automated weekly build.
 - The release workflow accepts an exact version and a `make_latest` flag, and weekly bumps
   can start a numbered series from a base version such as `0.4alpha`.
 
-## 0.4alpha — alpha release
+## 0.4alpha â€” alpha release
 
 - Skill points can no longer be spent in the Sol starter system; train after discovering
   another system, with Jump Navigation I kept available to chart the first route. The
   **Skills** sidebar border now throbs gold while points are unspent.
-- Asteroid ore patches are another 50% richer (`mining.patch_richness` 1.38 → 2.07).
+- Asteroid ore patches are another 50% richer (`mining.patch_richness` 1.38 â†’ 2.07).
 - The mission log shows live objective progress, such as `[200 / 400]`, instead of only the
   final target.
 - The **mission log** is redesigned with a proper tab bar: **Objectives**, **Contracts** and
@@ -216,15 +248,15 @@ Automated weekly build.
   is not reported as a crash. The relay also keys issues by report id so a retried upload
   returns the existing issue.
 
-## 0.3alpha10 — weekly release
+## 0.3alpha10 â€” weekly release
 
 Automated weekly build.
 
-## 0.3alpha9 — weekly release
+## 0.3alpha9 â€” weekly release
 
 Automated weekly build.
 
-## 0.3alpha8 — weekly release
+## 0.3alpha8 â€” weekly release
 
 Automated weekly build.
 
@@ -246,10 +278,10 @@ Automated weekly build.
 - The content validator now checks that every **tier 0 refinery recipe** is
   reachable from the starter system (Sol) using only starter ore, large asteroids
   and market purchases plus tier 0 refining. The current Sol recipe set passes.
-- Asteroid ore levels are 50% richer (`mining.patch_richness` 0.92 → 1.38).
+- Asteroid ore levels are 50% richer (`mining.patch_richness` 0.92 â†’ 1.38).
 - The **Star Map** now has **Galaxy** and **Local System** sub-tabs. The local view
   maps the current star, planets, stations, large asteroids, scanned asteroids with
-  ore composition, unscanned asteroids and jump points — never ships.
+  ore composition, unscanned asteroids and jump points â€” never ships.
 - Factory-floor modules now show their name on mouse hover in both the 3D and 2D
   views, and on touch hold (0.45 s) on mobile.
 - The station sidebar adds a white border around **Skills** whenever unspent skill
@@ -276,18 +308,18 @@ Release notes for Orebound. Older entries are kept for context; forward-looking 
 
 Orebound can now capture crashes and file bug reports without leaving the game:
 
-- **Automatic crash capture** — an unclean shutdown is detected on the next launch,
+- **Automatic crash capture** â€” an unclean shutdown is detected on the next launch,
   the last heartbeat and debug-log tail are packed into a `[Crash]` GitHub issue,
   and duplicate sessions are deduplicated.
-- **REPORT A BUG** on the title screen and in the pause menu — the dialog captures
+- **REPORT A BUG** on the title screen and in the pause menu â€” the dialog captures
   the current viewport, attaches a screenshot, tech info and the last 240 debug-log
   lines, and files a `[Bug]` issue.
-- **Local queue first** — reports are written to `user://reports/pending/` before any
+- **Local queue first** â€” reports are written to `user://reports/pending/` before any
   network call and retried later.
-- **Optional production reporting** — automatic crash upload defaults on for
+- **Optional production reporting** â€” automatic crash upload defaults on for
   alpha/beta/rc builds and off for production. Options exposes **AUTO CRASH
   REPORTS** and **REPORT LOGS** on both menus.
-- **Pluggable transport** — `OREBOUND_REPORT_ENDPOINT` for a relay (recommended for
+- **Pluggable transport** â€” `OREBOUND_REPORT_ENDPOINT` for a relay (recommended for
   distributed builds), `OREBOUND_GITHUB_TOKEN` for direct GitHub REST uploads, or an
   authenticated `gh` CLI. With no transport the report stays queued and the dialog
   offers a prefilled GitHub issue URL.
@@ -304,34 +336,34 @@ browser URL rather than embedding a GitHub credential in the binary.
 
 The shipyard is now a full hull-class progression instead of five fixed hulls:
 
-- **Four roles** — general, combat, hauling and mining — each with **S, M, L and
+- **Four roles** â€” general, combat, hauling and mining â€” each with **S, M, L and
   XL** hulls, for 16 data-driven hulls in `data/ships.json`.
 - **Hull licenses** in `data/hull_licenses.json` gate purchase, selection and
   construction. Licenses are bought once, persist in saves, and require the
   matching pilot, command, logistics or mining skill.
-- **Purchase or build** — licensed hulls can be bought with credits or built
+- **Purchase or build** â€” licensed hulls can be bought with credits or built
   from fabricated components using per-hull `build_components` and
   `build_credits`.
-- **Per-hull mounts** — weapon, shield, engine and utility capacity comes from
+- **Per-hull mounts** â€” weapon, shield, engine and utility capacity comes from
   each hull's `mounts` array, and module sizes are gated (an S hull cannot fit an
   M module). Switching hulls returns incompatible modules to storage.
 - **Class bonuses** apply only to that hull's role, so combat hulls get weapon
   and accuracy bonuses while haulers get cargo and fuel efficiency.
-- **Size-tiered refits** — upgrade lines are rated S/M/L/XL in
+- **Size-tiered refits** â€” upgrade lines are rated S/M/L/XL in
   `data/hull_upgrades.json`; S refits appear on S hulls, XL refits on XL hulls,
   with larger bonuses and costs at each size.
-- **System availability** — core systems sell S/M hulls, while frontier systems
+- **System availability** â€” core systems sell S/M hulls, while frontier systems
   sell L/XL hulls.
-- **Capability-scaled piracy** — ambient spawn caps, double-spawn chance and
+- **Capability-scaled piracy** â€” ambient spawn caps, double-spawn chance and
   pirate hull sizes scale with the player's current hull power, so capital ships
   draw L/XL packs instead of lone S raiders.
-- **Momentum targeting** — every shot rolls against range and target speed.
+- **Momentum targeting** â€” every shot rolls against range and target speed.
   Fast, small targets are harder to hit, and long-range hits land with reduced
   impact. Misses draw a drifting shot and a `MISS` marker instead of silent
   instant damage.
 
-**Self-critique:** hull progression is deliberately gated twice — license plus
-skill/credits — so a new pilot cannot skip straight to a capital ship. The trade
+**Self-critique:** hull progression is deliberately gated twice â€” license plus
+skill/credits â€” so a new pilot cannot skip straight to a capital ship. The trade
 off is that the shipyard shows locked hulls instead of hiding them, which keeps
 the long-term goal visible but makes the catalog busier. Upgrade lines are
 size-specific and do not transfer across hull sizes; that is intentional, but
@@ -364,17 +396,17 @@ players a stable hold target while aiming with a second finger.
 
 The starter and core systems were spawning raiders too aggressively for early
 progression: Sol opened with two or three hostiles, then added another every
-25–55 seconds up to eight, with a 40% chance of a double spawn. That made mining,
+25â€“55 seconds up to eight, with a 40% chance of a double spawn. That made mining,
 refining and the opening story steps a race against constant combat.
 
 Spawn pressure is now data-driven in `data/balance.json` under `spawns`:
 
 | Area | Initial cap | Ambient cadence | Active cap | Double chance |
 | --- | ---: | ---: | ---: | ---: |
-| Starter (Sol) | 1 | 90–150s | 3 | 0% |
-| Other core systems | 3 | 60–100s | 5 | 20% |
-| Frontier systems | 4 | 90–180s | 6 | 0% |
-| War fronts | — | 35–60s | +3 over cap | — |
+| Starter (Sol) | 1 | 90â€“150s | 3 | 0% |
+| Other core systems | 3 | 60â€“100s | 5 | 20% |
+| Frontier systems | 4 | 90â€“180s | 6 | 0% |
+| War fronts | â€” | 35â€“60s | +3 over cap | â€” |
 
 Sol also carries a `starter: true` flag in `data/systems.json`. The opening
 combat chapter still has raiders, but they arrive at a pace that leaves room to
@@ -382,9 +414,9 @@ mine, refine and read the story. Bounty/clearance contracts remain a way to get
 a dedicated fight immediately.
 
 **Self-critique:** the starter cadence is deliberately conservative; a player who
-rushes straight to the “destroy two raiders” step may wait a couple of minutes
-or take a bounty contract. The alternative — keeping a fast cadence and only
-reducing the cap — still produced constant interruptions. Frontier and war
+rushes straight to the â€œdestroy two raidersâ€ step may wait a couple of minutes
+or take a bounty contract. The alternative â€” keeping a fast cadence and only
+reducing the cap â€” still produced constant interruptions. Frontier and war
 pressure is unchanged or only slightly softened so the dangerous systems still
 feel dangerous. No economy, progression or combat-stat balance changed. See
 [docs/rebalance_0.3alpha4.md](rebalance_0.3alpha4.md) for the full rationale.
@@ -426,21 +458,21 @@ screenshots showed too much chrome: a full-width status card, a permanent
 mission log, a minimap floating in the play area, toasts over the station header
 and a station window designed for a desktop mouse.
 
-- **Flight HUD** — the status card is now compact (ship, credits, hull, shield,
+- **Flight HUD** â€” the status card is now compact (ship, credits, hull, shield,
   cargo, fuel; property/heat/event prose removed). The mission log collapses to
   its header and expands on demand. The minimap moved to the top-right corner,
   below the collapsed log, clear of the flight path and thumb controls.
-- **Popups** — toasts are bottom snackbars when docked and mid-lower banners in
+- **Popups** â€” toasts are bottom snackbars when docked and mid-lower banners in
   flight; the NPC hail sits in the lower-middle of the screen with larger
   ACCEPT/DECLINE buttons. Dialogue hides the flight chrome and adds a dim
   backdrop, so transmissions read as a modal instead of covering the top info.
-- **Station UI** — the station is a full-safe-area window on phones/tablets with
+- **Station UI** â€” the station is a full-safe-area window on phones/tablets with
   a larger title, credits and 44px navigation/action buttons. Page subtitles and
   desktop-only footer instructions are hidden. Recipe cards promote the produced
-  item to a bright `OUTPUT → …` line, hide the CRAFT INPUTS link clutter, and use
+  item to a bright `OUTPUT â†’ â€¦` line, hide the CRAFT INPUTS link clutter, and use
   larger BUILD/ALL/TRACK controls. Market rows simplify price text and enlarge
   BUY buttons; contract cards drop the long description on small screens.
-- **Review against mobile patterns** — persistent information is reduced to the
+- **Review against mobile patterns** â€” persistent information is reduced to the
   top corners, primary actions live in the bottom corners, the map sits in a
   corner rather than the play field, and modal content dims the background. This
   follows the same hierarchy used by map/trading apps: compact status, one
@@ -462,23 +494,23 @@ forward-thrust / left-right-rotate scheme well: the player either needs two
 fingers to thrust and steer or has to tap-turn repeatedly. The final overlay uses
 an analog stick for movement and native `TouchScreenButton` nodes for actions.
 
-- **Analog movement stick** — vertical axis is thrust/brake and horizontal axis is
+- **Analog movement stick** â€” vertical axis is thrust/brake and horizontal axis is
   turn, mirroring `W`/`S` + `A`/`D`. Push diagonally to thrust and turn at once.
   A single thumb therefore flies the ship without chorded d-pad presses. Turn
   uses the analog strength with a 16% dead-zone; thrust/brake engage past 28%.
-- **Direct input path** — the stick is read in `_input` with an explicit finger
+- **Direct input path** â€” the stick is read in `_input` with an explicit finger
   index, not through `Control.gui_input`. This avoids the 0.1alpha routing
   failure and keeps the stick working even when a finger leaves the drawn base.
-- **Native action buttons** — FIRE, MINE, SCAN, DOCK, AUTO and pause are
+- **Native action buttons** â€” FIRE, MINE, SCAN, DOCK, AUTO and pause are
   `TouchScreenButton` nodes, which track multiple fingers and drive InputMap
   actions directly. Hit areas are 8% larger than the drawn circles.
-- **Safe layout** — the stick base and action cluster sit inside the display safe
+- **Safe layout** â€” the stick base and action cluster sit inside the display safe
   area; AUTO is clear of the mission-log gutter and the news ticker is hidden
   while touch controls are visible.
-- **Focus-loss safety** — held stick actions and buttons are released through
+- **Focus-loss safety** â€” held stick actions and buttons are released through
   `NOTIFICATION_PAUSED`, preventing a stuck thruster or FIRE after a phone call
   or app switch.
-- **Real input tests** — the selftest pushes `InputEventScreenTouch` and
+- **Real input tests** â€” the selftest pushes `InputEventScreenTouch` and
   `InputEventScreenDrag` through the viewport and requires the stick to thrust,
   turn, brake, release, and coexist with a held FIRE button.
 
