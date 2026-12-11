@@ -198,6 +198,10 @@ func _respond(peer: StreamPeerTCP, head: String, body_in: String) -> void:
 		var result := _admin_command(method, headers, query, body_in)
 		code = String(result.get("code", "200 OK"))
 		body = JSON.stringify(result.get("body", {}))
+	elif path == "/api/admin/mod/activate":
+		var result := _admin_mod_activate(method, headers, body_in)
+		code = String(result.get("code", "200 OK"))
+		body = JSON.stringify(result.get("body", {}))
 	elif path == "/" or path == "/index.html":
 		body = _web_index()
 		content_type = "text/html; charset=utf-8"
@@ -238,6 +242,27 @@ func _admin_command(method: String, headers: Dictionary, query: String, body_in:
 	return {
 		"code": "200 OK",
 		"body": { "ok": true, "command": command, "output": output },
+	}
+
+
+func _admin_mod_activate(method: String, headers: Dictionary, body_in: String) -> Dictionary:
+	if method != "POST":
+		return { "code": "405 Method Not Allowed", "body": { "ok": false, "error": "POST required" } }
+	if not (Net.is_host or Net.is_server):
+		return { "code": "403 Forbidden", "body": { "ok": false, "error": "not hosting a server" } }
+	var token := String(headers.get("x-admin-token", ""))
+	if token.is_empty() or token != Net.admin_token:
+		return { "code": "403 Forbidden", "body": { "ok": false, "error": "bad admin token" } }
+	var parsed = JSON.parse_string(body_in)
+	if not (parsed is Dictionary):
+		return { "code": "400 Bad Request", "body": { "ok": false, "error": "invalid JSON" } }
+	var package = parsed.get("package", parsed)
+	if not (package is Dictionary):
+		return { "code": "400 Bad Request", "body": { "ok": false, "error": "missing mod package" } }
+	var result := Net.activate_runtime_mod(package)
+	return {
+		"code": "200 OK" if bool(result.get("ok", false)) else "400 Bad Request",
+		"body": result,
 	}
 
 

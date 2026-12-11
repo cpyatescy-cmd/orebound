@@ -54,6 +54,13 @@ func configure(p_main, p_faction: String, p_role: String, p_system: String) -> v
 		color = Color(npc_tint)
 
 
+func set_npc_color(npc_color: Color) -> void:
+	color = npc_color
+	if _tag != null and is_instance_valid(_tag):
+		_tag.add_theme_color_override("font_color", color)
+	queue_redraw()
+
+
 func _ready() -> void:
 	add_to_group("npc_ships")
 	_tag = Label.new()

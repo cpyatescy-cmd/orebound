@@ -41,6 +41,10 @@ var mods: Array = []
 var mod_warnings: Array = []
 var content_warnings: Array = []
 var content_hash: String = ""
+var base_content_hash: String = ""
+var runtime_mod_package: Dictionary = {}
+var _runtime_mod_active := false
+var _content_base: Dictionary = {}
 var _mod_loader = ModLoaderScript.new()
 var _validator = ContentValidatorScript.new()
 
@@ -99,6 +103,8 @@ func _ready() -> void:
 	for warning in _validator.validate(base):
 		content_warnings.append(String(warning))
 	content_hash = _validator.content_hash(base)
+	_content_base = base.duplicate(true)
+	base_content_hash = content_hash
 
 	items = base.get("items", {})
 	recipes = base.get("recipes", [])
@@ -186,6 +192,50 @@ func _ready() -> void:
 		for mod in mods:
 			mod_names.append(String(mod.get("name", mod.get("id", "mod"))))
 		print("[DB] %d data mod(s) loaded: %s" % [mods.size(), ", ".join(mod_names)])
+
+
+func has_runtime_mod() -> bool:
+	return _runtime_mod_active
+
+
+func activate_runtime_balance_mod(package: Dictionary) -> bool:
+	## Apply a server-supplied balance patch at runtime. This is intentionally
+	## narrow: the shared dashboard test mods only need balance keys such as
+	## npc_ship_color. Clients receive the same package and derive the same hash.
+	if package.is_empty():
+		return false
+	var id := String(package.get("id", "")).strip_edges()
+	if id.is_empty():
+		return false
+	var patch = package.get("balance", {})
+	if not (patch is Dictionary) or (patch as Dictionary).is_empty():
+		return false
+	var tint = patch.get("npc_ship_color", null)
+	if tint != null and not Color.html_is_valid(String(tint)):
+		return false
+	if _content_base.is_empty():
+		return false
+	var base_balance: Dictionary = _content_base.get("balance", {})
+	_content_base["balance"] = _mod_loader._merge_value(base_balance, patch)
+	balance = (_content_base.get("balance", {}) as Dictionary).duplicate(true)
+	content_hash = _validator.content_hash(_content_base)
+	_runtime_mod_active = true
+	runtime_mod_package = package.duplicate(true)
+	for i in range(mods.size() - 1, -1, -1):
+		if String(mods[i].get("id", "")) == id:
+			mods.remove_at(i)
+	mods.append({
+		"id": id,
+		"name": String(package.get("name", id)),
+		"version": String(package.get("version", "1.0")),
+		"author": String(package.get("author", "Server")),
+		"description": String(package.get("description", "")),
+		"load_order": 999,
+		"path": "runtime://%s" % id,
+		"data_files": ["balance"],
+		"runtime": true,
+	})
+	return true
 
 
 func _load_json(path: String, fallback):

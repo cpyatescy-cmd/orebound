@@ -38,6 +38,12 @@ commands as the TCP console (`status`, `players`, `mods`, `content`, `mode`, `se
 `say`, `save`, `stop`). Dashboard reads are open on localhost; command mutations require the
 token through `POST /api/admin/command` with an `X-Admin-Token` header.
 
+The **MODS** tab can activate a runtime server mod by browsing to a `.mod.json` package.
+Activation applies its balance patch live; connected pilots receive a notification and
+automatically reconnect with the new content hash. Pilots joining later receive the runtime
+patch during the handshake. The bundled `mods/test_green_npcs.mod.json` turns all NPC ships
+green and is inactive until activated this way.
+
 In flight, press `T` to open sector chat. The host relays sanitised messages to every peer.
 `/who`, `/leaderboard`, `/w <pilot> <text>` and `/me <action>` cover roster, scores, direct
 messages and emotes. The Fleet tab shows the same online roster and leaderboard while docked.

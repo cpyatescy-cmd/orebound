@@ -33,8 +33,12 @@ Merge rules:
   started with `--server`; normal single-player and hosted games ignore it.
 
 The example folder is disabled by default. Set `"enabled": true` to try it.
-The bundled `test_green_npcs` mod is server-only and forces all NPC ship colors
-to green for dedicated-server testing.
+The bundled `test_green_npcs.mod.json` is a runtime server mod. It is not
+auto-loaded; browse to it on the dedicated-server dashboard **MODS** tab and
+activate it. Activation notifies connected pilots and reconnects them with the
+updated content hash; new joiners receive the runtime patch during handshake.
+Runtime packages carry `id`, `name`, `version`, `description` and a `balance`
+patch (currently used for `npc_ship_color`).
 
 At startup the merged content set is validated. Malformed IDs, duplicate array IDs, missing item,
 skill, blueprint, system or faction references, and unknown effect values are printed as

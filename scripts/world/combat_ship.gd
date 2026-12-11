@@ -96,6 +96,13 @@ func configure(p_main, p_role: String, p_faction: String, p_system: String, tier
 	hp = hp_max
 
 
+func set_npc_color(npc_color: Color) -> void:
+	color = npc_color
+	if _label != null and is_instance_valid(_label):
+		_label.add_theme_color_override("font_color", color)
+	queue_redraw()
+
+
 func _ready() -> void:
 	z_index = 6
 	_label = Label.new()

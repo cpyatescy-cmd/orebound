@@ -2,8 +2,11 @@
 
 ## Unreleased
 
-- Added a server-only test mod, `test_green_npcs`, which forces all NPC ship colors to green
-  when running a dedicated server. Normal single-player and hosted games ignore it.
+- The dedicated-server dashboard **MODS** tab can browse to a runtime mod file and activate it.
+  Activation applies the patch live, notifies connected pilots and reconnects them with the new
+  content hash; late joiners receive the patch during handshake.
+- Added `mods/test_green_npcs.mod.json`, a dashboard-activated test mod that forces all NPC ship
+  colors to green. It is inactive until activated from the server page.
 - **Esc** now always opens the in-game menu, including while docked. Departing a station is done
   with the **DEPART** button; the old Esc-to-depart shortcut was removed.
 - Objective and mission descriptions now give general instructions instead of listing specific

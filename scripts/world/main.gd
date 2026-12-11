@@ -1307,6 +1307,7 @@ func _connect_network_signals() -> void:
 	Net.notice.connect(_on_net_notice)
 	Net.invite_ready.connect(_on_net_invite_ready)
 	Net.disconnected.connect(_on_net_disconnected)
+	Net.mod_activated.connect(_on_net_mod_activated)
 
 
 func _on_net_welcome(seed_value: int, _game_mode: String) -> void:
@@ -1384,6 +1385,19 @@ func _on_net_disconnected() -> void:
 		Game.clear_dialogue()
 		get_tree().paused = false
 		get_tree().call_deferred("reload_current_scene")
+
+
+func _on_net_mod_activated(_package: Dictionary) -> void:
+	var tint := String(DB.balance.get("npc_ship_color", ""))
+	if tint.is_empty():
+		return
+	var npc_color := Color(tint)
+	for node in combat_ships:
+		if is_instance_valid(node) and node.has_method("set_npc_color"):
+			node.set_npc_color(npc_color)
+	for node in get_tree().get_nodes_in_group("npc_ships"):
+		if is_instance_valid(node) and node.has_method("set_npc_color"):
+			node.set_npc_color(npc_color)
 
 
 func _remove_remote_ship(peer_id: int) -> void:

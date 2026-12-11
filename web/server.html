@@ -108,7 +108,18 @@
   <div id="panel-orders" class="panel"><section class="box"><h2>LIMIT ORDERS</h2><pre id="orders" class="json"></pre></section></div>
   <div id="panel-chat" class="panel"><section class="box"><h2>SECTOR CHAT + LEADERBOARD</h2><pre id="chat" class="json"></pre></section></div>
   <div id="panel-galaxy" class="panel"><section class="box"><h2>GALAXY / DISCOVERY</h2><pre id="galaxy" class="json"></pre></section></div>
-  <div id="panel-mods" class="panel"><section class="box"><h2>DATA MODS</h2><pre id="mods" class="json"></pre></section></div>
+  <div id="panel-mods" class="panel">
+    <section class="box">
+      <h2>ACTIVATE SERVER MOD</h2>
+      <div class="row">
+        <input id="modfile" type="file" accept=".json,application/json">
+        <button onclick="activateMod()">ACTIVATE MOD</button>
+      </div>
+      <div class="note">Browse to <code>mods/test_green_npcs.mod.json</code>, then activate. Connected pilots are notified and automatically reconnect to receive the new content set.</div>
+      <div class="note" id="modstatus"></div>
+    </section>
+    <section class="box"><h2>ACTIVE MODS</h2><pre id="mods" class="json"></pre></section>
+  </div>
   <div id="panel-content" class="panel"><section class="box"><h2>CONTENT HASH</h2><pre id="content" class="json"></pre></section></div>
   <div id="panel-server" class="panel"><section class="box"><h2>RAW SERVER SNAPSHOT</h2><pre id="server" class="json"></pre></section></div>
 
@@ -233,6 +244,29 @@ async function runCommand(command){
 }
 function kick(peer){if(confirm('Kick peer #'+peer+'?'))runCommand('kick '+peer);}
 function broadcastSay(){const t=prompt('Broadcast message:');if(t)runCommand('say '+t);}
+async function activateMod(){
+  const file=$('modfile').files[0];
+  if(!file){$('modstatus').textContent='Choose a .mod.json file first.';return;}
+  let pkg;
+  try{pkg=JSON.parse(await file.text());}
+  catch(e){$('modstatus').textContent='Invalid JSON: '+e.message;return;}
+  saveToken();
+  $('modstatus').textContent='Activating '+file.name+'…';
+  try{
+    const r=await fetch('/api/admin/mod/activate',{
+      method:'POST',
+      headers:{'Content-Type':'application/json','X-Admin-Token':token},
+      body:JSON.stringify({package:pkg})
+    });
+    const data=await r.json();
+    if(data.ok){
+      $('modstatus').textContent='Activated '+data.id+' — '+data.clients+' pilot(s) reconnecting. Hash '+String(data.content_hash||'').slice(0,12);
+      refresh();
+    }else{
+      $('modstatus').textContent='Activation failed: '+(data.error||JSON.stringify(data));
+    }
+  }catch(e){$('modstatus').textContent='Activation failed: '+e.message;}
+}
 refresh();setInterval(refresh,1500);
 </script>
 </body>
