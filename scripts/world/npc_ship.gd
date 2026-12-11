@@ -54,6 +54,13 @@ func configure(p_main, p_faction: String, p_role: String, p_system: String) -> v
 		color = Color(npc_tint)
 
 
+func set_npc_color(npc_color: Color) -> void:
+	color = npc_color
+	if _tag != null and is_instance_valid(_tag):
+		_tag.add_theme_color_override("font_color", color)
+	queue_redraw()
+
+
 func _ready() -> void:
 	add_to_group("npc_ships")
 	_tag = Label.new()
@@ -273,16 +280,31 @@ func _burst() -> void:
 
 
 func _draw() -> void:
-	var hull := Color(0.55, 0.62, 0.70, 0.98).lerp(color, 0.35)
+	var hull := Color(0.11, 0.16, 0.22, 0.98)
 	if _flash > 0.0:
 		hull = Color(1.0, 0.85, 0.85, 0.98)
-	var family := "survey"
-	if role == "trader":
-		family = "freighter"
-	elif role == "fabricator":
-		family = "corvette"
-	HullArt.draw(self, family, hull, color, true, _t, 0.62)
-	draw_arc(Vector2.ZERO, 17.0, 0.0, TAU, 20, Color(color.r, color.g, color.b, 0.18), 1.0)
+	# engine glow
+	draw_circle(Vector2(-13, 0), 5, Color(color.r, color.g, color.b, 0.28))
+	# role-specific silhouette
+	if role == "miner":
+		draw_colored_polygon(PackedVector2Array([
+			Vector2(15, 0), Vector2(-8, -9), Vector2(-4, 0), Vector2(-8, 9),
+		]), hull)
+		draw_line(Vector2(4, -5), Vector2(14, -5), color, 1.6)
+		draw_line(Vector2(4, 5), Vector2(14, 5), color, 1.6)
+	elif role == "trader":
+		draw_colored_polygon(PackedVector2Array([
+			Vector2(12, 0), Vector2(4, -8), Vector2(-12, -8), Vector2(-12, 8), Vector2(4, 8),
+		]), hull)
+		for i in range(3):
+			draw_rect(Rect2(Vector2(-8 + i * 5, -5), Vector2(3, 10)), color.darkened(0.15))
+	else:
+		draw_circle(Vector2.ZERO, 9, hull)
+		draw_arc(Vector2.ZERO, 12, _t * 1.5, _t * 1.5 + 4.4, 16, color, 2.0)
+		draw_circle(Vector2.ZERO, 3, color)
+
+	draw_line(Vector2(8, 0), Vector2(18, 0), color.lightened(0.2), 1.2)
+	draw_arc(Vector2.ZERO, 17, 0.0, TAU, 20, Color(color.r, color.g, color.b, 0.18), 1.0)
 
 	var frac := clampf(hp / maxf(1.0, hp_max), 0.0, 1.0)
 	if frac < 0.999:

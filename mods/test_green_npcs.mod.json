@@ -1,0 +1,10 @@
+{
+  "id": "test_green_npcs",
+  "name": "Test: Green NPC Ships",
+  "version": "1.0.0",
+  "author": "Orebound",
+  "description": "Runtime server mod. Browse to this file on the dedicated-server dashboard and activate it to force all NPC ship colors to green. Connected pilots are notified and reconnect automatically.",
+  "balance": {
+    "npc_ship_color": "#4dffa0"
+  }
+}

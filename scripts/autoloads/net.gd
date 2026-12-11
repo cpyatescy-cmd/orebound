@@ -13,6 +13,7 @@ signal welcome_received(seed_value: int, game_mode: String)
 signal invite_ready(code: String)
 signal notice(text: String)
 signal chat_received(from_name: String, text: String, channel: String)
+signal mod_activated(package: Dictionary)
 
 const MAX_PLAYERS := 8
 const DEFAULT_PORT := 8790
@@ -42,6 +43,11 @@ var _pending_avatar := "vey"
 var _pending_code := ""
 var _publish_timer := 0.0
 var _signals_bound := false
+var _rejoin_timer := -1.0
+var _rejoin_code := ""
+var _rejoin_name := ""
+var _rejoin_avatar := "vey"
+var _rejoining := false
 var _admin_server := TCPServer.new()
 var _admin_clients: Array = []
 var _admin_buffers: Dictionary = {}
@@ -59,6 +65,11 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_poll_admin()
+	if _rejoin_timer > 0.0:
+		_rejoin_timer -= delta
+		if _rejoin_timer <= 0.0:
+			_perform_rejoin()
+		return
 	_publish_timer += delta
 	if connection_ready() and _publish_timer >= 0.1:
 		_publish_timer = 0.0
@@ -192,7 +203,8 @@ func close() -> void:
 	_last_dm.clear()
 	_chat_times.clear()
 	stop_admin_console()
-	MarketAPI.start()
+	if not _rejoining:
+		MarketAPI.start()
 	players_changed.emit(players)
 
 
@@ -310,12 +322,15 @@ func hello(p_name: String, token: String, content_hash: String = "", p_avatar: S
 		rpc_id(peer_id, "kicked", "Invalid session token")
 		return
 	if not content_matches(content_hash):
-		rpc_id(peer_id, "kicked", "Content mismatch. Host hash %s, client hash %s." % [
-			DB.content_hash.substr(0, 12), content_hash.substr(0, 12),
-		])
-		if ServerLog.enabled:
-			ServerLog.warn("Rejected peer %d: content hash mismatch" % peer_id)
-		return
+		if DB.has_runtime_mod() and content_hash == DB.base_content_hash:
+			rpc_id(peer_id, "apply_runtime_mod", DB.runtime_mod_package)
+		else:
+			rpc_id(peer_id, "kicked", "Content mismatch. Host hash %s, client hash %s." % [
+				DB.content_hash.substr(0, 12), content_hash.substr(0, 12),
+			])
+			if ServerLog.enabled:
+				ServerLog.warn("Rejected peer %d: content hash mismatch" % peer_id)
+			return
 	if players.size() >= MAX_PLAYERS:
 		rpc_id(peer_id, "kicked", "Server is full (8 players)")
 		return
@@ -527,6 +542,82 @@ func publish_local_state() -> void:
 		rpc("apply_remote_state", 1, pos, rot, Game.current_system, Game.credits)
 	else:
 		rpc_id(1, "submit_state", pos, rot, Game.current_system, Game.credits)
+
+
+# ---------------------------------------------------------------- runtime mods
+
+func activate_runtime_mod(package: Dictionary) -> Dictionary:
+	## Host/server-only runtime activation. Applies the package locally, asks
+	## connected clients to apply it and reconnect, then clears the client
+	## roster so their rejoin is not rejected as a duplicate connection.
+	if not (is_host or is_server):
+		return { "ok": false, "error": "only the host or dedicated server can activate mods" }
+	if not DB.activate_runtime_balance_mod(package):
+		return { "ok": false, "error": "invalid runtime mod package" }
+	var clients := 0
+	for peer_id in players.keys():
+		var pid := int(peer_id)
+		if pid == 1:
+			continue
+		rpc_id(pid, "mod_rejoin", package)
+		clients += 1
+	var host_record = players.get(1, {})
+	players.clear()
+	peer_addresses.clear()
+	scores.clear()
+	if host_record is Dictionary and not host_record.is_empty():
+		players[1] = host_record
+		peer_addresses["1"] = ""
+		scores["1"] = 0
+	players_changed.emit(players)
+	rpc("sync_players", players)
+	mod_activated.emit(package)
+	var id := String(package.get("id", ""))
+	notice.emit("Server mod activated: %s. %d pilot(s) reconnecting." % [id, clients])
+	if ServerLog.enabled:
+		ServerLog.info("Runtime mod activated: %s (%d clients reconnecting)" % [id, clients])
+	return {
+		"ok": true, "id": id, "clients": clients,
+		"content_hash": DB.content_hash,
+	}
+
+
+func _perform_rejoin() -> void:
+	var code := _rejoin_code
+	var join_name := _rejoin_name
+	var avatar := _rejoin_avatar
+	_rejoin_timer = -1.0
+	if code.is_empty() or join_name.is_empty():
+		notice.emit("Server mod applied. Return to the menu and join again.")
+		disconnected.emit()
+		return
+	_rejoining = true
+	close()
+	var ok := join_game(code, join_name, avatar)
+	_rejoining = false
+	if not ok:
+		notice.emit("Rejoin after mod activation failed: %s" % last_error)
+		disconnected.emit()
+
+
+@rpc("authority", "call_remote", "reliable")
+func apply_runtime_mod(package: Dictionary) -> void:
+	if DB.activate_runtime_balance_mod(package):
+		mod_activated.emit(package)
+		notice.emit("Server mod applied: %s" % String(package.get("name", package.get("id", "mod"))))
+
+
+@rpc("authority", "call_remote", "reliable")
+func mod_rejoin(package: Dictionary) -> void:
+	if not DB.activate_runtime_balance_mod(package):
+		notice.emit("Server mod could not be applied locally")
+		return
+	mod_activated.emit(package)
+	_rejoin_code = invite_code
+	_rejoin_name = _pending_name
+	_rejoin_avatar = _pending_avatar
+	_rejoin_timer = 2.0
+	notice.emit("Server activated %s. Reconnecting to receive the new mod set…" % String(package.get("name", package.get("id", "mod"))))
 
 
 # ---------------------------------------------------------------- chat / social
