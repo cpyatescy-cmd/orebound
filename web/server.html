@@ -34,9 +34,10 @@
   .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:13px 15px}
   .card .k{font-size:9px;color:var(--muted);letter-spacing:.18em;text-transform:uppercase}
   .card .v{font-size:20px;margin-top:6px;font-weight:600}
-  .cyan{color:var(--cyan)}.amber{color:var(--amber)}.green{color:var(--green)}.magenta{color:var(--magenta)}
+  .cyan{color:var(--cyan)}.amber{color:var(--amber)}.green{color:var(--green)}.magenta{color:var(--magenta)}.red{color:var(--red)}
   section.box{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:15px;margin-bottom:16px}
   h2{font-size:11px;letter-spacing:.2em;color:var(--cyan);margin:0 0 10px;font-weight:600}
+  h3{font-size:10px;letter-spacing:.16em;color:var(--muted);margin:14px 0 8px;font-weight:500}
   table{width:100%;border-collapse:collapse;font-size:12px}
   th{color:var(--muted);text-align:left;font-weight:500;padding:7px 8px;border-bottom:1px solid var(--line);letter-spacing:.12em;font-size:9px}
   td{padding:7px 8px;border-bottom:1px solid rgba(27,48,64,.5);white-space:nowrap}
@@ -45,8 +46,8 @@
   button:hover{background:rgba(84,230,255,.18);border-color:var(--cyan)}
   button.danger{color:var(--red);border-color:rgba(255,84,112,.4);background:rgba(255,84,112,.07)}
   button.mini{padding:3px 8px;font-size:10px}
-  input{background:var(--panel2);border:1px solid var(--line);color:var(--text);font-family:var(--mono);font-size:12px;padding:8px 10px;border-radius:6px;outline:none;min-width:0}
-  input:focus{border-color:#2a8ea6}
+  input,select{background:var(--panel2);border:1px solid var(--line);color:var(--text);font-family:var(--mono);font-size:12px;padding:8px 10px;border-radius:6px;outline:none;min-width:0}
+  input:focus,select:focus{border-color:#2a8ea6}
   .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
   .console{display:flex;gap:8px;margin-bottom:10px}.console input{flex:1}
   pre{margin:0;white-space:pre-wrap;word-break:break-word;font-size:11px;line-height:1.55}
@@ -58,7 +59,53 @@
   .token{max-width:620px}
   .pill{display:inline-block;padding:2px 7px;border:1px solid var(--line);border-radius:999px;font-size:9px;color:var(--muted)}
   .pill.host{color:var(--amber);border-color:rgba(255,180,84,.4)}
+  .pill.ok{color:var(--green);border-color:rgba(77,255,160,.4)}
+  .pill.warn{color:var(--amber);border-color:rgba(255,180,84,.4)}
+  .pill.bad{color:var(--red);border-color:rgba(255,84,112,.45)}
+  .pill.pvp{color:var(--red);border-color:rgba(255,84,112,.45)}
   .mono{white-space:pre-wrap;word-break:break-word}
+  .bar{height:8px;background:#081620;border:1px solid var(--line);border-radius:99px;overflow:hidden;min-width:70px;flex:1}
+  .bar>i{display:block;height:100%;background:var(--cyan);transition:width .25s}
+  .bar.amber>i{background:var(--amber)}.bar.green>i{background:var(--green)}
+  .bar.red>i{background:var(--red)}.bar.magenta>i{background:var(--magenta)}
+  .chart{display:flex;flex-direction:column;gap:6px}
+  .chart-row{display:grid;grid-template-columns:180px 1fr 76px;gap:10px;align-items:center;font-size:11px}
+  .chart-row span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .chart-row b{text-align:right;color:var(--muted);font-weight:500}
+  .chart-row em{font-style:normal;color:var(--text)}
+  .sites{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:14px}
+  .site{margin:0}
+  .site-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+  .site-head strong{font-size:12px;letter-spacing:.08em}
+  .gauges{display:grid;grid-template-columns:repeat(2,1fr);gap:8px 14px;margin:8px 0}
+  .gauge{font-size:10px;color:var(--muted)}
+  .gauge b{display:block;color:var(--text);font-weight:500;margin-bottom:4px}
+  .gridmap{display:grid;gap:3px;margin:10px 0}
+  .cell{aspect-ratio:1;border-radius:3px;background:#081620;border:1px solid #132a38;display:flex;align-items:center;justify-content:center;font-size:7px;color:#cfe7f3;overflow:hidden}
+  .cell.port{background:rgba(84,230,255,.20);border-color:rgba(84,230,255,.45)}
+  .cell.processor{background:rgba(214,92,255,.20);border-color:rgba(214,92,255,.5)}
+  .cell.power{background:rgba(255,180,84,.20);border-color:rgba(255,180,84,.5)}
+  .cell.belt{background:rgba(109,135,152,.18);border-color:rgba(109,135,152,.4)}
+  .cell.defense{background:rgba(255,84,112,.18);border-color:rgba(255,84,112,.45)}
+  .cell.storage{background:rgba(77,255,160,.16);border-color:rgba(77,255,160,.4)}
+  .cell.upgrade{background:rgba(84,230,255,.10);border-color:rgba(84,230,255,.25)}
+  .book{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .book table{font-size:11px}
+  .book .side-buy{color:var(--green)}.book .side-sell{color:var(--red)}
+  .chatline{padding:5px 0;border-bottom:1px solid rgba(27,48,64,.4);font-size:11px;color:#a9c0cf;word-break:break-word}
+  .chatline:last-child{border-bottom:0}
+  .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}
+  .tile{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+  .tile strong{display:block;font-size:12px;margin-bottom:4px}
+  .tile .meta{font-size:9px;color:var(--muted);display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+  .tile.D2{border-color:rgba(255,84,112,.4)}.tile.D3{border-color:rgba(255,84,112,.6)}
+  .modrow{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-bottom:1px solid rgba(27,48,64,.5)}
+  .modrow:last-child{border-bottom:0}
+  .modrow .body{flex:1}
+  .modrow .name{font-size:12px}
+  .modrow .desc{color:var(--muted);font-size:10px;margin-top:4px;line-height:1.5}
+  .warning{color:var(--amber);font-size:11px;line-height:1.6}
+  @media(max-width:900px){.book{grid-template-columns:1fr}.chart-row{grid-template-columns:120px 1fr 64px}}
 </style>
 </head>
 <body>
@@ -84,7 +131,7 @@
 
   <div id="panel-overview" class="panel active">
     <div class="grid">
-      <div class="card"><div class="k">Mode</div><div class="v cyan" id="mode">—</div></div>
+      <div class="card"><div class="k">Session</div><div class="v cyan" id="mode">—</div></div>
       <div class="card"><div class="k">Players</div><div class="v green" id="online">—</div></div>
       <div class="card"><div class="k">Uptime</div><div class="v" id="uptime">—</div></div>
       <div class="card"><div class="k">Galaxy seed</div><div class="v" id="seed">—</div></div>
@@ -92,23 +139,76 @@
       <div class="card"><div class="k">Ledger</div><div class="v magenta" id="ledger">—</div></div>
     </div>
     <section class="box"><h2>SERVER</h2><div class="mono" id="servermeta">—</div></section>
+    <section class="box">
+      <h2>LIVE FEED LINKS</h2>
+      <div class="row">
+        <button onclick="switchTab('markets')">MARKETS</button>
+        <button onclick="switchTab('factories')">FACTORIES</button>
+        <button onclick="switchTab('orders')">ORDERS</button>
+        <button onclick="switchTab('chat')">CHAT</button>
+        <button onclick="switchTab('galaxy')">GALAXY</button>
+      </div>
+      <div class="note">Every feed is read from the same localhost API the game uses. Mutations still require the admin token.</div>
+    </section>
   </div>
 
   <div id="panel-players" class="panel">
+    <div class="grid" id="player-cards"></div>
     <section class="box">
       <h2>CONNECTED PLAYERS</h2>
       <table><thead><tr><th>#</th><th>Pilot</th><th>Avatar</th><th>System</th><th>Credits</th><th>Score</th><th></th></tr></thead>
       <tbody id="players"><tr><td colspan="7" class="note">waiting for data…</td></tr></tbody></table>
-      <div class="note">One player per connection and unique callsigns are enforced by the host.</div>
+      <div class="note">One player per connection and unique callsigns are enforced by the host. PVP damage is only accepted in tier 2+ systems.</div>
     </section>
   </div>
 
-  <div id="panel-markets" class="panel"><section class="box"><h2>LIVE MARKETS</h2><pre id="markets" class="json"></pre></section></div>
-  <div id="panel-factories" class="panel"><section class="box"><h2>FACTORIES / OUTPOSTS / PRODUCTION</h2><pre id="factories" class="json"></pre></section></div>
-  <div id="panel-orders" class="panel"><section class="box"><h2>LIMIT ORDERS</h2><pre id="orders" class="json"></pre></section></div>
-  <div id="panel-chat" class="panel"><section class="box"><h2>SECTOR CHAT + LEADERBOARD</h2><pre id="chat" class="json"></pre></section></div>
-  <div id="panel-galaxy" class="panel"><section class="box"><h2>GALAXY / DISCOVERY</h2><pre id="galaxy" class="json"></pre></section></div>
+  <div id="panel-markets" class="panel">
+    <div class="grid" id="market-cards"></div>
+    <section class="box">
+      <div class="row" style="justify-content:space-between;align-items:flex-end">
+        <h2 style="margin:0">LIVE MARKETS</h2>
+        <div class="row" id="market-picker"></div>
+      </div>
+      <div style="margin-top:12px" id="market-table"></div>
+    </section>
+    <section class="box">
+      <h2>TOP BUY PRICES</h2>
+      <div class="chart" id="market-chart"></div>
+    </section>
+  </div>
+
+  <div id="panel-factories" class="panel">
+    <div class="grid" id="factory-cards"></div>
+    <section class="box">
+      <div class="row" style="justify-content:space-between">
+        <h2 style="margin:0">FACTORY / OUTPOST SITES</h2>
+        <label class="note" style="margin:0;display:flex;align-items:center;gap:6px">
+          <input type="checkbox" id="factory-all" onchange="toggleEmptySites(this.checked)"> SHOW EMPTY CLAIMABLE SYSTEMS
+        </label>
+      </div>
+    </section>
+    <div class="sites" id="factory-systems"></div>
+  </div>
+
+  <div id="panel-orders" class="panel">
+    <div class="grid" id="order-cards"></div>
+    <section class="box"><h2>LIMIT ORDER BOOK</h2><div id="order-books"></div></section>
+  </div>
+
+  <div id="panel-chat" class="panel">
+    <div class="grid" id="chat-cards"></div>
+    <section class="box"><h2>LEADERBOARD</h2><div class="chart" id="leaderboard"></div></section>
+    <section class="box"><h2>SECTOR CHAT</h2><div id="chat"></div></section>
+  </div>
+
+  <div id="panel-galaxy" class="panel">
+    <div class="grid" id="galaxy-cards"></div>
+    <section class="box"><h2>GALAXY MAP</h2><div class="tiles" id="galaxy"></div></section>
+  </div>
+
   <div id="panel-mods" class="panel">
+    <div class="grid" id="mod-cards"></div>
+    <section class="box"><h2>ACTIVE MODS</h2><div id="mods"></div></section>
     <section class="box">
       <h2>ACTIVATE SERVER MOD</h2>
       <div class="row">
@@ -118,9 +218,15 @@
       <div class="note">Browse to <code>mods/test_green_npcs.mod.json</code>, then activate. Connected pilots are notified and automatically reconnect to receive the new content set.</div>
       <div class="note" id="modstatus"></div>
     </section>
-    <section class="box"><h2>ACTIVE MODS</h2><pre id="mods" class="json"></pre></section>
+    <section class="box"><h2>MOD API RAW</h2><pre id="modraw" class="json"></pre></section>
   </div>
-  <div id="panel-content" class="panel"><section class="box"><h2>CONTENT HASH</h2><pre id="content" class="json"></pre></section></div>
+
+  <div id="panel-content" class="panel">
+    <div class="grid" id="content-cards"></div>
+    <section class="box"><h2>CONTENT COUNTS</h2><div class="chart" id="content-counts"></div></section>
+    <section class="box"><h2>VALIDATION</h2><div id="content-warnings"></div></section>
+  </div>
+
   <div id="panel-server" class="panel"><section class="box"><h2>RAW SERVER SNAPSHOT</h2><pre id="server" class="json"></pre></section></div>
 
   <div id="panel-logs" class="panel">
@@ -137,12 +243,12 @@
     </section>
     <section class="box">
       <h2>ADMIN CONSOLE</h2>
-      <div class="console"><input id="cmd" placeholder="status | players | mods | content | mode coop | seed 12345 | kick 2 | say hello | save | stop"><button onclick="runCommand(document.getElementById('cmd').value)">RUN</button></div>
+      <div class="console"><input id="cmd" placeholder="status | players | mods | content | pvp | seed 12345 | kick 2 | say hello | save | stop"><button onclick="runCommand(document.getElementById('cmd').value)">RUN</button></div>
       <div class="row" style="margin-bottom:10px">
         <button onclick="runCommand('status')">STATUS</button><button onclick="runCommand('players')">PLAYERS</button>
         <button onclick="runCommand('mods')">MODS</button><button onclick="runCommand('content')">CONTENT</button>
-        <button onclick="runCommand('log')">LOG PATH</button><button onclick="runCommand('mode coop')">MODE COOP</button>
-        <button onclick="runCommand('mode versus')">MODE VERSUS</button><button onclick="runCommand('save')">SAVE</button>
+        <button onclick="runCommand('pvp')">PVP RULE</button><button onclick="runCommand('log')">LOG PATH</button>
+        <button onclick="runCommand('save')">SAVE</button>
         <button class="danger" onclick="broadcastSay()">SAY</button>
         <button class="danger" onclick="if(confirm('Stop the dedicated server?'))runCommand('stop')">STOP</button>
       </div>
@@ -155,7 +261,10 @@ const $ = id => document.getElementById(id);
 let activeTab = 'overview';
 let token = new URLSearchParams(location.search).get('token') || localStorage.getItem('orebound-admin-token') || '';
 let lastLog = '';
-function esc(v){return String(v).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));}
+let marketSelected = '';
+let factoryData = null;
+let showEmptySites = false;
+function esc(v){return String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function saveToken(){
   token = $('token').value.trim();
   localStorage.setItem('orebound-admin-token', token);
@@ -166,9 +275,15 @@ $('tokenstate').textContent = token ? 'token loaded.' : 'no token saved.';
 function fmtUptime(s){s=Number(s||0);const d=Math.floor(s/86400),h=Math.floor(s%86400/3600),m=Math.floor(s%3600/60),x=s%60;return (d?d+'d ':'')+String(h).padStart(2,'0')+':'+String(m).padStart(2,'0')+':'+String(x).padStart(2,'0');}
 function logClass(line){const l=line.toLowerCase();if(l.includes('[error]')||l.includes('script error')||l.includes('unclean'))return 'err';if(l.includes('[warn]')||l.includes('warning'))return 'warn';if(l.includes('[net]')||l.includes('[admin]')||l.includes('[debug]'))return 'net';return '';}
 function pretty(el,data){el.textContent = JSON.stringify(data,null,2);}
+function fmt(n){return Number(n||0).toLocaleString();}
+function pct(v,m){v=Number(v||0);m=Number(m||0);return m>0?Math.max(0,Math.min(100,100*v/m)):0;}
+function bar(v,m,cls){return '<div class="bar '+(cls||'')+'"><i style="width:'+pct(v,m).toFixed(1)+'%"></i></div>';}
+function card(k,v,cls){return '<div class="card"><div class="k">'+esc(k)+'</div><div class="v '+(cls||'')+'">'+v+'</div></div>';}
+function pill(text,cls){return '<span class="pill '+(cls||'')+'">'+esc(text)+'</span>';}
+function empty(text){return '<div class="note">'+esc(text)+'</div>';}
 function renderOverview(data){
   const s=data.server||{},l=data.ledger||{};
-  $('mode').textContent=String(s.mode||'—').toUpperCase();
+  $('mode').textContent='ONLINE';
   $('online').textContent=(s.online||0)+' / '+(s.max_players||8);
   $('uptime').textContent=fmtUptime(s.uptime_seconds);
   $('seed').textContent=s.galaxy_seed||'—';
@@ -180,12 +295,185 @@ function renderOverview(data){
 }
 function renderPlayers(data){
   const players = data.players || [];
+  const credits = players.reduce((a,p)=>a+Number(p.credits||0),0);
+  const scored = players.filter(p=>Number(p.score||0)>0).length;
+  const inSpace = players.filter(p=>String(p.system||'').length>0).length;
+  $('player-cards').innerHTML = card('Pilots',String(players.length),'green')+
+    card('In system',String(inSpace),'cyan')+card('Total credits',fmt(credits),'amber')+
+    card('Scored',String(scored),'magenta');
+  const maxCredits = Math.max(1,...players.map(p=>Number(p.credits||0)));
   $('players').innerHTML = players.length ? players.map(p=>'<tr>'+
-    '<td>'+p.peer_id+'</td><td>'+esc(p.name)+' '+(p.host?'<span class="pill host">HOST</span>':'')+'</td>'+
+    '<td>'+p.peer_id+'</td><td>'+esc(p.name)+' '+(p.host?pill('HOST','host'):'')+'</td>'+
     '<td>'+esc(p.avatar||'—')+'</td><td>'+esc(p.system||'—')+'</td>'+
-    '<td>'+Number(p.credits||0).toLocaleString()+'</td><td>'+Number(p.score||0).toLocaleString()+'</td>'+
+    '<td>'+fmt(p.credits)+' '+bar(p.credits,maxCredits,'amber')+'</td>'+
+    '<td>'+fmt(p.score)+'</td>'+
     '<td><button class="mini danger" onclick="kick('+p.peer_id+')">KICK</button></td></tr>').join('')
     : '<tr><td colspan="7" class="note">no pilots connected.</td></tr>';
+}
+function renderMarkets(data){
+  const systems = data.systems || [];
+  if(!marketSelected || !systems.some(s=>s.id===marketSelected)) marketSelected = systems[0] ? systems[0].id : '';
+  const sys = systems.find(s=>s.id===marketSelected) || systems[0] || {};
+  const items = sys.items || [];
+  const totalItems = systems.reduce((a,s)=>a+(s.items||[]).length,0);
+  const avgStock = items.length ? Math.round(items.reduce((a,i)=>a+Number(i.stock||0),0)/items.length) : 0;
+  const hottest = items.slice().sort((a,b)=>Number(b.buy||0)-Number(a.buy||0))[0];
+  $('market-cards').innerHTML = card('Systems',String(systems.length),'cyan')+
+    card('Quoted items',fmt(totalItems),'green')+card('Selected stock',fmt(avgStock),'amber')+
+    card('Top buy',hottest?esc(hottest.name)+' · '+fmt(hottest.buy):'—','magenta');
+  $('market-picker').innerHTML = '<label class="note" style="margin:0">SYSTEM</label>'+
+    '<select onchange="selectMarket(this.value)">'+systems.map(s=>'<option value="'+esc(s.id)+'"'+(s.id===marketSelected?' selected':'')+'>'+esc(s.name)+'</option>').join('')+'</select>';
+  const rows = items.slice().sort((a,b)=>String(a.category).localeCompare(String(b.category))||String(a.name).localeCompare(String(b.name)));
+  const maxStock = Math.max(1,...items.map(i=>Number(i.stock||0)));
+  $('market-table').innerHTML = rows.length ? '<table><thead><tr><th>Item</th><th>Category</th><th>Buy</th><th>Sell</th><th>Spread</th><th>Stock</th><th>Pressure</th><th>Event</th></tr></thead><tbody>'+
+    rows.map(i=>{
+      const spread = Number(i.sell||0)-Number(i.buy||0);
+      const pressure = Number(i.pressure||0);
+      const event = Number(i.event_mod||0);
+      return '<tr><td>'+esc(i.name)+'</td><td>'+esc(i.category)+'</td><td class="amber">'+fmt(i.buy)+'</td>'+
+        '<td class="green">'+fmt(i.sell)+'</td><td class="'+(spread>=0?'green':'red')+'">'+(spread>=0?'+':'')+fmt(spread)+'</td>'+
+        '<td>'+bar(i.stock,maxStock,'cyan')+' '+fmt(i.stock)+'</td>'+
+        '<td>'+bar(Math.abs(pressure)*100,100,pressure>=0?'red':'green')+' '+(pressure*100).toFixed(0)+'%</td>'+
+        '<td class="'+ (event===0?'':(event>0?'amber':'green')) +'">'+(event===0?'—':(event>0?'+':'')+(event*100).toFixed(1)+'%')+'</td></tr>';
+    }).join('')+'</tbody></table>' : empty('no market rows for this system.');
+  const top = items.slice().sort((a,b)=>Number(b.buy||0)-Number(a.buy||0)).slice(0,12);
+  const topMax = Math.max(1,...top.map(i=>Number(i.buy||0)));
+  $('market-chart').innerHTML = top.length ? top.map(i=>'<div class="chart-row"><span>'+esc(i.name)+'</span>'+bar(i.buy,topMax,'amber')+'<b>'+fmt(i.buy)+' cr</b></div>').join('') : empty('no price data.');
+}
+function selectMarket(id){marketSelected=id;refresh();}
+function renderFactories(data){
+  factoryData = data;
+  const systems = data.systems || [];
+  const active = systems.filter(s=>Number((s.factory||{}).modules||0)>0||Number(s.outposts||0)>0||((s.platforms||[]).length>0));
+  const shown = showEmptySites ? systems : active;
+  const modules = systems.reduce((a,s)=>a+Number((s.factory||{}).modules||0),0);
+  const running = systems.filter(s=>String((s.factory||{}).status||'')==='RUNNING').length;
+  const outposts = systems.reduce((a,s)=>a+Number(s.outposts||0),0);
+  $('factory-cards').innerHTML = card('Sites',String(shown.length)+' / '+String(systems.length),'cyan')+
+    card('Modules',fmt(modules),'magenta')+card('Running',String(running),'green')+
+    card('Outposts',fmt(outposts),'amber');
+  $('factory-systems').innerHTML = shown.length ? shown.map(renderFactorySystem).join('') :
+    '<section class="box">'+empty(active.length?'no active factories or outposts yet.':'no factories or outposts yet — tick SHOW EMPTY CLAIMABLE SYSTEMS to see claimable sites.')+'</section>';
+}
+function toggleEmptySites(on){showEmptySites=!!on;if(factoryData)renderFactories(factoryData);}
+function renderFactorySystem(s){
+  const f=s.factory||{}, p=s.production||{}, items=p.items||[], mods=s.modules||[], plats=s.platforms||[];
+  const status=String(f.status||'EMPTY');
+  const cls=status==='RUNNING'?'ok':(status==='EMPTY'||status==='IDLE')?'':(status.indexOf('DAMAGE')>=0||status.indexOf('SHORTAGE')>=0)?'bad':'warn';
+  const powerMax=Math.max(1,Number(f.power_produced||0),Number(f.power_used||0));
+  const health=Number(f.health||0);
+  let out='<section class="box site"><div class="site-head"><strong>'+esc(s.name)+'</strong>'+
+    '<span class="pill">T'+Number(s.tier||0)+'</span>'+pill(status,cls)+
+    (Number(s.risk||0)>0?'<span class="pill warn">RISK '+(Number(s.risk||0)*100).toFixed(0)+'%</span>':'')+
+    (s.claimable?pill('CLAIMABLE'):'')+'</div>';
+  out+='<div class="gauges">'+
+    '<div class="gauge"><b>Power '+fmt(f.power_used)+' / '+fmt(f.power_produced)+'</b>'+bar(f.power_used,powerMax,'amber')+'</div>'+
+    '<div class="gauge"><b>Module health '+health.toFixed(0)+'%</b>'+bar(health,100,health<50?'red':'green')+'</div>'+
+    '<div class="gauge"><b>Modules '+fmt(f.modules)+' · processors '+fmt(f.processors)+' · ports '+fmt(f.ports)+'</b>'+bar(f.modules,Math.max(1,Number(f.cols||0)*Number(f.rows||0)),'magenta')+'</div>'+
+    '<div class="gauge"><b>Outposts '+fmt(s.outposts)+' / '+fmt(s.outpost_limit)+' · claims '+fmt(s.claims)+'</b>'+bar(s.outposts,s.outpost_limit,'cyan')+'</div></div>';
+  const grid=factoryGrid(f,mods);
+  if(grid)out+=grid;
+  if(items.length){
+    const maxRate=Math.max(1,...items.map(i=>Number(i.per_min||0)));
+    out+='<h3>PRODUCTION / MIN</h3><div class="chart">'+items.slice(0,8).map(i=>'<div class="chart-row"><span>'+esc(i.name)+'</span>'+bar(i.per_min,maxRate,'green')+'<b>'+Number(i.per_min||0).toFixed(2)+'</b></div>').join('')+'</div>';
+  }
+  if(plats.length){
+    out+='<h3>PLATFORMS</h3><table><thead><tr><th>Site</th><th>Ore</th><th>Reserve</th><th>Delivered</th><th>Yield</th><th>Status</th></tr></thead><tbody>'+
+      plats.map(p2=>'<tr><td>'+esc(p2.name)+'</td><td>'+esc(p2.ore)+'</td><td>'+fmt(p2.reserve)+'</td>'+
+        '<td>'+fmt(p2.delivered)+'</td><td>'+fmt(p2.yield)+' / '+Number(p2.cycle||0).toFixed(0)+'s</td>'+
+        '<td>'+(p2.deployed?pill('ONLINE','ok'):pill('OFFLINE','warn'))+(p2.claimed?pill('CLAIMED'):'')+'</td></tr>').join('')+'</tbody></table>';
+  }
+  out+='</section>';
+  return out;
+}
+function factoryGrid(f,mods){
+  const cols=Number(f.cols||0), rows=Number(f.rows||0);
+  if(cols<=0||rows<=0||!mods.length)return '';
+  const by={};
+  mods.forEach(m=>{by[(Number(m.x)||0)+','+(Number(m.y)||0)]=m;});
+  let cells='';
+  for(let y=0;y<rows;y++)for(let x=0;x<cols;x++){
+    const m=by[x+','+y];
+    if(!m){cells+='<div class="cell"></div>';continue;}
+    const label=String(m.name||m.type||'').split(/\s+/).map(w=>w[0]||'').join('').slice(0,3).toUpperCase();
+    const title=String(m.name||'')+(m.recipe_name?' / '+m.recipe_name:'')+' ('+String(m.category||'')+')';
+    cells+='<div class="cell '+esc(m.category||'')+'" title="'+esc(title)+'">'+esc(label)+'</div>';
+  }
+  return '<div class="gridmap" style="grid-template-columns:repeat('+cols+',1fr)">'+cells+'</div>';
+}
+function renderOrders(data){
+  const orders=data.orders||[];
+  const open=orders.filter(o=>String(o.status||'open')!=='filled'&&Number(o.remaining!==undefined?o.remaining:(o.amount||0))-Number(o.filled||0)>0);
+  const buys=open.filter(o=>o.side==='buy').sort((a,b)=>Number(b.price)-Number(a.price));
+  const sells=open.filter(o=>o.side==='sell').sort((a,b)=>Number(a.price)-Number(b.price));
+  const value=open.reduce((a,o)=>a+Number(o.price||0)*Math.max(0,Number(o.remaining!==undefined?o.remaining:(o.amount||0))-Number(o.filled||0)),0);
+  $('order-cards').innerHTML = card('Slots',fmt(data.slots_used)+' / '+fmt(data.slots_max),'cyan')+
+    card('Open orders',fmt(open.length),'green')+card('Buy / Sell',buys.length+' / '+sells.length,'magenta')+
+    card('Escrow',fmt(value)+' cr','amber');
+  $('order-books').innerHTML='<div class="book">'+renderBook('BUY BOOK',buys,'buy')+renderBook('SELL BOOK',sells,'sell')+'</div>';
+}
+function renderBook(title,list,side){
+  const max=Math.max(1,...list.map(o=>Math.max(0,Number(o.remaining!==undefined?o.remaining:(o.amount||0))-Number(o.filled||0))));
+  let out='<section><h3 class="side-'+side+'">'+title+'</h3>';
+  if(!list.length)return out+empty('no '+side+' orders.')+'</section>';
+  out+='<table><thead><tr><th>Item</th><th>Qty</th><th>Price</th><th>Depth</th><th>Owner</th></tr></thead><tbody>';
+  out+=list.map(o=>{
+    const qty=Math.max(0,Number(o.remaining!==undefined?o.remaining:(o.amount||0))-Number(o.filled||0));
+    return '<tr><td>'+esc(o.item)+'</td><td>'+fmt(qty)+'</td><td class="amber">'+fmt(o.price)+'</td>'+
+      '<td>'+bar(qty,max,side==='buy'?'green':'red')+'</td><td>'+esc(o.owner!==undefined?'#'+o.owner:'—')+'</td></tr>';
+  }).join('');
+  return out+'</tbody></table></section>';
+}
+function renderChat(data){
+  const lines=data.lines||[], board=data.leaderboard||[];
+  $('chat-cards').innerHTML = card('Online',String(data.online||0),'green')+
+    card('Chat lines',String(lines.length),'cyan')+card('Scored pilots',String(board.length),'magenta');
+  const maxScore=Math.max(1,...board.map(b=>Number(b.score||0)));
+  $('leaderboard').innerHTML = board.length ? board.map((b,i)=>'<div class="chart-row"><span>#'+(i+1)+' '+esc(b.name)+'</span>'+bar(b.score,maxScore,'magenta')+'<b>'+fmt(b.score)+'</b></div>').join('') : empty('no scored pilots.');
+  $('chat').innerHTML = lines.length ? lines.map(l=>'<div class="chatline">'+esc(l)+'</div>').join('') : empty('no chat yet.');
+}
+function renderGalaxy(data){
+  const details=data.details||[];
+  const discovered=details.filter(s=>s.discovered).length;
+  const core=details.filter(s=>s.core).length;
+  const pvp=details.filter(s=>Number(s.tier||0)>=2).length;
+  $('galaxy-cards').innerHTML = card('Seed',fmt(data.seed),'cyan')+card('Systems',String(details.length),'green')+
+    card('Core',String(core),'amber')+card('Discovered',discovered+' / '+details.length,'magenta')+
+    card('PVP systems',String(pvp),'red');
+  $('galaxy').innerHTML = details.length ? details.map(s=>
+    '<div class="tile D'+Math.min(3,Number(s.tier||0))+'" title="'+esc(s.id)+'">'+
+      '<strong>'+esc(s.name)+'</strong><span class="note" style="margin:0">T'+Number(s.tier||0)+'</span>'+
+      '<div class="meta">'+(s.discovered?pill('DISCOVERED','ok'):pill('UNKNOWN'))+
+        (s.core?pill('CORE'):'')+(s.claimable?pill('CLAIM'):'')+
+        (Number(s.tier||0)>=2?pill('PVP','pvp'):pill('SAFE','ok'))+'</div>'+
+      '<div style="margin-top:8px">'+bar(Number(s.risk||0)*100,100,'red')+'</div>'+
+      '<div class="note" style="margin-top:4px">risk '+(Number(s.risk||0)*100).toFixed(0)+'%</div></div>').join('') : empty('no systems.');
+}
+function renderMods(data){
+  const mods=data.mods||[], warnings=data.warnings||[];
+  $('mod-cards').innerHTML = card('Content hash',String(data.hash||'').slice(0,12),'cyan')+
+    card('Active mods',String(mods.length),'green')+card('Warnings',String(warnings.length),warnings.length?'amber':'green');
+  $('mods').innerHTML = mods.length ? mods.map(m=>{
+    const tags=[];
+    if(m.runtime)tags.push(pill('RUNTIME','ok'));
+    if(m.server_only)tags.push(pill('SERVER ONLY','warn'));
+    if(m.version)tags.push('<span class="pill">v'+esc(m.version)+'</span>');
+    return '<div class="modrow"><div class="body"><div class="name">'+esc(m.name||m.id||'mod')+'</div>'+
+      '<div class="note" style="margin-top:4px">'+esc(m.id||'')+(m.author?' · '+esc(m.author):'')+'</div>'+
+      (m.description?'<div class="desc">'+esc(m.description)+'</div>':'')+'</div><div class="row">'+tags.join(' ')+'</div></div>';
+  }).join('') : empty('no data mods loaded.');
+  pretty($('modraw'),data);
+}
+function renderContent(data){
+  const counts=data.counts||{}, warnings=data.warnings||[];
+  $('content-cards').innerHTML = card('Hash',String(data.hash||'').slice(0,12),'cyan')+
+    card('Valid',data.valid?'YES':'NO',data.valid?'green':'red')+
+    card('Warnings',String(warnings.length),warnings.length?'amber':'green');
+  const entries=Object.entries(counts).sort((a,b)=>Number(b[1])-Number(a[1]));
+  const max=Math.max(1,...entries.map(e=>Number(e[1])));
+  $('content-counts').innerHTML = entries.length ? entries.map(([k,v])=>
+    '<div class="chart-row"><span>'+esc(k.replace(/_/g,' '))+'</span>'+bar(v,max,'cyan')+'<b>'+fmt(v)+'</b></div>').join('') : empty('no counts.');
+  $('content-warnings').innerHTML = warnings.length ? warnings.map(w=>'<div class="warning">• '+esc(w)+'</div>').join('') : '<div class="note">content validation passed with no warnings.</div>';
 }
 function renderLogs(logs){
   const lines=(logs.debug||[]).concat((logs.server||[]).map(x=>'[server] '+x));
@@ -214,13 +502,13 @@ async function refresh(){
     if(activeTab==='overview')renderOverview(data);
     else if(activeTab==='players')renderPlayers(data);
     else if(activeTab==='logs')renderLogs(data.logs||{});
-    else if(activeTab==='markets')pretty($('markets'),data);
-    else if(activeTab==='factories')pretty($('factories'),data);
-    else if(activeTab==='orders')pretty($('orders'),data);
-    else if(activeTab==='chat')pretty($('chat'),data);
-    else if(activeTab==='galaxy')pretty($('galaxy'),data);
-    else if(activeTab==='mods')pretty($('mods'),data);
-    else if(activeTab==='content')pretty($('content'),data);
+    else if(activeTab==='markets')renderMarkets(data);
+    else if(activeTab==='factories')renderFactories(data);
+    else if(activeTab==='orders')renderOrders(data);
+    else if(activeTab==='chat')renderChat(data);
+    else if(activeTab==='galaxy')renderGalaxy(data);
+    else if(activeTab==='mods')renderMods(data);
+    else if(activeTab==='content')renderContent(data);
     else if(activeTab==='server')pretty($('server'),data);
   }catch(e){$('dot').className='dot off';$('status').textContent='offline · '+e.message;}
 }

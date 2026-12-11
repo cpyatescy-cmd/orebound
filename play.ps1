@@ -23,7 +23,7 @@
 #   .\play.ps1 -Screenshot -PauseMenu capture the in-game save/options menu
 #   .\play.ps1 --autostart -Touch      force the mobile touch overlay on desktop
 #   .\play.ps1 -Server                run the headless dedicated server
-#   .\play.ps1 -Server -Mode versus -Port 8790 -Seed 12345
+#   .\play.ps1 -Server -Port 8790 -Seed 12345
 #   .\play.ps1 -Server -LogFile "C:\logs\orebound.log"
 #   .\play.ps1 -Admin                 connect to the running server's admin console
 #   .\play.ps1 -Admin -Command status run one admin command and exit

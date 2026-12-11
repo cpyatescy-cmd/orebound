@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Unified online sessions: the co-op/versus split and mode command are gone. Every session shares
+  one galaxy, and player-vs-player damage is only accepted in tier 2+ systems (tier 0-1 is safe).
+- The dedicated-server dashboard now renders every read feed graphically: market prices, spreads,
+  stock and pressure; factory power, health, module grids and production; order-book depth; player
+  credit bars; chat/leaderboard; galaxy tiers and PVP zones; mod cards and content-count charts.
 - The dedicated-server startup banner now prints the clean shutdown command
   (`.\play.ps1 -Admin -Command stop`). Ctrl-C remains a forced quit and can make Godot
   print harmless `Unreferenced static string` shutdown diagnostics.

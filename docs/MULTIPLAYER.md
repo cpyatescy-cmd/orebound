@@ -2,9 +2,7 @@
 
 ## Multiplayer and the dedicated server
 
-Multiplayer is a direct host/client scaffold designed for up to eight players. The host generates an `OB1-...` invite code that encodes the LAN address, port and session token, and **copies it to the clipboard automatically** when you press HOST. Co-op and versus sessions share the same galaxy seed, and remote ships appear in the world with callsigns (versus marks them red). A future central authoritative server can reuse the same message shapes.
-
-Joining an invite opens a **pilot prompt** for a callsign and portrait. Callsigns are unique
+Multiplayer is a direct host/client scaffold designed for up to eight players. The host generates an `OB1-...` invite code that encodes the LAN address, port and session token, and **copies it to the clipboard automatically** when you press HOST SESSION. There is no co-op/versus split: every session is the same shared galaxy, and player-vs-player damage is governed by the current system's tier. Tier 0-1 space is protected; PVP is only allowed from tier 2 outward. Remote player ships are highlighted red in PVP systems. Joining an invite opens a **pilot prompt** for a callsign and portrait. Callsigns are unique
 on the server (case-insensitive), and the host allows one player per machine/connection; the
 server machine may run exactly one host player. A pilot kicked by an admin is returned to the
 main menu. Clients joining a session stop their local market/API web server; only the host or
@@ -12,7 +10,7 @@ dedicated server serves the dashboard.
 
 ```powershell
 # host from the main menu, or run a dedicated headless server
-.\play.ps1 -Server -Mode coop -Port 8790 -Seed 12345
+.\play.ps1 -Server -Port 8790 -Seed 12345
 
 # append structured INFO/NET/ADMIN lines to a file
 .\play.ps1 -Server -LogFile "C:\logs\orebound.log"
@@ -20,7 +18,7 @@ dedicated server serves the dashboard.
 # connect to the running admin console from another terminal
 .\play.ps1 -Admin
 
-# admin commands: help | status | players | mods | content | log | mode <coop|versus>
+# admin commands: help | status | players | mods | content | log | pvp
 #                 seed <n> | kick <peer> | say <text> | save | stop
 ```
 
@@ -39,9 +37,15 @@ running the normal shutdown path, so Godot may print harmless engine diagnostics
 The server also prints a live dashboard URL of the form
 `http://127.0.0.1:8787/server.html?token=<admin-token>`. The page shows the player list, mode,
 uptime, seed, ledger totals, a streaming debug-log tail and an admin console for the same
-commands as the TCP console (`status`, `players`, `mods`, `content`, `mode`, `seed`, `kick`,
+commands as the TCP console (`status`, `players`, `mods`, `content`, `pvp`, `seed`, `kick`,
 `say`, `save`, `stop`). Dashboard reads are open on localhost; command mutations require the
 token through `POST /api/admin/command` with an `X-Admin-Token` header.
+
+The dashboard renders every read feed graphically: markets with per-system price, spread,
+stock and pressure bars; factories with power, health, module grids and production charts;
+order books with depth bars; player credit/score bars; chat and leaderboard; galaxy tiers and
+PVP zones; mod cards; and content-count charts. Raw JSON remains available on the **SERVER JSON**
+tab.
 
 The **MODS** tab can activate a runtime server mod by browsing to a `.mod.json` package.
 Activation applies its balance patch live; connected pilots receive a notification and
@@ -68,7 +72,7 @@ over the existing RPC channel.
   members a jump discount.
 
 The host ledger prevents escrow double-spends, but clients still report their own cargo and
-credit totals, so this is a trusted-LAN co-op model rather than a full anti-cheat layer. A
+credit totals, so this is a trusted-LAN session model rather than a full anti-cheat layer. A
 dedicated server writes the ledger to `user://orebound_server_ledger.json`; a player host keeps
 it in the normal save.
 
