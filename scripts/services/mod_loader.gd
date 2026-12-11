@@ -59,6 +59,8 @@ func apply(base: Dictionary, extra_roots: Array = []) -> Dictionary:
 				continue
 			if not bool(manifest.get("enabled", true)):
 				continue
+			if bool(manifest.get("server_only", false)) and not ("--server" in OS.get_cmdline_user_args()):
+				continue
 			if String(manifest.get("id", "")).is_empty():
 				manifest["id"] = String(folder)
 			manifest["path"] = mod_path
@@ -94,6 +96,7 @@ func apply(base: Dictionary, extra_roots: Array = []) -> Dictionary:
 			"author": String(manifest.get("author", "Unknown")),
 			"description": String(manifest.get("description", "")),
 			"load_order": int(manifest.get("load_order", 0)),
+			"server_only": bool(manifest.get("server_only", false)),
 			"path": mod_path,
 			"data_files": mod_data.keys(),
 		})

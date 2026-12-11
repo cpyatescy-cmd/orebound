@@ -5410,6 +5410,18 @@ func _run_selftest() -> void:
 	Game.reset_run()
 	failures += _expect(DB.storylines.size() == 4, "four storylines load")
 	failures += _expect(not DB.enemy_data("cinder_corvette").is_empty(), "story enemy archetypes load")
+	var npc_tint := String(DB.balance.get("npc_ship_color", ""))
+	if not npc_tint.is_empty():
+		var tinted_combat: Variant = CombatShipScript.new()
+		tinted_combat.configure(self, "hostile", "", "sol", 0)
+		failures += _expect(tinted_combat.color == Color(npc_tint),
+			"test server mod tints combat NPC ships")
+		tinted_combat.free()
+		var tinted_civilian: Variant = NpcShipScript.new()
+		tinted_civilian.configure(self, "concord", "trader", "sol")
+		failures += _expect(tinted_civilian.color == Color(npc_tint),
+			"test server mod tints civilian NPC ships")
+		tinted_civilian.free()
 	var story_rows := Game.story_overview()
 	failures += _expect(story_rows.size() == 4 and String(story_rows[0].get("id", "")) == "intro_campaign",
 		"story overview exposes the introduction campaign first")

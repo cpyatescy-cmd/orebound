@@ -29,8 +29,12 @@ Merge rules:
 - arrays without ids append;
 - later `load_order` values load after earlier ones and win conflicts;
 - `market.json` merges the `buy` array by item id and can override `fuel_price`.
+- `server_only: true` in `mod.json` makes a mod load only on a dedicated server
+  started with `--server`; normal single-player and hosted games ignore it.
 
 The example folder is disabled by default. Set `"enabled": true` to try it.
+The bundled `test_green_npcs` mod is server-only and forces all NPC ship colors
+to green for dedicated-server testing.
 
 At startup the merged content set is validated. Malformed IDs, duplicate array IDs, missing item,
 skill, blueprint, system or faction references, and unknown effect values are printed as

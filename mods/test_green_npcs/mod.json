@@ -1,0 +1,11 @@
+{
+  "id": "test_green_npcs",
+  "name": "Test: Green NPC Ships",
+  "version": "1.0.0",
+  "author": "Orebound",
+  "description": "Server-only test mod. Forces every NPC ship color to green. Loads only for dedicated servers started with --server; normal single-player and hosted games are unchanged.",
+  "enabled": true,
+  "server_only": true,
+  "load_order": 900,
+  "data_dir": "data"
+}

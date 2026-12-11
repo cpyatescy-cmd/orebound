@@ -49,6 +49,9 @@ func configure(p_main, p_faction: String, p_role: String, p_system: String) -> v
 		timer = _rng.randf_range(2.0, 6.0)
 	else:
 		state = "seek"
+	var npc_tint := String(DB.balance.get("npc_ship_color", ""))
+	if not npc_tint.is_empty():
+		color = Color(npc_tint)
 
 
 func _ready() -> void:

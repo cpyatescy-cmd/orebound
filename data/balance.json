@@ -1,5 +1,6 @@
 {
   "version": "0.3alpha-r1",
+  "npc_ship_color": "",
   "economy": {
     "starting_credits": 300,
     "market_buy": 1.6,

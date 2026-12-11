@@ -90,6 +90,9 @@ func configure(p_main, p_role: String, p_faction: String, p_system: String, tier
 		display_name += "  [%s]" % size_id.to_upper()
 	hp_max *= DB.balance_mult("combat", "enemy_hp")
 	damage *= DB.balance_mult("combat", "enemy_damage")
+	var npc_tint := String(DB.balance.get("npc_ship_color", ""))
+	if not npc_tint.is_empty():
+		color = Color(npc_tint)
 	hp = hp_max
 
 
@@ -360,36 +363,19 @@ func _burst() -> void:
 		p.queue_free()
 
 
-func family() -> String:
-	if role == "hostile":
-		match size_id:
-			"s":
-				return "stinger"
-			"m":
-				return "cutthroat"
-			"l":
-				return "ravager"
-			_:
-				return "bloodhound"
-	if role == "patrol":
-		match size_id:
-			"s":
-				return "corvette"
-			"m":
-				return "frigate"
-			"l", "xl":
-				return "destroyer"
-	return "frigate"
-
-
 func _draw() -> void:
-	var hull := Color(0.52, 0.44, 0.38, 0.98)
+	var hull := Color(0.10, 0.12, 0.17, 0.98)
 	if _flash > 0.0:
 		hull = Color(1.0, 0.85, 0.85, 0.98)
-	var rank := clampi(maxi(0, Game.SIZE_ORDER.find(size_id)), 0, 3)
-	var art_scale: float = [0.62, 0.78, 1.05, 1.35][rank]
-	HullArt.draw(self, family(), hull, color, true, _t, art_scale)
-	draw_arc(Vector2.ZERO, 16.0 * art_scale, 0.0, TAU, 18, Color(color.r, color.g, color.b, 0.22), 1.0)
+	# engine
+	draw_circle(Vector2(-11, 0), 4.5, Color(color.r, color.g, color.b, 0.28))
+	draw_colored_polygon(PackedVector2Array([
+		Vector2(17, 0), Vector2(-9, -10), Vector2(-2, 0), Vector2(-9, 10),
+	]), hull)
+	draw_line(Vector2(0, -7), Vector2(12, -3), color, 1.4)
+	draw_line(Vector2(0, 7), Vector2(12, 3), color, 1.4)
+	draw_circle(Vector2(5, 0), 2.0, color)
+	draw_arc(Vector2.ZERO, 16.0, 0.0, TAU, 18, Color(color.r, color.g, color.b, 0.22), 1.0)
 	if shield_max > 0.0 and shield > 0.0:
 		draw_arc(Vector2.ZERO, 21.0, 0.0, TAU, 24,
 			Color(0.45, 0.75, 1.0, 0.55 * clampf(shield / maxf(1.0, shield_max), 0.0, 1.0)), 1.4)
