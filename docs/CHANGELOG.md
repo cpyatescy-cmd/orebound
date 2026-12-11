@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Objective and mission descriptions now give general instructions instead of listing specific
+  keys or controls.
 - Joining an invite now opens a pilot prompt for callsign and portrait. Callsigns are unique,
   one player per machine/connection is enforced, and admin kicks return the pilot to the main
   menu. Clients joining a session stop their local web API.

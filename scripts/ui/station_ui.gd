@@ -2234,8 +2234,8 @@ func _build_shipyard_tab(v: VBoxContainer) -> void:
 	_label(v, "Outpost kits aboard: %d     Mining platforms aboard: %d" % [
 		Game.item_count("outpost_kit"), Game.item_count("mining_platform"),
 	], 14, GREEN if Game.item_count("outpost_kit") + Game.item_count("mining_platform") > 0 else MUTED)
-	_label(v, "Fabricate an outpost kit, fly to the system's green survey beacon, then press B.", 12, MUTED)
-	_label(v, "Mining platforms anchor on large static asteroids (radar rings). Press B alongside one to start passive ore delivery.", 12, MUTED)
+	_label(v, "Fabricate an outpost kit, fly to the system's green survey beacon, then deploy the kit.", 12, MUTED)
+	_label(v, "Mining platforms anchor on large static asteroids (radar rings). Deploy a kit alongside one to start passive ore delivery.", 12, MUTED)
 	_label(v, "Platform cargo ships to %s storage. Each system keeps its own outpost, platforms, storage and depleted fields." % Game.factory_station_name(), 12, MUTED)
 
 
@@ -3374,7 +3374,7 @@ func _build_starmap_rail_outpost(system_id: String) -> void:
 	var project := Game.npc_project_for(system_id)
 	if project.is_empty():
 		if Game.npc_project_available(system_id):
-			var hint := _label(_sidebar, "Fly to a large asteroid and press E to found a mining outpost.", 9, MUTED)
+			var hint := _label(_sidebar, "Fly to a large asteroid and establish a mining outpost.", 9, MUTED)
 			hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			hint.custom_minimum_size = Vector2(0, 0)
 		else:

@@ -16,7 +16,7 @@
         "codex": "codex_intro_01",
         "mission": {
           "title": "Cut Your First Rock",
-          "desc": "Fly to a nearby belt and scan a rock with R, then press E to open the mining view. Aim the laser with the mouse or touch and hold fire to cut 12 hematite. F docks.",
+          "desc": "Fly to a nearby belt, survey a rock and open the mining view. Aim the laser and cut 12 hematite. Return to a station when the hold is full.",
           "tier": 0,
           "reward": 900,
           "rep": 2,
@@ -50,7 +50,7 @@
         "codex": "codex_intro_03",
         "mission": {
           "title": "Scan the Derelict",
-          "desc": "Press R near an anomaly to scan it, then return to a station. The Quiet Signal is older than every faction in the frontier.",
+          "desc": "Survey the anomaly, then return to a station. The Quiet Signal is older than every faction in the frontier.",
           "tier": 0,
           "reward": 1400,
           "rep": 3,
@@ -67,7 +67,7 @@
         "codex": "codex_intro_04",
         "mission": {
           "title": "Clear the Approach",
-          "desc": "Destroy 2 hostiles. SPACE fires, the shield regenerates out of combat, and the Star Map shows safe jump lanes. The frontier is a market with guns.",
+          "desc": "Destroy 2 hostiles. Weapons fire at the nearest raider, shields regenerate out of combat, and the Star Map shows safe jump lanes. The frontier is a market with guns.",
           "tier": 0,
           "reward": 1800,
           "rep": 4,
