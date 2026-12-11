@@ -84,7 +84,7 @@ Reference games:
 5. Server-owned economy ticks and persistent player factories.
 6. Corporation/faction territory influence and sovereignty.
 
-### Implemented in this pass
+### Implemented in this pass (colonies, fleets, routes and queues)
 
 - A persistent manufacturing queue: the active job and up to five queued jobs survive
   save/load.
