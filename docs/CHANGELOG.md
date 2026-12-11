@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- The dedicated-server startup banner now prints the clean shutdown command
+  (`.\play.ps1 -Admin -Command stop`). Ctrl-C remains a forced quit and can make Godot
+  print harmless `Unreferenced static string` shutdown diagnostics.
 - The dedicated-server dashboard **MODS** tab can browse to a runtime mod file and activate it.
   Activation applies the patch live, notifies connected pilots and reconnects them with the new
   content hash; late joiners receive the patch during handshake.

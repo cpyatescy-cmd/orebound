@@ -183,6 +183,7 @@ func start_dedicated_server(p_name: String, p_mode: String, p_port: int, seed_va
 	print(" admin web:   http://127.0.0.1:8787/server.html?token=%s" % admin_token)
 	print(" data API:    http://127.0.0.1:8787/api/server")
 	print(" log:         %s" % ServerLog.absolute_path())
+	print(" stop:        .\\play.ps1 -Admin -Command stop   (Ctrl-C force-quits)")
 	print("============================================================")
 	return true
 
