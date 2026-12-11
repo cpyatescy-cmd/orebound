@@ -31,6 +31,11 @@ or connect with `nc 127.0.0.1 8788` / Telnet. Server logging defaults to
 `user://logs/server.log`; `-LogFile` overrides the path, and `-Admin -Command status` runs a single
 command and exits.
 
+Stop the server cleanly with `.\play.ps1 -Admin -Command stop`, the `STOP` button/command on the
+dashboard, or by typing `stop` in the admin console. Ctrl-C force-terminates the process instead of
+running the normal shutdown path, so Godot may print harmless engine diagnostics such as
+`BUG: Unreferenced static string to 0: _net_id` or `Physics2DConstraintSolveIslands`.
+
 The server also prints a live dashboard URL of the form
 `http://127.0.0.1:8787/server.html?token=<admin-token>`. The page shows the player list, mode,
 uptime, seed, ledger totals, a streaming debug-log tail and an admin console for the same
