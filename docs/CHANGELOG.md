@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Added a live dedicated-server dashboard at `/server.html?token=...` with the player list,
+  server stats, debug-log tail and an admin command console. Admin mutations require the
+  per-session token.
 - Added a host-authoritative **social ledger** for corporations, player-posted contracts and
   secure pilot trade. Single-player uses a local ledger; hosts and dedicated servers own the
   authoritative copy.

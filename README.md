@@ -38,6 +38,8 @@ being tuned and the story is still growing.
   escorts, officers and bounty contracts.
 - **Follow the story** through the First Light introduction and three interlocking arcs.
 - **Play together** in co-op or versus, or run a headless dedicated server.
+- **Monitor and administer** the server from a live browser dashboard with players, stats,
+  debug-log tail and admin commands.
 
 ## Gallery
 

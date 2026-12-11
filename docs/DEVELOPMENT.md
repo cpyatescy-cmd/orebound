@@ -170,15 +170,24 @@ http://127.0.0.1:8787/api/chat
 http://127.0.0.1:8787/api/mods
 http://127.0.0.1:8787/api/content
 http://127.0.0.1:8787/api/server
+http://127.0.0.1:8787/api/server/dashboard
+http://127.0.0.1:8787/api/server/logs
 http://127.0.0.1:8787/api/players
 http://127.0.0.1:8787/api/health
 ```
 
-Open `http://127.0.0.1:8787/` in a browser for links to both auto-refreshing pages, or open
-`web/market.html` / `web/factory.html` directly. The market page shows buy/sell prices, stock,
-pressure and event modifiers; the factory page shows factory status, module health,
-per-item/per-recipe production rates, asteroid claims, platform reserves, and connected-player/
-server data. Both pages refresh automatically and use CORS-friendly JSON.
+Open `http://127.0.0.1:8787/` in a browser for links to the auto-refreshing pages, or open
+`web/market.html`, `web/factory.html` and `web/server.html` directly. The market page shows
+buy/sell prices, stock, pressure and event modifiers; the factory page shows factory status,
+module health, per-item/per-recipe production rates, asteroid claims, platform reserves, and
+connected-player/server data. The server page shows players, server stats, live debug-log tail
+and an admin console; it takes the `?token=` value printed by the dedicated server. All pages
+refresh automatically and use CORS-friendly JSON.
+
+Admin command requests are `POST /api/admin/command` with an `X-Admin-Token` header and a JSON
+body such as `{"command":"status"}`. The token is generated when a host or dedicated server
+starts and is printed in the console as part of the `/server.html?token=...` URL. The API binds
+to `127.0.0.1` only.
 
 ## Debug and crash logs
 

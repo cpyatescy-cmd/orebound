@@ -31,6 +31,7 @@ var port := DEFAULT_PORT
 var invite_code := ""
 var host_name := "Host"
 var session_token := ""
+var admin_token := ""
 var players: Dictionary = {}
 var scores: Dictionary = {}
 var last_error := ""
@@ -87,6 +88,7 @@ func host_game(p_mode: String, p_name: String, p_port: int = DEFAULT_PORT) -> bo
 	port = p_port
 	host_name = sanitize_name(p_name)
 	session_token = _make_token()
+	admin_token = Crypto.new().generate_random_bytes(16).hex_encode()
 	invite_code = make_invite_code(local_ip(), port, session_token)
 	players.clear()
 	scores.clear()
@@ -98,6 +100,7 @@ func host_game(p_mode: String, p_name: String, p_port: int = DEFAULT_PORT) -> bo
 	notice.emit("Hosting %s on port %d. Invite code ready." % [mode.to_upper(), port])
 	players_changed.emit(players)
 	print("[NET] hosting %s on %s:%d  code=%s" % [mode, local_ip(), port, invite_code])
+	print("[NET] admin web: http://127.0.0.1:8787/server.html?token=%s" % admin_token)
 	return true
 
 
@@ -146,6 +149,7 @@ func start_dedicated_server(p_name: String, p_mode: String, p_port: int, seed_va
 	print(" mode=%s  port=%d  max_players=%d  seed=%d" % [mode, port, MAX_PLAYERS, Game.galaxy_seed])
 	print(" invite=%s" % invite_code)
 	print(" admin console: 127.0.0.1:%d   (type help, or run .\\play.ps1 -Admin)" % ADMIN_PORT)
+	print(" admin web:   http://127.0.0.1:8787/server.html?token=%s" % admin_token)
 	print(" data API:    http://127.0.0.1:8787/api/server")
 	print(" log:         %s" % ServerLog.absolute_path())
 	print("============================================================")

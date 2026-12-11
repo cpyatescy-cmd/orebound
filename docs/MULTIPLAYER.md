@@ -25,6 +25,13 @@ or connect with `nc 127.0.0.1 8788` / Telnet. Server logging defaults to
 `user://logs/server.log`; `-LogFile` overrides the path, and `-Admin -Command status` runs a single
 command and exits.
 
+The server also prints a live dashboard URL of the form
+`http://127.0.0.1:8787/server.html?token=<admin-token>`. The page shows the player list, mode,
+uptime, seed, ledger totals, a streaming debug-log tail and an admin console for the same
+commands as the TCP console (`status`, `players`, `mods`, `content`, `mode`, `seed`, `kick`,
+`say`, `save`, `stop`). Dashboard reads are open on localhost; command mutations require the
+token through `POST /api/admin/command` with an `X-Admin-Token` header.
+
 In flight, press `T` to open sector chat. The host relays sanitised messages to every peer.
 `/who`, `/leaderboard`, `/w <pilot> <text>` and `/me <action>` cover roster, scores, direct
 messages and emotes. The Fleet tab shows the same online roster and leaderboard while docked.
