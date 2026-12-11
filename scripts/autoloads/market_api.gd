@@ -154,10 +154,28 @@ func _respond(peer: StreamPeerTCP, head: String, body_in: String) -> void:
 	elif path == "/api/players":
 		body = JSON.stringify({ "generated_at": Time.get_datetime_string_from_system(true), "players": Net.players_snapshot() })
 	elif path == "/api/galaxy":
+		var details: Array = []
+		var discovered_lookup := {}
+		for sid in Game.discovered_systems:
+			discovered_lookup[String(sid)] = true
+		for sid in DB.system_ids_sorted():
+			var id := String(sid)
+			var data := DB.system_data(id)
+			details.append({
+				"id": id,
+				"name": String(data.get("name", id)),
+				"tier": int(data.get("tier", 0)),
+				"core": bool(data.get("core", false)),
+				"claimable": bool(data.get("claimable", false)),
+				"risk": Game.system_risk(id),
+				"generated": bool(data.get("generated", false)),
+				"discovered": discovered_lookup.has(id),
+			})
 		body = JSON.stringify({
 			"seed": Game.galaxy_seed,
 			"core": DB.core_system_ids(),
 			"systems": DB.system_ids_sorted(),
+			"details": details,
 			"discovered": Game.discovered_systems,
 		})
 	elif path == "/api/mods":

@@ -210,6 +210,8 @@ func _update_weapons(delta: float) -> void:
 		return
 	var range := Game.weapon_range()
 	var hostile = parent.nearest_hostile(range)
+	if hostile == null and parent.has_method("nearest_pvp_target"):
+		hostile = parent.nearest_pvp_target(range)
 	# Combat drones engage on their own; the fire trigger only adds direct fire.
 	if hostile != null and is_instance_valid(hostile) and Game.combat_drone_count() > 0 and _drone_cd <= 0.0:
 		_drone_cd = maxf(0.55, Game.fire_interval())

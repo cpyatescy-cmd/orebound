@@ -18,8 +18,9 @@ signal mod_activated(package: Dictionary)
 const MAX_PLAYERS := 8
 const DEFAULT_PORT := 8790
 const ADMIN_PORT := 8788
-const MODE_COOP := "coop"
-const MODE_VERSUS := "versus"
+const MODE_ONLINE := "online"
+## Player-vs-player damage is only permitted in systems at this tier or higher.
+const PVP_MIN_TIER := 2
 const CHAT_MAX_LINES := 80
 const CHAT_MAX_LEN := 160
 const CHAT_COOLDOWN := 0.35
@@ -99,7 +100,7 @@ func online_count() -> int:
 	return players.size()
 
 
-func host_game(p_mode: String, p_name: String, p_port: int = DEFAULT_PORT, p_avatar: String = "vey") -> bool:
+func host_game(p_name: String, p_port: int = DEFAULT_PORT, p_avatar: String = "vey") -> bool:
 	close()
 	var peer := ENetMultiplayerPeer.new()
 	var err := peer.create_server(p_port, MAX_PLAYERS)
@@ -108,7 +109,7 @@ func host_game(p_mode: String, p_name: String, p_port: int = DEFAULT_PORT, p_ava
 		notice.emit(last_error)
 		return false
 	multiplayer.multiplayer_peer = peer
-	mode = p_mode
+	mode = MODE_ONLINE
 	is_host = true
 	is_client = false
 	port = p_port
@@ -163,11 +164,11 @@ func join_game(code: String, p_name: String, p_avatar: String = "vey") -> bool:
 	return true
 
 
-func start_dedicated_server(p_name: String, p_mode: String, p_port: int, seed_value: int, log_file: String = "") -> bool:
+func start_dedicated_server(p_name: String, p_port: int, seed_value: int, log_file: String = "") -> bool:
 	is_server = true
 	_admin_enabled = true
 	ServerLog.start(log_file)
-	if not host_game(p_mode, p_name, p_port):
+	if not host_game(p_name, p_port):
 		ServerLog.error("Could not start dedicated server: %s" % last_error)
 		return false
 	if seed_value != 0:
@@ -370,7 +371,7 @@ func hello(p_name: String, token: String, content_hash: String = "", p_avatar: S
 	print("[NET] %s joined as peer %d" % [clean_name, peer_id])
 	if ServerLog.enabled:
 		ServerLog.net("%s joined as peer %d" % [clean_name, peer_id])
-	rpc_id(peer_id, "welcome", Game.galaxy_seed, mode if mode != "client" else MODE_COOP, players, session_token)
+	rpc_id(peer_id, "welcome", Game.galaxy_seed, players, session_token)
 	Ledger.send_snapshot(peer_id)
 	rpc("sync_players", players)
 	players_changed.emit(players)
@@ -379,13 +380,13 @@ func hello(p_name: String, token: String, content_hash: String = "", p_avatar: S
 
 
 @rpc("authority", "call_remote", "reliable")
-func welcome(seed_value: int, game_mode: String, roster: Dictionary, _token: String) -> void:
-	mode = game_mode if game_mode in [MODE_COOP, MODE_VERSUS] else MODE_COOP
+func welcome(seed_value: int, roster: Dictionary, _token: String) -> void:
+	mode = MODE_ONLINE
 	players = roster
 	players_changed.emit(players)
 	welcome_received.emit(seed_value, mode)
-	_append_chat("SYSTEM", "Connected to %s session. Press T to chat. /help lists commands." % mode.to_upper(), "system")
-	notice.emit("Joined %s session. Seed %d." % [mode.to_upper(), seed_value])
+	_append_chat("SYSTEM", "Connected to server. Press T to chat. /help lists commands.", "system")
+	notice.emit("Joined session. Seed %d. PVP is enabled in tier %d+ systems." % [seed_value, PVP_MIN_TIER])
 	connected.emit()
 
 
@@ -433,6 +434,70 @@ func local_peer_id() -> int:
 		return 1
 	var id := multiplayer.get_unique_id()
 	return id if id != 0 else 1
+
+
+func pvp_allowed(system_id: String) -> bool:
+	## PVP is a property of the system, not the session. Tier 0-1 space is
+	## protected; from tier 2 outward players may damage each other.
+	if system_id.is_empty():
+		return false
+	return int(DB.system_data(system_id).get("tier", 0)) >= PVP_MIN_TIER
+
+
+func report_pvp_damage(target_peer: int, amount: float) -> void:
+	## Called by the attacking client when its weapons hit a remote player.
+	var self_id := local_peer_id()
+	if not connection_ready() or amount <= 0.0:
+		return
+	if target_peer == self_id or not players.has(target_peer):
+		return
+	if not pvp_allowed(Game.current_system):
+		return
+	if is_host:
+		_route_pvp_damage(self_id, target_peer, amount)
+	else:
+		rpc_id(1, "request_pvp_damage", target_peer, amount)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func request_pvp_damage(target_peer: int, amount: float) -> void:
+	if not is_host:
+		return
+	var attacker := multiplayer.get_remote_sender_id()
+	if attacker <= 0:
+		return
+	_route_pvp_damage(attacker, target_peer, amount)
+
+
+func _route_pvp_damage(attacker: int, target: int, amount: float) -> void:
+	## Host-side gate: both pilots must be in the same tier 2+ system.
+	if attacker == target or amount <= 0.0:
+		return
+	if not players.has(attacker) or not players.has(target):
+		return
+	var attacker_system := String(players[attacker].get("system", ""))
+	var target_system := String(players[target].get("system", ""))
+	if attacker_system.is_empty() or attacker_system != target_system:
+		return
+	if not pvp_allowed(attacker_system):
+		return
+	var damage := clampf(amount, 0.0, 500.0)
+	if target == 1:
+		_apply_pvp_damage(damage, attacker)
+	else:
+		rpc_id(target, "receive_pvp_damage", damage, attacker)
+
+
+@rpc("authority", "call_remote", "reliable")
+func receive_pvp_damage(amount: float, attacker_peer: int) -> void:
+	_apply_pvp_damage(amount, attacker_peer)
+
+
+func _apply_pvp_damage(amount: float, attacker_peer: int) -> void:
+	var attacker_name := String(players.get(attacker_peer, {}).get("name", "Pilot"))
+	Game.damage_player(amount)
+	Game.enter_combat("pvp")
+	notice.emit("PVP hit from %s for %d damage" % [attacker_name, int(round(amount))])
 
 
 func transfer_cargo(target_peer_id: int, item_id: String, amount: int) -> bool:
@@ -532,7 +597,7 @@ func server_message(text: String) -> void:
 
 @rpc("any_peer", "call_remote", "reliable")
 func report_score(points: int) -> void:
-	if not is_host or mode != MODE_VERSUS:
+	if not is_host:
 		return
 	var peer_id := multiplayer.get_remote_sender_id()
 	if peer_id <= 0 or not players.has(peer_id):
@@ -918,7 +983,7 @@ func run_command(line: String) -> String:
 	var out := ""
 	match cmd:
 		"help":
-			out = "commands: help | status | players | mods | content | log | mode <coop|versus> | seed <n> | kick <peer> | say <text> | save | stop"
+			out = "commands: help | status | players | mods | content | log | pvp | seed <n> | kick <peer> | say <text> | save | stop"
 		"status":
 			var snap := server_snapshot()
 			out = "mode=%s online=%d/%d seed=%d port=%d uptime=%ds" % [
@@ -955,13 +1020,9 @@ func run_command(line: String) -> String:
 				content_lines.append("  %s" % String(warning))
 			out = "\n".join(content_lines)
 		"mode":
-			if args.is_empty() or not String(args[0]).to_lower() in [MODE_COOP, MODE_VERSUS]:
-				out = "usage: mode <coop|versus>"
-			else:
-				mode = String(args[0]).to_lower()
-				out = "mode set to %s" % mode
-				if active():
-					rpc("server_message", "Server mode changed to %s" % mode.to_upper())
+			out = "sessions are unified; no co-op/versus split. PVP is allowed in tier %d+ systems only." % PVP_MIN_TIER
+		"pvp":
+			out = "PVP: allowed in tier %d+ systems only (system tiers gate player damage)." % PVP_MIN_TIER
 		"seed":
 			if args.is_empty() or not String(args[0]).is_valid_int():
 				out = "usage: seed <number>"

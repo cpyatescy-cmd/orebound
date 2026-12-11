@@ -153,12 +153,11 @@ func _ready() -> void:
 		_run_selftest()
 		return
 	if _has_flag("--server"):
-		var server_mode := _arg_value("--mode", Net.MODE_COOP)
 		var server_port := int(_arg_value("--port", str(Net.DEFAULT_PORT)))
 		var server_seed := int(_arg_value("--seed", "0"))
 		var server_name := _arg_value("--server-name", "Orebound Dedicated")
 		var log_file := _arg_value("--log-file", "")
-		Net.start_dedicated_server(server_name, server_mode, server_port, server_seed, log_file)
+		Net.start_dedicated_server(server_name, server_port, server_seed, log_file)
 		return
 	_shot_mode = _has_flag("--screenshot")
 	_shot_dock = _has_flag("--dock")
@@ -398,12 +397,9 @@ func _build_multiplayer_menu(v: VBoxContainer) -> void:
 	var host_row := HBoxContainer.new()
 	host_row.add_theme_constant_override("separation", 8)
 	v.add_child(host_row)
-	var host_coop := _menu_button(host_row, "HOST CO-OP", Color("#4fd1ff"))
-	host_coop.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	host_coop.pressed.connect(func(): _host_network(Net.MODE_COOP))
-	var host_versus := _menu_button(host_row, "HOST VERSUS", Color("#ff6b6b"))
-	host_versus.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	host_versus.pressed.connect(func(): _host_network(Net.MODE_VERSUS))
+	var host_btn := _menu_button(host_row, "HOST SESSION", Color("#4fd1ff"))
+	host_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	host_btn.pressed.connect(_host_network)
 
 	var join_row := HBoxContainer.new()
 	join_row.add_theme_constant_override("separation", 8)
@@ -436,19 +432,19 @@ func _menu_callsign() -> String:
 	return Net.sanitize_name(_menu_name_edit.text)
 
 
-func _host_network(game_mode: String) -> void:
+func _host_network() -> void:
 	var seed_value := _menu_seed()
 	var callsign := _menu_callsign()
 	Game.player_avatar = _menu_avatar if _menu_avatar in Game.AVATAR_IDS else "vey"
 	Game.new_galaxy(seed_value)
-	if not Net.host_game(game_mode, callsign, Net.DEFAULT_PORT, Game.player_avatar):
+	if not Net.host_game(callsign, Net.DEFAULT_PORT, Game.player_avatar):
 		if _menu_net_status != null:
 			_menu_net_status.text = Net.last_error
 		return
 	if not Net.invite_code.is_empty():
 		DisplayServer.clipboard_set(Net.invite_code)
 	if _menu_net_status != null:
-		_menu_net_status.text = "HOSTING %s  //  invite code copied to clipboard. Starting game..." % game_mode.to_upper()
+		_menu_net_status.text = "HOSTING  //  invite code copied to clipboard. PVP is enabled in tier %d+ systems. Starting game..." % Net.PVP_MIN_TIER
 		_menu_net_status.add_theme_color_override("font_color", Color("#6ee7a8"))
 	_start_game(true, seed_value)
 	Game.toast.emit("Invite code copied to clipboard", Color("#6ee7a8"))
@@ -1342,7 +1338,7 @@ func _connect_network_signals() -> void:
 func _on_net_welcome(seed_value: int, _game_mode: String) -> void:
 	if _game_started:
 		return
-	var me = Net.players.get(Net.local_peer(), {})
+	var me = Net.players.get(Net.local_peer_id(), {})
 	if me is Dictionary and String(me.get("avatar", "")) in Game.AVATAR_IDS:
 		Game.player_avatar = String(me.get("avatar", Game.player_avatar))
 	_start_game(true, seed_value)
@@ -1371,7 +1367,7 @@ func _on_net_players_changed(_roster: Dictionary) -> void:
 	for peer_id in _remote_ships.keys():
 		var node = _remote_ships[peer_id]
 		if node != null and is_instance_valid(node):
-			node.set_identity(_net_player_name(int(peer_id)), Net.mode == Net.MODE_VERSUS and int(peer_id) != 1)
+			node.set_identity(_net_player_name(int(peer_id)), _net_pvp_hostile(int(peer_id)))
 
 
 func _on_net_remote_state(peer_id: int, pos: Vector2, rot: float, system_id: String, _credits: int) -> void:
@@ -1385,12 +1381,13 @@ func _on_net_remote_state(peer_id: int, pos: Vector2, rot: float, system_id: Str
 	var node = _remote_ships.get(peer_id)
 	if node == null or not is_instance_valid(node):
 		node = RemoteShipScript.new()
-		node.configure(_net_player_name(peer_id), Color("#4fd1ff"), Net.mode == Net.MODE_VERSUS and int(peer_id) != 1)
+		node.configure(peer_id, _net_player_name(peer_id), Color("#4fd1ff"), _net_pvp_hostile(peer_id))
 		_remote_ships[peer_id] = node
 		if world_root != null:
 			world_root.add_child(node)
 	if world_root == null or node.get_parent() != world_root:
 		return
+	node.set_identity(_net_player_name(peer_id), _net_pvp_hostile(peer_id))
 	node.global_position = pos
 	node.rotation = rot
 
@@ -1440,6 +1437,10 @@ func _remove_remote_ship(peer_id: int) -> void:
 func _net_player_name(peer_id: int) -> String:
 	var rec: Dictionary = Net.players.get(peer_id, {})
 	return String(rec.get("name", "Pilot %d" % peer_id))
+
+
+func _net_pvp_hostile(peer_id: int) -> bool:
+	return int(peer_id) != Net.local_peer_id() and Net.pvp_allowed(Game.current_system)
 
 
 func _tick_npc_requests(delta: float) -> void:
@@ -1513,9 +1514,9 @@ func _refresh_net_overlay() -> void:
 		_net_label.text = ""
 		return
 	var lines := PackedStringArray()
-	lines.append("%s  //  %d/%d ONLINE  //  SEED %d" % [
-		"CO-OP" if Net.mode == Net.MODE_COOP else "VERSUS",
+	lines.append("ONLINE  //  %d/%d  //  SEED %d%s" % [
 		Net.online_count(), Net.MAX_PLAYERS, Game.galaxy_seed,
+		"  //  PVP ZONE" if Net.pvp_allowed(Game.current_system) else "",
 	])
 	var names := PackedStringArray()
 	for p in Net.players_snapshot():
@@ -2237,6 +2238,25 @@ func nearest_hostile(max_range: float = 999999.0):
 	var best_d := max_range * max_range
 	for node in get_tree().get_nodes_in_group("hostiles"):
 		if not is_instance_valid(node) or node.hp <= 0.0:
+			continue
+		var d: float = node.global_position.distance_squared_to(ship.global_position)
+		if d < best_d:
+			best_d = d
+			best = node
+	return best
+
+
+func nearest_pvp_target(max_range: float = 999999.0):
+	## Player proxies are only valid targets where the system tier allows PVP.
+	if not is_instance_valid(ship) or not Net.pvp_allowed(Game.current_system):
+		return null
+	var best = null
+	var best_d := max_range * max_range
+	for peer_id in _remote_ships.keys():
+		if int(peer_id) == Net.local_peer_id():
+			continue
+		var node = _remote_ships[peer_id]
+		if node == null or not is_instance_valid(node):
 			continue
 		var d: float = node.global_position.distance_squared_to(ship.global_position)
 		if d < best_d:
@@ -6966,12 +6986,18 @@ func _run_selftest() -> void:
 	failures += _expect(Net.sanitize_name("  a_very_long_pilot_callsign  ").length() <= 20, "network sanitises names")
 	failures += _expect(Net.content_matches(DB.content_hash), "network accepts matching content")
 	failures += _expect(not Net.content_matches("deadbeef"), "network rejects mismatched content")
-	Net.mode = Net.MODE_COOP
+	Net.mode = Net.MODE_ONLINE
 	Net.players = {1: {"name": "Host", "system": "sol", "credits": 250, "score": 0, "host": true, "ready": true}}
 	Net.started_at = Time.get_ticks_msec()
 	var admin_status := Net.run_command("status")
-	failures += _expect(admin_status.contains("mode=coop") and admin_status.contains("online=1"),
+	failures += _expect(admin_status.contains("mode=online") and admin_status.contains("online=1"),
 		"headless admin console reports status")
+	failures += _expect(not Net.pvp_allowed("sol") and not Net.pvp_allowed("proxima"),
+		"PVP is disabled in tier 0-1 systems")
+	failures += _expect(Net.pvp_allowed("vega") and Net.pvp_allowed("tau_ceti"),
+		"PVP is enabled in tier 2+ systems")
+	failures += _expect(Net.run_command("pvp").contains("tier 2+"),
+		"headless admin console reports the PVP rule")
 	failures += _expect(Net.run_command("help").contains("kick") and Net.run_command("help").contains("status"),
 		"headless admin console exposes commands")
 	failures += _expect(Net.run_command("players").contains("Host"), "headless admin console lists players")

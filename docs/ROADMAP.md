@@ -102,7 +102,7 @@ Implemented here:
 | Corporation territory | EVE, Dual Universe | **Implemented** - fortify systems, control the highest-influence system and earn a jump discount |
 | Smuggling, piracy risk, contraband | Starsector, EVE | **Implemented** — black market, contraband heat, customs scans, confiscation and fines |
 | Audio, music, localisation, controller | All commercial titles | **Partial** — procedural SFX, full gamepad menu/grid navigation, and English/Spanish static UI text; no recorded music and dynamic generated strings remain English |
-| Multiplayer | EVE Online | **Scaffolded** — direct host/client invite codes, eight-player capacity, co-op/versus modes, remote ship proxies, headless dedicated server, admin console and server APIs; full state authority and central matchmaking remain future work |
+| Multiplayer | EVE Online | **Scaffolded** — direct host/client invite codes, eight-player capacity, unified online sessions with tier-gated PVP, remote ship proxies, headless dedicated server, admin console and server APIs; full state authority and central matchmaking remain future work |
 | Galaxy scale, belts and claims | Elite, EVE, X4 | **Implemented** - 3.5x scaled systems with multiple planets, static core mining/commerce stations, named belt rings, communal Sol, purchasable asteroid claims and one player factory per system |
 | Seed-based procedural frontier | No Man's Sky, Elite | **Implemented** — deterministic deep-space systems, high-risk tiers, deep-space jump charts and map positions |
 

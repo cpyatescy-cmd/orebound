@@ -5,13 +5,16 @@ extends Node2D
 var display_name := "Pilot"
 var accent := Color("#4fd1ff")
 var hostile := false
+var peer_id := 0
 var ship_system := ""
 var credits := 0
 var _label: Label
 var _t := 0.0
+var _hit_flash := 0.0
 
 
-func configure(p_name: String, p_accent: Color, p_hostile: bool) -> void:
+func configure(p_peer: int, p_name: String, p_accent: Color, p_hostile: bool) -> void:
+	peer_id = p_peer
 	display_name = p_name
 	accent = p_accent
 	hostile = p_hostile
@@ -44,10 +47,22 @@ func set_identity(p_name: String, p_hostile: bool) -> void:
 
 func _process(delta: float) -> void:
 	_t += delta
+	_hit_flash = maxf(0.0, _hit_flash - delta)
+	queue_redraw()
+
+
+func take_damage(amount: float) -> void:
+	## Weapons hit the proxy; the authoritative player applies the damage.
+	if amount <= 0.0 or not hostile or not Net.pvp_allowed(Game.current_system):
+		return
+	_hit_flash = 0.22
+	Net.report_pvp_damage(peer_id, amount)
 	queue_redraw()
 
 
 func _draw() -> void:
+	if _hit_flash > 0.0:
+		draw_circle(Vector2.ZERO, 22.0, Color(1.0, 0.25, 0.35, _hit_flash * 2.2))
 	var glow := Color(1.0, 0.35, 0.35, 0.22) if hostile else Color(accent.r, accent.g, accent.b, 0.22)
 	draw_circle(Vector2.ZERO, 18.0 + 2.0 * sin(_t * 2.2), glow)
 	var hull := PackedVector2Array([

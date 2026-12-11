@@ -39,7 +39,7 @@ scripts/
     asteroid.gd            Faceted lit rocks, ore tags, volatile bursts, shrink/fade
     large_asteroid.gd      Huge static ore bodies and deployed mining-platform visuals
     belt_ring.gd           Named asteroid-belt footprints drawn on the scaled world map
-    remote_ship.gd         Lightweight remote-player proxy for co-op/versus sessions
+    remote_ship.gd         Lightweight remote-player proxy for online sessions
     npc_ship.gd            Faction miners, traders and fabricators with independent AI
     combat_ship.gd         Pirate raiders and player escorts with simple combat AI
     pirate_poi.gd          Player-specific pirate clearance site marker
@@ -180,9 +180,11 @@ Open `http://127.0.0.1:8787/` in a browser for links to the auto-refreshing page
 `web/market.html`, `web/factory.html` and `web/server.html` directly. The market page shows
 buy/sell prices, stock, pressure and event modifiers; the factory page shows factory status,
 module health, per-item/per-recipe production rates, asteroid claims, platform reserves, and
-connected-player/server data. The server page shows players, server stats, live debug-log tail
-and an admin console; it takes the `?token=` value printed by the dedicated server. All pages
-refresh automatically and use CORS-friendly JSON.
+connected-player/server data. The server page shows graphical versions of every read feed —
+player credit bars, market price/spread/stock/pressure charts, factory power/health/module grids,
+production rates, order-book depth, chat/leaderboard, galaxy tiers/PVP zones, mods and content
+counts — plus server stats, a live debug-log tail and an admin console. It takes the `?token=`
+value printed by the dedicated server. All pages refresh automatically and use CORS-friendly JSON.
 
 Admin command requests are `POST /api/admin/command` with an `X-Admin-Token` header and a JSON
 body such as `{"command":"status"}`. The token is generated when a host or dedicated server
