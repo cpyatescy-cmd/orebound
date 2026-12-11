@@ -4,7 +4,7 @@
     "part": "1",
     "part_title": "Basic Industry",
     "text": "Mine 10 Coal",
-    "hint": "Coal is the first fuel and reducing agent. Hold E at a coal patch in the inner belt.",
+    "hint": "Coal is the first fuel and reducing agent. Mine a coal patch in the inner belt.",
     "goal": { "type": "item", "id": "coal", "amount": 10 },
     "reward": 0
   },
@@ -13,7 +13,7 @@
     "part": "1",
     "part_title": "Basic Industry",
     "text": "Mine 10 Hematite",
-    "hint": "Hematite is the iron ore used by the first smelts. Scan a rock to find its patches.",
+    "hint": "Hematite is the iron ore used by the first smelts. Survey rocks in the belt to reveal their ore patches.",
     "goal": { "type": "item", "id": "hematite", "amount": 10 },
     "reward": 0
   },
@@ -22,7 +22,7 @@
     "part": "1",
     "part_title": "Basic Industry",
     "text": "Mine 5 Rutile",
-    "hint": "Rutile is the special ore used by early catalysts. Scan the belt for a rutile patch.",
+    "hint": "Rutile is the special ore used by early catalysts. Survey the belt for a rutile patch.",
     "goal": { "type": "item", "id": "rutile", "amount": 5 },
     "reward": 0
   },
@@ -31,7 +31,7 @@
     "part": "1",
     "part_title": "Basic Industry",
     "text": "Mine 25 units of ore",
-    "hint": "Fly out to the inner belt and hold E near an asteroid.",
+    "hint": "Fly out to the inner belt and mine asteroids.",
     "goal": { "type": "mined", "amount": 25 },
     "reward": 50
   },
@@ -40,7 +40,7 @@
     "part": "1",
     "part_title": "Basic Industry",
     "text": "Refine 2 Coke",
-    "hint": "Dock at Vesta Station, open Refine, and bake coal into coke. Coke reduces every smelt.",
+    "hint": "Dock at Vesta Station, use the refinery, and bake coal into coke. Coke reduces every smelt.",
     "goal": { "type": "item", "id": "coke", "amount": 2 },
     "reward": 0
   },
@@ -49,7 +49,7 @@
     "part": "1",
     "part_title": "Basic Industry",
     "text": "Refine 4 Iron",
-    "hint": "Dock at Vesta Station and open the Refine tab. Hematite plus coke becomes iron.",
+    "hint": "Dock at Vesta Station and refine hematite with coke to make iron.",
     "goal": { "type": "item", "id": "iron", "amount": 4 },
     "reward": 100
   },
@@ -58,7 +58,7 @@
     "part": "1",
     "part_title": "Basic Industry",
     "text": "Smelt 2 Steel",
-    "hint": "Iron plus coke in the Refine tab. Steel is the backbone of every component.",
+    "hint": "Refine iron with coke to make steel, the backbone of every component.",
     "goal": { "type": "item", "id": "steel", "amount": 2 },
     "reward": 200
   },
@@ -83,7 +83,7 @@
     "part": "1",
     "part_title": "Basic Industry",
     "text": "Fabricate 1 Hull Plate",
-    "hint": "Open Fabricate. A hull plate takes steel, ceramic insulator and carbon composite.",
+    "hint": "Use station fabrication. A hull plate takes steel, ceramic insulator and carbon composite.",
     "goal": { "type": "item", "id": "hull_plate", "amount": 1 },
     "reward": 0
   },
@@ -92,7 +92,7 @@
     "part": "1",
     "part_title": "Basic Industry",
     "text": "Fabricate 1 Circuit",
-    "hint": "Open Fabricate. Circuits take silicon wafers, drawn copper wire and carbon composite.",
+    "hint": "Use station fabrication. Circuits take silicon wafers, drawn copper wire and carbon composite.",
     "goal": { "type": "item", "id": "circuit", "amount": 1 },
     "reward": 0
   },
@@ -101,7 +101,7 @@
     "part": "1",
     "part_title": "Basic Industry",
     "text": "Fabricate 1 Thruster",
-    "hint": "Open Fabricate. Thrusters take steel, a circuit and carbon composite.",
+    "hint": "Use station fabrication. Thrusters take steel, a circuit and carbon composite.",
     "goal": { "type": "item", "id": "thruster", "amount": 1 },
     "reward": 0
   },
@@ -193,7 +193,7 @@
     "part": "5",
     "part_title": "Leave T0",
     "text": "Learn Jump Navigation I",
-    "hint": "Open Skills at a station and learn Jump Navigation I. It charts the first route out of Sol.",
+    "hint": "Learn Jump Navigation I from the station skill tree. It charts the first route out of Sol.",
     "goal": { "type": "skill", "id": "astrogation1" },
     "reward": 0
   },
@@ -211,7 +211,7 @@
     "part": "6",
     "part_title": "After the Intro",
     "text": "Complete a station contract",
-    "hint": "Open Contracts at any station. Delivery and extraction jobs are the simplest first contracts.",
+    "hint": "Accept a contract at any station. Delivery and extraction jobs are the simplest first contracts.",
     "goal": { "type": "contracts", "amount": 1 },
     "reward": 250
   },
@@ -229,7 +229,7 @@
     "part": "6",
     "part_title": "After the Intro",
     "text": "Deploy your first outpost",
-    "hint": "Fly to the survey beacon and press B with a kit aboard.",
+    "hint": "Fly to the survey beacon and deploy an outpost kit from your hold.",
     "goal": { "type": "outposts", "amount": 1 },
     "reward": 500
   }
