@@ -91,9 +91,13 @@ Implemented here:
 | Price history, trade-route planner | Elite, EVE, X4 | **Implemented** — rolling per-system price history, trend indicators, ranked arbitrage routes and a discovered-system market board |
 | Limit-order exchange | EVE, Elite | **Implemented** — persistent buy/sell orders, escrow, partial NPC fills, broker fees, slots and cancellation |
 | Ship loss and insurance | EVE, Elite, Star Citizen | **Implemented** — non-starter hulls are destroyed, replacement Kestrel issued, 8% premium / 55% one-shot payout |
-| Online chat and leaderboard | EVE, Elite, No Man's Sky | **Implemented** — sector chat, whispers, `/who`, `/me`, session leaderboard, Fleet list and API feeds |
-| Corporations / guilds | EVE, Elite, No Man's Sky | **Missing** — next social slice: tags, invites, roles, shared bank and corporation chat |
-| Player-to-player trade / posted contracts | EVE, Elite, Star Citizen | **Missing** — next economy slice: host-validated secure trade and escrowed player contracts |
+| Online chat and leaderboard | EVE, Elite, No Man's Sky | **Implemented** - sector chat, whispers, `/who`, `/me`, session leaderboard, Fleet list and API feeds |
+| Manufacturing job queue | EVE, X4, Star Citizen | **Implemented** - active job plus five queued jobs with save/load persistence |
+| Planetary colonies | EVE, NMS, X4 | **Implemented** - one colony per planet, three tiers, deterministic ore and passive storage delivery |
+| Fleet formations and orders | EVE, X4, Starsector | **Implemented** - wedge/line/echelon/box formations with screen/attack/hold orders |
+| Autopilot jump routes | Elite, EVE | **Implemented** - saved waypoint queues, portal homing and automatic folds |
+| Corporations / guilds | EVE, Elite, No Man's Sky | **Missing** - next social slice: tags, invites, roles, shared bank and corporation chat |
+| Player-to-player trade / posted contracts | EVE, Elite, Star Citizen | **Missing** - next economy slice: host-validated secure trade and escrowed player contracts |
 | Smuggling, piracy risk, contraband | Starsector, EVE | **Implemented** — black market, contraband heat, customs scans, confiscation and fines |
 | Audio, music, localisation, controller | All commercial titles | **Partial** — procedural SFX, full gamepad menu/grid navigation, and English/Spanish static UI text; no recorded music and dynamic generated strings remain English |
 | Multiplayer | EVE Online | **Scaffolded** — direct host/client invite codes, eight-player capacity, co-op/versus modes, remote ship proxies, headless dedicated server, admin console and server APIs; full state authority and central matchmaking remain future work |
@@ -157,10 +161,12 @@ The remaining boundaries are intentional art and product choices, not unfinished
 
 **Complete except cloud saves and the central multiplayer backend.**
 
-All ten local roadmap items — belt logistics, factory damage, physical logistics, outpost
+All ten local roadmap items - belt logistics, factory damage, physical logistics, outpost
 progression, faction warfare, deeper economy, presentation, ship fitting, persistent UI and
-accessibility — are implemented and covered by the test suite. The newer galaxy-scale, claims,
-seed-based frontier, factory API and eight-player host/client/server scaffold are also in place.
+accessibility - are implemented and covered by the test suite. The newer galaxy-scale, claims,
+seed-based frontier, factory API, eight-player host/client/server scaffold, persistent
+manufacturing queue, planetary colonies, fleet formations/orders and autopilot jump routes
+are also in place.
 
 **Out of scope:** cloud saves and profiles (versioned cloud slots, Steam Cloud/WebDAV sync) and
 a fully authoritative central multiplayer backend with matchmaking.

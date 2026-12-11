@@ -8,7 +8,7 @@ Orebound is a top-down space mining and factory sandbox. This page collects the 
 
 | Tab | What it does |
 | --- | --- |
-| **Refine** | Refining feeds one shared production queue. Every recipe has at most four inputs, one each from the **metal**, **mineral**, **catalyst** and **special** ore roles, and all of those ores are abundant in tier-0 systems. Any coal requirement can also be met with **coke at 0.3 units per coal** (rounded up), so a hot coke stock can replace raw coal. Jobs are timed by recipe difficulty. The queue pane shows the active job's progress, then up to five queued requests horizontally; clicking the same recipe again adds runs to its existing queued request instead of creating another queue entry. Ready recipes sort to the top, and cargo plus station storage both count as inputs. If you undock before a refine finishes, the output is delivered to that system's station storage; overflow is auto-sold at the local market. NPC stations charge a credit fee per run; player outposts refine for free. |
+| **Refine** | Refining feeds one shared production queue. Every recipe has at most four inputs, one each from the **metal**, **mineral**, **catalyst** and **special** ore roles, and all of those ores are abundant in tier-0 systems. Any coal requirement can also be met with **coke at 0.3 units per coal** (rounded up), so a hot coke stock can replace raw coal. Jobs are timed by recipe difficulty. The queue pane shows the active job's progress, then up to five queued requests horizontally; clicking the same recipe again adds runs to its existing queued request instead of creating another queue entry. Queued jobs are saved with the run. Ready recipes sort to the top, and cargo plus station storage both count as inputs. If you undock before a refine finishes, the output is delivered to that system's station storage; overflow is auto-sold at the local market. NPC stations charge a credit fee per run; player outposts refine for free. |
 | **Fabricate** | Fabrication uses the same shared queue and the same four-role structure at the component level: metal, mineral, catalyst and special parts. Tier 0 builds the early ship chain (hull plates, circuits, thrusters and a larger hull); tier 1 introduces the Outpost Kit and platform construction. Timed builds, ready recipes first; **TRACK** pins a fabrication recipe's requirements to the flight HUD. NPC stations charge a credit fee per run; player outposts fabricate for free. |
 | **Market** | Buy and sell local goods in separate **BUY** and **SELL** tabs. The SELL tab lists both ship cargo and this station's storage, so stored stacks can be sold without withdrawing. Prices react to your trades, NPC faction traffic and active system events. Faction standing adjusts the spread. A **Black Market** section trades contraband at a premium and raises system heat. Limit orders let you post bids/asks with escrow, broker fees and partial fills. |
 | **Storage** | Ship hold and per-system station storage in one page: both capacities and values, deposit/take 5 or all, jettison one stack or a single unit into space (recover with `R` near the canister), platform deliveries, and direct cargo handoff to another pilot in the same system. Storage capacity grows with skills, discovered systems, outposts, Storage Bay modules and **purchased +150 expansions**. |
@@ -485,6 +485,21 @@ orbits, left-click places and right-click dismantles. The **2D GRID / 3D ISO** t
 views at any time, and the high-contrast **BACK TO STATION** button in the top-right returns to the
 station overview without hunting through the tab rail. Both views read and write the same factory
 state.
+
+### Planetary colonies, fleet orders and jump routes
+
+- **Planetary colonies** - open **Star Map -> Local System** and inspect a planet. Claimable
+  systems can host one surface colony per planet. Founding and upgrading costs credits plus
+  steel, hull plates and circuits. A colony extracts a deterministic ore from the system,
+  ships it into station storage or the factory delivery point every 45 seconds, and reaches
+  up to three tiers. Colonies keep producing while you are docked or elsewhere and are saved.
+- **Fleet formations and orders** - the **Fleet** tab cycles the escort wing through wedge,
+  line, echelon and box formations. The standing order sets their behaviour: **screen** stays
+  close, **attack** hunts hostiles at long range, and **hold** fires in place without chasing.
+- **Jump routes** - in the galaxy Star Map, add discovered systems to a jump route and clear
+  it from the same rail. The route is saved. With an Autopilot Core fitted and autopilot
+  engaged, the ship homes on the local jump portal and folds through each waypoint
+  automatically; a completed route clears itself.
 
 ### Upkeep, blockades and shortage contracts
 

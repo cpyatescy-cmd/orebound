@@ -2679,6 +2679,7 @@ func _process(delta: float) -> void:
 	_tick_pirate_spawns(delta)
 	_tick_micro_jump()
 	_tick_clearance_sites(delta)
+	_update_autopilot_route()
 
 	# camera pulls back as speed rises
 	var speed := ship.velocity.length()
@@ -3120,6 +3121,22 @@ func _nearest_jump_portal(max_range: float):
 			best_d = d
 			best = node
 	return best
+
+
+func _update_autopilot_route() -> void:
+	if not (Game.autopilot_enabled and Game.autopilot_available() and Game.jump_route_active()):
+		Game.autopilot_route_target_valid = false
+		return
+	var portal = _nearest_jump_portal(world_bound * 3.0)
+	if portal == null or not is_instance_valid(portal):
+		Game.autopilot_route_target_valid = false
+		return
+	Game.autopilot_route_target = portal.global_position
+	Game.autopilot_route_target_valid = true
+	if ship.global_position.distance_to(portal.global_position) <= portal.radius + 120.0:
+		var next := Game.jump_route_next()
+		if not next.is_empty() and Game.can_jump(next):
+			Game.jump_to(next)
 
 
 func _jump_destinations() -> Array:
@@ -5688,6 +5705,53 @@ func _run_selftest() -> void:
 	failures += _expect(Game.platform_delivered("sol", "selftest_site") == 96, "platform delivery total accumulates")
 	failures += _expect(Game.platform_summary("sol")["online"] == 1, "platform summary counts online rigs")
 
+	# escort formations and standing orders
+	Game.reset_run()
+	failures += _expect(Game.escort_formation == "wedge" and Game.escort_order == "screen",
+		"escort wing starts in wedge screening order")
+	var wedge_slot := Game.escort_slot_offset(1)
+	failures += _expect(Game.cycle_escort_formation() == "line", "escort formation cycles")
+	var line_slot := Game.escort_slot_offset(1)
+	failures += _expect(wedge_slot != line_slot and is_zero_approx(line_slot.y),
+		"escort formations change slot offsets")
+	failures += _expect(Game.cycle_escort_order() == "attack", "escort order cycles")
+	failures += _expect(Game.escort_slot_offset(2) != Game.escort_slot_offset(0),
+		"escort slots fan out by wing index")
+
+	# planetary colonies
+	Game.reset_run()
+	Game.current_system = "proxima"
+	Game.credits = 30000
+	for id in ["steel", "hull_plate", "circuits"]:
+		Game.add_item_force(id, 80)
+	var colony_planets: Array = DB.system_data("proxima").get("planets", [])
+	var colony_planet := String(colony_planets[0].get("name", "")) if not colony_planets.is_empty() else ""
+	failures += _expect(not colony_planet.is_empty(), "Proxima has a colony site")
+	var colony_ore := Game.colony_ore("proxima", colony_planet)
+	failures += _expect(not colony_ore.is_empty() and Game.colony_level("proxima", colony_planet) == 0,
+		"colony starts unbuilt with a deterministic ore")
+	failures += _expect(Game.build_colony("proxima", colony_planet), "found a planetary colony")
+	failures += _expect(Game.colony_level("proxima", colony_planet) == 1, "colony reaches level one")
+	var colony_before := Game.storage_count(colony_ore, "proxima")
+	Game.tick_colonies(Game.COLONY_CYCLE + 1.0)
+	failures += _expect(Game.storage_count(colony_ore, "proxima") > colony_before,
+		"colony ships ore into station storage")
+	failures += _expect(Game.upgrade_colony("proxima", colony_planet), "upgrade a planetary colony")
+	failures += _expect(Game.colony_level("proxima", colony_planet) == 2, "colony reaches level two")
+	failures += _expect(Game.colony_summary("proxima")["count"] == 1, "colony summary counts sites")
+
+	# multi-jump route plotting
+	Game.reset_run()
+	failures += _expect(not Game.add_jump_route(Game.current_system),
+		"jump route ignores the current system")
+	failures += _expect(Game.add_jump_route("proxima") and Game.add_jump_route("vega"),
+		"jump route accepts discovered waypoints")
+	failures += _expect(Game.jump_route_next() == "proxima", "jump route starts at the first waypoint")
+	failures += _expect(Game.advance_jump_route("proxima"), "jump route advances after a fold")
+	failures += _expect(Game.jump_route_next() == "vega", "jump route moves to the next waypoint")
+	failures += _expect(Game.advance_jump_route("vega") and not Game.jump_route_active(),
+		"jump route completes at the final waypoint")
+
 	# contract danger rating uses player readiness and contract gates
 	Game.reset_run()
 	Game.credits = 10000
@@ -5955,6 +6019,17 @@ func _run_selftest() -> void:
 	Game.researched_blueprints.append("bp_stainless")
 	Game.hire_officer("o_rine")
 	Game.escorts.append({ "name": "Test", "damage": 5.0 })
+	Game.escort_formation = "echelon"
+	Game.escort_order = "attack"
+	Game.craft_queue = [
+		{ "recipe_id": "steel", "runs": 1, "name": "Steel" },
+		{ "recipe_id": "glass", "runs": 2, "name": "Glass" },
+	]
+	Game.colonies["vega|Test World"] = {
+		"level": 2, "progress": 0.0, "delivered": 5, "ore": "iron",
+	}
+	Game.jump_route = ["proxima", "vega"]
+	Game.jump_route_index = 1
 	Game.haulers.append({ "id": "h1", "hauler": "mule", "system_id": "vega", "timer": 1.0, "earned": 12 })
 	Game.anomalies_scanned.append("sol:saved_anomaly")
 	Game.campaign_index = 4
@@ -6010,6 +6085,17 @@ func _run_selftest() -> void:
 	failures += _expect("bp_stainless" in Game.researched_blueprints, "save/load roundtrip research")
 	failures += _expect(Game.has_officer("o_rine"), "save/load roundtrip officers")
 	failures += _expect(Game.escorts.size() == 1, "save/load roundtrip escorts")
+	failures += _expect(Game.escort_formation == "echelon" and Game.escort_order == "attack",
+		"save/load roundtrip escort formation and order")
+	failures += _expect(Game.craft_queue.size() == 2
+		and String(Game.craft_queue[0].get("recipe_id", "")) == "steel",
+		"save/load roundtrip manufacturing queue")
+	failures += _expect(Game.colony_level("vega", "Test World") == 2
+		and Game.colony_ore("vega", "Test World") == "iron",
+		"save/load roundtrip planetary colonies")
+	failures += _expect(Game.jump_route.size() == 2 and Game.jump_route_index == 1
+		and Game.jump_route_next() == "vega",
+		"save/load roundtrip jump route")
 	failures += _expect(Game.haulers.size() == 1, "save/load roundtrip haulers")
 	failures += _expect(Game.anomaly_scanned("sol", "saved_anomaly"), "save/load roundtrip anomalies")
 	failures += _expect(Game.campaign_index == 4, "save/load roundtrip campaign")

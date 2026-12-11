@@ -85,6 +85,10 @@ var sales_credits: int = 0
 var outposts: int = 0
 var ships_built: int = 0
 var jumps: int = 0
+var jump_route: Array = []
+var jump_route_index := 0
+var autopilot_route_target := Vector2.ZERO
+var autopilot_route_target_valid := false
 
 var upgrades: Dictionary = {}
 var completed: Array = []
@@ -142,6 +146,7 @@ var craft_queue: Array = []
 
 # static asteroid mining platforms, system_id -> site_id -> platform state
 var platform_state: Dictionary = {}
+var colonies: Dictionary = {}                  # "system|planet" -> { level, progress, delivered, ore }
 var _platform_notice_at: Dictionary = {}
 var _platform_clock: float = 0.0
 
@@ -199,6 +204,8 @@ var officers: Array = []
 var station_officers: Dictionary = {}           # station key -> available officer ids
 var officer_rotation: Dictionary = {}           # station key -> rotation slot
 var escorts: Array = []                        # { name, damage, ship_id }
+var escort_formation := "wedge"
+var escort_order := "screen"
 var haulers: Array = []                        # { id, hauler, system_id, timer, earned }
 var _hauler_seq: int = 0
 
@@ -249,6 +256,10 @@ const SIZE_ORDER := ["s", "m", "l", "xl"]
 const SIZE_DRAW_SCALE := { "s": 0.85, "m": 1.0, "l": 1.25, "xl": 1.5 }
 const HULL_UPGRADE_SIZE_SCALE := { "s": 1.0, "m": 1.8, "l": 3.2, "xl": 5.2 }
 const ESCORT_COST := 3200
+const ESCORT_FORMATIONS := ["wedge", "line", "echelon", "box"]
+const ESCORT_ORDERS := ["screen", "attack", "hold"]
+const COLONY_MAX_LEVEL := 3
+const COLONY_CYCLE := 45.0
 const MAX_HAULERS := 4
 const FACTORY_COLS := 16
 const FACTORY_ROWS := 9
@@ -293,6 +304,7 @@ func _process(delta: float) -> void:
 	# timers and remote mining platforms keep working while you are docked.
 	_tick_crafting(delta)
 	_tick_platforms(delta)
+	_tick_colonies(delta)
 	_tick_economy(delta)
 	_outposts.tick(delta)
 	_tick_events(delta)
@@ -4186,6 +4198,39 @@ func commission_escort() -> bool:
 	return _fleet.commission_escort()
 
 
+func cycle_escort_formation() -> String:
+	var idx := maxi(0, ESCORT_FORMATIONS.find(escort_formation))
+	escort_formation = String(ESCORT_FORMATIONS[(idx + 1) % ESCORT_FORMATIONS.size()])
+	_notify()
+	return escort_formation
+
+
+func cycle_escort_order() -> String:
+	var idx := maxi(0, ESCORT_ORDERS.find(escort_order))
+	escort_order = String(ESCORT_ORDERS[(idx + 1) % ESCORT_ORDERS.size()])
+	_notify()
+	return escort_order
+
+
+func escort_slot_offset(index: int) -> Vector2:
+	## Local formation slot: x is forward/back (negative = behind the player),
+	## y is the side offset. The escort AI rotates this by the player's heading.
+	var i := maxi(0, index)
+	var side_sign := 1.0
+	match escort_formation:
+		"line":
+			return Vector2(-(130.0 + float(i) * 58.0), 0.0)
+		"echelon":
+			return Vector2(-(100.0 + float(i) * 46.0), 62.0 + float(i) * 58.0)
+		"box":
+			var row := int(i / 2)
+			side_sign = -1.0 if i % 2 == 0 else 1.0
+			return Vector2(-(120.0 + float(row) * 72.0), side_sign * (82.0 + float(row) * 22.0))
+		_:
+			side_sign = -1.0 if i % 2 == 1 else 1.0
+			return Vector2(-(110.0 + float(i) * 42.0), side_sign * (70.0 + float(i) * 22.0))
+
+
 func can_buy_hauler(id: String) -> bool:
 	return _fleet.can_buy_hauler(id)
 
@@ -5530,6 +5575,46 @@ func can_jump(id: String) -> bool:
 	return jump_reason(id).is_empty()
 
 
+func jump_route_active() -> bool:
+	return not jump_route.is_empty() and jump_route_index < jump_route.size()
+
+
+func jump_route_next() -> String:
+	if not jump_route_active():
+		return ""
+	return String(jump_route[jump_route_index])
+
+
+func add_jump_route(id: String) -> bool:
+	if id.is_empty() or id == current_system or DB.system_data(id).is_empty():
+		return false
+	if not jump_route.is_empty() and String(jump_route[jump_route.size() - 1]) == id:
+		return false
+	jump_route.append(id)
+	_notify()
+	return true
+
+
+func clear_jump_route() -> void:
+	jump_route = []
+	jump_route_index = 0
+	autopilot_route_target_valid = false
+	_notify()
+
+
+func advance_jump_route(id: String) -> bool:
+	if not jump_route_active() or id != jump_route_next():
+		return false
+	jump_route_index += 1
+	if jump_route_index >= jump_route.size():
+		jump_route = []
+		jump_route_index = 0
+		autopilot_route_target_valid = false
+		toast.emit("JUMP ROUTE COMPLETE", Color("#6ee7a8"))
+	_notify()
+	return true
+
+
 func jump_to(id: String) -> bool:
 	var reason := jump_reason(id)
 	if not reason.is_empty():
@@ -5543,6 +5628,7 @@ func jump_to(id: String) -> bool:
 	if not price_history.has(id):
 		_seed_system_prices(id)
 	current_system = id
+	advance_jump_route(id)
 	toast.emit("Fold complete: %s" % String(DB.system_data(id).get("name", id)), Color("#c79cff"))
 	system_changed.emit(id)
 	enforcement_scan(id)
@@ -5827,6 +5913,216 @@ func platform_summary(system_id: String = "") -> Dictionary:
 		"exhausted": exhausted,
 		"sites": sites.size(),
 	}
+
+
+func colony_key(system_id: String, planet_name: String) -> String:
+	return "%s|%s" % [system_id, planet_name]
+
+
+func _planet_record(system_id: String, planet_name: String) -> Dictionary:
+	for planet in DB.system_data(system_id).get("planets", []):
+		if String(planet.get("name", "")) == planet_name:
+			return planet
+	return {}
+
+
+func colony_for(system_id: String, planet_name: String) -> Dictionary:
+	var key := colony_key(system_id, planet_name)
+	var colony = colonies.get(key, {})
+	return colony if colony is Dictionary else {}
+
+
+func colony_level(system_id: String, planet_name: String) -> int:
+	return int(colony_for(system_id, planet_name).get("level", 0))
+
+
+func colony_ore(system_id: String, planet_name: String) -> String:
+	var existing := colony_for(system_id, planet_name)
+	if not existing.is_empty():
+		return String(existing.get("ore", ""))
+	var ores: Array = DB.ore_ids_in_system(system_id)
+	if ores.is_empty():
+		return ""
+	var idx := absi(hash("colony:%s:%s" % [system_id, planet_name])) % ores.size()
+	return String(ores[idx])
+
+
+func _colony_planet_index(system_id: String, planet_name: String) -> int:
+	var planets: Array = DB.system_data(system_id).get("planets", [])
+	for i in range(planets.size()):
+		if String(planets[i].get("name", "")) == planet_name:
+			return i
+	return -1
+
+
+func colony_build_cost(system_id: String, planet_name: String) -> int:
+	var tier := int(DB.system_data(system_id).get("tier", 0))
+	var idx := maxi(0, _colony_planet_index(system_id, planet_name))
+	return 1400 + tier * 900 + idx * 250
+
+
+func colony_build_materials(system_id: String, planet_name: String) -> Dictionary:
+	var tier := int(DB.system_data(system_id).get("tier", 0))
+	var idx := maxi(0, _colony_planet_index(system_id, planet_name))
+	return {
+		"steel": 4 + tier * 2 + idx,
+		"hull_plate": 1 + tier,
+		"circuits": 2 + tier,
+	}
+
+
+func colony_upgrade_cost(system_id: String, planet_name: String) -> int:
+	var level := colony_level(system_id, planet_name)
+	if level <= 0:
+		return colony_build_cost(system_id, planet_name)
+	return 1600 + level * 1200 + int(DB.system_data(system_id).get("tier", 0)) * 700
+
+
+func colony_upgrade_materials(system_id: String, planet_name: String) -> Dictionary:
+	var level := maxi(1, colony_level(system_id, planet_name))
+	var tier := int(DB.system_data(system_id).get("tier", 0))
+	return {
+		"steel": 3 + level * 2 + tier,
+		"hull_plate": 1 + level,
+		"circuits": 1 + level,
+	}
+
+
+func colony_reason(system_id: String, planet_name: String, upgrading: bool = false) -> String:
+	if _planet_record(system_id, planet_name).is_empty():
+		return "No colony site on this world"
+	if not can_own_system(system_id):
+		return "Communal space does not allow colonies"
+	if system_id != current_system:
+		return "Fly to %s to build here" % String(DB.system_data(system_id).get("name", system_id))
+	var level := colony_level(system_id, planet_name)
+	if upgrading:
+		if level <= 0:
+			return "No colony established here yet"
+		if level >= COLONY_MAX_LEVEL:
+			return "Maximum colony tier"
+		if credits < colony_upgrade_cost(system_id, planet_name):
+			return "Not enough credits"
+		if not has_crafting_items(colony_upgrade_materials(system_id, planet_name)):
+			return "Missing materials"
+	else:
+		if level > 0:
+			return "Colony already established"
+		if credits < colony_build_cost(system_id, planet_name):
+			return "Not enough credits"
+		if not has_crafting_items(colony_build_materials(system_id, planet_name)):
+			return "Missing materials"
+	return ""
+
+
+func build_colony(system_id: String, planet_name: String) -> bool:
+	var reason := colony_reason(system_id, planet_name)
+	if not reason.is_empty():
+		toast.emit(reason, Color("#ff6b6b"))
+		return false
+	var cost := colony_build_cost(system_id, planet_name)
+	var materials := colony_build_materials(system_id, planet_name)
+	credits -= cost
+	for id in materials:
+		_consume_crafting_item(String(id), int(materials[id]))
+	var ore := colony_ore(system_id, planet_name)
+	colonies[colony_key(system_id, planet_name)] = {
+		"level": 1, "progress": 0.0, "delivered": 0, "ore": ore,
+	}
+	toast.emit("COLONY FOUNDED  //  %s  //  %s" % [
+		planet_name.to_upper(), DB.item_name(ore).to_upper(),
+	], Color("#6ee7a8"))
+	_notify()
+	return true
+
+
+func upgrade_colony(system_id: String, planet_name: String) -> bool:
+	var reason := colony_reason(system_id, planet_name, true)
+	if not reason.is_empty():
+		toast.emit(reason, Color("#ff6b6b"))
+		return false
+	var cost := colony_upgrade_cost(system_id, planet_name)
+	var materials := colony_upgrade_materials(system_id, planet_name)
+	credits -= cost
+	for id in materials:
+		_consume_crafting_item(String(id), int(materials[id]))
+	var key := colony_key(system_id, planet_name)
+	var colony: Dictionary = colonies[key]
+	colony["level"] = mini(COLONY_MAX_LEVEL, int(colony.get("level", 1)) + 1)
+	colonies[key] = colony
+	toast.emit("COLONY UPGRADED  //  %s  //  LEVEL %d" % [
+		planet_name.to_upper(), int(colony["level"]),
+	], Color("#6ee7a8"))
+	_notify()
+	return true
+
+
+func colony_summary(system_id: String = "") -> Dictionary:
+	if system_id.is_empty():
+		system_id = current_system
+	var count := 0
+	var levels := 0
+	var delivered := 0
+	for key in colonies.keys():
+		var parts := String(key).split("|", true, 1)
+		if parts.size() != 2 or String(parts[0]) != system_id:
+			continue
+		var colony: Dictionary = colonies[key]
+		if int(colony.get("level", 0)) <= 0:
+			continue
+		count += 1
+		levels += int(colony.get("level", 0))
+		delivered += int(colony.get("delivered", 0))
+	return { "count": count, "levels": levels, "delivered": delivered }
+
+
+func tick_colonies(delta: float) -> void:
+	## Public so the world can step colony production in tests.
+	_tick_colonies(delta)
+
+
+func _tick_colonies(delta: float) -> void:
+	var dirty := false
+	for key in colonies.keys():
+		var parts := String(key).split("|", true, 1)
+		if parts.size() != 2:
+			continue
+		var system_id := String(parts[0])
+		var colony: Dictionary = colonies[key]
+		var level := int(colony.get("level", 0))
+		if level <= 0:
+			continue
+		var cycle := maxf(1.0, COLONY_CYCLE)
+		var progress := float(colony.get("progress", 0.0)) + delta
+		if progress >= cycle:
+			progress -= cycle
+			var got := _deliver_colony_output(system_id, colony)
+			if got > 0:
+				colony["delivered"] = int(colony.get("delivered", 0)) + got
+				dirty = true
+			else:
+				progress = cycle
+		colony["progress"] = progress
+		colonies[key] = colony
+	if dirty:
+		_notify()
+
+
+func _deliver_colony_output(system_id: String, colony: Dictionary) -> int:
+	var ore := String(colony.get("ore", ""))
+	if ore.is_empty() or not DB.has_item(ore):
+		return 0
+	var output := maxi(1, int(colony.get("level", 1)))
+	var to_factory := _factory_deliver_platform_ore(system_id, ore, output)
+	var remaining := output - to_factory
+	if remaining <= 0:
+		return to_factory
+	var volume := maxi(1, DB.item_volume(ore))
+	var put := mini(remaining, int(floor(float(storage_free(system_id)) / float(volume))))
+	if put > 0:
+		var store := _storage_for(system_id)
+		store[ore] = int(store.get(ore, 0)) + put
+	return to_factory + put
 
 
 func tick_platforms(delta: float) -> void:
@@ -6236,6 +6532,9 @@ func reset_run() -> void:
 	outposts = 0
 	ships_built = 0
 	jumps = 0
+	jump_route = []
+	jump_route_index = 0
+	autopilot_route_target_valid = false
 	upgrades = _default_upgrades()
 	completed = []
 	active_objective = ""
@@ -6283,6 +6582,7 @@ func reset_run() -> void:
 	craft_job = {}
 	craft_queue = []
 	platform_state = {}
+	colonies = {}
 	_platform_notice_at = {}
 	_platform_clock = 0.0
 	market_pressure = {}
@@ -6324,6 +6624,8 @@ func reset_run() -> void:
 	station_officers = {}
 	officer_rotation = {}
 	escorts = []
+	escort_formation = "wedge"
+	escort_order = "screen"
 	haulers = []
 	_hauler_seq = 0
 	anomalies_scanned = []
@@ -6358,6 +6660,8 @@ func to_dict() -> Dictionary:
 		"outposts": outposts,
 		"ships_built": ships_built,
 		"jumps": jumps,
+		"jump_route": jump_route.duplicate(),
+		"jump_route_index": jump_route_index,
 		"upgrades": upgrades.duplicate(true),
 		"completed": completed.duplicate(),
 		"active_objective": active_objective,
@@ -6395,7 +6699,9 @@ func to_dict() -> Dictionary:
 		"crafted_by_item": crafted_by_item.duplicate(true),
 		"tracked_recipe": tracked_recipe,
 		"craft_job": craft_job.duplicate(true),
+		"craft_queue": craft_queue.duplicate(true),
 		"platform_state": platform_state.duplicate(true),
+		"colonies": colonies.duplicate(true),
 		"market_pressure": market_pressure.duplicate(true),
 		"market_stock": market_stock.duplicate(true),
 		"faction_reputation": faction_reputation.duplicate(true),
@@ -6422,6 +6728,8 @@ func to_dict() -> Dictionary:
 		"station_officers": station_officers.duplicate(true),
 		"officer_rotation": officer_rotation.duplicate(true),
 		"escorts": escorts.duplicate(true),
+		"escort_formation": escort_formation,
+		"escort_order": escort_order,
 		"haulers": haulers.duplicate(true),
 		"hauler_seq": _hauler_seq,
 		"anomalies_scanned": anomalies_scanned.duplicate(),
@@ -6484,6 +6792,13 @@ func from_dict(d: Dictionary) -> void:
 	outposts = int(d.get("outposts", 0))
 	ships_built = int(d.get("ships_built", 0))
 	jumps = int(d.get("jumps", 0))
+	jump_route = []
+	for id in d.get("jump_route", []):
+		var route_id := String(id)
+		if not route_id.is_empty() and not DB.system_data(route_id).is_empty():
+			jump_route.append(route_id)
+	jump_route_index = clampi(int(d.get("jump_route_index", 0)), 0, jump_route.size())
+	autopilot_route_target_valid = false
 	upgrades = d.get("upgrades", {})
 	if not (upgrades is Dictionary):
 		upgrades = {}
@@ -6612,10 +6927,16 @@ func from_dict(d: Dictionary) -> void:
 	craft_job = d.get("craft_job", {})
 	if not (craft_job is Dictionary):
 		craft_job = {}
-	craft_queue = []
+	craft_queue = d.get("craft_queue", [])
+	if not (craft_queue is Array):
+		craft_queue = []
+	craft_queue = craft_queue.filter(func(job): return job is Dictionary)
 	platform_state = d.get("platform_state", {})
 	if not (platform_state is Dictionary):
 		platform_state = {}
+	colonies = d.get("colonies", {})
+	if not (colonies is Dictionary):
+		colonies = {}
 	_platform_notice_at = {}
 	_platform_clock = 0.0
 	market_pressure = d.get("market_pressure", {})
@@ -6677,6 +6998,12 @@ func from_dict(d: Dictionary) -> void:
 	escorts = d.get("escorts", [])
 	if not (escorts is Array):
 		escorts = []
+	escort_formation = String(d.get("escort_formation", "wedge"))
+	if escort_formation not in ESCORT_FORMATIONS:
+		escort_formation = "wedge"
+	escort_order = String(d.get("escort_order", "screen"))
+	if escort_order not in ESCORT_ORDERS:
+		escort_order = "screen"
 	haulers = d.get("haulers", [])
 	if not (haulers is Array):
 		haulers = []

@@ -2870,6 +2870,34 @@ func _build_galaxy_starmap_rail() -> void:
 				_select_page_by_title(Loc.t("tab.research", "Research"))
 		)
 
+	_rail_heading("JUMP ROUTE")
+	if Game.jump_route_active():
+		var route_names := PackedStringArray()
+		for i in range(Game.jump_route.size()):
+			var route_id := String(Game.jump_route[i])
+			var marker := ">" if i == Game.jump_route_index else " "
+			route_names.append("%s%d. %s" % [marker, i + 1,
+				String(DB.system_data(route_id).get("name", route_id))])
+		var route_label := _label(_sidebar, "  ".join(route_names), 9,
+			GOLD if Game.autopilot_enabled else MUTED)
+		route_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		route_label.custom_minimum_size = Vector2(0, 0)
+		_label(_sidebar, "AUTOPILOT %s  //  FLY TO THE PORTAL TO CONTINUE" % [
+			"ENGAGED" if Game.autopilot_enabled else "OFF (PRESS P)",
+		], 8, GREEN if Game.autopilot_enabled else MUTED)
+		var clear_route := _button(_sidebar, "CLEAR JUMP ROUTE", MUTED, 0)
+		clear_route.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		clear_route.pressed.connect(_clear_jump_route)
+	else:
+		var route_hint := _label(_sidebar, "No waypoints plotted. Add discovered systems and engage autopilot to fly the route.", 9, MUTED)
+		route_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		route_hint.custom_minimum_size = Vector2(0, 0)
+	var add_route := _button(_sidebar, "ADD TO JUMP ROUTE", ACCENT, 0)
+	add_route.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	add_route.disabled = selected == Game.current_system or selected not in Game.discovered_systems
+	add_route.tooltip_text = "Queue this system as the next autopilot waypoint." if not add_route.disabled else "Discover this system before adding it to a route."
+	add_route.pressed.connect(_add_jump_route.bind(selected))
+
 	_rail_heading("SYSTEM")
 	var ore_names := PackedStringArray()
 	for ore in DB.ore_ids_in_system(selected):
@@ -3007,6 +3035,8 @@ func _build_local_starmap_rail() -> void:
 		line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		line.custom_minimum_size = Vector2(0, 0)
 
+	_build_starmap_rail_colonies(sys, data)
+
 	_rail_heading("SELECTION")
 	var picked: Dictionary = {}
 	for entry in entries:
@@ -3058,6 +3088,64 @@ func _build_local_starmap_rail() -> void:
 		var clear := _button(_sidebar, "CLEAR CURRENT DESTINATION", MUTED, 0)
 		clear.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		clear.pressed.connect(_clear_destination)
+
+
+func _build_starmap_rail_colonies(system_id: String, data: Dictionary) -> void:
+	_rail_heading("PLANETARY COLONIES")
+	var planets: Array = data.get("planets", [])
+	if planets.is_empty():
+		_label(_sidebar, "NO COLONY SITES", 9, MUTED)
+		return
+	var summary := Game.colony_summary(system_id)
+	_label(_sidebar, "%d COLONIES  //  %d LEVELS  //  %d SHIPPED" % [
+		int(summary.get("count", 0)), int(summary.get("levels", 0)), int(summary.get("delivered", 0)),
+	], 9, MUTED)
+	for planet in planets:
+		var planet_name := String(planet.get("name", ""))
+		if planet_name.is_empty():
+			continue
+		var level := Game.colony_level(system_id, planet_name)
+		var ore := Game.colony_ore(system_id, planet_name)
+		var title := _label(_sidebar, "%s  //  %s" % [
+			planet_name.to_upper(), DB.item_name(ore).to_upper(),
+		], 9, TEXT if level > 0 else MUTED)
+		title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		title.custom_minimum_size = Vector2(0, 0)
+		if level <= 0:
+			var build_cost := Game.colony_build_cost(system_id, planet_name)
+			var build_materials := Game.colony_build_materials(system_id, planet_name)
+			_label(_sidebar, "BUILD  //  %s" % _colony_material_text(build_materials), 8, MUTED)
+			var reason := Game.colony_reason(system_id, planet_name)
+			var btn := _cost_button(_sidebar, "FOUND COLONY  //  %d cr" % build_cost,
+				ACCENT, 0, build_cost)
+			btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			btn.disabled = not reason.is_empty()
+			btn.tooltip_text = reason if not reason.is_empty() else "Establish a surface extraction colony."
+			btn.pressed.connect(_found_colony.bind(system_id, planet_name))
+		else:
+			_label(_sidebar, "LEVEL %d  //  +%d %s / %ds" % [
+				level, level, DB.item_name(ore), int(Game.COLONY_CYCLE),
+			], 9, GREEN)
+			if level < Game.COLONY_MAX_LEVEL:
+				var upgrade_cost := Game.colony_upgrade_cost(system_id, planet_name)
+				var upgrade_materials := Game.colony_upgrade_materials(system_id, planet_name)
+				_label(_sidebar, "UPGRADE  //  %s" % _colony_material_text(upgrade_materials), 8, MUTED)
+				var reason := Game.colony_reason(system_id, planet_name, true)
+				var btn := _cost_button(_sidebar, "UPGRADE COLONY  //  %d cr" % upgrade_cost,
+					ACCENT, 0, upgrade_cost)
+				btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				btn.disabled = not reason.is_empty()
+				btn.tooltip_text = reason if not reason.is_empty() else "Increase colony output."
+				btn.pressed.connect(_upgrade_colony.bind(system_id, planet_name))
+			else:
+				_label(_sidebar, "MAXIMUM COLONY TIER", 9, GOLD)
+
+
+func _colony_material_text(materials: Dictionary) -> String:
+	var parts := PackedStringArray()
+	for id in materials:
+		parts.append("%s x%d" % [DB.item_name(String(id)), int(materials[id])])
+	return "   ".join(parts)
 
 
 func _asteroid_detail(entry: Dictionary) -> String:
@@ -3117,6 +3205,18 @@ func _toggle_system_destination(system_id: String) -> void:
 		_set_system_destination(system_id)
 
 
+func _add_jump_route(system_id: String) -> void:
+	if Game.add_jump_route(system_id):
+		Game.toast.emit("Waypoint added: %s" % String(DB.system_data(system_id).get("name", system_id)),
+			Color("#4fd1ff"))
+	call_deferred("_rebuild")
+
+
+func _clear_jump_route() -> void:
+	Game.clear_jump_route()
+	call_deferred("_rebuild")
+
+
 func _pick_starmap(system_id: String) -> void:
 	_starmap_selected = system_id
 	call_deferred("_rebuild")
@@ -3137,6 +3237,16 @@ func _set_starmap_local(value: bool) -> void:
 
 func _claim_asteroid(system_id: String, site_id: String) -> void:
 	Game.claim_asteroid(system_id, site_id)
+	call_deferred("_rebuild")
+
+
+func _found_colony(system_id: String, planet_name: String) -> void:
+	Game.build_colony(system_id, planet_name)
+	call_deferred("_rebuild")
+
+
+func _upgrade_colony(system_id: String, planet_name: String) -> void:
+	Game.upgrade_colony(system_id, planet_name)
 	call_deferred("_rebuild")
 
 
@@ -3820,6 +3930,14 @@ func _build_fleet_tab(v: VBoxContainer) -> void:
 
 	_heading(v, "ESCORT WING")
 	_label(v, "Commission an escort for 3200 cr. Requires Flight Command (command1). Maximum three escorts.", 12, MUTED)
+	var formation_btn := _button(v, "FORMATION  //  %s  (CYCLE)" % Game.escort_formation.to_upper(), ACCENT, 0)
+	formation_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	formation_btn.tooltip_text = "Cycle wedge, line, echelon and box formations."
+	formation_btn.pressed.connect(_cycle_escort_formation)
+	var order_btn := _button(v, "STANDING ORDER  //  %s  (CYCLE)" % Game.escort_order.to_upper(), ACCENT, 0)
+	order_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	order_btn.tooltip_text = "Screen: stay close and engage nearby raiders. Attack: hunt hostiles at long range. Hold: fire in place without chasing."
+	order_btn.pressed.connect(_cycle_escort_order)
 	var escort_btn := _button(v, "COMMISSION ESCORT", ACCENT, 220)
 	escort_btn.disabled = not Game.can_commission_escort()
 	escort_btn.pressed.connect(_commission_escort)
@@ -4449,6 +4567,14 @@ func _fire_officer(id: String) -> void:
 
 func _commission_escort() -> void:
 	Game.commission_escort()
+
+
+func _cycle_escort_formation() -> void:
+	Game.cycle_escort_formation()
+
+
+func _cycle_escort_order() -> void:
+	Game.cycle_escort_order()
 
 
 func _buy_hauler(id: String) -> void:

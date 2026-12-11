@@ -24,6 +24,10 @@ being tuned and the story is still growing.
 - **Refine real materials** with process-annotated recipes, timed jobs and tiered components.
 - **Build a factory** with conveyors, refineries, fabricators, power, storage, defenses, belt
   splitters and visible cargo.
+- **Found planetary colonies** that extract ore over time, and upgrade them through three
+  tiers.
+- **Command a fleet** with escort formations and screen/attack/hold standing orders.
+- **Plot multi-jump routes** and let the autopilot fold through each waypoint.
 - **Run a living economy** with faction traffic, events, price pressure, limit orders, smuggling
   and station needs.
 - **Fly 16 hulls** across general, combat, hauling and mining classes in S/M/L/XL sizes, with
@@ -106,7 +110,7 @@ Mobile setup and exports are covered in [docs/MOBILE.md](docs/MOBILE.md).
 
 Orebound is a public alpha at **0.4alpha9**.
 
-- The headless suite currently runs **883 checks with 0 failures**.
+- The headless suite currently runs **969 checks with 0 failures**.
 - CI runs on every push and pull request.
 - A nightly prerelease builds Windows, Linux and Android.
 - A weekly versioned release bumps the alpha number and publishes the same platform set.
