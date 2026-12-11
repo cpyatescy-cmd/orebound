@@ -217,7 +217,7 @@ is self-insured, so a policy cannot be farmed for free credits.
 Multiplayer adds **sector chat**: press `T`, type, and press Enter. Commands are `/help`, `/who`,
 `/leaderboard`, `/w <pilot> <text>` and `/me <action>`. Chat sits in the bottom-left corner and
 can be collapsed with its minimize button; it stays visible and can be opened while docked,
-appearing below the left-hand mission log. Admin broadcast messages are labelled
+anchored to the bottom-left corner of the station UI. Admin broadcast messages are labelled
 `[Server-Admin]`. The Fleet tab lists online pilots and the session leaderboard, and
 `/api/orders` plus `/api/chat` expose exchange and social snapshots. See
 `docs/feature_comparison.md` for the full comparison and the remaining gap list.

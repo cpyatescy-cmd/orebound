@@ -10,8 +10,8 @@
   pilot (`peer <id>` or the dashboard selector); a dedicated server defaults to the first client.
 - The dedicated server is no longer registered as a player: it is excluded from online counts,
   the player roster, the dashboard and station leaderboards. Eight real clients can join.
-- Sector chat now stays visible inside the station UI, either expanded or minimised, and can be
-  opened with **T** while docked.
+- Sector chat now stays visible inside the station UI, anchored to the bottom-left corner, either
+  expanded or minimised, and can be opened with **T** while docked.
 - Random anomaly sites now render type-appropriate procedural models: freighter and warship
   wrecks, hulk clusters, research caches, beacons, rifts and crystalline xenoliths.
 - Runtime server mods can be deactivated from the dashboard **MODS** tab. Deactivation restores the
