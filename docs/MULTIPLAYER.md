@@ -22,6 +22,8 @@ their local market/API web server; only the host or dedicated server serves the 
 .\play.ps1 -Stop
 
 # admin commands: help | status | players | mods | content | log | pvp
+#                 spawn ship <kind> [tier] | spawn station [tier] [name]
+#                 spawn pod <item|credits> <amount> [credits] | give <item|credits> <n>
 #                 seed <n> | kick <peer> | say <text> | save | stop
 ```
 
@@ -43,8 +45,12 @@ The server also prints a live dashboard URL of the form
 `http://127.0.0.1:8787/server.html?token=<admin-token>`. The page shows the player list, session,
 uptime, seed, ledger totals, a streaming debug-log tail and an admin console for the same
 commands as the TCP console (`status`, `players`, `mods`, `content`, `pvp`, `seed`, `kick`,
-`say`, `save`, `stop`). Dashboard reads are open on localhost; command mutations require the
-token through `POST /api/admin/command` with an `X-Admin-Token` header.
+`say`, `save`, `stop`). The admin tab also has spawn/grant controls for a game-hosted session:
+spawn pirate/patrol/escort/trader/miner/fabricator ships, hub/commerce/mining/outpost stations,
+cargo pods carrying materials and credits, and direct item/credit grants. A dedicated server has
+no live world, so spawn commands require hosting from the game. Dashboard reads are open on
+localhost; command mutations require the token through `POST /api/admin/command` with an
+`X-Admin-Token` header.
 
 The dashboard renders every read feed graphically: markets with per-system price, spread,
 stock and pressure bars; factories with power, health, module grids and production charts;
