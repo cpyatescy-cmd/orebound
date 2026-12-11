@@ -6641,6 +6641,8 @@ func reset_run() -> void:
 	autopilot_enabled = false
 	ui_capture_text = false
 	ui_menu_open = false
+	if not Net.active():
+		Ledger.deserialize({})
 	recalculate_stats(true)
 	_notify()
 
@@ -6722,6 +6724,7 @@ func to_dict() -> Dictionary:
 		"unpaid_wages": unpaid_wages,
 		"shortage_timer": _shortage_timer,
 		"version": SaveService.VERSION,
+		"ledger": Ledger.serialize(),
 		"researched_blueprints": researched_blueprints.duplicate(),
 		"research_points": research_points,
 		"officers": officers.duplicate(),
@@ -6759,6 +6762,8 @@ func to_dict() -> Dictionary:
 
 func from_dict(d: Dictionary) -> void:
 	d = SaveService.migrate(d)
+	if d.has("ledger") and (not Net.active() or Net.is_host) and d["ledger"] is Dictionary:
+		Ledger.deserialize(d["ledger"])
 	_save_extras = {}
 	var known := to_dict().keys()
 	for key in d:

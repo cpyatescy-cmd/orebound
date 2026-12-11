@@ -116,6 +116,16 @@ var _rebinding_action := ""
 var _low_fuel_dialog: ConfirmationDialog
 var _skill_nav_style: StyleBoxFlat
 var _skill_nav_pulse := 0.0
+var _ledger_corp_name: LineEdit
+var _ledger_corp_tag: LineEdit
+var _ledger_contract_item: OptionButton
+var _ledger_contract_qty: SpinBox
+var _ledger_contract_reward: LineEdit
+var _ledger_trade_target: OptionButton
+var _ledger_trade_item: OptionButton
+var _ledger_trade_qty: SpinBox
+var _ledger_trade_price: LineEdit
+var _ledger_chat_edit: LineEdit
 
 var _win_rect := Rect2(18, 52, 1188, 792)
 var _tab_index := 0
@@ -211,6 +221,8 @@ func _ready() -> void:
 	_root.add_child(_host)
 
 	Game.changed.connect(_on_game_changed)
+	Ledger.changed.connect(_on_ledger_changed)
+	Ledger.notice.connect(_on_ledger_notice)
 	get_window().size_changed.connect(_on_window_changed)
 	_last_viewport = _viewport_size()
 	_last_screen = DisplayServer.window_get_current_screen()
@@ -740,6 +752,7 @@ func _rebuild() -> void:
 	_add_page(Loc.t("tab.factory", "Factory Floor"), "INDUSTRY", "🏭", func(page): _build_factory_floor_tab(page))
 	_add_page(Loc.t("tab.market", "Market"), "MARKET", "💰", func(page): _build_market_tab(page))
 	_add_page(Loc.t("tab.contracts", "Contracts"), "MARKET", "📜", func(page): _build_contracts_tab(page))
+	_add_page("Ledger", "MARKET", "L", func(page): _build_ledger_tab(page))
 	_add_page(Loc.t("tab.trade", "Trade"), "MARKET", "📈", func(page): _build_trade_tab(page))
 	_add_page(Loc.t("tab.skills", "Skills"), "PERSONAL", "🧠", func(page): _build_skills_tab(page))
 	_add_page(Loc.t("tab.research", "Research"), "PERSONAL", "🔬", func(page): _build_research_tab(page))
@@ -2519,6 +2532,321 @@ func _set_contract_type(type: String) -> void:
 	_contract_type = type
 	Game.ui_layout["contract_type"] = type
 	_rebuild()
+
+
+func _on_ledger_changed() -> void:
+	if _open:
+		_request_rebuild()
+
+
+func _on_ledger_notice(text: String, color: Color) -> void:
+	Game.toast.emit(text, color)
+
+
+func _build_ledger_tab(v: VBoxContainer) -> void:
+	_section(v, "SOCIAL LEDGER", "Corporations, escrowed player contracts and secure pilot trades. Single-player uses a local ledger; in a host or dedicated-server session the host owns the ledger and clients send requests.")
+	var authority := "HOST AUTHORITY" if Ledger.authority() else "CLIENT  //  REQUESTS ROUTE TO HOST"
+	_label(v, "MODE  //  %s  //  %s" % [Ledger.mode_label(), authority], 12,
+		ACCENT if Ledger.authority() else GOLD)
+	_build_ledger_corp(v)
+	_build_ledger_contracts(v)
+	_build_ledger_trades(v)
+	if not Ledger.corporation_for(Ledger.local_peer()).is_empty():
+		_build_ledger_chat(v)
+
+
+func _build_ledger_corp(v: VBoxContainer) -> void:
+	_heading(v, "CORPORATION")
+	var me := Ledger.local_peer()
+	var corp := Ledger.corporation_for(me)
+	if corp.is_empty():
+		for invite in Ledger.corp_invites():
+			var inv_row := HBoxContainer.new()
+			inv_row.add_theme_constant_override("separation", 8)
+			var inv_label := _label(inv_row, "INVITE  //  %s [%s]" % [
+				String(invite.get("name", "")), String(invite.get("tag", "")),
+			], 12, GOLD)
+			inv_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			var accept := _button(inv_row, "ACCEPT", GREEN, 100)
+			accept.pressed.connect(_accept_ledger_invite.bind(String(invite.get("id", ""))))
+			v.add_child(inv_row)
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 8)
+		_ledger_corp_name = LineEdit.new()
+		_ledger_corp_name.placeholder_text = "Corporation name"
+		_ledger_corp_name.custom_minimum_size = Vector2(260, 32)
+		_ledger_corp_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(_ledger_corp_name)
+		_ledger_corp_tag = LineEdit.new()
+		_ledger_corp_tag.placeholder_text = "TAG"
+		_ledger_corp_tag.custom_minimum_size = Vector2(90, 32)
+		row.add_child(_ledger_corp_tag)
+		var create := _button(row, "FOUND", ACCENT, 110)
+		create.pressed.connect(_create_ledger_corp)
+		v.add_child(row)
+		_label(v, "Corporations share a credit bank. Invites are sent to pilots in the same system.", 10, MUTED)
+		return
+	_label(v, "%s [%s]  //  BANK %d cr" % [
+		String(corp.get("name", "")), String(corp.get("tag", "")), Ledger.corp_bank(),
+	], 13, GREEN)
+	var bank_row := HBoxContainer.new()
+	bank_row.add_theme_constant_override("separation", 6)
+	for amount in [100, 500, 1000]:
+		var dep := _button(bank_row, "DEPOSIT %d" % amount, ACCENT, 0)
+		dep.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		dep.pressed.connect(_ledger_bank_deposit.bind(amount))
+		var wit := _button(bank_row, "WITHDRAW %d" % amount, GOLD, 0)
+		wit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		wit.pressed.connect(_ledger_bank_withdraw.bind(amount))
+	v.add_child(bank_row)
+	var members := PackedStringArray()
+	for member in Ledger.corp_members():
+		members.append("%s (%s)" % [String(member.get("name", "")), String(member.get("role", ""))])
+	_label(v, "MEMBERS  //  %s" % "   ".join(members), 11, TEXT)
+	for peer in _ledger_other_peers():
+		if not Ledger.corporation_for(peer).is_empty():
+			continue
+		var inv := _button(v, "INVITE %s" % Ledger.peer_name(peer), ACCENT, 0)
+		inv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		inv.pressed.connect(_ledger_invite.bind(peer))
+	var leave := _button(v, "LEAVE CORPORATION", RED, 0)
+	leave.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	leave.pressed.connect(_leave_ledger_corp)
+	v.add_child(leave)
+
+
+func _build_ledger_contracts(v: VBoxContainer) -> void:
+	_heading(v, "PLAYER CONTRACTS")
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	_ledger_contract_item = OptionButton.new()
+	_ledger_contract_item.custom_minimum_size = Vector2(220, 32)
+	_ledger_contract_item.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_populate_ledger_items(_ledger_contract_item, _ledger_item_ids())
+	row.add_child(_ledger_contract_item)
+	_ledger_contract_qty = SpinBox.new()
+	_ledger_contract_qty.min_value = 1
+	_ledger_contract_qty.max_value = 999
+	_ledger_contract_qty.value = 5
+	_ledger_contract_qty.custom_minimum_size = Vector2(80, 32)
+	row.add_child(_ledger_contract_qty)
+	_ledger_contract_reward = LineEdit.new()
+	_ledger_contract_reward.text = "300"
+	_ledger_contract_reward.custom_minimum_size = Vector2(100, 32)
+	row.add_child(_ledger_contract_reward)
+	var post := _button(row, "POST", ACCENT, 90)
+	post.pressed.connect(_post_ledger_contract)
+	v.add_child(row)
+	_label(v, "Reward is escrowed. Another pilot accepts, delivers the cargo and is paid by the host ledger.", 10, MUTED)
+	var open := Ledger.open_contracts()
+	if open.is_empty():
+		_label(v, "  No open player contracts.", 11, MUTED)
+	for contract in open:
+		var cid := String(contract.get("id", ""))
+		var poster := int(contract.get("poster", 0))
+		var acceptor := int(contract.get("acceptor", 0))
+		var line := "%s  //  %d x %s  //  %d cr  //  %s" % [
+			Ledger.peer_name(poster), int(contract.get("qty", 0)),
+			DB.item_name(String(contract.get("item", ""))), int(contract.get("reward", 0)),
+			String(contract.get("status", "")).to_upper(),
+		]
+		var crow := HBoxContainer.new()
+		crow.add_theme_constant_override("separation", 6)
+		var clabel := _label(crow, line, 11, TEXT)
+		clabel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		if String(contract.get("status", "")) == "open" and poster != Ledger.local_peer():
+			var accept := _button(crow, "ACCEPT", GREEN, 90)
+			accept.pressed.connect(_accept_ledger_contract.bind(cid))
+		elif String(contract.get("status", "")) == "accepted" and acceptor == Ledger.local_peer():
+			var deliver := _button(crow, "DELIVER", ACCENT, 90)
+			deliver.pressed.connect(_deliver_ledger_contract.bind(cid))
+		if poster == Ledger.local_peer():
+			var cancel := _button(crow, "CANCEL", RED, 90)
+			cancel.pressed.connect(_cancel_ledger_contract.bind(cid))
+		v.add_child(crow)
+
+
+func _build_ledger_trades(v: VBoxContainer) -> void:
+	_heading(v, "SECURE TRADE")
+	if not Net.active() or Net.players.size() < 2:
+		_label(v, "  A second pilot is required for secure trade. Single-player continues in local mode.", 11, MUTED)
+	else:
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 6)
+		_ledger_trade_target = OptionButton.new()
+		_ledger_trade_target.custom_minimum_size = Vector2(180, 32)
+		for peer in _ledger_other_peers():
+			_ledger_trade_target.add_item(Ledger.peer_name(peer))
+			_ledger_trade_target.set_item_metadata(_ledger_trade_target.item_count - 1, peer)
+		row.add_child(_ledger_trade_target)
+		_ledger_trade_item = OptionButton.new()
+		_ledger_trade_item.custom_minimum_size = Vector2(180, 32)
+		_populate_ledger_items(_ledger_trade_item, Game.items.keys())
+		row.add_child(_ledger_trade_item)
+		_ledger_trade_qty = SpinBox.new()
+		_ledger_trade_qty.min_value = 1
+		_ledger_trade_qty.max_value = 999
+		_ledger_trade_qty.value = 1
+		_ledger_trade_qty.custom_minimum_size = Vector2(70, 32)
+		row.add_child(_ledger_trade_qty)
+		_ledger_trade_price = LineEdit.new()
+		_ledger_trade_price.text = "100"
+		_ledger_trade_price.custom_minimum_size = Vector2(90, 32)
+		row.add_child(_ledger_trade_price)
+		var propose := _button(row, "PROPOSE", ACCENT, 100)
+		propose.pressed.connect(_propose_ledger_trade)
+		v.add_child(row)
+	for trade in Ledger.incoming_trades():
+		var tid := String(trade.get("id", ""))
+		var trow := HBoxContainer.new()
+		trow.add_theme_constant_override("separation", 6)
+		var tlabel := _label(trow, "%s wants %d x %s for %d cr" % [
+			Ledger.peer_name(int(trade.get("proposer", 0))), int(trade.get("qty", 0)),
+			DB.item_name(String(trade.get("item", ""))), int(trade.get("price", 0)),
+		], 11, TEXT)
+		tlabel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var accept := _button(trow, "ACCEPT", GREEN, 90)
+		accept.pressed.connect(_respond_ledger_trade.bind(tid, true))
+		var decline := _button(trow, "DECLINE", RED, 90)
+		decline.pressed.connect(_respond_ledger_trade.bind(tid, false))
+		v.add_child(trow)
+	for trade in Ledger.my_outgoing_trades():
+		var tid := String(trade.get("id", ""))
+		var orow := HBoxContainer.new()
+		orow.add_theme_constant_override("separation", 6)
+		var olabel := _label(orow, "OUTGOING  //  %d x %s for %d cr  //  %s" % [
+			int(trade.get("qty", 0)), DB.item_name(String(trade.get("item", ""))),
+			int(trade.get("price", 0)), String(trade.get("status", "")).to_upper(),
+		], 11, MUTED)
+		olabel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var cancel := _button(orow, "CANCEL", RED, 90)
+		cancel.pressed.connect(_cancel_ledger_trade.bind(tid))
+		v.add_child(orow)
+
+
+func _build_ledger_chat(v: VBoxContainer) -> void:
+	_heading(v, "CORPORATION CHAT")
+	var start := maxi(0, Ledger.corp_chat.size() - 6)
+	for entry in Ledger.corp_chat.slice(start):
+		_label(v, "[%s] %s: %s" % [
+			String(entry.get("time", "")), String(entry.get("from", "")), String(entry.get("text", "")),
+		], 10, MUTED)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	_ledger_chat_edit = LineEdit.new()
+	_ledger_chat_edit.placeholder_text = "Corporation message"
+	_ledger_chat_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_ledger_chat_edit.text_submitted.connect(func(_text): _send_ledger_chat())
+	row.add_child(_ledger_chat_edit)
+	var send := _button(row, "SEND", ACCENT, 90)
+	send.pressed.connect(_send_ledger_chat)
+	v.add_child(row)
+
+
+func _ledger_other_peers() -> Array:
+	var out: Array = []
+	if not Net.active():
+		return out
+	for peer in Net.players.keys():
+		var pid := int(peer)
+		if pid != Ledger.local_peer() and Ledger.same_system(pid, Ledger.local_peer()):
+			out.append(pid)
+	return out
+
+
+func _ledger_item_ids() -> Array:
+	var ids: Array = DB.items.keys()
+	ids.sort_custom(func(a, b): return DB.item_name(String(a)) < DB.item_name(String(b)))
+	return ids
+
+
+func _populate_ledger_items(select: OptionButton, ids: Array) -> void:
+	select.clear()
+	for id in ids:
+		select.add_item("%s (%d)" % [DB.item_name(String(id)), Game.item_count(String(id))])
+		select.set_item_metadata(select.item_count - 1, String(id))
+	if ids.is_empty():
+		select.add_item("NO CARGO")
+		select.disabled = true
+
+
+func _create_ledger_corp() -> void:
+	if _ledger_corp_name == null or _ledger_corp_tag == null:
+		return
+	Ledger.create_corporation(_ledger_corp_name.text, _ledger_corp_tag.text)
+
+
+func _accept_ledger_invite(cid: String) -> void:
+	Ledger.accept_invite(cid)
+
+
+func _ledger_invite(peer: int) -> void:
+	Ledger.invite_pilot(peer)
+
+
+func _leave_ledger_corp() -> void:
+	Ledger.leave_corporation()
+
+
+func _ledger_bank_deposit(amount: int) -> void:
+	Ledger.bank_deposit(amount)
+
+
+func _ledger_bank_withdraw(amount: int) -> void:
+	Ledger.bank_withdraw(amount)
+
+
+func _post_ledger_contract() -> void:
+	if _ledger_contract_item == null or _ledger_contract_item.disabled:
+		return
+	var idx := _ledger_contract_item.selected
+	if idx < 0:
+		return
+	var item := String(_ledger_contract_item.get_item_metadata(idx))
+	var qty := int(_ledger_contract_qty.value) if _ledger_contract_qty != null else 1
+	var reward := int(_ledger_contract_reward.text) if _ledger_contract_reward != null else 0
+	Ledger.post_supply_contract(item, qty, reward)
+
+
+func _accept_ledger_contract(id: String) -> void:
+	Ledger.accept_contract(id)
+
+
+func _deliver_ledger_contract(id: String) -> void:
+	Ledger.deliver_contract(id)
+
+
+func _cancel_ledger_contract(id: String) -> void:
+	Ledger.cancel_contract(id)
+
+
+func _propose_ledger_trade() -> void:
+	if _ledger_trade_target == null or _ledger_trade_item == null:
+		return
+	var target_idx := _ledger_trade_target.selected
+	var item_idx := _ledger_trade_item.selected
+	if target_idx < 0 or item_idx < 0 or _ledger_trade_item.disabled:
+		return
+	var target := int(_ledger_trade_target.get_item_metadata(target_idx))
+	var item := String(_ledger_trade_item.get_item_metadata(item_idx))
+	var qty := int(_ledger_trade_qty.value) if _ledger_trade_qty != null else 1
+	var price := int(_ledger_trade_price.text) if _ledger_trade_price != null else 0
+	Ledger.propose_trade(target, item, qty, price)
+
+
+func _respond_ledger_trade(id: String, accept: bool) -> void:
+	Ledger.respond_trade(id, accept)
+
+
+func _cancel_ledger_trade(id: String) -> void:
+	Ledger.cancel_trade(id)
+
+
+func _send_ledger_chat() -> void:
+	if _ledger_chat_edit == null:
+		return
+	Ledger.send_corp_chat(_ledger_chat_edit.text)
+	_ledger_chat_edit.text = ""
 
 
 func _build_story_tab(v: VBoxContainer) -> void:

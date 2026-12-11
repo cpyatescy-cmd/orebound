@@ -139,6 +139,7 @@ func start_dedicated_server(p_name: String, p_mode: String, p_port: int, seed_va
 	if seed_value != 0:
 		Game.new_galaxy(seed_value)
 	_start_admin_console()
+	Ledger.load_server_state()
 	ServerLog.info("Dedicated server mode=%s port=%d seed=%d mods=%d" % [mode, port, Game.galaxy_seed, DB.mods.size()])
 	print("============================================================")
 	print(" OREBOUND DEDICATED SERVER")
@@ -270,6 +271,7 @@ func hello(p_name: String, token: String, content_hash: String = "") -> void:
 	if ServerLog.enabled:
 		ServerLog.net("%s joined as peer %d" % [sanitize_name(p_name), peer_id])
 	rpc_id(peer_id, "welcome", Game.galaxy_seed, mode if mode != "client" else MODE_COOP, players, session_token)
+	Ledger.send_snapshot(peer_id)
 	rpc("sync_players", players)
 	players_changed.emit(players)
 	notice.emit("%s joined" % sanitize_name(p_name))

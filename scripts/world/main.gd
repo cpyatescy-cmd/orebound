@@ -75,6 +75,7 @@ var _shot_factory := false
 var _shot_shipyard := false
 var _shot_upgrades := false
 var _shot_fleet := false
+var _shot_ledger := false
 var _shot_menu := false
 var _shot_pause := false
 var _shot_starmap := false
@@ -161,6 +162,7 @@ func _ready() -> void:
 	_shot_shipyard = _has_flag("--shipyard")
 	_shot_upgrades = _has_flag("--upgrades")
 	_shot_fleet = _has_flag("--fleet")
+	_shot_ledger = _has_flag("--ledger")
 	_shot_menu = _has_flag("--menu")
 	_shot_pause = _has_flag("--pausemenu")
 	_shot_starmap = _has_flag("--starmap")
@@ -3340,13 +3342,15 @@ func _shot_tick() -> void:
 		elif _shot_contracts and station_ui != null:
 			station_ui._tab_index = 4
 		elif _shot_cargo and station_ui != null:
-			station_ui._tab_index = 8
+			station_ui._tab_index = 9
 		elif _shot_shipyard and station_ui != null:
-			station_ui._tab_index = 10
+			station_ui._tab_index = 11
 		elif _shot_upgrades and station_ui != null:
-			station_ui._tab_index = 12
-		elif _shot_fleet and station_ui != null:
 			station_ui._tab_index = 13
+		elif _shot_fleet and station_ui != null:
+			station_ui._tab_index = 14
+		elif _shot_ledger and station_ui != null:
+			station_ui._tab_index = 5
 		_dock(_hub)
 		if _shot_starmap and station_ui != null:
 			station_ui._select_page_by_title(Loc.t("tab.starmap", "Star Map"))
@@ -3480,6 +3484,8 @@ func _capture() -> void:
 		target = "res://_shot_upgrades.png"
 	elif _shot_fleet and _shot_dock:
 		target = "res://_shot_fleet.png"
+	elif _shot_ledger and _shot_dock:
+		target = "res://_shot_ledger.png"
 	elif _shot_starmap and _shot_dock:
 		target = "res://_shot_starmap.png"
 	elif _shot_belt:
@@ -5751,6 +5757,39 @@ func _run_selftest() -> void:
 	failures += _expect(Game.jump_route_next() == "vega", "jump route moves to the next waypoint")
 	failures += _expect(Game.advance_jump_route("vega") and not Game.jump_route_active(),
 		"jump route completes at the final waypoint")
+
+	# host-authoritative social ledger (local fallback)
+	Game.reset_run()
+	Game.credits = 10000
+	failures += _expect(Ledger.mode_label() == "LOCAL", "ledger falls back to local mode")
+	failures += _expect(Ledger.create_corporation("Selftest Corp", "TST"),
+		"create a local corporation")
+	failures += _expect(String(Ledger.corporation_for(1).get("tag", "")) == "TST",
+		"corporation membership is tracked")
+	failures += _expect(Ledger.bank_deposit(500) and Ledger.corp_bank() == 500
+		and Game.credits == 9500,
+		"corporation bank accepts deposits")
+	failures += _expect(Ledger.bank_withdraw(200) and Ledger.corp_bank() == 300
+		and Game.credits == 9700,
+		"corporation bank pays withdrawals")
+	var ledger_contract_credits := Game.credits
+	failures += _expect(Ledger.post_supply_contract("hematite", 5, 300),
+		"post a supply contract")
+	failures += _expect(Ledger.open_contracts().size() == 1
+		and Game.credits == ledger_contract_credits - 300,
+		"contract reward is escrowed")
+	var contract_id := String(Ledger.open_contracts()[0].get("id", ""))
+	failures += _expect(Ledger.cancel_contract(contract_id) and Game.credits == ledger_contract_credits,
+		"cancelling a contract refunds escrow")
+	var ledger_data := Ledger.serialize()
+	Ledger.deserialize({})
+	failures += _expect(Ledger.corporations.is_empty(), "ledger state resets")
+	Ledger.deserialize(ledger_data)
+	failures += _expect(String(Ledger.corporation_for(1).get("tag", "")) == "TST",
+		"ledger state serializes")
+	failures += _expect(not Ledger.propose_trade(2, "hematite", 1, 10),
+		"secure trade needs another pilot")
+	Ledger.deserialize({})
 
 	# contract danger rating uses player readiness and contract gates
 	Game.reset_run()

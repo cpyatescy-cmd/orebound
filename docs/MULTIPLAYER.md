@@ -29,6 +29,22 @@ In flight, press `T` to open sector chat. The host relays sanitised messages to 
 `/who`, `/leaderboard`, `/w <pilot> <text>` and `/me <action>` cover roster, scores, direct
 messages and emotes. The Fleet tab shows the same online roster and leaderboard while docked.
 
+## Server-authoritative social ledger
+
+Corporations, player-posted contracts and secure pilot trade run through a host-owned ledger.
+The **Ledger** tab shows **LOCAL**, **SERVER** or **CLIENT** mode. Single-player still uses the
+local ledger; a host or dedicated server owns the authoritative copy and clients submit requests
+over the existing RPC channel.
+
+- Corporations support tags, invites, roles, a shared credit bank and corporation chat.
+- Player supply contracts escrow the reward and clear cargo/reward on delivery.
+- Secure trade escrows the buyer's credits and the seller's cargo, then swaps atomically.
+
+The host ledger prevents escrow double-spends, but clients still report their own cargo and
+credit totals, so this is a trusted-LAN co-op model rather than a full anti-cheat layer. A
+dedicated server writes the ledger to `user://orebound_server_ledger.json`; a player host keeps
+it in the normal save.
+
 ## Data mods
 
 Orebound loads data-only mods from `mods/` next to the executable, from `user://mods`

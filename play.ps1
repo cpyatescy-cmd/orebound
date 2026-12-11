@@ -15,6 +15,7 @@
 #   .\play.ps1 -Screenshot -Dock -Shipyard capture the shipyard/ship models instead
 #   .\play.ps1 -Screenshot -Dock -Upgrades capture the hull upgrade lines
 #   .\play.ps1 -Screenshot -Dock -Fleet capture hired and available officers
+#   .\play.ps1 -Screenshot -Dock -Ledger capture the social/ledger tab
 #   .\play.ps1 -Screenshot -Dock -Starmap  capture the graphical star map instead
 #   .\play.ps1 -Screenshot -Menu     capture the main menu instead
 #   .\play.ps1 -Screenshot -Intro    capture the opening character sequence
@@ -157,6 +158,7 @@ for ($i = 0; $i -lt $args.Count; $i++) {
         "shipyard"   { $user += "--shipyard" }
         "upgrades"   { $user += "--upgrades" }
         "fleet"      { $user += "--fleet" }
+        "ledger"     { $user += "--ledger" }
         "starmap"    { $user += "--starmap" }
         "autostart"  { $user += "--autostart" }
         "touch"      { $user += "--touch" }
