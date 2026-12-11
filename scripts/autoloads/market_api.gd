@@ -16,6 +16,7 @@ var _server := TCPServer.new()
 var _clients: Array = []
 var _buffers: Dictionary = {}
 var _retry := 0.0
+var _enabled := true
 
 
 func _ready() -> void:
@@ -24,6 +25,8 @@ func _ready() -> void:
 
 
 func _listen() -> void:
+	if not _enabled:
+		return
 	var err := _server.listen(PORT, "127.0.0.1")
 	if err == OK:
 		print("[MarketAPI] http://127.0.0.1:%d/api/markets" % PORT)
@@ -35,7 +38,28 @@ func _listen() -> void:
 		_retry = 10.0
 
 
+func stop() -> void:
+	## Clients joining a host do not run a local API. The host or dedicated
+	## server owns the only live instance for the session.
+	_enabled = false
+	_server.stop()
+	for client in _clients:
+		if is_instance_valid(client):
+			client.disconnect_from_host()
+	_clients.clear()
+	_buffers.clear()
+	_retry = 0.0
+
+
+func start() -> void:
+	_enabled = true
+	if not _server.is_listening():
+		_listen()
+
+
 func _process(delta: float) -> void:
+	if not _enabled:
+		return
 	if not _server.is_listening():
 		_retry -= delta
 		if _retry <= 0.0:

@@ -108,6 +108,10 @@ var _menu_net_status: Label
 var _menu_avatar := "vey"
 var _menu_avatar_buttons: Array = []
 var _new_game_overlay: Control
+var _join_overlay: Control
+var _join_name_edit: LineEdit
+var _join_status: Label
+var _menu_notice := ""
 var _pause_layer: CanvasLayer
 var _pause_root: Control
 var _pause_options: VBoxContainer
@@ -403,7 +407,9 @@ func _build_multiplayer_menu(v: VBoxContainer) -> void:
 	join_btn.custom_minimum_size = Vector2(90, 30)
 	join_btn.pressed.connect(_join_network)
 
-	_menu_net_status = _menu_label(v, "Create a host session to generate an invite code.", 10, Color("#7f90a8"))
+	_menu_net_status = _menu_label(v, _menu_notice if not _menu_notice.is_empty() else "Create a host session to generate an invite code.", 10,
+		Color("#ff6b6b") if not _menu_notice.is_empty() else Color("#7f90a8"))
+	_menu_notice = ""
 	_menu_net_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 
 
@@ -423,8 +429,9 @@ func _menu_callsign() -> String:
 func _host_network(game_mode: String) -> void:
 	var seed_value := _menu_seed()
 	var callsign := _menu_callsign()
+	Game.player_avatar = _menu_avatar if _menu_avatar in Game.AVATAR_IDS else "vey"
 	Game.new_galaxy(seed_value)
-	if not Net.host_game(game_mode, callsign):
+	if not Net.host_game(game_mode, callsign, Net.DEFAULT_PORT, Game.player_avatar):
 		if _menu_net_status != null:
 			_menu_net_status.text = Net.last_error
 		return
@@ -438,15 +445,107 @@ func _host_network(game_mode: String) -> void:
 
 
 func _join_network() -> void:
+	_open_join_picker()
+
+
+func _confirm_join() -> void:
 	var code := _menu_invite_edit.text if _menu_invite_edit != null else ""
-	var callsign := _menu_callsign()
-	if not Net.join_game(code, callsign):
-		if _menu_net_status != null:
-			_menu_net_status.text = Net.last_error
+	var callsign := Net.sanitize_name(_join_name_edit.text if _join_name_edit != null else _menu_callsign())
+	if callsign.is_empty():
+		callsign = "Pilot"
+	if not Net.join_game(code, callsign, _menu_avatar):
+		if _join_status != null:
+			_join_status.text = Net.last_error
+			_join_status.add_theme_color_override("font_color", Color("#ff6b6b"))
 		return
+	if _join_status != null:
+		_join_status.text = "CONNECTING…"
+		_join_status.add_theme_color_override("font_color", Color("#ffcf6b"))
 	if _menu_net_status != null:
-		_menu_net_status.text = "CONNECTING..."
+		_menu_net_status.text = "CONNECTING…"
 		_menu_net_status.add_theme_color_override("font_color", Color("#ffcf6b"))
+
+
+func _open_join_picker() -> void:
+	if _menu_root == null or not is_instance_valid(_menu_root):
+		return
+	if _menu_invite_edit == null or _menu_invite_edit.text.strip_edges().is_empty():
+		if _menu_net_status != null:
+			_menu_net_status.text = "Paste an invite code first."
+			_menu_net_status.add_theme_color_override("font_color", Color("#ff6b6b"))
+		return
+	_close_join_picker()
+	_menu_avatar = Game.player_avatar if Game.player_avatar in Game.AVATAR_IDS else "vey"
+	var shade := ColorRect.new()
+	shade.color = Color(0.0, 0.0, 0.0, 0.62)
+	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	shade.mouse_filter = Control.MOUSE_FILTER_STOP
+	shade.z_index = 50
+	_join_overlay = shade
+	_menu_root.add_child(shade)
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	shade.add_child(center)
+	var panel := PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.03, 0.06, 0.11, 0.98)
+	sb.border_color = Color(0.25, 0.5, 0.7, 0.75)
+	sb.set_border_width_all(1)
+	sb.set_corner_radius_all(12)
+	sb.content_margin_left = 26
+	sb.content_margin_right = 26
+	sb.content_margin_top = 22
+	sb.content_margin_bottom = 22
+	panel.add_theme_stylebox_override("panel", sb)
+	panel.custom_minimum_size = Vector2(540, 0)
+	center.add_child(panel)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 12)
+	panel.add_child(v)
+	_menu_label(v, "JOIN SESSION", 28, Color("#4fd1ff"))
+	_menu_label(v, "Choose a callsign and pilot portrait. Callsigns must be unique on the server.", 12, Color("#7f90a8"))
+	var name_row := HBoxContainer.new()
+	name_row.add_theme_constant_override("separation", 8)
+	v.add_child(name_row)
+	var name_label := _menu_label(name_row, "CALLSIGN", 10, Color("#7f90a8"))
+	name_label.custom_minimum_size = Vector2(150, 0)
+	_join_name_edit = LineEdit.new()
+	_join_name_edit.text = _menu_callsign()
+	_join_name_edit.max_length = 20
+	_join_name_edit.custom_minimum_size = Vector2(0, 30)
+	_join_name_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	name_row.add_child(_join_name_edit)
+	var grid := GridContainer.new()
+	grid.columns = 4
+	grid.add_theme_constant_override("h_separation", 10)
+	grid.add_theme_constant_override("v_separation", 10)
+	v.add_child(grid)
+	_menu_avatar_buttons.clear()
+	for i in range(Game.AVATAR_IDS.size()):
+		var pick := _menu_avatar_button(grid, String(Game.AVATAR_IDS[i]), i)
+		pick.custom_minimum_size = Vector2(96, 96)
+		_menu_avatar_buttons.append(pick)
+	_refresh_menu_avatar()
+	_join_status = _menu_label(v, "", 11, Color("#ffcf6b"))
+	_join_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var actions := HBoxContainer.new()
+	actions.add_theme_constant_override("separation", 10)
+	v.add_child(actions)
+	var connect := _menu_button(actions, "CONNECT", Color("#4fd1ff"))
+	connect.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	connect.pressed.connect(_confirm_join)
+	var back := _menu_button(actions, "BACK", Color("#7f90a8"))
+	back.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	back.pressed.connect(_close_join_picker)
+
+
+func _close_join_picker() -> void:
+	if _join_overlay != null and is_instance_valid(_join_overlay):
+		_join_overlay.queue_free()
+	_join_overlay = null
+	_join_name_edit = null
+	_join_status = null
+	_menu_avatar_buttons.clear()
 
 
 func _refresh_menu_options() -> void:
@@ -1209,6 +1308,9 @@ func _connect_network_signals() -> void:
 func _on_net_welcome(seed_value: int, _game_mode: String) -> void:
 	if _game_started:
 		return
+	var me = Net.players.get(Net.local_peer(), {})
+	if me is Dictionary and String(me.get("avatar", "")) in Game.AVATAR_IDS:
+		Game.player_avatar = String(me.get("avatar", Game.player_avatar))
 	_start_game(true, seed_value)
 
 
@@ -1267,6 +1369,17 @@ func _on_net_disconnected() -> void:
 	for peer_id in _remote_ships.keys():
 		_remove_remote_ship(int(peer_id))
 	_refresh_net_overlay()
+	if not _game_started and _join_status != null and is_instance_valid(_join_status):
+		_join_status.text = Net.last_error if not Net.last_error.is_empty() else "Connection closed"
+		_join_status.add_theme_color_override("font_color", Color("#ff6b6b"))
+	if _game_started:
+		_menu_notice = Net.last_error if not Net.last_error.is_empty() else "Session ended"
+		Game.ui_menu_open = false
+		Game.current_station_key = ""
+		Game.clear_combat()
+		Game.clear_dialogue()
+		get_tree().paused = false
+		get_tree().call_deferred("reload_current_scene")
 
 
 func _remove_remote_ship(peer_id: int) -> void:
@@ -6299,6 +6412,14 @@ func _run_selftest() -> void:
 				fabricate_shows_fee = true
 	failures += _expect(fabricate_shows_fee, "NPC fabricate rows show the credit fee")
 
+	var roster_backup: Dictionary = Net.players.duplicate(true)
+	Net.players = { 1: { "name": "Host", "avatar": "vey", "host": true } }
+	failures += _expect(Net._name_in_use("host") and not Net._name_in_use("other"),
+		"server rejects duplicate callsigns")
+	failures += _expect(String(Net.players_snapshot()[0].get("avatar", "")) == "vey",
+		"player roster carries the selected avatar")
+	Net.players = roster_backup
+
 	var original_rect: Rect2 = test_ui._win_rect
 	test_ui._win_rect = Rect2(1500.0, 850.0, 1188.0, 792.0)
 	test_ui._on_window_changed()
@@ -6306,8 +6427,8 @@ func _run_selftest() -> void:
 	failures += _expect(test_ui._win_rect.position.x + test_ui._win_rect.size.x <= ui_viewport.x
 		and test_ui._win_rect.position.y + test_ui._win_rect.size.y <= ui_viewport.y,
 		"station UI reflows inside the viewport after a window change")
-	failures += _expect(test_ui._win_rect.position.x + test_ui._win_rect.size.x
-		<= ui_viewport.x - StationUI.MISSION_LOG_RESERVE + 0.5,
+	failures += _expect(test_ui._win_rect.position.x + test_ui._win_rect.size.x <= ui_viewport.x
+		and test_ui._win_rect.position.x >= StationUI.MISSION_LOG_RESERVE - 0.5,
 		"station window keeps clear of the mission log")
 	var common_page_width := 0.0
 	var pages_match := true
@@ -6381,8 +6502,8 @@ func _run_selftest() -> void:
 	var after_factory_vp := test_ui._viewport_size()
 	var after_factory_width := test_ui._available_window_width(after_factory_vp)
 	failures += _expect(test_ui._window.size.x <= after_factory_width + 0.5
-		and test_ui._window.position.x + test_ui._window.size.x
-			<= after_factory_vp.x - StationUI.MISSION_LOG_RESERVE + 0.5,
+		and test_ui._window.position.x + test_ui._window.size.x <= after_factory_vp.x + 0.5
+		and test_ui._window.position.x >= StationUI.MISSION_LOG_RESERVE - 0.5,
 		"leaving factory immediately restores the station window width")
 	var outpost_station := Station.new()
 	outpost_station.station_name = "Selftest Outpost"

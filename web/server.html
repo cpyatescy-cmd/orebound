@@ -7,146 +7,144 @@
 <style>
   :root{
     --bg:#05090e; --panel:#0a121b; --panel2:#0d1823; --line:#1b3040;
-    --cyan:#54e6ff; --cyan-dim:#2a8ea6; --amber:#ffb454; --green:#4dffa0;
-    --red:#ff5470; --magenta:#d65cff; --text:#d5e9f4; --muted:#6d8798;
+    --cyan:#54e6ff; --amber:#ffb454; --green:#4dffa0; --red:#ff5470;
+    --magenta:#d65cff; --text:#d5e9f4; --muted:#6d8798;
     --mono:"Consolas","SFMono-Regular",ui-monospace,monospace;
   }
   *{box-sizing:border-box}
-  html,body{margin:0;min-height:100%}
   body{
-    background:
-      radial-gradient(1200px 700px at 75% -10%, rgba(42,142,166,.12), transparent 60%),
-      radial-gradient(900px 600px at -10% 110%, rgba(255,180,84,.05), transparent 55%),
-      var(--bg);
-    color:var(--text); font-family:var(--mono); letter-spacing:.02em;
+    margin:0;min-height:100%;color:var(--text);font-family:var(--mono);letter-spacing:.02em;
+    background:radial-gradient(1200px 700px at 75% -10%,rgba(42,142,166,.12),transparent 60%),
+      radial-gradient(900px 600px at -10% 110%,rgba(255,180,84,.05),transparent 55%),var(--bg);
   }
-  a{color:var(--cyan);text-decoration:none} a:hover{color:var(--green)}
-  header{
-    display:flex;align-items:center;gap:18px;flex-wrap:wrap;
-    padding:18px 26px;border-bottom:1px solid var(--line);
-    background:linear-gradient(90deg,rgba(84,230,255,.07),transparent 60%);
-  }
-  h1{font-size:20px;letter-spacing:.22em;color:var(--cyan);margin:0;font-weight:600}
-  .sub{color:var(--muted);font-size:11px}
+  a{color:var(--cyan);text-decoration:none}a:hover{color:var(--green)}
+  header{display:flex;align-items:center;gap:18px;flex-wrap:wrap;padding:16px 24px;border-bottom:1px solid var(--line);background:linear-gradient(90deg,rgba(84,230,255,.07),transparent 60%)}
+  h1{font-size:19px;letter-spacing:.22em;color:var(--cyan);margin:0;font-weight:600}
+  .sub{color:var(--muted);font-size:10px}
   .status{display:flex;align-items:center;gap:8px;margin-left:auto;font-size:12px}
   .dot{width:9px;height:9px;border-radius:50%;background:var(--green);box-shadow:0 0 12px var(--green)}
   .dot.off{background:var(--red);box-shadow:0 0 12px var(--red)}
-  main{max-width:1480px;margin:0 auto;padding:22px 26px 60px}
-  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-bottom:20px}
-  .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
-  .card .k{font-size:10px;color:var(--muted);letter-spacing:.18em;text-transform:uppercase}
-  .card .v{font-size:22px;color:var(--text);margin-top:6px;font-weight:600}
-  .card .v.cyan{color:var(--cyan)} .card .v.amber{color:var(--amber)}
-  .card .v.green{color:var(--green)} .card .v.magenta{color:var(--magenta)}
-  h2{font-size:12px;letter-spacing:.2em;color:var(--cyan);margin:0 0 10px;font-weight:600}
-  section{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:18px}
-  .row{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:18px}
-  @media(max-width:980px){.row{grid-template-columns:1fr}}
+  main{max-width:1480px;margin:0 auto;padding:18px 24px 60px}
+  nav{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px}
+  nav button{background:var(--panel);border:1px solid var(--line);color:var(--muted);font-family:var(--mono);font-size:11px;letter-spacing:.1em;padding:8px 12px;border-radius:6px;cursor:pointer}
+  nav button:hover{color:var(--cyan);border-color:var(--cyan-dim,#2a8ea6)}
+  nav button.active{color:var(--cyan);border-color:rgba(84,230,255,.55);background:rgba(84,230,255,.09)}
+  .panel{display:none}.panel.active{display:block}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:16px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:13px 15px}
+  .card .k{font-size:9px;color:var(--muted);letter-spacing:.18em;text-transform:uppercase}
+  .card .v{font-size:20px;margin-top:6px;font-weight:600}
+  .cyan{color:var(--cyan)}.amber{color:var(--amber)}.green{color:var(--green)}.magenta{color:var(--magenta)}
+  section.box{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:15px;margin-bottom:16px}
+  h2{font-size:11px;letter-spacing:.2em;color:var(--cyan);margin:0 0 10px;font-weight:600}
   table{width:100%;border-collapse:collapse;font-size:12px}
-  th{color:var(--muted);text-align:left;font-weight:500;padding:7px 8px;border-bottom:1px solid var(--line);letter-spacing:.12em;font-size:10px}
-  td{padding:7px 8px;border-bottom:1px solid rgba(27,48,64,.5);color:var(--text);white-space:nowrap}
+  th{color:var(--muted);text-align:left;font-weight:500;padding:7px 8px;border-bottom:1px solid var(--line);letter-spacing:.12em;font-size:9px}
+  td{padding:7px 8px;border-bottom:1px solid rgba(27,48,64,.5);white-space:nowrap}
   tr:hover td{background:rgba(84,230,255,.04)}
-  .pill{display:inline-block;padding:2px 7px;border:1px solid var(--line);border-radius:999px;font-size:10px;color:var(--muted)}
-  .pill.host{color:var(--amber);border-color:rgba(255,180,84,.4)}
-  button{
-    background:rgba(84,230,255,.08);border:1px solid rgba(84,230,255,.35);color:var(--cyan);
-    font-family:var(--mono);font-size:11px;padding:6px 10px;border-radius:6px;cursor:pointer;letter-spacing:.06em;
-  }
+  button{background:rgba(84,230,255,.08);border:1px solid rgba(84,230,255,.35);color:var(--cyan);font-family:var(--mono);font-size:11px;padding:6px 10px;border-radius:6px;cursor:pointer}
   button:hover{background:rgba(84,230,255,.18);border-color:var(--cyan)}
   button.danger{color:var(--red);border-color:rgba(255,84,112,.4);background:rgba(255,84,112,.07)}
-  button.danger:hover{background:rgba(255,84,112,.16);border-color:var(--red)}
   button.mini{padding:3px 8px;font-size:10px}
-  input{
-    background:var(--panel2);border:1px solid var(--line);color:var(--text);font-family:var(--mono);
-    font-size:12px;padding:8px 10px;border-radius:6px;outline:none;min-width:0;
-  }
-  input:focus{border-color:var(--cyan-dim)}
-  .console{display:flex;gap:8px;margin-bottom:10px}
-  .console input{flex:1}
-  .quick{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+  input{background:var(--panel2);border:1px solid var(--line);color:var(--text);font-family:var(--mono);font-size:12px;padding:8px 10px;border-radius:6px;outline:none;min-width:0}
+  input:focus{border-color:#2a8ea6}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .console{display:flex;gap:8px;margin-bottom:10px}.console input{flex:1}
   pre{margin:0;white-space:pre-wrap;word-break:break-word;font-size:11px;line-height:1.55}
-  #adminout{background:#060b11;border:1px solid var(--line);border-radius:6px;padding:10px;min-height:80px;max-height:200px;overflow:auto;color:var(--green)}
-  #logbox{background:#060b11;border:1px solid var(--line);border-radius:6px;padding:10px;height:360px;overflow:auto;color:#9fb6c7}
-  #logbox .err{color:var(--red)} #logbox .warn{color:var(--amber)} #logbox .net{color:var(--cyan)}
-  .token{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-  .token input{flex:1;min-width:220px}
+  .json{background:#060b11;border:1px solid var(--line);border-radius:6px;padding:12px;max-height:560px;overflow:auto;color:#9fb6c7}
+  #logbox{background:#060b11;border:1px solid var(--line);border-radius:6px;padding:10px;height:520px;overflow:auto;color:#9fb6c7}
+  #logbox .err{color:var(--red)}#logbox .warn{color:var(--amber)}#logbox .net{color:var(--cyan)}
+  #adminout{background:#060b11;border:1px solid var(--line);border-radius:6px;padding:10px;min-height:90px;max-height:260px;overflow:auto;color:var(--green)}
   .note{color:var(--muted);font-size:10px;line-height:1.5;margin-top:8px}
-  .warnbox{border-color:rgba(255,180,84,.4);background:rgba(255,180,84,.05)}
-  .muted{color:var(--muted)}
+  .token{max-width:620px}
+  .pill{display:inline-block;padding:2px 7px;border:1px solid var(--line);border-radius:999px;font-size:9px;color:var(--muted)}
+  .pill.host{color:var(--amber);border-color:rgba(255,180,84,.4)}
+  .mono{white-space:pre-wrap;word-break:break-word}
 </style>
 </head>
 <body>
 <header>
-  <div>
-    <h1>ORE BOUND // SERVER</h1>
-    <div class="sub">dedicated instance dashboard · local API <a href="/">index</a></div>
-  </div>
+  <div><h1>ORE BOUND // SERVER</h1><div class="sub">live API dashboard · <a href="/">index</a></div></div>
   <div class="status"><span id="dot" class="dot off"></span><span id="status">connecting…</span></div>
 </header>
 <main>
-  <div class="grid">
-    <div class="card"><div class="k">Mode</div><div class="v cyan" id="mode">—</div></div>
-    <div class="card"><div class="k">Players</div><div class="v green" id="online">—</div></div>
-    <div class="card"><div class="k">Uptime</div><div class="v" id="uptime">—</div></div>
-    <div class="card"><div class="k">Galaxy seed</div><div class="v" id="seed">—</div></div>
-    <div class="card"><div class="k">Port</div><div class="v" id="port">—</div></div>
-    <div class="card"><div class="k">Ledger</div><div class="v magenta" id="ledger">—</div></div>
+  <nav>
+    <button class="active" data-tab="overview">OVERVIEW</button>
+    <button data-tab="players">PLAYERS</button>
+    <button data-tab="markets">MARKETS</button>
+    <button data-tab="factories">FACTORIES</button>
+    <button data-tab="orders">ORDERS</button>
+    <button data-tab="chat">CHAT</button>
+    <button data-tab="galaxy">GALAXY</button>
+    <button data-tab="mods">MODS</button>
+    <button data-tab="content">CONTENT</button>
+    <button data-tab="server">SERVER JSON</button>
+    <button data-tab="logs">LOGS</button>
+    <button data-tab="admin">ADMIN</button>
+  </nav>
+
+  <div id="panel-overview" class="panel active">
+    <div class="grid">
+      <div class="card"><div class="k">Mode</div><div class="v cyan" id="mode">—</div></div>
+      <div class="card"><div class="k">Players</div><div class="v green" id="online">—</div></div>
+      <div class="card"><div class="k">Uptime</div><div class="v" id="uptime">—</div></div>
+      <div class="card"><div class="k">Galaxy seed</div><div class="v" id="seed">—</div></div>
+      <div class="card"><div class="k">Port</div><div class="v" id="port">—</div></div>
+      <div class="card"><div class="k">Ledger</div><div class="v magenta" id="ledger">—</div></div>
+    </div>
+    <section class="box"><h2>SERVER</h2><div class="mono" id="servermeta">—</div></section>
   </div>
 
-  <section class="row">
-    <div>
-      <h2>PLAYERS</h2>
-      <table>
-        <thead><tr><th>#</th><th>Pilot</th><th>System</th><th>Credits</th><th>Score</th><th></th></tr></thead>
-        <tbody id="players"><tr><td colspan="6" class="muted">waiting for data…</td></tr></tbody>
-      </table>
-      <div class="note" id="servermeta">—</div>
-    </div>
-    <div>
-      <h2>CONNECTION</h2>
-      <div class="token">
-        <input id="token" type="password" placeholder="admin token (printed by the server)">
-        <button onclick="saveToken()">SAVE</button>
-      </div>
-      <div class="note">The token is printed in the dedicated-server console as part of the dashboard URL. Admin commands are accepted only from the hosting process.</div>
+  <div id="panel-players" class="panel">
+    <section class="box">
+      <h2>CONNECTED PLAYERS</h2>
+      <table><thead><tr><th>#</th><th>Pilot</th><th>Avatar</th><th>System</th><th>Credits</th><th>Score</th><th></th></tr></thead>
+      <tbody id="players"><tr><td colspan="7" class="note">waiting for data…</td></tr></tbody></table>
+      <div class="note">One player per connection and unique callsigns are enforced by the host.</div>
+    </section>
+  </div>
+
+  <div id="panel-markets" class="panel"><section class="box"><h2>LIVE MARKETS</h2><pre id="markets" class="json"></pre></section></div>
+  <div id="panel-factories" class="panel"><section class="box"><h2>FACTORIES / OUTPOSTS / PRODUCTION</h2><pre id="factories" class="json"></pre></section></div>
+  <div id="panel-orders" class="panel"><section class="box"><h2>LIMIT ORDERS</h2><pre id="orders" class="json"></pre></section></div>
+  <div id="panel-chat" class="panel"><section class="box"><h2>SECTOR CHAT + LEADERBOARD</h2><pre id="chat" class="json"></pre></section></div>
+  <div id="panel-galaxy" class="panel"><section class="box"><h2>GALAXY / DISCOVERY</h2><pre id="galaxy" class="json"></pre></section></div>
+  <div id="panel-mods" class="panel"><section class="box"><h2>DATA MODS</h2><pre id="mods" class="json"></pre></section></div>
+  <div id="panel-content" class="panel"><section class="box"><h2>CONTENT HASH</h2><pre id="content" class="json"></pre></section></div>
+  <div id="panel-server" class="panel"><section class="box"><h2>RAW SERVER SNAPSHOT</h2><pre id="server" class="json"></pre></section></div>
+
+  <div id="panel-logs" class="panel">
+    <section class="box"><h2>DEBUG LOG <span class="note" id="logstamp"></span></h2><div id="logbox"></div>
+    <div class="note">Live tail of the debug log and dedicated server log.</div></section>
+  </div>
+
+  <div id="panel-admin" class="panel">
+    <section class="box">
+      <h2>ADMIN TOKEN</h2>
+      <div class="row token"><input id="token" type="password" placeholder="admin token printed by the server"><button onclick="saveToken()">SAVE</button></div>
+      <div class="note">Mutations require the per-session token printed in the server console. Reads stay localhost-only.</div>
       <div class="note" id="tokenstate"></div>
-    </div>
-  </section>
-
-  <section>
-    <h2>ADMIN CONSOLE</h2>
-    <div class="console">
-      <input id="cmd" placeholder="status | players | mods | content | mode coop | seed 12345 | kick 2 | say hello | save | stop" autocomplete="off">
-      <button onclick="runCommand(document.getElementById('cmd').value)">RUN</button>
-    </div>
-    <div class="quick">
-      <button onclick="runCommand('status')">STATUS</button>
-      <button onclick="runCommand('players')">PLAYERS</button>
-      <button onclick="runCommand('mods')">MODS</button>
-      <button onclick="runCommand('content')">CONTENT</button>
-      <button onclick="runCommand('log')">LOG PATH</button>
-      <button onclick="runCommand('mode coop')">MODE COOP</button>
-      <button onclick="runCommand('mode versus')">MODE VERSUS</button>
-      <button onclick="runCommand('save')">SAVE</button>
-      <button class="danger" onclick="broadcastSay()">SAY</button>
-      <button class="danger" onclick="if(confirm('Stop the dedicated server?'))runCommand('stop')">STOP</button>
-    </div>
-    <div id="adminout">ready.</div>
-  </section>
-
-  <section>
-    <h2>DEBUG LOG <span class="muted" id="logstamp"></span></h2>
-    <div id="logbox"></div>
-    <div class="note">Tail of the live debug log. New lines stream in with each refresh.</div>
-  </section>
+    </section>
+    <section class="box">
+      <h2>ADMIN CONSOLE</h2>
+      <div class="console"><input id="cmd" placeholder="status | players | mods | content | mode coop | seed 12345 | kick 2 | say hello | save | stop"><button onclick="runCommand(document.getElementById('cmd').value)">RUN</button></div>
+      <div class="row" style="margin-bottom:10px">
+        <button onclick="runCommand('status')">STATUS</button><button onclick="runCommand('players')">PLAYERS</button>
+        <button onclick="runCommand('mods')">MODS</button><button onclick="runCommand('content')">CONTENT</button>
+        <button onclick="runCommand('log')">LOG PATH</button><button onclick="runCommand('mode coop')">MODE COOP</button>
+        <button onclick="runCommand('mode versus')">MODE VERSUS</button><button onclick="runCommand('save')">SAVE</button>
+        <button class="danger" onclick="broadcastSay()">SAY</button>
+        <button class="danger" onclick="if(confirm('Stop the dedicated server?'))runCommand('stop')">STOP</button>
+      </div>
+      <div id="adminout">ready.</div>
+    </section>
+  </div>
 </main>
 <script>
 const $ = id => document.getElementById(id);
+let activeTab = 'overview';
 let token = new URLSearchParams(location.search).get('token') || localStorage.getItem('orebound-admin-token') || '';
 let lastLog = '';
-function esc(value){
-  return String(value).replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
-}
+function esc(v){return String(v).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));}
 function saveToken(){
   token = $('token').value.trim();
   localStorage.setItem('orebound-admin-token', token);
@@ -154,99 +152,88 @@ function saveToken(){
 }
 $('token').value = token;
 $('tokenstate').textContent = token ? 'token loaded.' : 'no token saved.';
-
-function fmtUptime(seconds){
-  seconds = Number(seconds || 0);
-  const d = Math.floor(seconds / 86400), h = Math.floor(seconds % 86400 / 3600), m = Math.floor(seconds % 3600 / 60), s = seconds % 60;
-  return (d ? d + 'd ' : '') + String(h).padStart(2,'0') + ':' + String(m).padStart(2,'0') + ':' + String(s).padStart(2,'0');
+function fmtUptime(s){s=Number(s||0);const d=Math.floor(s/86400),h=Math.floor(s%86400/3600),m=Math.floor(s%3600/60),x=s%60;return (d?d+'d ':'')+String(h).padStart(2,'0')+':'+String(m).padStart(2,'0')+':'+String(x).padStart(2,'0');}
+function logClass(line){const l=line.toLowerCase();if(l.includes('[error]')||l.includes('script error')||l.includes('unclean'))return 'err';if(l.includes('[warn]')||l.includes('warning'))return 'warn';if(l.includes('[net]')||l.includes('[admin]')||l.includes('[debug]'))return 'net';return '';}
+function pretty(el,data){el.textContent = JSON.stringify(data,null,2);}
+function renderOverview(data){
+  const s=data.server||{},l=data.ledger||{};
+  $('mode').textContent=String(s.mode||'—').toUpperCase();
+  $('online').textContent=(s.online||0)+' / '+(s.max_players||8);
+  $('uptime').textContent=fmtUptime(s.uptime_seconds);
+  $('seed').textContent=s.galaxy_seed||'—';
+  $('port').textContent=s.port||'—';
+  $('ledger').textContent=(l.corporations||0)+' corps · '+(l.orders||0)+' orders';
+  $('servermeta').textContent = 'content '+String(s.content_hash||'').slice(0,20)+
+    '\nwarnings '+(s.content_warnings||0)+'  ·  ledger '+String(l.mode||'—')+
+    '\nlog '+(s.log_path||'—');
 }
-function logClass(line){
-  const l = line.toLowerCase();
-  if (l.includes('[error]') || l.includes('script error') || l.includes('unclean')) return 'err';
-  if (l.includes('[warn]') || l.includes('warning')) return 'warn';
-  if (l.includes('[net]') || l.includes('[admin]') || l.includes('[debug]')) return 'net';
-  return '';
-}
-function render(data){
-  $('dot').className = 'dot';
-  $('status').textContent = 'live · ' + (data.generated_at || '');
-  const s = data.server || {};
-  $('mode').textContent = String(s.mode || '—').toUpperCase();
-  $('online').textContent = (s.online || 0) + ' / ' + (s.max_players || 8);
-  $('uptime').textContent = fmtUptime(s.uptime_seconds);
-  $('seed').textContent = s.galaxy_seed || '—';
-  $('port').textContent = s.port || '—';
-  const l = data.ledger || {};
-  $('ledger').textContent = (l.corporations || 0) + ' corps · ' + (l.orders || 0) + ' orders';
-  $('servermeta').textContent = 'content ' + String(s.content_hash || '').slice(0,16) +
-    ' · warnings ' + (s.content_warnings || 0) +
-    ' · log ' + (s.log_path || '—') +
-    ' · ledger ' + (l.mode || '—');
-
+function renderPlayers(data){
   const players = data.players || [];
-  if (!players.length){
-    $('players').innerHTML = '<tr><td colspan="6" class="muted">no pilots connected.</td></tr>';
-  } else {
-    $('players').innerHTML = players.map(p => '<tr>' +
-      '<td>' + p.peer_id + '</td>' +
-      '<td>' + esc(p.name) + ' ' + (p.host ? '<span class="pill host">HOST</span>' : '') + '</td>' +
-      '<td>' + esc(p.system || '—') + '</td>' +
-      '<td>' + Number(p.credits || 0).toLocaleString() + '</td>' +
-      '<td>' + Number(p.score || 0).toLocaleString() + '</td>' +
-      '<td><button class="mini danger" onclick="kick(' + p.peer_id + ')">KICK</button></td>' +
-      '</tr>').join('');
-  }
-
-  const logs = data.logs || {};
-  const lines = (logs.debug || []).concat((logs.server || []).map(x => '[server] ' + x));
-  const text = lines.join('\n');
-  if (text !== lastLog){
-    lastLog = text;
-    const box = $('logbox');
-    const stick = box.scrollTop + box.clientHeight >= box.scrollHeight - 40;
-    box.innerHTML = lines.map(line => '<div class="' + logClass(line) + '">' + esc(line) + '</div>').join('');
-    if (stick) box.scrollTop = box.scrollHeight;
-    $('logstamp').textContent = '· ' + lines.length + ' lines';
-  }
+  $('players').innerHTML = players.length ? players.map(p=>'<tr>'+
+    '<td>'+p.peer_id+'</td><td>'+esc(p.name)+' '+(p.host?'<span class="pill host">HOST</span>':'')+'</td>'+
+    '<td>'+esc(p.avatar||'—')+'</td><td>'+esc(p.system||'—')+'</td>'+
+    '<td>'+Number(p.credits||0).toLocaleString()+'</td><td>'+Number(p.score||0).toLocaleString()+'</td>'+
+    '<td><button class="mini danger" onclick="kick('+p.peer_id+')">KICK</button></td></tr>').join('')
+    : '<tr><td colspan="7" class="note">no pilots connected.</td></tr>';
+}
+function renderLogs(logs){
+  const lines=(logs.debug||[]).concat((logs.server||[]).map(x=>'[server] '+x));
+  const text=lines.join('\n');
+  if(text===lastLog)return;lastLog=text;
+  const box=$('logbox'),stick=box.scrollTop+box.clientHeight>=box.scrollHeight-40;
+  box.innerHTML=lines.map(line=>'<div class="'+logClass(line)+'">'+esc(line)+'</div>').join('');
+  if(stick)box.scrollTop=box.scrollHeight;
+  $('logstamp').textContent='· '+lines.length+' lines';
 }
 async function refresh(){
   try{
-    const r = await fetch('/api/server/dashboard', {cache:'no-store'});
-    if (!r.ok) throw new Error('HTTP ' + r.status);
-    render(await r.json());
-  }catch(e){
-    $('dot').className = 'dot off';
-    $('status').textContent = 'offline · ' + e.message;
-  }
+    let url='/api/server/dashboard';
+    if(activeTab==='markets')url='/api/markets';
+    else if(activeTab==='factories')url='/api/factories';
+    else if(activeTab==='orders')url='/api/orders';
+    else if(activeTab==='chat')url='/api/chat';
+    else if(activeTab==='galaxy')url='/api/galaxy';
+    else if(activeTab==='mods')url='/api/mods';
+    else if(activeTab==='content')url='/api/content';
+    else if(activeTab==='server')url='/api/server';
+    const r=await fetch(url,{cache:'no-store'});
+    if(!r.ok)throw new Error('HTTP '+r.status);
+    const data=await r.json();
+    $('dot').className='dot';$('status').textContent='live · '+(data.generated_at||new Date().toLocaleTimeString());
+    if(activeTab==='overview')renderOverview(data);
+    else if(activeTab==='players')renderPlayers(data);
+    else if(activeTab==='logs')renderLogs(data.logs||{});
+    else if(activeTab==='markets')pretty($('markets'),data);
+    else if(activeTab==='factories')pretty($('factories'),data);
+    else if(activeTab==='orders')pretty($('orders'),data);
+    else if(activeTab==='chat')pretty($('chat'),data);
+    else if(activeTab==='galaxy')pretty($('galaxy'),data);
+    else if(activeTab==='mods')pretty($('mods'),data);
+    else if(activeTab==='content')pretty($('content'),data);
+    else if(activeTab==='server')pretty($('server'),data);
+  }catch(e){$('dot').className='dot off';$('status').textContent='offline · '+e.message;}
 }
+function switchTab(name){
+  activeTab=name;
+  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.tab===name));
+  document.querySelectorAll('.panel').forEach(p=>p.classList.toggle('active',p.id==='panel-'+name));
+  lastLog='';refresh();
+}
+document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>switchTab(b.dataset.tab)));
 async function runCommand(command){
-  command = String(command || '').trim();
-  if (!command) return;
+  command=String(command||'').trim();if(!command)return;
   saveToken();
-  $('adminout').textContent = '> ' + command + '\n…';
+  $('adminout').textContent='> '+command+'\n…';
   try{
-    const r = await fetch('/api/admin/command', {
-      method:'POST',
-      headers:{'Content-Type':'application/json','X-Admin-Token':token},
-      body:JSON.stringify({command})
-    });
-    const data = await r.json();
-    $('adminout').textContent = '> ' + command + '\n' + (data.output || data.error || JSON.stringify(data));
-    if (command === 'stop') $('adminout').textContent += '\nserver stopping…';
+    const r=await fetch('/api/admin/command',{method:'POST',headers:{'Content-Type':'application/json','X-Admin-Token':token},body:JSON.stringify({command})});
+    const data=await r.json();
+    $('adminout').textContent='> '+command+'\n'+(data.output||data.error||JSON.stringify(data));
     refresh();
-  }catch(e){
-    $('adminout').textContent = '> ' + command + '\nERROR: ' + e.message;
-  }
+  }catch(e){$('adminout').textContent='> '+command+'\nERROR: '+e.message;}
 }
-function kick(peer){
-  if (confirm('Kick peer #' + peer + '?')) runCommand('kick ' + peer);
-}
-function broadcastSay(){
-  const text = prompt('Broadcast message:');
-  if (text) runCommand('say ' + text);
-}
-refresh();
-setInterval(refresh, 1500);
+function kick(peer){if(confirm('Kick peer #'+peer+'?'))runCommand('kick '+peer);}
+function broadcastSay(){const t=prompt('Broadcast message:');if(t)runCommand('say '+t);}
+refresh();setInterval(refresh,1500);
 </script>
 </body>
 </html>

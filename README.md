@@ -37,7 +37,8 @@ being tuned and the story is still growing.
 - **Fight or run** with shields, momentum-based targeting, pirate packs that scale to your hull,
   escorts, officers and bounty contracts.
 - **Follow the story** through the First Light introduction and three interlocking arcs.
-- **Play together** in co-op or versus, or run a headless dedicated server.
+- **Play together** in co-op or versus, or run a headless dedicated server. Joining prompts for
+  a unique callsign and pilot portrait, and kicked pilots return to the main menu.
 - **Monitor and administer** the server from a live browser dashboard with players, stats,
   debug-log tail and admin commands.
 
@@ -114,7 +115,7 @@ Mobile setup and exports are covered in [docs/MOBILE.md](docs/MOBILE.md).
 
 Orebound is a public alpha at **0.4alpha9**.
 
-- The headless suite currently runs **976 checks with 0 failures**.
+- The headless suite currently runs **978 checks with 0 failures**.
 - CI runs on every push and pull request.
 - A nightly prerelease builds Windows, Linux and Android.
 - A weekly versioned release bumps the alpha number and publishes the same platform set.

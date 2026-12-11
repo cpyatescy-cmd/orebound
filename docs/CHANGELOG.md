@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Joining an invite now opens a pilot prompt for callsign and portrait. Callsigns are unique,
+  one player per machine/connection is enforced, and admin kicks return the pilot to the main
+  menu. Clients joining a session stop their local web API.
+- Sector chat moved to the bottom-left and can be minimised. The old controls info panel was
+  removed. Docked stations place the mission log on the left with chat below it and align the
+  station pane to the right.
+- The dedicated-server dashboard now has tabs for overview, players, markets, factories,
+  orders, chat, content, logs and admin.
 - Added a live dedicated-server dashboard at `/server.html?token=...` with the player list,
   server stats, debug-log tail and an admin command console. Admin mutations require the
   per-session token.

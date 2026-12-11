@@ -4,6 +4,12 @@
 
 Multiplayer is a direct host/client scaffold designed for up to eight players. The host generates an `OB1-...` invite code that encodes the LAN address, port and session token, and **copies it to the clipboard automatically** when you press HOST. Co-op and versus sessions share the same galaxy seed, and remote ships appear in the world with callsigns (versus marks them red). A future central authoritative server can reuse the same message shapes.
 
+Joining an invite opens a **pilot prompt** for a callsign and portrait. Callsigns are unique
+on the server (case-insensitive), and the host allows one player per machine/connection; the
+server machine may run exactly one host player. A pilot kicked by an admin is returned to the
+main menu. Clients joining a session stop their local market/API web server; only the host or
+dedicated server serves the dashboard.
+
 ```powershell
 # host from the main menu, or run a dedicated headless server
 .\play.ps1 -Server -Mode coop -Port 8790 -Seed 12345

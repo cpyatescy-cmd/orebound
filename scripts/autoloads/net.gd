@@ -33,10 +33,12 @@ var host_name := "Host"
 var session_token := ""
 var admin_token := ""
 var players: Dictionary = {}
+var peer_addresses: Dictionary = {}
 var scores: Dictionary = {}
 var last_error := ""
 var started_at := 0
 var _pending_name := "Pilot"
+var _pending_avatar := "vey"
 var _pending_code := ""
 var _publish_timer := 0.0
 var _signals_bound := false
@@ -73,7 +75,7 @@ func online_count() -> int:
 	return players.size()
 
 
-func host_game(p_mode: String, p_name: String, p_port: int = DEFAULT_PORT) -> bool:
+func host_game(p_mode: String, p_name: String, p_port: int = DEFAULT_PORT, p_avatar: String = "vey") -> bool:
 	close()
 	var peer := ENetMultiplayerPeer.new()
 	var err := peer.create_server(p_port, MAX_PLAYERS)
@@ -87,13 +89,15 @@ func host_game(p_mode: String, p_name: String, p_port: int = DEFAULT_PORT) -> bo
 	is_client = false
 	port = p_port
 	host_name = sanitize_name(p_name)
+	MarketAPI.start()
 	session_token = _make_token()
 	admin_token = Crypto.new().generate_random_bytes(16).hex_encode()
 	invite_code = make_invite_code(local_ip(), port, session_token)
 	players.clear()
+	peer_addresses.clear()
 	scores.clear()
 	_bind_multiplayer()
-	_register_player(1, host_name)
+	_register_player(1, host_name, p_avatar)
 	started_at = Time.get_ticks_msec()
 	_append_chat("SYSTEM", "Channel online. Press T to chat. /help lists commands.", "system")
 	invite_ready.emit(invite_code)
@@ -104,7 +108,7 @@ func host_game(p_mode: String, p_name: String, p_port: int = DEFAULT_PORT) -> bo
 	return true
 
 
-func join_game(code: String, p_name: String) -> bool:
+func join_game(code: String, p_name: String, p_avatar: String = "vey") -> bool:
 	var info := parse_invite_code(code)
 	if info.is_empty():
 		last_error = "Invalid invite code"
@@ -123,11 +127,14 @@ func join_game(code: String, p_name: String) -> bool:
 	invite_code = code.strip_edges()
 	session_token = String(info["token"])
 	_pending_name = sanitize_name(p_name)
+	_pending_avatar = p_avatar if p_avatar in Game.AVATAR_IDS else "vey"
 	_pending_code = invite_code
 	port = int(info["port"])
 	players.clear()
+	peer_addresses.clear()
 	scores.clear()
 	_bind_multiplayer()
+	MarketAPI.stop()
 	print("[NET] joining %s:%d" % [String(info["ip"]), port])
 	return true
 
@@ -166,11 +173,13 @@ func close() -> void:
 	invite_code = ""
 	session_token = ""
 	players.clear()
+	peer_addresses.clear()
 	scores.clear()
 	chat_log.clear()
 	_last_dm.clear()
 	_chat_times.clear()
 	stop_admin_console()
+	MarketAPI.start()
 	players_changed.emit(players)
 
 
@@ -187,7 +196,7 @@ func _bind_multiplayer() -> void:
 
 func _on_connected_to_server() -> void:
 	print("[NET] connected, sending hello")
-	rpc_id(1, "hello", _pending_name, session_token, DB.content_hash)
+	rpc_id(1, "hello", _pending_name, session_token, DB.content_hash, _pending_avatar)
 
 
 func content_matches(hash: String) -> bool:
@@ -199,6 +208,7 @@ func _on_connection_failed() -> void:
 	is_client = false
 	mode = "off"
 	multiplayer.multiplayer_peer = null
+	MarketAPI.start()
 	notice.emit(last_error)
 	disconnected.emit()
 
@@ -209,7 +219,9 @@ func _on_server_disconnected() -> void:
 	mode = "off"
 	multiplayer.multiplayer_peer = null
 	players.clear()
+	peer_addresses.clear()
 	players_changed.emit(players)
+	MarketAPI.start()
 	notice.emit(last_error)
 	disconnected.emit()
 
@@ -231,29 +243,53 @@ func _on_peer_disconnected(peer_id: int) -> void:
 	if active():
 		_broadcast_chat("SYSTEM", "%s left the channel" % who, "system")
 	scores.erase(str(peer_id))
+	peer_addresses.erase(str(peer_id))
 	players_changed.emit(players)
 	remote_left.emit(peer_id)
 	if is_host and active():
 		rpc("sync_players", players)
 
 
-func _register_player(peer_id: int, p_name: String) -> void:
+func _register_player(peer_id: int, p_name: String, p_avatar: String = "vey", address: String = "") -> void:
+	var avatar := p_avatar if p_avatar in Game.AVATAR_IDS else "vey"
 	players[peer_id] = {
 		"name": sanitize_name(p_name),
+		"avatar": avatar,
 		"system": Game.current_system,
 		"credits": Game.credits,
 		"score": 0,
 		"host": peer_id == 1,
 		"ready": true,
 	}
+	peer_addresses[str(peer_id)] = address
 	if not scores.has(str(peer_id)):
 		scores[str(peer_id)] = 0
+
+
+func _name_in_use(name: String, except_peer: int = 0) -> bool:
+	var wanted := sanitize_name(name).to_lower()
+	for peer_id in players.keys():
+		if int(peer_id) == except_peer:
+			continue
+		if String(players[peer_id].get("name", "")).to_lower() == wanted:
+			return true
+	return false
+
+
+func _peer_address(peer_id: int) -> String:
+	if not (multiplayer.multiplayer_peer is ENetMultiplayerPeer):
+		return ""
+	var enet := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+	var packet := enet.get_peer(peer_id)
+	if packet == null:
+		return ""
+	return String(packet.get_remote_address())
 
 
 # ---------------------------------------------------------------- RPC
 
 @rpc("any_peer", "call_remote", "reliable")
-func hello(p_name: String, token: String, content_hash: String = "") -> void:
+func hello(p_name: String, token: String, content_hash: String = "", p_avatar: String = "vey") -> void:
 	if not is_host:
 		return
 	var peer_id := multiplayer.get_remote_sender_id()
@@ -270,10 +306,24 @@ func hello(p_name: String, token: String, content_hash: String = "") -> void:
 	if players.size() >= MAX_PLAYERS:
 		rpc_id(peer_id, "kicked", "Server is full (8 players)")
 		return
-	_register_player(peer_id, p_name)
-	print("[NET] %s joined as peer %d" % [sanitize_name(p_name), peer_id])
+	var clean_name := sanitize_name(p_name)
+	if clean_name.is_empty():
+		clean_name = "Pilot"
+	if _name_in_use(clean_name):
+		rpc_id(peer_id, "kicked", "Callsign already in use")
+		return
+	var address := _peer_address(peer_id)
+	if address == "127.0.0.1" or address == "::1" or address == local_ip():
+		rpc_id(peer_id, "kicked", "A player instance is already running on this machine")
+		return
+	for existing in peer_addresses.values():
+		if not String(existing).is_empty() and String(existing) == address:
+			rpc_id(peer_id, "kicked", "Another player is already connected from this machine")
+			return
+	_register_player(peer_id, clean_name, p_avatar, address)
+	print("[NET] %s joined as peer %d" % [clean_name, peer_id])
 	if ServerLog.enabled:
-		ServerLog.net("%s joined as peer %d" % [sanitize_name(p_name), peer_id])
+		ServerLog.net("%s joined as peer %d" % [clean_name, peer_id])
 	rpc_id(peer_id, "welcome", Game.galaxy_seed, mode if mode != "client" else MODE_COOP, players, session_token)
 	Ledger.send_snapshot(peer_id)
 	rpc("sync_players", players)
@@ -724,6 +774,7 @@ func players_snapshot() -> Array:
 		out.append({
 			"peer_id": int(peer_id),
 			"name": String(p.get("name", "Pilot")),
+			"avatar": String(p.get("avatar", "vey")),
 			"system": String(p.get("system", "")),
 			"credits": int(p.get("credits", 0)),
 			"score": int(p.get("score", 0)),
