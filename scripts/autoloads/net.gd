@@ -60,7 +60,7 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	_poll_admin()
 	_publish_timer += delta
-	if active() and _publish_timer >= 0.1:
+	if connection_ready() and _publish_timer >= 0.1:
 		_publish_timer = 0.0
 		publish_local_state()
 
@@ -69,6 +69,19 @@ func _process(delta: float) -> void:
 
 func active() -> bool:
 	return mode != "off"
+
+
+func connection_ready() -> bool:
+	## A client can join asynchronously; do not send RPCs until ENet reports
+	## the connection is established. Hosts are usable as soon as they listen.
+	if not active():
+		return false
+	var peer := multiplayer.multiplayer_peer
+	if peer == null or peer is OfflineMultiplayerPeer:
+		return false
+	if is_host:
+		return true
+	return peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED
 
 
 func online_count() -> int:
@@ -391,7 +404,7 @@ func local_peer_id() -> int:
 
 func transfer_cargo(target_peer_id: int, item_id: String, amount: int) -> bool:
 	## Called after the sender has already reserved the cargo locally.
-	if not active() or amount <= 0 or not DB.has_item(item_id):
+	if not connection_ready() or amount <= 0 or not DB.has_item(item_id):
 		return false
 	var self_id := local_peer_id()
 	if target_peer_id == self_id or not players.has(target_peer_id):
@@ -498,7 +511,7 @@ func report_score(points: int) -> void:
 
 
 func publish_local_state() -> void:
-	if not active():
+	if not connection_ready():
 		return
 	var pos := Vector2.ZERO
 	var rot := 0.0
@@ -531,6 +544,8 @@ func send_chat(text: String, channel: String = "local") -> bool:
 	if clean.is_empty():
 		return false
 	if is_client:
+		if not connection_ready():
+			return false
 		rpc_id(1, "relay_chat", clean, channel)
 	elif is_host:
 		_handle_chat(1, clean, channel)
