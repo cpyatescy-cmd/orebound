@@ -242,8 +242,54 @@
       <div class="note" id="tokenstate"></div>
     </section>
     <section class="box">
+      <h2>SPAWN / GRANT  <span class="note">hosted game only</span></h2>
+      <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(290px,1fr))">
+        <div class="card">
+          <div class="k">Ship</div>
+          <div class="row" style="margin-top:8px">
+            <select id="spawn-ship-kind">
+              <option value="pirate">Pirate</option><option value="patrol">Patrol</option>
+              <option value="escort">Escort</option><option value="trader">Trader</option>
+              <option value="miner">Miner</option><option value="fabricator">Fabricator</option>
+            </select>
+            <input id="spawn-ship-tier" type="number" min="0" max="7" placeholder="tier" style="width:76px">
+            <button onclick="spawnShip()">SPAWN</button>
+          </div>
+        </div>
+        <div class="card">
+          <div class="k">Station</div>
+          <div class="row" style="margin-top:8px">
+            <select id="spawn-station-tier">
+              <option value="hub">Hub</option><option value="commerce">Commerce</option>
+              <option value="mining">Mining</option><option value="outpost">Outpost</option>
+            </select>
+            <input id="spawn-station-name" placeholder="name (optional)" style="flex:1;min-width:120px">
+            <button onclick="spawnStation()">SPAWN</button>
+          </div>
+        </div>
+        <div class="card">
+          <div class="k">Cargo pod</div>
+          <div class="row" style="margin-top:8px">
+            <input id="spawn-pod-item" placeholder="item or credits" value="hematite" style="flex:1;min-width:110px">
+            <input id="spawn-pod-amount" type="number" min="0" value="25" style="width:74px">
+            <input id="spawn-pod-credits" type="number" min="0" placeholder="cr" style="width:64px">
+            <button onclick="spawnPod()">SPAWN</button>
+          </div>
+        </div>
+        <div class="card">
+          <div class="k">Grant</div>
+          <div class="row" style="margin-top:8px">
+            <input id="grant-item" placeholder="item or credits" value="credits" style="flex:1;min-width:110px">
+            <input id="grant-amount" type="number" min="1" value="5000" style="width:82px">
+            <button onclick="grantItems()">GRANT</button>
+          </div>
+        </div>
+      </div>
+      <div class="note">Spawned ships/stations/pods appear next to the host pilot. Pods can carry materials and credits. A dedicated server has no live world, so these commands require a game-hosted session.</div>
+    </section>
+    <section class="box">
       <h2>ADMIN CONSOLE</h2>
-      <div class="console"><input id="cmd" placeholder="status | players | mods | content | pvp | seed 12345 | kick 2 | say hello | save | stop"><button onclick="runCommand(document.getElementById('cmd').value)">RUN</button></div>
+      <div class="console"><input id="cmd" placeholder="status | players | mods | content | pvp | spawn ship pirate | give credits 5000 | kick 2 | say hello | save | stop"><button onclick="runCommand(document.getElementById('cmd').value)">RUN</button></div>
       <div class="row" style="margin-bottom:10px">
         <button onclick="runCommand('status')">STATUS</button><button onclick="runCommand('players')">PLAYERS</button>
         <button onclick="runCommand('mods')">MODS</button><button onclick="runCommand('content')">CONTENT</button>
@@ -533,6 +579,27 @@ async function runCommand(command){
 }
 function kick(peer){if(confirm('Kick peer #'+peer+'?'))runCommand('kick '+peer);}
 function broadcastSay(){const t=prompt('Broadcast message:');if(t)runCommand('say '+t);}
+function spawnShip(){
+  const kind=$('spawn-ship-kind').value;
+  const tier=$('spawn-ship-tier').value.trim();
+  runCommand('spawn ship '+kind+(tier?' '+tier:''));
+}
+function spawnStation(){
+  const tier=$('spawn-station-tier').value;
+  const name=$('spawn-station-name').value.trim();
+  runCommand('spawn station '+tier+(name?' '+name:''));
+}
+function spawnPod(){
+  const item=$('spawn-pod-item').value.trim()||'credits';
+  const amount=$('spawn-pod-amount').value.trim()||'0';
+  const credits=$('spawn-pod-credits').value.trim();
+  runCommand('spawn pod '+item+' '+amount+(credits?' '+credits:''));
+}
+function grantItems(){
+  const item=$('grant-item').value.trim()||'credits';
+  const amount=$('grant-amount').value.trim()||'1';
+  runCommand('give '+item+' '+amount);
+}
 async function activateMod(){
   const file=$('modfile').files[0];
   if(!file){$('modstatus').textContent='Choose a .mod.json file first.';return;}

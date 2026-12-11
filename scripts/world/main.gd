@@ -1280,6 +1280,90 @@ func _debug_spawn_station() -> void:
 	Game.toast.emit("Debug station spawned", Color("#4fd1ff"))
 
 
+func admin_spawn_ship(kind: String, tier: int = -1) -> String:
+	if not is_instance_valid(ship) or world_root == null:
+		return "spawn failed: no active game world"
+	var k := kind.strip_edges().to_lower()
+	var t := tier if tier >= 0 else int(DB.system_data(Game.current_system).get("tier", 0))
+	var faction := DB.system_faction(Game.current_system)
+	var node: Variant = null
+	match k:
+		"pirate", "hostile":
+			node = CombatShipScript.new()
+			node.configure(self, "hostile", faction, Game.current_system, t, "", "m", 1.0)
+			combat_ships.append(node)
+		"patrol":
+			node = CombatShipScript.new()
+			node.configure(self, "patrol", faction, Game.current_system, t)
+			combat_ships.append(node)
+		"escort":
+			node = CombatShipScript.new()
+			node.configure(self, "escort", "", Game.current_system, t)
+			combat_ships.append(node)
+		"trader", "miner", "fabricator":
+			node = NpcShipScript.new()
+			node.configure(self, faction, k, Game.current_system)
+			npcs.append(node)
+		_:
+			return "usage: spawn ship pirate|patrol|escort|trader|miner|fabricator [tier]"
+	node.position = ship.global_position + Vector2(320, 180)
+	world_root.add_child(node)
+	return "spawned %s ship (tier %d) near the pilot" % [k, t]
+
+
+func admin_spawn_station(tier: String = "hub", station_name: String = "") -> String:
+	if not is_instance_valid(ship) or world_root == null:
+		return "spawn failed: no active game world"
+	var t := tier.strip_edges().to_lower()
+	if not t in ["hub", "commerce", "mining", "outpost"]:
+		t = "hub"
+	var name := station_name.strip_edges()
+	if name.is_empty():
+		name = "Admin %s Station" % t.capitalize()
+	var st := _make_station(ship.global_position + Vector2(460, 220), name, t, Game.current_system)
+	st.role = t
+	st.description = "Admin-spawned station."
+	return "spawned %s station '%s' near the pilot" % [t, name]
+
+
+func admin_spawn_pod(item_id: String, amount: int, credits: int = 0) -> String:
+	if not is_instance_valid(ship) or world_root == null:
+		return "spawn failed: no active game world"
+	var iid := item_id.strip_edges().to_lower()
+	if iid in ["credits", "creds", "cr"]:
+		credits += maxi(0, amount)
+		iid = ""
+		amount = 0
+	if iid.is_empty() and credits <= 0:
+		return "usage: spawn pod <item|credits> <amount> [credits]"
+	if not iid.is_empty() and not DB.has_item(iid):
+		return "unknown item: %s" % iid
+	var pod: Variant = CargoCanisterScript.new()
+	pod.configure(iid, maxi(0, amount), "ADMIN", maxi(0, credits))
+	pod.position = ship.global_position + Vector2(randf_range(-90.0, 90.0), randf_range(-90.0, 90.0))
+	cargo_drops.append(pod)
+	world_root.add_child(pod)
+	var parts := PackedStringArray()
+	if not iid.is_empty():
+		parts.append("%d %s" % [amount, DB.item_name(iid)])
+	if credits > 0:
+		parts.append("%d credits" % credits)
+	return "spawned cargo pod with %s" % " and ".join(parts)
+
+
+func admin_grant(item_id: String, amount: int) -> String:
+	if amount <= 0:
+		return "usage: give <item|credits> <positive amount>"
+	var iid := item_id.strip_edges().to_lower()
+	if iid in ["credits", "creds", "cr"]:
+		Game.credits += amount
+		return "granted %d credits" % amount
+	if not DB.has_item(iid):
+		return "unknown item: %s" % iid
+	Game.add_item_force(iid, amount)
+	return "granted %d %s" % [amount, DB.item_name(iid)]
+
+
 func _has_flag(flag: String) -> bool:
 	# Works with or without the "--" separator, which some shells swallow.
 	return flag in OS.get_cmdline_args() or flag in OS.get_cmdline_user_args()
@@ -2342,13 +2426,24 @@ func nearest_cargo_drop(max_range: float = 160.0):
 func _collect_cargo_drop(drop) -> void:
 	if drop == null or not is_instance_valid(drop):
 		return
-	var accepted := Game.add_item(String(drop.item_id), int(drop.amount))
-	if accepted <= 0:
-		Game.toast.emit("Cargo hold is full", Color("#ff6b6b"))
+	var item_id := String(drop.item_id)
+	var amount := int(drop.amount)
+	var credits := int(drop.get("credits"))
+	if item_id.is_empty() and credits <= 0:
 		return
-	drop.amount = int(drop.amount) - accepted
-	Game.toast.emit("Recovered %d %s" % [accepted, DB.item_name(String(drop.item_id))], Color("#6ee7a8"))
-	if int(drop.amount) <= 0:
+	var accepted := 0
+	if not item_id.is_empty() and amount > 0:
+		accepted = Game.add_item(item_id, amount)
+		if accepted <= 0:
+			Game.toast.emit("Cargo hold is full", Color("#ff6b6b"))
+			return
+		drop.amount = amount - accepted
+		Game.toast.emit("Recovered %d %s" % [accepted, DB.item_name(item_id)], Color("#6ee7a8"))
+	if credits > 0:
+		Game.credits += credits
+		drop.credits = 0
+		Game.toast.emit("Recovered %d credits" % credits, Color("#6ee7a8"))
+	if int(drop.amount) <= 0 and int(drop.get("credits")) <= 0:
 		cargo_drops.erase(drop)
 		drop.queue_free()
 	else:
@@ -7252,6 +7347,18 @@ func _run_selftest() -> void:
 	failures += _expect(not DB.has_runtime_mod() and DB.content_hash == base_hash,
 		"runtime mod deactivation restores the base hash")
 	failures += _expect(not Game.can_own_system("sol"), "T0 construction reverts on deactivation")
+	var pod_credits_before := Game.credits
+	var admin_pod: Variant = CargoCanisterScript.new()
+	admin_pod.configure("", 0, "ADMIN", 75)
+	add_child(admin_pod)
+	cargo_drops.append(admin_pod)
+	_collect_cargo_drop(admin_pod)
+	failures += _expect(Game.credits == pod_credits_before + 75,
+		"admin cargo pod pays credits on pickup")
+	var grant_before := Game.credits
+	var grant_result := admin_grant("credits", 250)
+	failures += _expect(Game.credits == grant_before + 250 and grant_result.contains("credits"),
+		"admin grant adds credits")
 	var support_npc: Variant = NpcShipScript.new()
 	support_npc.configure(self, "concord", "trader", "sol")
 	add_child(support_npc)

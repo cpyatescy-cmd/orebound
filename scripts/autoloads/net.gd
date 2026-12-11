@@ -1039,6 +1039,16 @@ func players_snapshot() -> Array:
 	return out
 
 
+func _admin_game_main():
+	var tree := get_tree()
+	if tree == null or tree.current_scene == null:
+		return null
+	var scene = tree.current_scene
+	if scene.has_method("admin_grant"):
+		return scene
+	return null
+
+
 func run_command(line: String) -> String:
 	var trimmed := line.strip_edges()
 	if trimmed.is_empty():
@@ -1046,10 +1056,11 @@ func run_command(line: String) -> String:
 	var bits := trimmed.split(" ", false)
 	var cmd := String(bits[0]).to_lower()
 	var args := bits.slice(1)
+	var admin_main = _admin_game_main()
 	var out := ""
 	match cmd:
 		"help":
-			out = "commands: help | status | players | mods | content | log | pvp | seed <n> | kick <peer> | say <text> | save | stop"
+			out = "commands: help | status | players | mods | content | log | pvp | spawn <ship|station|pod> | give <item|credits> <n> | seed <n> | kick <peer> | say <text> | save | stop"
 		"status":
 			var snap := server_snapshot()
 			out = "mode=%s online=%d/%d seed=%d port=%d uptime=%ds" % [
@@ -1089,6 +1100,35 @@ func run_command(line: String) -> String:
 			out = "sessions are unified; no co-op/versus split. PVP is allowed in tier %d+ systems only." % PVP_MIN_TIER
 		"pvp":
 			out = "PVP: allowed in tier %d+ systems only (system tiers gate player damage)." % PVP_MIN_TIER
+		"spawn":
+			if admin_main == null:
+				out = "spawn requires a live hosted game world"
+			elif args.is_empty():
+				out = "usage: spawn ship <kind> [tier] | spawn station [tier] [name] | spawn pod <item|credits> <amount> [credits]"
+			else:
+				var what := String(args[0]).to_lower()
+				if what == "ship":
+					var kind := String(args[1]) if args.size() > 1 else "pirate"
+					var ship_tier := int(args[2]) if args.size() > 2 and String(args[2]).is_valid_int() else -1
+					out = String(admin_main.admin_spawn_ship(kind, ship_tier))
+				elif what == "station":
+					var st_tier := String(args[1]).to_lower() if args.size() > 1 else "hub"
+					var st_name := " ".join(args.slice(2)) if args.size() > 2 else ""
+					out = String(admin_main.admin_spawn_station(st_tier, st_name))
+				elif what == "pod":
+					var item_id := String(args[1]) if args.size() > 1 else "credits"
+					var amount := int(args[2]) if args.size() > 2 and String(args[2]).is_valid_int() else 0
+					var credits := int(args[3]) if args.size() > 3 and String(args[3]).is_valid_int() else 0
+					out = String(admin_main.admin_spawn_pod(item_id, amount, credits))
+				else:
+					out = "usage: spawn ship <kind> [tier] | spawn station [tier] [name] | spawn pod <item|credits> <amount> [credits]"
+		"give", "grant":
+			if admin_main == null:
+				out = "give requires a live hosted game world"
+			elif args.size() < 2 or not String(args[1]).is_valid_int():
+				out = "usage: give <item|credits> <positive amount>"
+			else:
+				out = String(admin_main.admin_grant(String(args[0]), int(args[1])))
 		"seed":
 			if args.is_empty() or not String(args[0]).is_valid_int():
 				out = "usage: seed <number>"

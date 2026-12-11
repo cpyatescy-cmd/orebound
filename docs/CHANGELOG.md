@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added admin spawn/grant controls to the console and dashboard: ships, stations, cargo pods with
+  materials/credits, and direct item or credit grants. Spawning requires a game-hosted world.
 - The dedicated server is no longer registered as a player: it is excluded from online counts,
   the player roster, the dashboard and station leaderboards. Eight real clients can join.
 - Sector chat now stays visible inside the station UI, either expanded or minimised, and can be
