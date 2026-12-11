@@ -20,11 +20,14 @@ var peer_corp: Dictionary = {}
 var invites: Dictionary = {}
 var contracts: Array = []
 var trades: Dictionary = {}
+var orders: Array = []
+var territory: Dictionary = {}
 var corp_chat: Array = []
 var _seq := 0
 var _clock := 0.0
 var _dirty := false
 var _save_timer := 0.0
+var _order_timer := 0.0
 
 
 func _ready() -> void:
@@ -39,6 +42,7 @@ func _process(delta: float) -> void:
 		return
 	_tick_contracts()
 	_tick_trades()
+	_tick_orders(delta)
 	if _is_server():
 		_save_timer += delta
 		if _save_timer >= 5.0:
@@ -692,6 +696,269 @@ func _refund_trade(trade: Dictionary) -> void:
 		rpc_id(proposer, "receive_trade_refund", price)
 
 
+# ---------------------------------------------------------------- shared order book
+
+func open_orders(system_id: String = "") -> Array:
+	var out: Array = []
+	for order in orders:
+		if String(order.get("status", "")) != "open":
+			continue
+		if not system_id.is_empty() and String(order.get("system", "")) != system_id:
+			continue
+		out.append(order.duplicate(true))
+	return out
+
+
+func my_orders() -> Array:
+	var out: Array = []
+	var me := local_peer()
+	for order in orders:
+		if int(order.get("owner", 0)) == me and String(order.get("status", "")) == "open":
+			out.append(order.duplicate(true))
+	return out
+
+
+func place_order(side: String, item: String, qty: int, price: int, system_id: String = "") -> bool:
+	if side not in ["buy", "sell"] or qty <= 0 or price <= 0 or not DB.has_item(item):
+		_notice("Choose a side, item, quantity and price", Color("#ff6b6b"))
+		return false
+	if system_id.is_empty():
+		system_id = Game.current_system
+	if side == "buy":
+		if Game.credits < qty * price:
+			_notice("Not enough credits to escrow the buy order", Color("#ff6b6b"))
+			return false
+	else:
+		if Game.item_count(item) < qty:
+			_notice("Not enough cargo to escrow the sell order", Color("#ff6b6b"))
+			return false
+	if not Net.active() or authority():
+		return _place_order(local_peer(), side, item, qty, price, system_id)
+	if side == "sell":
+		Game.remove_item(item, qty)
+	rpc_id(1, "request_place_order", side, item, qty, price, system_id)
+	return true
+
+
+func _place_order(owner: int, side: String, item: String, qty: int, price: int, system_id: String) -> bool:
+	if side not in ["buy", "sell"] or qty <= 0 or price <= 0 or not DB.has_item(item):
+		return false
+	var escrow := qty * price
+	if side == "buy":
+		if owner == 1:
+			if Game.credits < escrow:
+				return false
+			Game.credits -= escrow
+		elif int(Net.players.get(owner, {}).get("credits", 0)) < escrow:
+			return false
+		else:
+			rpc_id(owner, "receive_order_escrow_credits", escrow)
+	else:
+		if owner == 1 and not Game.remove_item(item, qty):
+			return false
+	_seq += 1
+	orders.append({
+		"id": "order_%d" % _seq, "owner": owner, "side": side, "item": item,
+		"qty": qty, "remaining": qty, "price": price, "system": system_id,
+		"status": "open", "created": _clock,
+	})
+	_broadcast()
+	_match_orders()
+	_notice("%s order: %d x %s @ %d cr" % [
+		side.to_upper(), qty, DB.item_name(item), price,
+	], Color("#4fd1ff"))
+	return true
+
+
+func cancel_order(id: String) -> bool:
+	var order := _order(id)
+	if order.is_empty() or int(order.get("owner", 0)) != local_peer():
+		return false
+	if authority():
+		return _cancel_order(local_peer(), id)
+	rpc_id(1, "request_cancel_order", id)
+	return true
+
+
+func _cancel_order(owner: int, id: String) -> bool:
+	var order := _order(id)
+	if order.is_empty() or int(order.get("owner", 0)) != owner:
+		return false
+	if String(order.get("status", "")) != "open":
+		return false
+	var remaining := int(order.get("remaining", 0))
+	var item := String(order.get("item", ""))
+	var price := int(order.get("price", 0))
+	if String(order.get("side", "")) == "buy":
+		_order_pay(owner, remaining * price)
+	else:
+		_order_give_items(owner, item, remaining)
+	order["status"] = "cancelled"
+	_order_replace(order)
+	_broadcast()
+	return true
+
+
+func _order(id: String) -> Dictionary:
+	for order in orders:
+		if String(order.get("id", "")) == id:
+			return order
+	return {}
+
+
+func _order_replace(order: Dictionary) -> void:
+	for i in range(orders.size()):
+		if String(orders[i].get("id", "")) == String(order.get("id", "")):
+			orders[i] = order
+			return
+
+
+func _tick_orders(delta: float) -> void:
+	if orders.is_empty():
+		return
+	_order_timer += delta
+	if _order_timer < 2.0:
+		return
+	_order_timer = 0.0
+	_match_orders()
+
+
+func _match_orders() -> void:
+	var changed := false
+	for buy in orders:
+		if String(buy.get("status", "")) != "open" or String(buy.get("side", "")) != "buy":
+			continue
+		for sell in orders:
+			if String(sell.get("status", "")) != "open" or String(sell.get("side", "")) != "sell":
+				continue
+			if String(buy.get("item", "")) != String(sell.get("item", "")):
+				continue
+			if String(buy.get("system", "")) != String(sell.get("system", "")):
+				continue
+			if int(buy.get("price", 0)) < int(sell.get("price", 0)):
+				continue
+			var fill := mini(int(buy.get("remaining", 0)), int(sell.get("remaining", 0)))
+			if fill <= 0:
+				continue
+			var fill_price := int(sell.get("price", 0))
+			var item := String(buy.get("item", ""))
+			var buyer := int(buy.get("owner", 0))
+			var seller := int(sell.get("owner", 0))
+			if buyer == seller:
+				continue
+			# Buyer escrow was taken at the limit price; refund the improvement.
+			var refund := (int(buy.get("price", 0)) - fill_price) * fill
+			if refund > 0:
+				_order_pay(buyer, refund)
+			_order_give_items(buyer, item, fill)
+			_order_pay(seller, fill_price * fill)
+			buy["remaining"] = int(buy.get("remaining", 0)) - fill
+			sell["remaining"] = int(sell.get("remaining", 0)) - fill
+			if int(buy["remaining"]) <= 0:
+				buy["status"] = "filled"
+			if int(sell["remaining"]) <= 0:
+				sell["status"] = "filled"
+			_order_replace(buy)
+			_order_replace(sell)
+			changed = true
+			if String(buy.get("status", "")) != "open":
+				break
+	if changed:
+		_broadcast()
+
+
+func _order_pay(peer: int, amount: int) -> void:
+	if amount <= 0:
+		return
+	if peer == 1:
+		Game.credits += amount
+	elif Net.active():
+		rpc_id(peer, "receive_order_credits", amount)
+
+
+func _order_give_items(peer: int, item: String, qty: int) -> void:
+	if qty <= 0:
+		return
+	if peer == 1:
+		Game.add_item(item, qty)
+	elif Net.active():
+		rpc_id(peer, "receive_order_items", item, qty)
+
+
+# ---------------------------------------------------------------- territory
+
+func territory_for(system_id: String) -> Dictionary:
+	var data = territory.get(system_id, {})
+	return data if data is Dictionary else {}
+
+
+func territory_influence(system_id: String, corp_id: String) -> int:
+	var data := territory_for(system_id)
+	var influence: Dictionary = data.get("influence", {})
+	return int(influence.get(corp_id, 0))
+
+
+func territory_control(system_id: String) -> String:
+	var data := territory_for(system_id)
+	return String(data.get("control", ""))
+
+
+func corporation_name(corp_id: String) -> String:
+	var corp: Dictionary = corporations.get(corp_id, {})
+	return "%s [%s]" % [String(corp.get("name", corp_id)), String(corp.get("tag", ""))] if not corp.is_empty() else ""
+
+
+func fortify_system(system_id: String) -> bool:
+	if system_id.is_empty():
+		system_id = Game.current_system
+	if corporation_for(local_peer()).is_empty():
+		_notice("Found or join a corporation first", Color("#ff6b6b"))
+		return false
+	if not Net.active() or authority():
+		return _fortify_system(local_peer(), system_id)
+	rpc_id(1, "request_fortify_system", system_id)
+	return true
+
+
+func _fortify_system(peer: int, system_id: String) -> bool:
+	var corp := corporation_for(peer)
+	if corp.is_empty():
+		return false
+	var cost := 500
+	if int(corp.get("bank", 0)) < cost:
+		_notice("Corporation bank needs %d cr to fortify" % cost, Color("#ff6b6b"))
+		return false
+	var cid := String(corp.get("id", ""))
+	corp["bank"] = int(corp.get("bank", 0)) - cost
+	corporations[cid] = corp
+	var data := territory_for(system_id)
+	if data.is_empty():
+		data = { "influence": {}, "control": "", "updated": _clock }
+	var influence: Dictionary = data.get("influence", {})
+	influence[cid] = int(influence.get(cid, 0)) + 10
+	data["influence"] = influence
+	data["updated"] = _clock
+	var best := ""
+	var best_score := 0
+	for key in influence:
+		if int(influence[key]) > best_score:
+			best_score = int(influence[key])
+			best = String(key)
+	data["control"] = best if best_score >= 20 else ""
+	territory[system_id] = data
+	_broadcast()
+	_notice("%s fortified %s" % [String(corp.get("name", "Corporation")),
+		String(DB.system_data(system_id).get("name", system_id))], Color("#6ee7a8"))
+	return true
+
+
+func jump_discount(system_id: String) -> float:
+	var corp := corporation_for(local_peer())
+	if corp.is_empty():
+		return 0.0
+	return 0.10 if String(corp.get("id", "")) == territory_control(system_id) else 0.0
+
+
 # ---------------------------------------------------------------- chat
 
 func send_corp_chat(text: String) -> bool:
@@ -741,6 +1008,8 @@ func serialize() -> Dictionary:
 		"invites": invites.duplicate(true),
 		"contracts": contracts.duplicate(true),
 		"trades": trades.duplicate(true),
+		"orders": orders.duplicate(true),
+		"territory": territory.duplicate(true),
 		"corp_chat": corp_chat.duplicate(true),
 		"seq": _seq,
 	}
@@ -762,6 +1031,12 @@ func deserialize(data: Dictionary) -> void:
 	trades = data.get("trades", {})
 	if not (trades is Dictionary):
 		trades = {}
+	orders = data.get("orders", [])
+	if not (orders is Array):
+		orders = []
+	territory = data.get("territory", {})
+	if not (territory is Dictionary):
+		territory = {}
 	corp_chat = data.get("corp_chat", [])
 	if not (corp_chat is Array):
 		corp_chat = []
@@ -1040,3 +1315,42 @@ func receive_corp_chat(entry: Dictionary) -> void:
 	if corp_chat.size() > 50:
 		corp_chat = corp_chat.slice(corp_chat.size() - 50)
 	changed.emit()
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func request_place_order(side: String, item: String, qty: int, price: int, system_id: String) -> void:
+	if not authority():
+		return
+	_place_order(multiplayer.get_remote_sender_id(), side, item, qty, price, system_id)
+
+
+@rpc("authority", "call_remote", "reliable")
+func receive_order_escrow_credits(amount: int) -> void:
+	Game.credits -= amount
+	changed.emit()
+
+
+@rpc("authority", "call_remote", "reliable")
+func receive_order_credits(amount: int) -> void:
+	Game.credits += amount
+	changed.emit()
+
+
+@rpc("authority", "call_remote", "reliable")
+func receive_order_items(item: String, qty: int) -> void:
+	Game.add_item(item, qty)
+	changed.emit()
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func request_cancel_order(id: String) -> void:
+	if not authority():
+		return
+	_cancel_order(multiplayer.get_remote_sender_id(), id)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func request_fortify_system(system_id: String) -> void:
+	if not authority():
+		return
+	_fortify_system(multiplayer.get_remote_sender_id(), system_id)

@@ -126,6 +126,10 @@ var _ledger_trade_item: OptionButton
 var _ledger_trade_qty: SpinBox
 var _ledger_trade_price: LineEdit
 var _ledger_chat_edit: LineEdit
+var _ledger_order_side: OptionButton
+var _ledger_order_item: OptionButton
+var _ledger_order_qty: SpinBox
+var _ledger_order_price: LineEdit
 
 var _win_rect := Rect2(18, 52, 1188, 792)
 var _tab_index := 0
@@ -2550,7 +2554,9 @@ func _build_ledger_tab(v: VBoxContainer) -> void:
 		ACCENT if Ledger.authority() else GOLD)
 	_build_ledger_corp(v)
 	_build_ledger_contracts(v)
+	_build_ledger_orders(v)
 	_build_ledger_trades(v)
+	_build_ledger_territory(v)
 	if not Ledger.corporation_for(Ledger.local_peer()).is_empty():
 		_build_ledger_chat(v)
 
@@ -2724,6 +2730,90 @@ func _build_ledger_trades(v: VBoxContainer) -> void:
 		v.add_child(orow)
 
 
+func _build_ledger_orders(v: VBoxContainer) -> void:
+	_heading(v, "SHARED ORDER BOOK")
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	_ledger_order_side = OptionButton.new()
+	_ledger_order_side.custom_minimum_size = Vector2(90, 32)
+	_ledger_order_side.add_item("BUY")
+	_ledger_order_side.add_item("SELL")
+	row.add_child(_ledger_order_side)
+	_ledger_order_item = OptionButton.new()
+	_ledger_order_item.custom_minimum_size = Vector2(200, 32)
+	_ledger_order_item.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_populate_ledger_items(_ledger_order_item, _ledger_item_ids())
+	row.add_child(_ledger_order_item)
+	_ledger_order_qty = SpinBox.new()
+	_ledger_order_qty.min_value = 1
+	_ledger_order_qty.max_value = 999
+	_ledger_order_qty.value = 5
+	_ledger_order_qty.custom_minimum_size = Vector2(75, 32)
+	row.add_child(_ledger_order_qty)
+	_ledger_order_price = LineEdit.new()
+	_ledger_order_price.text = "100"
+	_ledger_order_price.custom_minimum_size = Vector2(90, 32)
+	row.add_child(_ledger_order_price)
+	var place := _button(row, "PLACE", ACCENT, 90)
+	place.pressed.connect(_place_ledger_order)
+	v.add_child(row)
+	_label(v, "The host holds escrow and matches crossing buy/sell orders in the current system.", 10, MUTED)
+	var open := Ledger.open_orders(Game.current_system)
+	if open.is_empty():
+		_label(v, "  No open orders in this system.", 11, MUTED)
+	for order in open:
+		var oid := String(order.get("id", ""))
+		var orow := HBoxContainer.new()
+		orow.add_theme_constant_override("separation", 6)
+		var olabel := _label(orow, "%s  //  %s  //  %d x %s @ %d cr" % [
+			String(order.get("side", "")).to_upper(), Ledger.peer_name(int(order.get("owner", 0))),
+			int(order.get("remaining", 0)), DB.item_name(String(order.get("item", ""))),
+			int(order.get("price", 0)),
+		], 11, TEXT)
+		olabel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		if int(order.get("owner", 0)) == Ledger.local_peer():
+			var cancel := _button(orow, "CANCEL", RED, 90)
+			cancel.pressed.connect(_cancel_ledger_order.bind(oid))
+		v.add_child(orow)
+
+
+func _build_ledger_territory(v: VBoxContainer) -> void:
+	_heading(v, "TERRITORY")
+	var corp := Ledger.corporation_for(Ledger.local_peer())
+	if corp.is_empty():
+		_label(v, "  Join a corporation to fortify systems and contest control.", 11, MUTED)
+		return
+	var sys := Game.current_system
+	var control := Ledger.territory_control(sys)
+	var own := Ledger.territory_influence(sys, String(corp.get("id", "")))
+	_label(v, "%s  //  CONTROL %s  //  YOUR INFLUENCE %d" % [
+		String(DB.system_data(sys).get("name", sys)).to_upper(),
+		Ledger.corporation_name(control) if not control.is_empty() else "UNCLAIMED",
+		own,
+	], 11, GREEN if control == String(corp.get("id", "")) else TEXT)
+	var fortify := _button(v, "FORTIFY CURRENT SYSTEM  //  500 CR FROM BANK", ACCENT, 0)
+	fortify.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	fortify.pressed.connect(_fortify_ledger_system)
+	v.add_child(fortify)
+	_label(v, "The corporation with the most influence controls a system. Members get a 10% jump discount there.", 10, MUTED)
+	var rows := 0
+	for sid in DB.system_ids_sorted():
+		var system_id := String(sid)
+		var data := Ledger.territory_for(system_id)
+		if data.is_empty():
+			continue
+		var holder := Ledger.territory_control(system_id)
+		if holder.is_empty():
+			continue
+		_label(v, "  %s  //  %s" % [
+			String(DB.system_data(system_id).get("name", system_id)),
+			Ledger.corporation_name(holder),
+		], 10, GOLD)
+		rows += 1
+	if rows == 0:
+		_label(v, "  No systems controlled yet.", 10, MUTED)
+
+
 func _build_ledger_chat(v: VBoxContainer) -> void:
 	_heading(v, "CORPORATION CHAT")
 	var start := maxi(0, Ledger.corp_chat.size() - 6)
@@ -2832,6 +2922,27 @@ func _propose_ledger_trade() -> void:
 	var qty := int(_ledger_trade_qty.value) if _ledger_trade_qty != null else 1
 	var price := int(_ledger_trade_price.text) if _ledger_trade_price != null else 0
 	Ledger.propose_trade(target, item, qty, price)
+
+
+func _place_ledger_order() -> void:
+	if _ledger_order_side == null or _ledger_order_item == null:
+		return
+	var item_idx := _ledger_order_item.selected
+	if item_idx < 0 or _ledger_order_item.disabled:
+		return
+	var side := "buy" if _ledger_order_side.selected == 0 else "sell"
+	var item := String(_ledger_order_item.get_item_metadata(item_idx))
+	var qty := int(_ledger_order_qty.value) if _ledger_order_qty != null else 1
+	var price := int(_ledger_order_price.text) if _ledger_order_price != null else 0
+	Ledger.place_order(side, item, qty, price, Game.current_system)
+
+
+func _cancel_ledger_order(id: String) -> void:
+	Ledger.cancel_order(id)
+
+
+func _fortify_ledger_system() -> void:
+	Ledger.fortify_system(Game.current_system)
 
 
 func _respond_ledger_trade(id: String, accept: bool) -> void:
@@ -3240,7 +3351,7 @@ func _build_galaxy_starmap_rail() -> void:
 	belts.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	belts.custom_minimum_size = Vector2(0, 0)
 	_label(_sidebar, "JUMP %d cr  //  FACTORY %d / %d  //  CLAIMS %d" % [
-		int(data.get("jump_cost", 0)), Game.outpost_count(selected), Game.outpost_limit(), Game.claim_count(selected),
+		int(Game.jump_cost_to(selected)), Game.outpost_count(selected), Game.outpost_limit(), Game.claim_count(selected),
 	], 9, GOLD)
 	var sys_events := Game.active_events_for(selected)
 	if not sys_events.is_empty():

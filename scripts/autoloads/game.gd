@@ -5556,11 +5556,17 @@ func jump_reason(id: String) -> String:
 	var gate := jump_gate(id)
 	if not gate.is_empty():
 		return "TECH REQUIRED: %s  //  %s" % [String(gate.get("name", "")), String(gate.get("detail", ""))]
-	if credits < int(DB.system_data(id).get("jump_cost", 0)):
+	if credits < jump_cost_to(id):
 		return "Not enough credits"
 	if fuel < JUMP_FUEL:
 		return "Not enough fuel"
 	return ""
+
+
+func jump_cost_to(id: String) -> int:
+	var base := int(DB.system_data(id).get("jump_cost", 0))
+	var discount := Ledger.jump_discount(id)
+	return maxi(0, int(round(float(base) * (1.0 - discount))))
 
 
 func can_jump(id: String) -> bool:
@@ -5612,7 +5618,7 @@ func jump_to(id: String) -> bool:
 	if not reason.is_empty():
 		toast.emit(reason, Color("#ff6b6b"))
 		return false
-	credits -= int(DB.system_data(id).get("jump_cost", 0))
+	credits -= jump_cost_to(id)
 	fuel = maxf(0.0, fuel - JUMP_FUEL)
 	jumps += 1
 	if id not in discovered_systems:

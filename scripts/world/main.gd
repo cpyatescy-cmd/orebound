@@ -2981,7 +2981,7 @@ func _jump_destinations() -> Array:
 			"id": id,
 			"name": String(DB.system_data(id).get("name", id)),
 			"reason": Game.jump_reason(id),
-			"cost": int(DB.system_data(id).get("jump_cost", 0)),
+			"cost": Game.jump_cost_to(id),
 		})
 	return out
 
@@ -5549,6 +5549,34 @@ func _run_selftest() -> void:
 	var contract_id := String(Ledger.open_contracts()[0].get("id", ""))
 	failures += _expect(Ledger.cancel_contract(contract_id) and Game.credits == ledger_contract_credits,
 		"cancelling a contract refunds escrow")
+	var ledger_order_credits := Game.credits
+	Game.add_item_force("hematite", 6)
+	failures += _expect(Ledger.place_order("buy", "hematite", 2, 100, "sol"),
+		"place a shared buy order")
+	failures += _expect(Game.credits == ledger_order_credits - 200, "buy order escrows credits")
+	var buy_id := String(Ledger.open_orders("sol")[0].get("id", ""))
+	failures += _expect(Ledger.cancel_order(buy_id) and Game.credits == ledger_order_credits,
+		"buy order cancellation refunds escrow")
+	var sell_before := Game.item_count("hematite")
+	failures += _expect(Ledger.place_order("sell", "hematite", 2, 100, "sol"),
+		"place a shared sell order")
+	failures += _expect(Game.item_count("hematite") == sell_before - 2,
+		"sell order escrows cargo")
+	var sell_id := String(Ledger.open_orders("sol")[0].get("id", ""))
+	failures += _expect(Ledger.cancel_order(sell_id) and Game.item_count("hematite") == sell_before,
+		"sell order cancellation returns cargo")
+	var corp_id := String(Ledger.corporation_for(1).get("id", ""))
+	Ledger.bank_deposit(2000)
+	failures += _expect(Ledger.fortify_system("proxima"), "fortify a system")
+	failures += _expect(Ledger.territory_influence("proxima", corp_id) == 10,
+		"fortification adds corporation influence")
+	Ledger.fortify_system("proxima")
+	Ledger.fortify_system("proxima")
+	failures += _expect(Ledger.territory_control("proxima") == corp_id,
+		"highest influence controls the system")
+	failures += _expect(Game.jump_cost_to("proxima")
+		< int(DB.system_data("proxima").get("jump_cost", 0)),
+		"control grants a jump discount")
 	var ledger_data := Ledger.serialize()
 	Ledger.deserialize({})
 	failures += _expect(Ledger.corporations.is_empty(), "ledger state resets")
