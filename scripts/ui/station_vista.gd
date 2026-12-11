@@ -119,17 +119,18 @@ func _draw_station_ring(w: float, h: float) -> void:
 		var a := rot * 0.55 + TAU * float(i) / 4.0 + 0.4
 		var p := center + Vector2(cos(a), sin(a)) * radius * 1.03
 		var side := Vector2(-sin(a), cos(a))
+		var normal := Vector2(cos(a), sin(a))
 		var panel := PackedVector2Array([
-			p - side * 34.0, p + side * 34.0,
-			p + side * 34.0 + Vector2(0, 46), p - side * 34.0 + Vector2(0, 46),
+			p + side * 34.0, p + side * 34.0 + normal * 46.0,
+			p - side * 34.0 + normal * 46.0, p - side * 34.0,
 		])
 		draw_colored_polygon(panel, Color(0.10, 0.17, 0.26, 0.75))
 		draw_polyline(PackedVector2Array([panel[0], panel[1], panel[2], panel[3], panel[0]]),
 			Color(0.28, 0.4, 0.52, 0.35), 1.0)
 		for line in range(1, 4):
 			var y := float(line) / 4.0
-			draw_line(p - side * 34.0 + Vector2(0, 46.0 * y),
-				p + side * 34.0 + Vector2(0, 46.0 * y),
+			draw_line(p + side * 34.0 + normal * (46.0 * y),
+				p - side * 34.0 + normal * (46.0 * y),
 				Color(0.24, 0.36, 0.48, 0.22), 1.0)
 
 	# Habitat and docking lights.
