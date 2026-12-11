@@ -242,7 +242,11 @@
       <div class="note" id="tokenstate"></div>
     </section>
     <section class="box">
-      <h2>SPAWN / GRANT  <span class="note">hosted game only</span></h2>
+      <h2>SPAWN / GRANT  <span class="note">targets an active pilot</span></h2>
+      <div class="row" style="margin-bottom:10px">
+        <label class="note" style="margin:0">TARGET PILOT</label>
+        <select id="admin-peer"><option value="">Auto (host, else first client)</option></select>
+      </div>
       <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(290px,1fr))">
         <div class="card">
           <div class="k">Ship</div>
@@ -285,7 +289,7 @@
           </div>
         </div>
       </div>
-      <div class="note">Spawned ships/stations/pods appear next to the host pilot. Pods can carry materials and credits. A dedicated server has no live world, so these commands require a game-hosted session.</div>
+      <div class="note">Spawned ships/stations/pods appear next to the selected pilot's ship. Pods can carry materials and credits. On a dedicated server, pick a connected pilot or use Auto to target the first client.</div>
     </section>
     <section class="box">
       <h2>ADMIN CONSOLE</h2>
@@ -522,6 +526,14 @@ function renderContent(data){
     '<div class="chart-row"><span>'+esc(k.replace(/_/g,' '))+'</span>'+bar(v,max,'cyan')+'<b>'+fmt(v)+'</b></div>').join('') : empty('no counts.');
   $('content-warnings').innerHTML = warnings.length ? warnings.map(w=>'<div class="warning">• '+esc(w)+'</div>').join('') : '<div class="note">content validation passed with no warnings.</div>';
 }
+function renderAdmin(data){
+  const sel=$('admin-peer');
+  const prev=sel.value;
+  const players=data.players||[];
+  sel.innerHTML='<option value="">Auto (host, else first client)</option>'+
+    players.map(p=>'<option value="'+p.peer_id+'">#'+p.peer_id+' '+esc(p.name)+(p.system?' · '+esc(p.system):'')+'</option>').join('');
+  if(prev && players.some(p=>String(p.peer_id)===prev))sel.value=prev;
+}
 function renderLogs(logs){
   const lines=(logs.debug||[]).concat((logs.server||[]).map(x=>'[server] '+x));
   const text=lines.join('\n');
@@ -548,6 +560,7 @@ async function refresh(){
     $('dot').className='dot';$('status').textContent='live · '+(data.generated_at||new Date().toLocaleTimeString());
     if(activeTab==='overview')renderOverview(data);
     else if(activeTab==='players')renderPlayers(data);
+    else if(activeTab==='admin')renderAdmin(data);
     else if(activeTab==='logs')renderLogs(data.logs||{});
     else if(activeTab==='markets')renderMarkets(data);
     else if(activeTab==='factories')renderFactories(data);
@@ -582,23 +595,27 @@ function broadcastSay(){const t=prompt('Broadcast message:');if(t)runCommand('sa
 function spawnShip(){
   const kind=$('spawn-ship-kind').value;
   const tier=$('spawn-ship-tier').value.trim();
-  runCommand('spawn ship '+kind+(tier?' '+tier:''));
+  const peer=$('admin-peer').value.trim();
+  runCommand('spawn ship '+kind+(tier?' '+tier:'')+(peer?' peer '+peer:''));
 }
 function spawnStation(){
   const tier=$('spawn-station-tier').value;
   const name=$('spawn-station-name').value.trim();
-  runCommand('spawn station '+tier+(name?' '+name:''));
+  const peer=$('admin-peer').value.trim();
+  runCommand('spawn station '+tier+(name?' '+name:'')+(peer?' peer '+peer:''));
 }
 function spawnPod(){
   const item=$('spawn-pod-item').value.trim()||'credits';
   const amount=$('spawn-pod-amount').value.trim()||'0';
   const credits=$('spawn-pod-credits').value.trim();
-  runCommand('spawn pod '+item+' '+amount+(credits?' '+credits:''));
+  const peer=$('admin-peer').value.trim();
+  runCommand('spawn pod '+item+' '+amount+(credits?' '+credits:'')+(peer?' peer '+peer:''));
 }
 function grantItems(){
   const item=$('grant-item').value.trim()||'credits';
   const amount=$('grant-amount').value.trim()||'1';
-  runCommand('give '+item+' '+amount);
+  const peer=$('admin-peer').value.trim();
+  runCommand('give '+item+' '+amount+(peer?' peer '+peer:''));
 }
 async function activateMod(){
   const file=$('modfile').files[0];

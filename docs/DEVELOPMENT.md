@@ -191,7 +191,8 @@ body such as `{"command":"status"}`. Runtime mod activation and deactivation use
 `POST /api/admin/mod/activate` with `{"package": {...}}` and `POST /api/admin/mod/deactivate`
 with `{"id": "..."}`. Admin console commands also include `spawn ship <kind> [tier]`,
 `spawn station [tier] [name]`, `spawn pod <item|credits> <amount> [credits]` and
-`give <item|credits> <amount>` for game-hosted sessions. The token is generated when a host or dedicated server
+`give <item|credits> <amount>`. Append `peer <id>` to target a connected pilot; without it the
+command uses the host's live world or the first connected client. The token is generated when a host or dedicated server
 starts and is printed in the console as part of the `/server.html?token=...` URL. The API binds
 to `127.0.0.1` only. A client joining a session stops its local API so the host remains the only
 live server instance.

@@ -23,7 +23,8 @@ their local market/API web server; only the host or dedicated server serves the 
 
 # admin commands: help | status | players | mods | content | log | pvp
 #                 spawn ship <kind> [tier] | spawn station [tier] [name]
-#                 spawn pod <item|credits> <amount> [credits] | give <item|credits> <n>
+#                 spawn pod <item|credits> <amount> [credits]
+#                 give <item|credits> <n> | append "peer <id>" to target a pilot
 #                 seed <n> | kick <peer> | say <text> | save | stop
 ```
 
@@ -47,10 +48,12 @@ uptime, seed, ledger totals, a streaming debug-log tail and an admin console for
 commands as the TCP console (`status`, `players`, `mods`, `content`, `pvp`, `seed`, `kick`,
 `say`, `save`, `stop`). The admin tab also has spawn/grant controls for a game-hosted session:
 spawn pirate/patrol/escort/trader/miner/fabricator ships, hub/commerce/mining/outpost stations,
-cargo pods carrying materials and credits, and direct item/credit grants. A dedicated server has
-no live world, so spawn commands require hosting from the game. Dashboard reads are open on
-localhost; command mutations require the token through `POST /api/admin/command` with an
-`X-Admin-Token` header.
+cargo pods carrying materials and credits, and direct item/credit grants. Spawns and grants target
+the host's live world when one exists, otherwise the first connected client; append `peer <id>` or
+use the dashboard **TARGET PILOT** selector to pick a specific pilot. A dedicated server routes
+the request to that pilot's local world, which is where the spawned entity appears. Dashboard reads
+are open on localhost; command mutations require the token through `POST /api/admin/command` with
+an `X-Admin-Token` header.
 
 The dashboard renders every read feed graphically: markets with per-system price, spread,
 stock and pressure bars; factories with power, health, module grids and production charts;
