@@ -2930,7 +2930,7 @@ func _on_system_changed(_system_id: String) -> void:
 	else:
 		_place_ship_near_station()
 	if flight3d != null and is_instance_valid(flight3d):
-		flight3d.rebuild()
+		_apply_flight3d()
 	if hud != null and _hub != null:
 		hud.flash_system()
 	Game.check_delivery_contracts()
@@ -2945,7 +2945,7 @@ func _on_ship_changed(_ship_id: String) -> void:
 	ship = null
 	_spawn_ship()
 	if flight3d != null and is_instance_valid(flight3d):
-		flight3d.rebuild()
+		_apply_flight3d()
 
 
 func _on_ship_lost() -> void:
