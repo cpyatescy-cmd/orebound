@@ -52,6 +52,8 @@ var large_asteroids: Array = []
 var npcs: Array = []
 var stations: Array[Station] = []
 var anomalies: Array = []
+var _anomaly_audio_source: Node2D
+var _anomaly_audio_active := false
 var cargo_drops: Array = []
 var pirate_pois: Array = []
 var signal_nodes: Array = []
@@ -3093,6 +3095,32 @@ func exit_mining_mode() -> void:
 
 # ------------------------------------------------------------------ loop
 
+func _update_anomaly_audio() -> void:
+	if not is_instance_valid(Audio) or not Audio.fmod_available():
+		return
+	if not is_instance_valid(ship):
+		return
+	var nearest: Node2D
+	var nearest_distance := 650.0
+	for node in anomalies:
+		if not is_instance_valid(node):
+			continue
+		var distance := ship.global_position.distance_to(node.global_position)
+		if distance < nearest_distance:
+			nearest_distance = distance
+			nearest = node
+	if nearest != null:
+		if not _anomaly_audio_active or nearest != _anomaly_audio_source:
+			Audio.stop_loop("anomaly")
+			Audio.start_loop("anomaly", nearest.global_position)
+			_anomaly_audio_active = true
+			_anomaly_audio_source = nearest
+	elif _anomaly_audio_active and nearest_distance > 900.0:
+		Audio.stop_loop("anomaly")
+		_anomaly_audio_active = false
+		_anomaly_audio_source = null
+
+
 func _process(delta: float) -> void:
 	# Drop freed visual logistics nodes so the arrays do not grow forever.
 	logistics_ships = logistics_ships.filter(func(n): return is_instance_valid(n))
@@ -3104,6 +3132,7 @@ func _process(delta: float) -> void:
 		return
 	if not is_instance_valid(ship):
 		return
+	_update_anomaly_audio()
 	Game.playtime += delta
 	Game.set_system_ship_count(Game.current_system, resource_ship_count())
 	Game.contract_tick()
