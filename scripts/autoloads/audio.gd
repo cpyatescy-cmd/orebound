@@ -125,6 +125,7 @@ func _init_fmod() -> void:
 	if server == null:
 		return
 	_fmod_server = server
+	_select_fmod_driver(server)
 	for bank_name in FMOD_BANKS:
 		var path: String = FMOD_BANK_DIR + "/" + bank_name
 		if not FileAccess.file_exists(path):
@@ -167,6 +168,32 @@ func _fmod_abort() -> void:
 	_fmod_server = null
 
 
+func _select_fmod_driver(server: Object) -> void:
+	## FMOD auto-picks driver 0, which can be a disconnected Bluetooth headset.
+	## Prefer the same device Godot uses, then the desktop speakers, then 0.
+	var drivers = server.call("get_available_drivers")
+	if not drivers is Array or (drivers as Array).is_empty():
+		return
+	var target := -1
+	var godot_device := AudioServer.get_output_device()
+	if godot_device != "Default":
+		for driver in drivers:
+			if String(driver.get("name", "")) == godot_device:
+				target = int(driver.get("id", -1))
+				break
+	if target < 0:
+		for driver in drivers:
+			var driver_name := String(driver.get("name", ""))
+			if driver_name.contains("Speakers") and not driver_name.contains("Steam") \
+					and not driver_name.contains("NVIDIA"):
+				target = int(driver.get("id", -1))
+				break
+	if target < 0:
+		target = int((drivers as Array)[0].get("id", 0))
+	if target != int(server.call("get_driver")):
+		server.call("set_driver", target)
+
+
 func _set_fmod_bus(bus_name: String, volume_db: float) -> void:
 	if _fmod_server == null:
 		return
@@ -179,6 +206,7 @@ func _process(delta: float) -> void:
 	if not _enabled:
 		return
 	if _fmod_ready:
+		_fmod_server.call("update")
 		_update_fmod(delta)
 		return
 	if not music_enabled or _music_playback == null:

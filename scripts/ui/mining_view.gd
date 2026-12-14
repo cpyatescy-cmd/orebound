@@ -336,7 +336,7 @@ func _input(event: InputEvent) -> void:
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		if event.pressed and _close_rect().has_point(event.position):
 			_close()
-		elif event.pressed and not asteroid.scanned and _scan_rect().has_point(event.position):
+		elif event.pressed and _scan_rect().has_point(event.position):
 			_scan_here()
 		elif event.pressed and _mine_rect().has_point(event.position):
 			_mouse_firing = true
@@ -349,7 +349,7 @@ func _input(event: InputEvent) -> void:
 		if event.pressed:
 			if _close_rect().has_point(event.position):
 				_close()
-			elif not asteroid.scanned and _scan_rect().has_point(event.position):
+			elif _scan_rect().has_point(event.position):
 				_scan_here()
 			elif _mine_rect().has_point(event.position):
 				_mine_touch_index = event.index
@@ -373,7 +373,7 @@ func _input(event: InputEvent) -> void:
 		if event.keycode == KEY_ESCAPE:
 			_close()
 			get_viewport().set_input_as_handled()
-		elif event.is_action_pressed("scan") and not asteroid.scanned:
+		elif event.is_action_pressed("scan"):
 			_scan_here()
 			get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("ui_cancel"):
@@ -382,7 +382,12 @@ func _input(event: InputEvent) -> void:
 
 
 func _scan_here() -> void:
+	if main != null and main.has_method("scan_special_priority"):
+		if main.scan_special_priority():
+			return
 	if asteroid == null or not is_instance_valid(asteroid):
+		return
+	if asteroid.scanned:
 		return
 	asteroid.mark_scanned()
 	Game.mark_asteroid_scanned(Game.current_system, asteroid.asteroid_id, asteroid.scan_snapshot())

@@ -22,6 +22,9 @@ when upgrading either.
 The editor plugin is intentionally **not enabled**. The extension is loaded by
 Godot from `addons/fmod/fmod.gdextension`, and the game loads banks itself. This
 avoids depending on editor tooling that changes between extension releases.
+`Audio` also calls `FmodServer.update()` every frame and selects a working
+desktop output driver, since the release's `FmodManager` autoload uses APIs that
+are not present in this build.
 
 ## Layout
 

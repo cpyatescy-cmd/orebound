@@ -453,6 +453,8 @@ func _sync_category(nodes: Array, category: String, builder: Callable) -> void:
 		var lift := float(mirror.get_meta("lift", 0.0))
 		mirror.position = p + Vector3(0.0, lift, 0.0)
 		mirror.rotation.y = -float(node.global_rotation)
+		if category == "asteroid" or category == "large":
+			_refresh_asteroid_tag(mirror, node)
 	for key in _mirrors.keys():
 		if String(key).begins_with(prefix) and not seen.has(key):
 			var old = _mirrors[key]
@@ -603,6 +605,27 @@ func _build_large_asteroid(node) -> Node3D:
 
 func _add_asteroid_tag(root: Node3D, node, ore: String, radius: float,
 		large: bool = false) -> void:
+	var inverse := 1.0 / maxf(0.001, root.scale.x)
+	var label := Label3D.new()
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.no_depth_test = true
+	label.font_size = 80 if not large else 96
+	label.outline_size = 14
+	label.position = Vector3(0.0, (radius + (0.65 if large else 0.4)) * inverse, 0.0)
+	label.scale = Vector3.ONE * inverse
+	label.visibility_range_end = 140.0
+	root.add_child(label)
+	root.set_meta("asteroid_tag_label", label)
+	root.set_meta("asteroid_tag_large", large)
+	_refresh_asteroid_tag(root, node)
+
+
+func _refresh_asteroid_tag(root: Node3D, node) -> void:
+	var label = root.get_meta("asteroid_tag_label", null)
+	if label == null or not is_instance_valid(label):
+		return
+	var large := bool(root.get_meta("asteroid_tag_large", false))
+	var ore := String(node.get("ore_id"))
 	var text := ""
 	var scanned_value = node.get("scanned")
 	var visible_scanned := false
@@ -628,18 +651,8 @@ func _add_asteroid_tag(root: Node3D, node, ore: String, radius: float,
 		tint = Color("#ff8a5c")
 	elif visible_scanned:
 		tint = DB.item_color(ore).lightened(0.25)
-	var inverse := 1.0 / maxf(0.001, root.scale.x)
-	var label := Label3D.new()
 	label.text = text
-	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	label.no_depth_test = true
-	label.font_size = 80 if not large else 96
-	label.outline_size = 14
 	label.modulate = tint.lightened(0.18)
-	label.position = Vector3(0.0, (radius + (0.65 if large else 0.4)) * inverse, 0.0)
-	label.scale = Vector3.ONE * inverse
-	label.visibility_range_end = 140.0
-	root.add_child(label)
 
 
 func _build_station(node) -> Node3D:

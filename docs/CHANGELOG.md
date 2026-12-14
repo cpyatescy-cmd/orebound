@@ -21,6 +21,9 @@
   overlay, and the beam reaches ore patches again while still stopping on barren rock.
 - Reduced FMOD command traffic by only updating listeners, engine pitch/volume, music fades and
   positional loops when their values actually change, and limited FMOD logs to errors.
+- Fixed silent FMOD playback by driving `FmodServer.update()` every frame and selecting a working
+  desktop output driver. Asteroid tags now refresh after scanning/mining, and signals, cargo and
+  anomalies are prioritised over nearby asteroids when scanning (including from the mining view).
 - Integrated FMOD Studio with a 20-event placeholder bank set, semantic buses (Music/SFX/UI/
   Ambient), positional 3D events, looping engine/mining/ambience beds and explore/combat music
   crossfades. The original procedural audio remains the fallback when the extension or banks are

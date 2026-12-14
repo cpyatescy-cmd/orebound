@@ -3282,17 +3282,7 @@ func _nearest_large_asteroid():
 
 func _scan_nearby() -> void:
 	var scan_reach := Ship.SCAN_RANGE + Game.scan_range_bonus()
-	var signal_node = nearest_signal_node(scan_reach)
-	if signal_node != null and is_instance_valid(signal_node):
-		_scan_signal_node(signal_node)
-		return
-	var drop = nearest_cargo_drop(160.0)
-	if drop != null and is_instance_valid(drop):
-		_collect_cargo_drop(drop)
-		return
-	var site = nearest_anomaly(scan_reach + 10.0)
-	if site != null and is_instance_valid(site):
-		_resolve_anomaly(site)
+	if scan_special_priority():
 		return
 	if _scan_nearby_asteroids(scan_reach):
 		return
@@ -3321,6 +3311,27 @@ func _scan_nearby() -> void:
 		var blast := t.burst_damage_at(ship.global_position.distance_to(t.global_position))
 		text += "  |  VOLATILE  ~%d HULL AT THIS RANGE" % int(ceil(blast))
 	Game.toast.emit(text, ACCENT)
+
+
+func scan_special_priority() -> bool:
+	## Signals, cargo and anomalies take precedence over asteroid scans. This is
+	## also used by the mining view, where R would otherwise only scan the rock.
+	if not is_instance_valid(ship):
+		return false
+	var scan_reach := Ship.SCAN_RANGE + Game.scan_range_bonus()
+	var signal_node = nearest_signal_node(scan_reach)
+	if signal_node != null and is_instance_valid(signal_node):
+		_scan_signal_node(signal_node)
+		return true
+	var drop = nearest_cargo_drop(160.0)
+	if drop != null and is_instance_valid(drop):
+		_collect_cargo_drop(drop)
+		return true
+	var site = nearest_anomaly(scan_reach + 10.0)
+	if site != null and is_instance_valid(site):
+		_resolve_anomaly(site)
+		return true
+	return false
 
 
 func _scan_nearby_asteroids(scan_reach: float) -> bool:
