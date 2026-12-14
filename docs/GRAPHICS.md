@@ -1,5 +1,8 @@
 # Graphics direction investigation: toward photorealism
 
+> For the combined graphics, audio and engine assessment, see
+> [GRAPHICS_AUDIO_OVERHAUL.md](GRAPHICS_AUDIO_OVERHAUL.md).
+
 An engineering and production assessment of moving Orebound's look closer to
 photorealism. This is a feasibility study, not a commitment: the recommended path
 is staged so the game stays playable and shippable after every step.
