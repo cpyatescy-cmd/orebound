@@ -116,6 +116,7 @@ The graphics-phase1 3D track targets desktop only; Android and mobile export wer
 | [docs/AUTOMATION.md](docs/AUTOMATION.md) | Anonymous report relay, issue triage, autofix, daily feature email and nightly/weekly releases |
 | [audio/fmod/README.md](audio/fmod/README.md) | FMOD project, event map, bank build and licensing |
 | [docs/THIRD_PARTY.md](docs/THIRD_PARTY.md) | FMOD, Godot and asset attribution |
+| [docs/PIXEL_ART_INVESTIGATION.md](docs/PIXEL_ART_INVESTIGATION.md) | Options for generated pixel-art ships, stations and asteroids |
 
 ## Project status
 
