@@ -22,6 +22,7 @@ const CargoCanisterScript := preload("res://scripts/world/cargo_canister.gd")
 const LogisticsShipScript := preload("res://scripts/world/logistics_ship.gd")
 const BeltRingScript := preload("res://scripts/world/belt_ring.gd")
 const RemoteShipScript := preload("res://scripts/world/remote_ship.gd")
+const Flight3DViewScript := preload("res://scripts/world/flight3d_view.gd")
 const StarMapScript := preload("res://scripts/ui/star_map.gd")
 const SystemMapScript := preload("res://scripts/ui/system_map.gd")
 const TouchControlsScript := preload("res://scripts/ui/touch_controls.gd")
@@ -30,6 +31,7 @@ const ModLoaderScript := preload("res://scripts/services/mod_loader.gd")
 const ContentValidatorScript := preload("res://scripts/services/content_validator.gd")
 
 var world_root: Node2D
+var flight3d: Node3D
 var world_bound := WORLD_BOUND
 var world_scale := 1.0
 var ship: Ship
@@ -184,6 +186,8 @@ func _ready() -> void:
 	_shot_combat = _has_flag("--combat")
 	_shot_gallery = _has_flag("--gallery")
 	_shot_ships = _has_flag("--ships")
+	if _has_flag("--flight3d"):
+		Game.settings["flight_3d"] = true
 	if _shot_mode:
 		process_mode = Node.PROCESS_MODE_ALWAYS
 
@@ -263,6 +267,7 @@ func _start_game(fresh: bool, seed_value: int = -1) -> void:
 	_spawn_ship()
 	_build_ui()
 	_build_net_overlay()
+	_apply_flight3d()
 	_game_started = true
 	Game.ui_menu_open = false
 	if fresh and Game.start_intro_dialogue():
@@ -586,6 +591,8 @@ func _refresh_menu_options() -> void:
 		Visuals.refresh()
 		_refresh_menu_options()
 	)
+	var view_btn := _menu_button(_menu_options, "VIEW: %s" % _flight3d_label(), Color("#6ee7a8"))
+	view_btn.pressed.connect(_toggle_flight3d)
 	var updates_btn := _menu_button(_menu_options, "CHECK FOR UPDATES", Color("#6ee7a8"))
 	updates_btn.pressed.connect(func(): UpdateService.check_for_updates(true))
 	var crash_btn := _menu_button(_menu_options,
@@ -673,6 +680,44 @@ func _visual_quality_label() -> String:
 	if mode == "auto":
 		return "AUTO (%s)" % Game.resolved_visual_quality().to_upper()
 	return mode.to_upper()
+
+
+func _flight3d_label() -> String:
+	return "3D" if bool(Game.settings.get("flight_3d", false)) else "2D"
+
+
+func _apply_flight3d() -> void:
+	var enabled := bool(Game.settings.get("flight_3d", false)) \
+		and DisplayServer.get_name() != "headless"
+	if enabled and is_instance_valid(ship) and world_root != null:
+		if flight3d == null or not is_instance_valid(flight3d):
+			flight3d = Flight3DViewScript.new()
+			add_child(flight3d)
+			flight3d.setup(self)
+		else:
+			flight3d.rebuild()
+		world_root.visible = false
+		ship.visible = false
+		Visuals.set_flight3d(true)
+	else:
+		if flight3d != null and is_instance_valid(flight3d):
+			flight3d.queue_free()
+		flight3d = null
+		if world_root != null:
+			world_root.visible = true
+		if is_instance_valid(ship):
+			ship.visible = true
+		Visuals.set_flight3d(false)
+		if camera != null and is_instance_valid(camera):
+			camera.make_current()
+
+
+func _toggle_flight3d() -> void:
+	Game.toggle_flight_3d()
+	_apply_flight3d()
+	_refresh_menu_options()
+	if _pause_options != null and is_instance_valid(_pause_options):
+		_refresh_pause_menu()
 
 
 func _menu_label(parent: Node, text: String, size: int, color: Color) -> Label:
@@ -939,6 +984,8 @@ func _build_pause_options(v: VBoxContainer) -> void:
 		Visuals.refresh()
 		_refresh_pause_menu()
 	)
+	var view_btn := _menu_button(_pause_options, "VIEW: %s" % _flight3d_label(), Color("#6ee7a8"))
+	view_btn.pressed.connect(_toggle_flight3d)
 	var crash_btn := _menu_button(_pause_options,
 		"AUTO CRASH REPORTS: %s" % ("ON" if Reports.auto_crash_enabled() else "OFF"),
 		Color("#ffcf6b") if Reports.auto_crash_enabled() else Color("#7f90a8"))
@@ -2882,6 +2929,8 @@ func _on_system_changed(_system_id: String) -> void:
 		_spawn_ship()
 	else:
 		_place_ship_near_station()
+	if flight3d != null and is_instance_valid(flight3d):
+		flight3d.rebuild()
 	if hud != null and _hub != null:
 		hud.flash_system()
 	Game.check_delivery_contracts()
@@ -2895,6 +2944,8 @@ func _on_ship_changed(_ship_id: String) -> void:
 		ship.queue_free()
 	ship = null
 	_spawn_ship()
+	if flight3d != null and is_instance_valid(flight3d):
+		flight3d.rebuild()
 
 
 func _on_ship_lost() -> void:
@@ -5327,6 +5378,13 @@ func _run_selftest() -> void:
 	Game.settings["visual_quality"] = "auto"
 	failures += _expect(Game.resolved_visual_quality() in ["low", "balanced", "high"], "visual quality resolves automatic mode")
 	Game.settings["visual_quality"] = visual_before
+	var flight_before := bool(Game.settings.get("flight_3d", false))
+	Game.settings["flight_3d"] = false
+	Game.toggle_flight_3d()
+	failures += _expect(bool(Game.settings.get("flight_3d", false)), "3D view setting toggles on")
+	Game.toggle_flight_3d()
+	failures += _expect(not bool(Game.settings.get("flight_3d", true)), "3D view setting toggles off")
+	Game.settings["flight_3d"] = flight_before
 	failures += _expect(not VisualAssets.has("ships/__missing__"), "missing visual assets fall back")
 	var probe := GradientTexture2D.new()
 	probe.width = 4
@@ -6502,6 +6560,8 @@ func _run_selftest() -> void:
 	Game.from_dict(old_settings_save)
 	failures += _expect(String(Game.settings.get("visual_quality", "")) == "auto",
 		"older saves backfill visual quality")
+	failures += _expect(not bool(Game.settings.get("flight_3d", true)),
+		"older saves backfill the 2D/3D view setting")
 	var future_save := Game.to_dict()
 	future_save["version"] = 99
 	future_save["future_marker"] = { "nested": 7 }

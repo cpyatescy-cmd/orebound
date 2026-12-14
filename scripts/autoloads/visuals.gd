@@ -13,9 +13,11 @@ const NEBULA_SCRIPT := preload("res://scripts/world/nebula_backdrop.gd")
 const TIERS := ["low", "balanced", "high"]
 
 var tier := "balanced"
+var flight3d := false
 
 var _main: Node
 var _environment_node: WorldEnvironment
+var _environment: Environment
 var _overlay: CanvasLayer
 var _vignette: ColorRect
 var _backdrop_layer: CanvasLayer
@@ -50,7 +52,7 @@ func attach(main: Node) -> void:
 
 func apply_system(system_id: String, data: Dictionary) -> void:
 	## Rebuilds the nebula for a system. Called from Main after the world is built.
-	if _main == null or DisplayServer.get_name() == "headless":
+	if _main == null or DisplayServer.get_name() == "headless" or flight3d:
 		return
 	_system_data = data.duplicate(true)
 	if system_id == _system_id and not _backdrops.is_empty():
@@ -87,6 +89,20 @@ func refresh() -> void:
 		var id := _system_id
 		_system_id = ""
 		apply_system(id, _system_data)
+
+
+func set_flight3d(enabled: bool) -> void:
+	## The 3D view owns its own WorldEnvironment; disable the 2D film stack and
+	## nebula layers so they do not draw over the 3D render.
+	flight3d = enabled
+	if is_instance_valid(_environment_node):
+		_environment_node.environment = null if enabled else _environment
+	if is_instance_valid(_backdrop_layer):
+		_backdrop_layer.visible = not enabled
+	if is_instance_valid(_overlay):
+		_overlay.visible = not enabled
+	if not enabled and tier != "low":
+		apply_system(Game.current_system, DB.system_data(Game.current_system))
 
 
 func quality_rank() -> int:
@@ -173,6 +189,7 @@ func _ensure_environment() -> void:
 	environment.glow_bloom = 0.03
 	environment.glow_hdr_threshold = 0.5
 	environment.adjustment_enabled = true
+	_environment = environment
 	_environment_node.environment = environment
 	_main.add_child(_environment_node)
 
@@ -213,11 +230,11 @@ func _clear_backdrops() -> void:
 
 
 func _apply_quality() -> void:
-	if not is_instance_valid(_environment_node):
+	if not is_instance_valid(_environment_node) or _environment == null:
 		return
 	var high := tier == "high"
 	var low := tier == "low"
-	var environment := _environment_node.environment
+	var environment := _environment
 	environment.glow_enabled = not low
 	environment.glow_intensity = 1.1 if high else 0.8
 	environment.glow_bloom = 0.03 if high else 0.02

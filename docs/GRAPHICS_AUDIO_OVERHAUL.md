@@ -12,7 +12,7 @@ Status: direction decided
 | Mobile | **Drop Android** |
 | Art budget | **None** |
 | Engine | **Upgrade** (Godot 4.8) |
-| Audio middleware | **FMOD/Wwise** |
+| Audio middleware | **FMOD** selected |
 
 These choices replace the earlier recommendation of a mobile-compatible 2.5D treatment. They
 move the branch to a desktop-only 3D track, and they have hard consequences:
@@ -24,9 +24,8 @@ move the branch to a desktop-only 3D track, and they have hard consequences:
   True 3D geometry is achievable in code; photoreal or production-quality 3D still needs models,
   materials and animation work. This plan keeps that distinction explicit.
 - FMOD and Wwise are both viable, but they are middleware, not content. They add an SDK,
-  bank-authoring pipeline, platform binaries and licensing review. FMOD is the lighter first
-  integration for this project; Wwise remains the fallback if its authoring/asset pipeline is
-  preferred.
+  bank-authoring pipeline, platform binaries and licensing review. **FMOD is selected** for the
+  first integration; Wwise is not part of the initial scope.
 
 ## What exists today
 
@@ -74,8 +73,8 @@ Tested against a clean archive with the official 4.8 Windows build:
 | Check | Result |
 | --- | --- |
 | 4.8 `--import` | clean |
-| 4.8 Compatibility `--selftest` | 1013 / 0 |
-| 4.8 Forward+ `--selftest` | 1013 / 0 |
+| 4.8 Compatibility `--selftest` | 1016 / 0 |
+| 4.8 Forward+ `--selftest` | 1016 / 0 |
 | Compatibility `--screenshot --dock` | rendered via OpenGL 3.3 |
 | Forward+ `--screenshot --dock` | rendered via Vulkan 1.4 |
 | Draw calls / primitives | identical to 4.7.2 |
@@ -108,7 +107,7 @@ network state changes.
 - **Risk:** high; touches saves, combat, mining, contracts, tests, multiplayer and UI.
 - **Art:** without a budget, only procedural low-poly meshes are possible.
 
-### Option 2 - 3D presentation over the existing planar simulation (recommended first)
+### Option 2 - 3D presentation over the existing planar simulation (selected first)
 
 Keep the 2D simulation, AI, economy, saves and network model. Add a `Node3D` presentation layer
 that mirrors the 2D world into 3D:
@@ -143,7 +142,7 @@ through the same asset seam.
 
 ## Audio: FMOD or Wwise
 
-Recommended: **FMOD** first.
+Recommended: **FMOD** (selected).
 
 - lighter Godot integration and GDExtension surface than Wwise;
 - free indie licensing under the current revenue threshold (verify before shipping);
@@ -164,12 +163,27 @@ Integration shape:
 Without an audio budget, the middleware can still be integrated and validated with placeholder
 events. Production music/SFX remain a content cost.
 
+## Phase 1 initial 3D spike (in branch)
+
+`scripts/world/flight3d_view.gd` now mirrors the planar world into a `Node3D` scene:
+
+- procedural player hull, NPC/combat hulls, low-poly asteroid spheres, station ring/modules,
+  anomalies and cargo pods;
+- star, planets, starfield, directional light, SSAO/glow/ACES tonemapping in Forward+;
+- chase camera that tracks the existing 2D ship position/rotation;
+- `--flight3d` CLI flag and a **VIEW: 2D/3D** toggle in the main and pause menus;
+- the 2D simulation, saves, combat, mining and networking remain authoritative.
+
+Limitations of the spike: movement is still planar, there is no 3D collision or 6DOF control,
+asteroid/NPC meshes are placeholders, mining/docking overlays are still 2D, and the 3D scene is
+not mirrored to other multiplayer clients.
+
 ## Recommended phased plan
 
 | Phase | Scope | Estimate | Exit criteria |
 | --- | --- | --- | --- |
-| 0. Platform | 4.8 pin, Forward+, remove Android/APK, desktop CI/release, docs | 2-4 days | 1013/0, Windows/Linux exports, Forward+ screenshot |
-| 1. 3D presentation spike | Sol-only `Node3D` mirror: ship, station, rocks, camera, light, materials, trails | 2-4 weeks | playable 3D-rendered flight with unchanged 2D simulation and saves |
+| 0. Platform | 4.8 pin, Forward+, remove Android/APK, desktop CI/release, docs | 2-4 days | 1016/0, Windows/Linux exports, Forward+ screenshot |
+| 1. 3D presentation spike | Sol-only `Node3D` mirror: ship, station, rocks, camera, light; **initial version now in branch** | 2-4 weeks | playable 3D-rendered flight with unchanged 2D simulation and saves |
 | 2. 3D content/runtime | all systems, LOD, instancing, particles, shield/weapon VFX, performance budgets | 3-6 weeks | 60 fps desktop at target settings, no gameplay regressions |
 | 3. Audio middleware | FMOD extension, semantic audio service, placeholder banks, buses/settings | 2-4 weeks | no procedural main-thread cost, no dropouts, middleware fallback |
 | 4. Full 3D gameplay | 6DOF controls, 3D collisions, AI, mining, networking, UI projections | 3-6 months | only after spike and art direction are accepted |
@@ -192,12 +206,10 @@ events. Production music/SFX remain a content cost.
 | Texture memory | fit within 2 GB VRAM at high; 1 GB at low |
 | Build size | monitor Windows/Linux package growth; no mobile ceiling |
 | Audio main-thread | under 0.2 ms for music/mixer |
-| Regression | 1013 headless checks stay green; screenshot comparison per milestone |
+| Regression | 1016 headless checks stay green; screenshot comparison per milestone |
 
 ## Open decisions
 
-1. **3D scope:** confirm Option 2 (3D presentation first) or commit directly to Option 1
-   (full 3D simulation). The recommended path is Option 2.
-2. **FMOD vs Wwise:** pick one for the first integration. FMOD is the default recommendation.
-3. **Placeholder art:** confirm low-poly procedural art is acceptable until a budget exists.
-4. **Desktop platforms:** Windows and Linux only, or add macOS later?
+1. **Placeholder art:** confirm low-poly procedural art is acceptable until a budget exists.
+2. **Desktop platforms:** Windows and Linux only, or add macOS later?
+3. **FMOD SDK access:** provide the FMOD account/SDK and bank source when the audio phase starts.

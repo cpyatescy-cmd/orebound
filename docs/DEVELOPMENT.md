@@ -55,6 +55,7 @@ scripts/
                            Skills / Research / Cargo / Shipyard / Outfitting / Upgrades /
                            Factory Floor / Fleet / Trade / Contracts / Star Map window
     station_vista.gd       Animated planet/ring-station backdrop behind the docked window
+    flight3d_view.gd       Experimental Forward+ 3D presentation mirroring the planar world
     factory_grid.gd        Interactive expandable factory grid, visible belt cargo, gamepad cursor
     factory_iso_view.gd    3D orthographic isometric factory view with procedural meshes
     star_map.gd            Clickable galaxy canvas with discovered/uncharted contacts

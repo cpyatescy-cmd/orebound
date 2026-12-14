@@ -243,6 +243,7 @@ var settings: Dictionary = {
 	"music": true,
 	"touch_controls": "auto",
 	"visual_quality": "auto",
+	"flight_3d": false,
 }
 var key_bindings: Dictionary = {}
 var ui_layout: Dictionary = { "win_rect": [18.0, 52.0, 1188.0, 792.0], "tab": 0, "contract_type": "extraction" }
@@ -6495,6 +6496,11 @@ func cycle_visual_quality() -> void:
 	_notify()
 
 
+func toggle_flight_3d() -> void:
+	settings["flight_3d"] = not bool(settings.get("flight_3d", false))
+	_notify()
+
+
 func reset_ui_layout() -> void:
 	ui_layout = { "win_rect": [18.0, 52.0, 1188.0, 792.0], "tab": 0, "contract_type": "extraction" }
 	_notify()
@@ -7077,9 +7083,12 @@ func from_dict(d: Dictionary) -> void:
 			"music": true,
 			"touch_controls": "auto",
 			"visual_quality": "auto",
+			"flight_3d": false,
 		}
 	if not settings.has("visual_quality"):
 		settings["visual_quality"] = "auto"
+	if not settings.has("flight_3d"):
+		settings["flight_3d"] = false
 	key_bindings = d.get("key_bindings", {})
 	if not (key_bindings is Dictionary):
 		key_bindings = {}

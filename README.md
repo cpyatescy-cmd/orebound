@@ -21,6 +21,8 @@ being tuned and the story is still growing.
 
 - **Mine and survey** asteroids with a scanning view, ore patches, volatile rocks and remote
   mining platforms.
+- **Switch views** between the original 2D presentation and an experimental true-3D flight view
+  from Options or with `--flight3d`.
 - **Refine real materials** with process-annotated recipes, timed jobs and tiered components.
 - **Build a factory** with conveyors, refineries, fabricators, power, storage, defenses, belt
   splitters and visible cargo.
@@ -114,7 +116,7 @@ The graphics-phase1 3D track targets desktop only; Android and mobile export wer
 
 Orebound is a public alpha at **0.4alpha9** on the graphics-phase1 3D track.
 
-- The headless suite currently runs **1013 checks with 0 failures**.
+- The headless suite currently runs **1016 checks with 0 failures**.
 - CI runs on every push and pull request.
 - A nightly prerelease builds Windows and Linux.
 - A weekly versioned release bumps the alpha number and publishes the desktop set.

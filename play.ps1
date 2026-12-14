@@ -21,6 +21,7 @@
 #   .\play.ps1 -Screenshot -Intro    capture the opening character sequence
 #   .\play.ps1 -Screenshot -Dock -Story capture the storyline hub
 #   .\play.ps1 -Screenshot -PauseMenu capture the in-game save/options menu
+#   .\play.ps1 --flight3d             start in the experimental 3D flight view
 #   .\play.ps1 --autostart -Touch      force the mobile touch overlay on desktop
 #   .\play.ps1 -Server                run the headless dedicated server
 #   .\play.ps1 -Server -Port 8790 -Seed 12345
@@ -178,6 +179,7 @@ for ($i = 0; $i -lt $args.Count; $i++) {
         "dev"        { $user += "--dev" }
         "menu"       { $user += "--menu" }
         "pausemenu"  { $user += "--pausemenu" }
+        "flight3d"   { $user += "--flight3d" }
         "server"     { $engine += "--headless"; $user += "--server" }
         default {
             if ($valueFlags.ContainsKey($key) -and $i + 1 -lt $args.Count) {

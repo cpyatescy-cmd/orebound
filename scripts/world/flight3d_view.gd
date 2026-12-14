@@ -1,0 +1,461 @@
+extends Node3D
+## Desktop 3D presentation spike. Mirrors the existing planar Node2D world into a
+## Forward+ Node3D scene without touching simulation, saves, combat or networking.
+## Enabled with --flight3d or Game.settings["flight_3d"].
+
+const WORLD_SCALE := 0.035
+const CAMERA_BACK := 40.0
+const CAMERA_HEIGHT := 55.0
+const CAMERA_LOOK_AHEAD := 18.0
+
+var main
+var camera: Camera3D
+
+var _system_root: Node3D
+var _mirrors: Dictionary = {}
+var _player_mesh: Node3D
+var _hull_mesh: Mesh
+var _sphere_mesh: SphereMesh
+var _materials: Dictionary = {}
+var _star_light: DirectionalLight3D
+var _elapsed := 0.0
+
+
+func setup(p_main: Node) -> void:
+	main = p_main
+	name = "Flight3DView"
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_build_environment()
+	_build_camera()
+	rebuild()
+	set_process(true)
+
+
+func rebuild() -> void:
+	## Called after a system change. Keeps the camera/light and replaces all
+	## mirrored geometry for the new system.
+	if main == null:
+		return
+	if is_instance_valid(_system_root):
+		_system_root.queue_free()
+	_system_root = Node3D.new()
+	_system_root.name = "Flight3DSystem"
+	add_child(_system_root)
+	for key in _mirrors.keys():
+		var node = _mirrors[key]
+		if is_instance_valid(node):
+			node.queue_free()
+	_mirrors.clear()
+	if is_instance_valid(_player_mesh):
+		_player_mesh.queue_free()
+	_player_mesh = null
+	_build_system_backdrop()
+	_sync_entities()
+	_sync_player()
+
+
+func _process(delta: float) -> void:
+	if main == null:
+		return
+	_elapsed += delta
+	_sync_entities()
+	_sync_player()
+	_update_camera(delta)
+
+
+func _build_environment() -> void:
+	var we := WorldEnvironment.new()
+	we.name = "Flight3DEnvironment"
+	var env := Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color("#02040a")
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.34, 0.42, 0.55)
+	env.ambient_light_energy = 0.42
+	env.glow_enabled = true
+	env.glow_intensity = 1.05
+	env.glow_bloom = 0.04
+	env.glow_hdr_threshold = 0.6
+	env.tonemap_mode = Environment.TONE_MAPPER_ACES
+	env.ssao_enabled = true
+	env.ssao_intensity = 1.6
+	env.ssao_radius = 1.2
+	env.adjustment_enabled = true
+	env.adjustment_contrast = 1.07
+	env.adjustment_saturation = 1.12
+	we.environment = env
+	add_child(we)
+
+	_star_light = DirectionalLight3D.new()
+	_star_light.name = "StarLight"
+	_star_light.rotation_degrees = Vector3(-58.0, -32.0, 0.0)
+	_star_light.light_color = Color("#fff0d2")
+	_star_light.light_energy = 1.35
+	_star_light.shadow_enabled = true
+	_star_light.directional_shadow_max_distance = 900.0
+	add_child(_star_light)
+
+
+func _build_camera() -> void:
+	camera = Camera3D.new()
+	camera.name = "Flight3DCamera"
+	camera.fov = 62.0
+	camera.near = 0.2
+	camera.far = 4000.0
+	camera.current = true
+	add_child(camera)
+
+
+func _build_system_backdrop() -> void:
+	var data := DB.system_data(Game.current_system)
+	var star_color := Color(String(data.get("star_color", "#fff0c0")))
+	var star_radius := float(data.get("star_radius", 340.0)) * 1.35 * WORLD_SCALE
+	var star := MeshInstance3D.new()
+	star.mesh = _sphere()
+	star.material_override = _material(star_color, 4.0, 0.0, 0.35)
+	star.scale = Vector3.ONE * maxf(3.0, star_radius * 2.0)
+	_system_root.add_child(star)
+	var light := OmniLight3D.new()
+	light.light_color = star_color
+	light.light_energy = 2.0
+	light.omni_range = 160.0
+	light.omni_attenuation = 1.4
+	_system_root.add_child(light)
+
+	var planets: Array = data.get("planets", [])
+	if planets.is_empty() and not data.get("planet", {}).is_empty():
+		planets = [data.get("planet")]
+	for planet_data in planets:
+		var planet := MeshInstance3D.new()
+		planet.mesh = _sphere()
+		planet.material_override = _material(Color(String(planet_data.get("base", "#2c5478"))),
+			0.0, 0.1, 0.85)
+		planet.scale = Vector3.ONE * maxf(4.0, float(planet_data.get("radius", 380.0)) * 1.45 * WORLD_SCALE * 2.0)
+		var p2: Vector2 = Vector2(main._vec(planet_data.get("pos", [1700, -1000]))) * float(main.world_scale) * WORLD_SCALE
+		planet.position = Vector3(p2.x, 0.0, p2.y)
+		_system_root.add_child(planet)
+
+	_build_starfield()
+
+
+func _build_starfield() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = Game.galaxy_seed
+	var multimesh := MultiMesh.new()
+	multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	multimesh.use_colors = true
+	multimesh.instance_count = 700
+	for i in range(multimesh.instance_count):
+		var dir := Vector3(rng.randf_range(-1.0, 1.0), rng.randf_range(-0.55, 0.55),
+			rng.randf_range(-1.0, 1.0)).normalized()
+		var dist := rng.randf_range(900.0, 1800.0)
+		var basis := Basis.IDENTITY.scaled(Vector3.ONE * rng.randf_range(0.6, 2.4))
+		multimesh.set_instance_transform(i, Transform3D(basis, dir * dist))
+		var tint := Color(0.65 + rng.randf() * 0.35, 0.72 + rng.randf() * 0.28,
+			0.85 + rng.randf() * 0.15, 0.7 + rng.randf() * 0.3)
+		multimesh.set_instance_color(i, tint)
+	var star_mesh := _sphere()
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.vertex_color_use_as_albedo = true
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	star_mesh.surface_set_material(0, material)
+	multimesh.mesh = star_mesh
+	var inst := MultiMeshInstance3D.new()
+	inst.name = "Flight3DStars"
+	inst.multimesh = multimesh
+	_system_root.add_child(inst)
+
+
+func _sync_entities() -> void:
+	_sync_category(main.asteroids, "asteroid", Callable(self, "_build_asteroid"))
+	_sync_category(main.large_asteroids, "large", Callable(self, "_build_large_asteroid"))
+	_sync_category(main.stations, "station", Callable(self, "_build_station"))
+	_sync_category(main.combat_ships, "combat", Callable(self, "_build_combat"))
+	_sync_category(main.npcs, "npc", Callable(self, "_build_npc"))
+	_sync_category(main.anomalies, "anomaly", Callable(self, "_build_anomaly"))
+	_sync_category(main.cargo_drops, "cargo", Callable(self, "_build_cargo"))
+
+
+func _sync_category(nodes: Array, category: String, builder: Callable) -> void:
+	var prefix := category + ":"
+	var seen: Dictionary = {}
+	for node in nodes:
+		if not is_instance_valid(node):
+			continue
+		var key := prefix + str(node.get_instance_id())
+		seen[key] = true
+		var mirror = _mirrors.get(key)
+		if mirror == null or not is_instance_valid(mirror):
+			mirror = builder.call(node)
+			if mirror == null:
+				continue
+			_mirrors[key] = mirror
+			add_child(mirror)
+		var p := _to3d(node.global_position)
+		var lift := float(mirror.get_meta("lift", 0.0))
+		mirror.position = p + Vector3(0.0, lift, 0.0)
+		mirror.rotation.y = -float(node.global_rotation)
+	for key in _mirrors.keys():
+		if String(key).begins_with(prefix) and not seen.has(key):
+			var old = _mirrors[key]
+			if is_instance_valid(old):
+				old.queue_free()
+			_mirrors.erase(key)
+
+
+func _sync_player() -> void:
+	if main == null or not is_instance_valid(main.ship):
+		if is_instance_valid(_player_mesh):
+			_player_mesh.visible = false
+		return
+	if not is_instance_valid(_player_mesh):
+		_player_mesh = _build_player(main.ship)
+		add_child(_player_mesh)
+	_player_mesh.visible = true
+	_player_mesh.position = _to3d(main.ship.global_position) + Vector3(0.0, 0.55, 0.0)
+	_player_mesh.rotation.y = -float(main.ship.global_rotation)
+
+
+func _update_camera(delta: float) -> void:
+	if main == null or not is_instance_valid(main.ship):
+		return
+	var target := _to3d(main.ship.global_position)
+	var forward := Vector3(cos(float(main.ship.global_rotation)), 0.0,
+		sin(float(main.ship.global_rotation)))
+	var desired := target - forward * CAMERA_BACK + Vector3.UP * CAMERA_HEIGHT
+	if camera.global_position.length_squared() < 0.01:
+		camera.global_position = desired
+	else:
+		camera.global_position = camera.global_position.lerp(desired, clampf(delta * 4.0, 0.0, 1.0))
+	var look := target + forward * CAMERA_LOOK_AHEAD + Vector3.UP * 0.8
+	camera.look_at(look, Vector3.UP)
+
+
+func _calculate_forward(rot: float) -> Vector3:
+	return Vector3(cos(rot), 0.0, sin(rot))
+
+
+func _to3d(p: Vector2) -> Vector3:
+	return Vector3(p.x, 0.0, p.y) * WORLD_SCALE
+
+
+func _build_player(ship: Node) -> Node3D:
+	var root := Node3D.new()
+	root.name = "Player3D"
+	var color = ship.get("accent")
+	var hull := MeshInstance3D.new()
+	hull.mesh = _hull()
+	hull.material_override = _material(color if color is Color else Color("#4fd1ff"),
+		0.15, 0.55, 0.35)
+	root.add_child(hull)
+	var cockpit := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = Vector3(0.65, 0.18, 0.42)
+	cockpit.mesh = box
+	cockpit.position = Vector3(0.2, 0.22, 0.0)
+	cockpit.material_override = _material(Color("#bff4ff"), 1.4, 0.2, 0.18)
+	root.add_child(cockpit)
+	var engine := MeshInstance3D.new()
+	engine.mesh = _sphere()
+	engine.scale = Vector3.ONE * 0.25
+	engine.position = Vector3(-1.4, 0.02, 0.0)
+	engine.material_override = _material(Color("#ff9a4a"), 3.0, 0.0, 0.2)
+	root.add_child(engine)
+	var light := OmniLight3D.new()
+	light.light_color = Color("#ffb05a")
+	light.light_energy = 1.2
+	light.omni_range = 9.0
+	light.position = Vector3(-1.4, 0.0, 0.0)
+	root.add_child(light)
+	return root
+
+
+func _build_asteroid(node) -> Node3D:
+	var root := Node3D.new()
+	var radius := maxf(0.35, float(node.radius) * WORLD_SCALE)
+	var mesh := MeshInstance3D.new()
+	mesh.mesh = _sphere()
+	mesh.material_override = _material(DB.item_color(String(node.ore_id)), 0.0, 0.08, 0.92)
+	mesh.scale = Vector3(radius, radius * randf_range(0.62, 0.9), radius)
+	root.add_child(mesh)
+	root.set_meta("lift", radius * 0.5)
+	return root
+
+
+func _build_large_asteroid(node) -> Node3D:
+	var root := Node3D.new()
+	var radius := maxf(1.0, float(node.radius) * WORLD_SCALE)
+	var mesh := MeshInstance3D.new()
+	mesh.mesh = _sphere()
+	mesh.material_override = _material(DB.item_color(String(node.ore_id)), 0.0, 0.05, 0.95)
+	mesh.scale = Vector3(radius, radius * 0.7, radius)
+	root.add_child(mesh)
+	root.set_meta("lift", radius * 0.45)
+	return root
+
+
+func _build_station(node) -> Node3D:
+	var root := Node3D.new()
+	var accent = node.get("accent")
+	var tint: Color = accent if accent is Color else Color("#4fd1ff")
+	var hull := _material(Color("#354455"), 0.0, 0.5, 0.55)
+	var glow := _material(tint, 1.6, 0.2, 0.3)
+	var core := MeshInstance3D.new()
+	var cylinder := CylinderMesh.new()
+	cylinder.top_radius = 5.0
+	cylinder.bottom_radius = 5.0
+	cylinder.height = 2.4
+	core.mesh = cylinder
+	core.material_override = hull
+	root.add_child(core)
+	var ring := MeshInstance3D.new()
+	var torus := TorusMesh.new()
+	torus.inner_radius = 5.6
+	torus.outer_radius = 6.6
+	torus.rings = 32
+	torus.ring_segments = 8
+	ring.mesh = torus
+	ring.material_override = glow
+	root.add_child(ring)
+	for i in range(3):
+		var arm := MeshInstance3D.new()
+		var box := BoxMesh.new()
+		box.size = Vector3(4.2, 1.2, 1.6)
+		arm.mesh = box
+		arm.material_override = hull
+		var a := TAU * float(i) / 3.0
+		arm.position = Vector3(cos(a) * 4.8, 0.0, sin(a) * 4.8)
+		arm.rotation.y = -a
+		root.add_child(arm)
+		var light := MeshInstance3D.new()
+		light.mesh = _sphere()
+		light.scale = Vector3.ONE * 0.35
+		light.position = arm.position + Vector3(0.0, 0.8, 0.0)
+		light.material_override = glow
+		root.add_child(light)
+	var label := Label3D.new()
+	label.text = String(node.station_name).to_upper()
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.no_depth_test = true
+	label.font_size = 96
+	label.outline_size = 16
+	label.modulate = tint
+	label.position = Vector3(0.0, 9.5, 0.0)
+	root.add_child(label)
+	root.set_meta("lift", 2.0)
+	return root
+
+
+func _build_combat(node) -> Node3D:
+	var root := Node3D.new()
+	var color = node.get("color")
+	var hull := MeshInstance3D.new()
+	hull.mesh = _hull()
+	hull.material_override = _material(color if color is Color else Color("#ff6b6b"),
+		0.1, 0.45, 0.4)
+	var size_rank := ["s", "m", "l", "xl"].find(String(node.size_id) if String(node.size_id) in ["s", "m", "l", "xl"] else "m")
+	root.scale = Vector3.ONE * float([0.7, 1.0, 1.45, 2.0][clampi(size_rank, 0, 3)])
+	root.add_child(hull)
+	root.set_meta("lift", 0.35)
+	return root
+
+
+func _build_npc(node) -> Node3D:
+	var root := Node3D.new()
+	var color = node.get("color")
+	var hull := MeshInstance3D.new()
+	hull.mesh = _hull()
+	hull.material_override = _material(color if color is Color else Color("#4fd1ff"),
+		0.0, 0.35, 0.55)
+	root.scale = Vector3.ONE * 0.8
+	root.add_child(hull)
+	root.set_meta("lift", 0.3)
+	return root
+
+
+func _build_anomaly(node) -> Node3D:
+	var root := Node3D.new()
+	var color = node.get("color")
+	var tint: Color = color if color is Color else Color("#c79cff")
+	var glow := MeshInstance3D.new()
+	glow.mesh = _sphere()
+	glow.material_override = _material(tint, 2.4, 0.0, 0.4)
+	glow.scale = Vector3.ONE * maxf(0.8, float(node.radius) * WORLD_SCALE)
+	root.add_child(glow)
+	root.set_meta("lift", maxf(0.8, float(node.radius) * WORLD_SCALE))
+	return root
+
+
+func _build_cargo(node) -> Node3D:
+	var root := Node3D.new()
+	var mesh := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = Vector3(0.8, 0.8, 0.8)
+	mesh.mesh = box
+	mesh.material_override = _material(Color("#ffcf6b"), 0.8, 0.3, 0.4)
+	root.add_child(mesh)
+	root.set_meta("lift", 0.5)
+	return root
+
+
+func _hull() -> Mesh:
+	if _hull_mesh != null:
+		return _hull_mesh
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var top := Vector3(0.22, 0.0, 0.0)
+	var points := [
+		Vector3(2.4, top.y, 0.0),
+		Vector3(-1.4, top.y, 1.2),
+		Vector3(-1.4, top.y, -1.2),
+	]
+	var bottom := [
+		Vector3(2.4, -top.y, 0.0),
+		Vector3(-1.4, -top.y, 1.2),
+		Vector3(-1.4, -top.y, -1.2),
+	]
+	for v in [points[0], points[1], points[2]]:
+		st.add_vertex(v)
+	for v in [bottom[0], bottom[2], bottom[1]]:
+		st.add_vertex(v)
+	for i in range(3):
+		var j := (i + 1) % 3
+		st.add_vertex(points[i])
+		st.add_vertex(bottom[i])
+		st.add_vertex(bottom[j])
+		st.add_vertex(points[i])
+		st.add_vertex(bottom[j])
+		st.add_vertex(points[j])
+	st.generate_normals()
+	_hull_mesh = st.commit()
+	return _hull_mesh
+
+
+func _sphere() -> SphereMesh:
+	if _sphere_mesh != null:
+		return _sphere_mesh
+	_sphere_mesh = SphereMesh.new()
+	_sphere_mesh.radius = 0.5
+	_sphere_mesh.height = 1.0
+	_sphere_mesh.radial_segments = 12
+	_sphere_mesh.rings = 6
+	return _sphere_mesh
+
+
+func _material(color: Color, emission: float = 0.0, metallic: float = 0.0,
+		roughness: float = 0.8) -> StandardMaterial3D:
+	var key := "%s|%.2f|%.2f|%.2f" % [color.to_html(), emission, metallic, roughness]
+	if _materials.has(key):
+		return _materials[key]
+	var m := StandardMaterial3D.new()
+	m.albedo_color = color
+	m.metallic = metallic
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.roughness = roughness
+	if emission > 0.0:
+		m.emission_enabled = true
+		m.emission = color
+		m.emission_energy_multiplier = emission
+	_materials[key] = m
+	return m
