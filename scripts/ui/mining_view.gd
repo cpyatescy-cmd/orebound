@@ -496,7 +496,7 @@ func _draw_asteroid(vp: Vector2) -> void:
 	# crosshair / mining laser
 	var target := _aim
 	var from := Vector2(vp.x * 0.5, vp.y - 34.0)
-	var impact := _beam_impact(from, target)
+	var impact := target if _patch_at(target) >= 0 else _beam_impact(from, target)
 	var glow := clampf(_beam_glow, 0.0, 1.0)
 	var pulse := 0.5 + 0.5 * sin(_beam_pulse)
 	# Idle targeting line stays faint; firing replaces it with a layered beam.

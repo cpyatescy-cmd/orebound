@@ -16,8 +16,11 @@
   view, surface-clamped mining-beam impacts, visible player/hostile weapon beams, 3D ship-death
   explosions, mouse-wheel camera zoom, MSAA/anisotropic hull filtering, range scanning for nearby
   asteroids, and wandering NPC paths with separation to stop hulls overlapping.
+- Kept planets and the local star below the flight plane so ships pass over them instead of
+  clipping through their surfaces. The mining asteroid now rotates in step with its ore-patch
+  overlay, and the beam reaches ore patches again while still stopping on barren rock.
 - Reduced FMOD command traffic by only updating listeners, engine pitch/volume, music fades and
-  positional loops when their values actually change.
+  positional loops when their values actually change, and limited FMOD logs to errors.
 - Integrated FMOD Studio with a 20-event placeholder bank set, semantic buses (Music/SFX/UI/
   Ambient), positional 3D events, looping engine/mining/ambience beds and explore/combat music
   crossfades. The original procedural audio remains the fallback when the extension or banks are

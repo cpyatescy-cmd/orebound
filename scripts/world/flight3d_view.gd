@@ -25,6 +25,7 @@ var _camera_zoom := 0.5
 var _mining_active := false
 var _mining_focus = null
 var _mining_zoom := 1.0
+var _mining_spin := 0.0
 var _fx_root: Node3D
 var _beam_pool: Array[MeshInstance3D] = []
 var _flash_pool: Array[MeshInstance3D] = []
@@ -73,6 +74,8 @@ func _process(delta: float) -> void:
 	if main == null:
 		return
 	_elapsed += delta
+	if _mining_active:
+		_mining_spin += delta * 0.16
 	if _mining_active and (_mining_focus == null or not is_instance_valid(_mining_focus)):
 		clear_mining_focus()
 	_sync_entities()
@@ -103,6 +106,7 @@ func set_mining_focus(asteroid) -> void:
 	_mining_focus = asteroid
 	_mining_active = asteroid != null and is_instance_valid(asteroid)
 	_mining_zoom = 1.0
+	_mining_spin = 0.0
 	if camera != null:
 		camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	if _mining_light == null:
@@ -143,6 +147,10 @@ func _apply_mining_visibility() -> void:
 			for child in mirror.get_children():
 				if child is Label3D:
 					child.visible = not _mining_active
+	if _mining_active and not focus_key.is_empty():
+		var focused = _mirrors.get(focus_key)
+		if focused != null and is_instance_valid(focused):
+			focused.rotation.y = -float(_mining_focus.global_rotation) + _mining_spin
 
 
 func _exit_tree() -> void:
@@ -355,7 +363,9 @@ func _build_system_backdrop() -> void:
 	var star := MeshInstance3D.new()
 	star.mesh = _sphere()
 	star.material_override = _material(star_color, 4.0, 0.0, 0.35)
-	star.scale = Vector3.ONE * maxf(3.0, star_radius * 2.0)
+	var star_size: float = maxf(3.0, star_radius * 2.0)
+	star.scale = Vector3.ONE * star_size
+	star.position = Vector3(0.0, -star_size * 0.5 - 6.0, 0.0)
 	_system_root.add_child(star)
 	var light := OmniLight3D.new()
 	light.light_color = star_color
@@ -372,9 +382,10 @@ func _build_system_backdrop() -> void:
 		planet.mesh = _sphere()
 		planet.material_override = _material(Color(String(planet_data.get("base", "#2c5478"))),
 			0.0, 0.1, 0.85)
-		planet.scale = Vector3.ONE * maxf(4.0, float(planet_data.get("radius", 380.0)) * 1.45 * WORLD_SCALE * 2.0)
+		var planet_size: float = maxf(4.0, float(planet_data.get("radius", 380.0)) * 1.45 * WORLD_SCALE * 2.0)
+		planet.scale = Vector3.ONE * planet_size
 		var p2: Vector2 = Vector2(main._vec(planet_data.get("pos", [1700, -1000]))) * float(main.world_scale) * WORLD_SCALE
-		planet.position = Vector3(p2.x, 0.0, p2.y)
+		planet.position = Vector3(p2.x, -planet_size * 0.5 - 4.0, p2.y)
 		_system_root.add_child(planet)
 
 	_build_starfield()
@@ -504,6 +515,21 @@ func _build_player(ship: Node) -> Node3D:
 	if imported != null:
 		imported.name = "Player3D"
 		imported.set_meta("lift", 0.0)
+		var aabb := _aabb(imported)
+		var hull_length := maxf(0.2, aabb.size.x)
+		var glow_size := maxf(0.06, hull_length * 0.09)
+		var plume := MeshInstance3D.new()
+		plume.mesh = _sphere()
+		plume.scale = Vector3.ONE * glow_size * 1.25
+		plume.position = Vector3(aabb.position.x - glow_size * 0.6, 0.0, 0.0)
+		plume.material_override = _material(Color("#6fe7ff"), 3.2, 0.0, 0.25)
+		imported.add_child(plume)
+		var engine_light := OmniLight3D.new()
+		engine_light.light_color = Color("#6fe7ff")
+		engine_light.light_energy = 1.2
+		engine_light.omni_range = maxf(1.0, hull_length * 0.6)
+		engine_light.position = plume.position
+		imported.add_child(engine_light)
 		return imported
 	var root := Node3D.new()
 	root.name = "Player3D"
@@ -804,6 +830,20 @@ func _build_portal(_node) -> Node3D:
 		imported.set_meta("lift", 0.0)
 		return imported
 	return Node3D.new()
+
+
+func _aabb(node: Node) -> AABB:
+	var out := AABB()
+	var first := true
+	if node is MeshInstance3D and (node as MeshInstance3D).mesh != null:
+		out = (node as MeshInstance3D).mesh.get_aabb()
+		first = false
+	for child in node.get_children():
+		var a := _aabb(child)
+		if a.size != Vector3.ZERO:
+			out = a if first else out.merge(a)
+			first = false
+	return out
 
 
 func _hull() -> Mesh:
