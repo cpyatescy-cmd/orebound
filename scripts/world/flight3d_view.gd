@@ -448,19 +448,29 @@ func _build_npc(node) -> Node3D:
 
 
 func _build_anomaly(node) -> Node3D:
-	var imported: Node3D = PropModelLibraryScript.anomaly(String(node.get("anomaly_id")))
-	if imported != null:
-		imported.set_meta("lift", 0.0)
-		return imported
-	var root := Node3D.new()
+	var radius := maxf(0.8, float(node.radius) * WORLD_SCALE)
 	var color = node.get("color")
 	var tint: Color = color if color is Color else Color("#c79cff")
+	var imported: Node3D = PropModelLibraryScript.anomaly(String(node.get("anomaly_id")),
+		radius * 1.8)
+	if imported != null:
+		## Keep the 2D anomaly's purple glow readable around the imported hull.
+		var root := Node3D.new()
+		root.add_child(imported)
+		var core := MeshInstance3D.new()
+		core.mesh = _sphere()
+		core.material_override = _material(tint, 3.2, 0.0, 0.35)
+		core.scale = Vector3.ONE * radius * 0.55
+		root.add_child(core)
+		root.set_meta("lift", radius)
+		return root
+	var root := Node3D.new()
 	var glow := MeshInstance3D.new()
 	glow.mesh = _sphere()
 	glow.material_override = _material(tint, 2.4, 0.0, 0.4)
-	glow.scale = Vector3.ONE * maxf(0.8, float(node.radius) * WORLD_SCALE)
+	glow.scale = Vector3.ONE * radius
 	root.add_child(glow)
-	root.set_meta("lift", maxf(0.8, float(node.radius) * WORLD_SCALE))
+	root.set_meta("lift", radius)
 	return root
 
 

@@ -16,11 +16,13 @@ The committed `env_pack.glb` is a processed derivative:
 
 `PropModelLibrary` maps the nodes to:
 
-- station archetypes (transit/commerce/refinery/research/habitat/bastion/shipyard/outpost)
-- asteroid families
-- logistics haulers
-- anomalies
-- signal buoys and jump portals
+| Nodes | Use |
+| --- | --- |
+| `env_prop_12`, `env_prop_06`, `env_prop_05`, `env_prop_10`, `env_prop_01` | station archetypes (transit/commerce/refinery/mining/research/habitat/bastion/shipyard/outpost) |
+| `env_prop_02`, `env_prop_09`, `env_prop_11`, `env_prop_13`, `env_prop_14`, `env_prop_15`, `env_prop_16` | asteroid families |
+| `env_prop_03`, `env_prop_04`, `env_prop_07` | logistics haulers |
+| `env_prop_01` | anomaly core |
+| `env_prop_08` | beacon buoy |
 
 The assignments are placeholder mappings based on cluster size and appearance,
 not final production identities. Replace nodes or the mapping when better art is

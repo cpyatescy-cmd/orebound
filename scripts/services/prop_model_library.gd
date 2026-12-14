@@ -6,29 +6,29 @@ class_name PropModelLibrary
 const PACK_PATH := "res://assets/art3d/environment/env_pack.glb"
 
 const STATION_MODELS := {
-	"transit": "env_prop_01",
-	"commerce": "env_prop_07",
-	"refinery": "env_prop_06",
-	"mining": "env_prop_06",
-	"research": "env_prop_05",
-	"habitat": "env_prop_05",
-	"bastion": "env_prop_01",
+	"transit": "env_prop_12",
+	"commerce": "env_prop_06",
+	"refinery": "env_prop_05",
+	"mining": "env_prop_05",
+	"research": "env_prop_10",
+	"habitat": "env_prop_06",
+	"bastion": "env_prop_12",
 	"shipyard": "env_prop_12",
-	"outpost": "env_prop_07",
+	"outpost": "env_prop_01",
 }
 
 const ASTEROID_MODELS := [
 	"env_prop_02", "env_prop_09", "env_prop_11",
 	"env_prop_13", "env_prop_14", "env_prop_15", "env_prop_16",
 ]
-const HAULER_MODELS := ["env_prop_03", "env_prop_04"]
-const BUOY_MODELS := ["env_prop_10", "env_prop_12"]
-const ANOMALY_MODEL := "env_prop_08"
+const HAULER_MODELS := ["env_prop_03", "env_prop_04", "env_prop_07"]
+const BUOY_MODELS := ["env_prop_08"]
+const ANOMALY_MODEL := "env_prop_01"
 
 const STATION_SIZE := {
-	"transit": 18.0, "commerce": 16.0, "refinery": 13.0, "mining": 13.0,
-	"research": 12.0, "habitat": 11.0, "bastion": 14.0, "shipyard": 18.0,
-	"outpost": 7.0,
+	"transit": 20.0, "commerce": 16.0, "refinery": 15.0, "mining": 15.0,
+	"research": 13.0, "habitat": 14.0, "bastion": 16.0, "shipyard": 20.0,
+	"outpost": 8.0,
 }
 
 static var _template: Node3D
@@ -52,8 +52,8 @@ static func hauler(seed_text: String = "") -> Node3D:
 	return _instantiate(_pick(HAULER_MODELS, seed_text), 6.0)
 
 
-static func anomaly(seed_text: String = "") -> Node3D:
-	return _instantiate(ANOMALY_MODEL, 4.2)
+static func anomaly(seed_text: String = "", diameter: float = 4.2) -> Node3D:
+	return _instantiate(ANOMALY_MODEL, maxf(1.0, diameter))
 
 
 static func buoy(seed_text: String = "") -> Node3D:
