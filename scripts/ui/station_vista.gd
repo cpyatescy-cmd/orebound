@@ -124,7 +124,11 @@ func _draw_station_ring(w: float, h: float) -> void:
 			p + side * 34.0, p + side * 34.0 + normal * 46.0,
 			p - side * 34.0 + normal * 46.0, p - side * 34.0,
 		])
-		draw_colored_polygon(panel, Color(0.10, 0.17, 0.26, 0.75))
+		if not _is_drawable_panel(panel):
+			continue
+		var panel_color := Color(0.10, 0.17, 0.26, 0.75)
+		draw_colored_polygon(PackedVector2Array([panel[0], panel[1], panel[2]]), panel_color)
+		draw_colored_polygon(PackedVector2Array([panel[0], panel[2], panel[3]]), panel_color)
 		draw_polyline(PackedVector2Array([panel[0], panel[1], panel[2], panel[3], panel[0]]),
 			Color(0.28, 0.4, 0.52, 0.35), 1.0)
 		for line in range(1, 4):
@@ -146,6 +150,27 @@ func _draw_station_ring(w: float, h: float) -> void:
 	var beacon := center + Vector2(cos(rot * 2.0), sin(rot * 2.0)) * radius * 0.58
 	draw_circle(beacon, 3.0 + 2.0 * (0.5 + 0.5 * sin(_t * 3.0)),
 		Color(1.0, 0.55, 0.3, 0.22 + 0.2 * (0.5 + 0.5 * sin(_t * 3.0))))
+
+
+static func _is_drawable_panel(panel: PackedVector2Array) -> bool:
+	if panel.size() != 4:
+		return false
+	for point in panel:
+		if not is_finite(point.x) or not is_finite(point.y):
+			return false
+
+	var turn_sign := 0.0
+	for i in range(4):
+		var edge := panel[(i + 1) % 4] - panel[i]
+		var next_edge := panel[(i + 2) % 4] - panel[(i + 1) % 4]
+		var turn := edge.cross(next_edge)
+		if not is_finite(turn) or absf(turn) < 0.001:
+			return false
+		if turn_sign == 0.0:
+			turn_sign = signf(turn)
+		elif signf(turn) != turn_sign:
+			return false
+	return true
 
 
 func _draw_docking_truss(w: float, h: float) -> void:

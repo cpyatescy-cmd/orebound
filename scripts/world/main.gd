@@ -3685,6 +3685,16 @@ func _run_selftest() -> void:
 	Game.debug_unlock_progression = true
 	print("=== OREBOUND SELFTEST ===")
 
+	failures += _expect(StationVista._is_drawable_panel(PackedVector2Array([
+		Vector2(0, 0), Vector2(0, 46), Vector2(68, 46), Vector2(68, 0),
+	])), "station vista accepts a convex solar panel")
+	failures += _expect(not StationVista._is_drawable_panel(PackedVector2Array([
+		Vector2(0, 0), Vector2(34, 0), Vector2(68, 0), Vector2(68, 46),
+	])), "station vista skips a degenerate solar panel")
+	failures += _expect(not StationVista._is_drawable_panel(PackedVector2Array([
+		Vector2(0, 0), Vector2(68, 46), Vector2(68, 0), Vector2(0, 46),
+	])), "station vista skips a self-intersecting solar panel")
+
 	failures += _expect(DB.items.size() >= 46, "items loaded (%d)" % DB.items.size())
 	failures += _expect(DB.recipes.size() >= 24, "recipes loaded (%d)" % DB.recipes.size())
 	failures += _expect(DB.objectives.size() >= 19, "objectives loaded (%d)" % DB.objectives.size())
