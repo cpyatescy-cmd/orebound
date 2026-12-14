@@ -82,10 +82,15 @@ func _process(delta: float) -> void:
 		_close()
 		return
 	var firing := _is_firing()
+	var was_firing := _last_firing
 	if firing and not _last_firing:
 		_press_flash = 1.0
 		_impact_flash = 1.0
 		_beam_glow = maxf(_beam_glow, 0.55)
+		if is_instance_valid(Audio):
+			Audio.start_loop("mining")
+	if not firing and was_firing and is_instance_valid(Audio):
+		Audio.stop_loop("mining")
 	_last_firing = firing
 	if firing:
 		_beam_glow = move_toward(_beam_glow, 1.0, delta * 10.0)
@@ -224,6 +229,7 @@ func _start_implode() -> void:
 	_touch_index = -1
 	_mine_touch_index = -1
 	if is_instance_valid(Audio):
+		Audio.stop_loop("mining")
 		Audio.play("collapse")
 	if asteroid != null and is_instance_valid(asteroid):
 		asteroid.implode()
@@ -233,6 +239,8 @@ func _close() -> void:
 	if _closing:
 		return
 	_closing = true
+	if is_instance_valid(Audio):
+		Audio.stop_loop("mining")
 	if main != null and main.has_method("exit_mining_mode"):
 		main.exit_mining_mode()
 

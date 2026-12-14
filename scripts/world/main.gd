@@ -141,6 +141,7 @@ var _report_submitted := false
 var _report_prev_capture := false
 var _update_dialog: AcceptDialog
 var _update_info: Dictionary = {}
+var _credits_dialog: AcceptDialog
 
 
 func _ready() -> void:
@@ -190,6 +191,8 @@ func _ready() -> void:
 		Game.settings["flight_3d"] = true
 	if _shot_mode:
 		process_mode = Node.PROCESS_MODE_ALWAYS
+	if not _shot_mode and DisplayServer.get_name() != "headless":
+		await _show_fmod_splash()
 
 	_connect_network_signals()
 	Game.system_changed.connect(_on_system_changed)
@@ -275,6 +278,46 @@ func _start_game(fresh: bool, seed_value: int = -1) -> void:
 	Net.players_changed.emit(Net.players)
 	Game.check_delivery_contracts()
 	Game.bump()
+
+
+func _show_fmod_splash() -> void:
+	var layer := CanvasLayer.new()
+	layer.layer = 220
+	layer.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(layer)
+	var bg := ColorRect.new()
+	bg.color = Color("#05070d")
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	layer.add_child(bg)
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	layer.add_child(center)
+	var box := VBoxContainer.new()
+	box.alignment = BoxContainer.ALIGNMENT_CENTER
+	box.add_theme_constant_override("separation", 18)
+	center.add_child(box)
+	var logo := TextureRect.new()
+	logo.texture = load("res://assets/branding/fmod_logo.svg")
+	logo.custom_minimum_size = Vector2(420.0, 110.0)
+	logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	box.add_child(logo)
+	var caption := Label.new()
+	caption.text = "FMOD SOUND SYSTEM"
+	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	caption.add_theme_font_size_override("font_size", 14)
+	caption.add_theme_color_override("font_color", Color("#7f9bb5"))
+	box.add_child(caption)
+	var hold_until := Time.get_ticks_msec() + 2200
+	while Time.get_ticks_msec() < hold_until:
+		await get_tree().process_frame
+	var fade_start := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - fade_start < 350:
+		var alpha := 1.0 - float(Time.get_ticks_msec() - fade_start) / 350.0
+		bg.modulate.a = alpha
+		center.modulate.a = alpha
+		await get_tree().process_frame
+	layer.queue_free()
 
 
 func _build_main_menu() -> void:
@@ -595,6 +638,8 @@ func _refresh_menu_options() -> void:
 	view_btn.pressed.connect(_toggle_flight3d)
 	var updates_btn := _menu_button(_menu_options, "CHECK FOR UPDATES", Color("#6ee7a8"))
 	updates_btn.pressed.connect(func(): UpdateService.check_for_updates(true))
+	var credits_btn := _menu_button(_menu_options, "CREDITS", Color("#7f90a8"))
+	credits_btn.pressed.connect(_open_credits)
 	var crash_btn := _menu_button(_menu_options,
 		"AUTO CRASH REPORTS: %s" % ("ON" if Reports.auto_crash_enabled() else "OFF"),
 		Color("#ffcf6b") if Reports.auto_crash_enabled() else Color("#7f90a8"))
@@ -609,6 +654,34 @@ func _refresh_menu_options() -> void:
 		Reports.set_include_logs(not Reports.include_logs_default())
 		_refresh_menu_options()
 	)
+
+
+func _open_credits() -> void:
+	if _credits_dialog == null or not is_instance_valid(_credits_dialog):
+		_credits_dialog = AcceptDialog.new()
+		_credits_dialog.title = "CREDITS"
+		_credits_dialog.ok_button_text = "CLOSE"
+		_credits_dialog.dialog_autowrap = true
+		add_child(_credits_dialog)
+	_credits_dialog.dialog_text = "\n".join([
+		"ORE BOUND",
+		"",
+		"Design and code: Orebound contributors",
+		"",
+		"Audio middleware",
+		"FMOD Sound System",
+		"Copyright \u00a9 Firelight Technologies Pty, Ltd.",
+		"https://www.fmod.com",
+		"",
+		"3D models",
+		"AI-generated ship, station and environment packs (Tripo3D),",
+		"split and processed for Orebound.",
+		"",
+		"Placeholder audio",
+		"Procedurally synthesized in tools/fmod/generate_audio.js",
+		"and authored with FMOD Studio.",
+	])
+	_credits_dialog.popup_centered(Vector2i(640, 460))
 
 
 func _on_update_available(info: Dictionary) -> void:
@@ -3623,6 +3696,8 @@ func _dock(station: Station) -> void:
 	Game.fuel_regen_rate = 0.0
 	get_tree().paused = true
 	station_ui.open(station)
+	if is_instance_valid(Audio):
+		Audio.start_loop("station", station.global_position)
 	Game.check_delivery_contracts()
 	if _net_panel != null:
 		_net_panel.visible = false
@@ -3632,6 +3707,8 @@ func _dock(station: Station) -> void:
 
 func on_station_closed() -> void:
 	get_tree().paused = false
+	if is_instance_valid(Audio):
+		Audio.stop_loop("station")
 	_refresh_net_overlay()
 
 
@@ -5392,6 +5469,19 @@ func _run_selftest() -> void:
 		"AI faction/pirate model pack is available")
 	failures += _expect(ResourceLoader.exists("res://assets/art3d/environment/env_pack.glb"),
 		"AI environment/prop model pack is available")
+	failures += _expect(FileAccess.file_exists("res://addons/fmod/fmod.gdextension"),
+		"FMOD GDExtension is present")
+	failures += _expect(Engine.has_singleton("FmodServer"),
+		"FMOD runtime singleton is registered")
+	for bank_name in ["Master.strings.bank", "Master.bank", "SFX.bank", "Music.bank",
+			"UI.bank", "Ambient.bank"]:
+		failures += _expect(FileAccess.file_exists(
+			"res://assets/audio/fmod/banks/Desktop/" + bank_name),
+			"FMOD bank exists: " + bank_name)
+	failures += _expect(Audio.FMOD_EVENTS.size() >= 20,
+		"semantic audio map covers the full event list")
+	failures += _expect(ResourceLoader.exists("res://assets/branding/fmod_logo.svg"),
+		"FMOD startup logo is available")
 	var probe := GradientTexture2D.new()
 	probe.width = 4
 	probe.height = 4

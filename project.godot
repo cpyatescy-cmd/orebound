@@ -27,6 +27,13 @@ Reports="*res://scripts/autoloads/report_service.gd"
 UpdateService="*res://scripts/autoloads/update_service.gd"
 Visuals="*res://scripts/autoloads/visuals.gd"
 
+[Fmod]
+
+General/auto_initialize=true
+General/banks_path="res://assets/audio/fmod/banks/Desktop"
+General/should_load_by_name=true
+General/is_live_update_enabled=false
+
 [display]
 
 window/size/viewport_width=1600

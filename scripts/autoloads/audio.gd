@@ -1,10 +1,51 @@
 extends Node
-## Audio - procedural UI/combat blips so the vertical slice has feedback without
-## shipping binary sound assets. The generator is skipped on the headless
-## server, where there is no audio device and no need for playback.
+## Audio - FMOD Studio for desktop with procedural synthesis as a fallback.
+##
+## Gameplay calls semantic kinds (`pulse`, `explosion`, `music`), never engine
+## APIs. When the FMOD extension and banks are available the calls become FMOD
+## events; otherwise the original procedural generator keeps the slice audible.
+## The generator is skipped on the headless server, where there is no audio
+## device and no need for playback.
 
 const MIX_RATE := 22050.0
 const VOICES := 3
+
+const FMOD_BANK_DIR := "res://assets/audio/fmod/banks/Desktop"
+const FMOD_BANKS := [
+	"Master.strings.bank", "Master.bank", "SFX.bank", "Music.bank",
+	"UI.bank", "Ambient.bank",
+]
+const FMOD_EVENTS := {
+	"pulse": "event:/Weapons/Pulse",
+	"laser": "event:/Weapons/Pulse",
+	"missile": "event:/Weapons/Missile",
+	"plasma": "event:/Weapons/Plasma",
+	"drone": "event:/Weapons/Drone",
+	"hit": "event:/Combat/Impact",
+	"impact": "event:/Combat/Impact",
+	"explosion": "event:/Combat/Explosion",
+	"collapse": "event:/Combat/Collapse",
+	"alarm": "event:/Ship/Alarm",
+	"jump": "event:/Ship/Jump",
+	"click": "event:/UI/Click",
+	"confirm": "event:/UI/Confirm",
+	"error": "event:/UI/Error",
+	"scan": "event:/UI/Scan",
+	"chime": "event:/UI/Chime",
+	"engine": "event:/Ship/Engine",
+	"mining": "event:/World/MiningLaser",
+	"station": "event:/World/StationAmbience",
+	"anomaly": "event:/World/AnomalyHum",
+	"music_explore": "event:/Music/Explore",
+	"music_combat": "event:/Music/Combat",
+}
+const FMOD_3D_KINDS := [
+	"pulse", "laser", "missile", "plasma", "drone", "hit", "impact",
+	"explosion", "collapse", "jump", "engine", "mining", "station", "anomaly",
+]
+## 2D world units per 3D metre. Mirrors Flight3DView.WORLD_SCALE so positional
+## audio lands on the same spot as the mirrored 3D ship.
+const FMOD_WORLD_SCALE := 0.035
 
 var _enabled := false
 var _players: Array = []
@@ -14,6 +55,17 @@ var _music_playback
 var _music_time := 0.0
 var _music_intensity := 0.0
 var music_enabled := true
+
+var _fmod_ready := false
+var _fmod_server: Object
+var _fmod_banks: Array = []
+var _fmod_oneshots: Array = []
+var _fmod_engine: Object
+var _fmod_music_explore: Object
+var _fmod_music_combat: Object
+var _fmod_loops: Dictionary = {}
+var _fmod_music_mix := 0.0
+var _fmod_engine_volume := 0.0
 
 const MUSIC_CHORDS := [
 	[55.00, 65.41, 82.41, 110.00],
@@ -28,26 +80,9 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_enabled = DisplayServer.get_name() != "headless"
 	if _enabled:
-		for i in range(VOICES):
-			var player := AudioStreamPlayer.new()
-			var stream := AudioStreamGenerator.new()
-			stream.mix_rate = MIX_RATE
-			stream.buffer_length = 1.5
-			player.stream = stream
-			player.volume_db = -14.0
-			add_child(player)
-			player.play()
-			_players.append({ "player": player, "playback": player.get_stream_playback() })
-	if _enabled:
-		_music_player = AudioStreamPlayer.new()
-		var music_stream := AudioStreamGenerator.new()
-		music_stream.mix_rate = MIX_RATE
-		music_stream.buffer_length = 2.0
-		_music_player.stream = music_stream
-		_music_player.volume_db = -24.0
-		add_child(_music_player)
-		_music_player.play()
-		_music_playback = _music_player.get_stream_playback()
+		_init_fmod()
+	if _enabled and not _fmod_ready:
+		_init_procedural()
 	if is_instance_valid(Game):
 		Game.ship_lost.connect(func():
 			play("explosion")
@@ -57,8 +92,90 @@ func _ready() -> void:
 		Game.objective_completed.connect(func(_id): play("chime"))
 
 
+func _init_procedural() -> void:
+	for i in range(VOICES):
+		var player := AudioStreamPlayer.new()
+		var stream := AudioStreamGenerator.new()
+		stream.mix_rate = MIX_RATE
+		stream.buffer_length = 1.5
+		player.stream = stream
+		player.volume_db = -14.0
+		add_child(player)
+		player.play()
+		_players.append({ "player": player, "playback": player.get_stream_playback() })
+	_music_player = AudioStreamPlayer.new()
+	var music_stream := AudioStreamGenerator.new()
+	music_stream.mix_rate = MIX_RATE
+	music_stream.buffer_length = 2.0
+	_music_player.stream = music_stream
+	_music_player.volume_db = -24.0
+	add_child(_music_player)
+	_music_player.play()
+	_music_playback = _music_player.get_stream_playback()
+
+
+func _init_fmod() -> void:
+	var server := Engine.get_singleton("FmodServer")
+	if server == null:
+		return
+	_fmod_server = server
+	for bank_name in FMOD_BANKS:
+		var path: String = FMOD_BANK_DIR + "/" + bank_name
+		if not FileAccess.file_exists(path):
+			push_warning("FMOD bank missing: %s" % path)
+			_fmod_abort()
+			return
+		var bank = server.call("load_bank", path, 0)
+		if bank == null:
+			push_warning("FMOD could not load bank: %s" % path)
+			_fmod_abort()
+			return
+		_fmod_banks.append(bank)
+	for kind in FMOD_EVENTS:
+		if not bool(server.call("check_event_path", FMOD_EVENTS[kind])):
+			push_warning("FMOD event missing: %s" % FMOD_EVENTS[kind])
+			_fmod_abort()
+			return
+	_set_fmod_bus("Music", -4.0)
+	_set_fmod_bus("SFX", -2.0)
+	_set_fmod_bus("UI", -3.0)
+	_set_fmod_bus("Ambient", -6.0)
+	_fmod_engine = server.call("create_event_instance", "event:/Ship/Engine")
+	if _fmod_engine != null:
+		_fmod_engine.set("volume", 0.0)
+		_fmod_engine.call("start")
+	_fmod_music_explore = server.call("create_event_instance", "event:/Music/Explore")
+	_fmod_music_combat = server.call("create_event_instance", "event:/Music/Combat")
+	for music in [_fmod_music_explore, _fmod_music_combat]:
+		if music != null:
+			music.set("volume", 0.0)
+			music.call("start")
+	_fmod_ready = true
+	print("FMOD audio ready: %d banks, %d semantic events" % [_fmod_banks.size(),
+		FMOD_EVENTS.size()])
+
+
+func _fmod_abort() -> void:
+	_fmod_ready = false
+	_fmod_banks.clear()
+	_fmod_server = null
+
+
+func _set_fmod_bus(bus_name: String, volume_db: float) -> void:
+	if _fmod_server == null:
+		return
+	var bus = _fmod_server.call("get_bus", "bus:/" + bus_name)
+	if bus != null:
+		bus.set("volume", volume_db)
+
+
 func _process(delta: float) -> void:
-	if not _enabled or not music_enabled or _music_playback == null:
+	if not _enabled:
+		return
+	if _fmod_ready:
+		_update_fmod(delta)
+		return
+	if not music_enabled or _music_playback == null:
 		return
 	var target := 1.0 if (is_instance_valid(Game) and Game.in_combat) else 0.0
 	_music_intensity = lerpf(_music_intensity, target, clampf(delta * 0.8, 0.0, 1.0))
@@ -109,6 +226,9 @@ func _music_sample() -> Vector2:
 
 
 func play(kind: String) -> void:
+	if _fmod_ready:
+		_fmod_play(kind, null, 0.0)
+		return
 	_play_kind(kind, -14.0, 0.0)
 
 
@@ -116,6 +236,9 @@ func play_at(kind: String, source: Vector2, max_distance: float = 850.0) -> void
 	## Positional variant: volume and pan fall off with distance from the
 	## player's ship, and sounds beyond max_distance are silent.
 	if not _enabled:
+		return
+	if _fmod_ready:
+		_fmod_play(kind, source, max_distance)
 		return
 	var listener = _listener_position()
 	if listener == null:
@@ -128,6 +251,135 @@ func play_at(kind: String, source: Vector2, max_distance: float = 850.0) -> void
 	var volume_db := lerpf(-6.0, -34.0, falloff)
 	var pan := clampf((source.x - listener.x) / max_distance, -1.0, 1.0)
 	_play_kind(kind, volume_db, pan)
+
+
+func start_loop(kind: String, source = null) -> void:
+	## Starts a banked loop event. `source` is a Vector2 for a positioned loop,
+	## or null for a loop that follows the player (mining beam, engine).
+	if not _fmod_ready or _fmod_loops.has(kind):
+		return
+	var path := String(FMOD_EVENTS.get(kind, ""))
+	if path.is_empty():
+		return
+	var event = _fmod_server.call("create_event_instance", path)
+	if event == null:
+		return
+	if kind in FMOD_3D_KINDS:
+		event.call("set_3d_attributes", _fmod_transform(source))
+	event.set("volume", 1.0)
+	event.call("start")
+	_fmod_loops[kind] = { "event": event, "source": source }
+
+
+func stop_loop(kind: String) -> void:
+	if not _fmod_loops.has(kind):
+		return
+	var data: Dictionary = _fmod_loops[kind]
+	_fmod_loops.erase(kind)
+	var event = data.get("event")
+	if event != null:
+		event.call("stop", 0)
+		event.call("release")
+
+
+func fmod_available() -> bool:
+	return _fmod_ready
+
+
+func _fmod_play(kind: String, source, max_distance: float) -> void:
+	var path := String(FMOD_EVENTS.get(kind, ""))
+	if path.is_empty():
+		return
+	var event = _fmod_server.call("create_event_instance", path)
+	if event == null:
+		return
+	if kind in FMOD_3D_KINDS:
+		event.call("set_3d_attributes", _fmod_transform(source))
+	if source is Vector2 and max_distance > 0.0:
+		var listener = _listener_position()
+		if listener != null:
+			var falloff := clampf((source as Vector2).distance_to(listener) / max_distance,
+				0.0, 1.0)
+			event.set("volume", lerpf(1.0, 0.4, falloff))
+	event.call("start")
+	_fmod_oneshots.append(event)
+
+
+func _fmod_transform(source):
+	if source is Vector2:
+		var p: Vector2 = source
+		return Transform3D(Basis(), Vector3(p.x, 0.0, p.y) * FMOD_WORLD_SCALE)
+	if source is Vector3:
+		return Transform3D(Basis(), source)
+	return _fmod_listener_transform()
+
+
+func _fmod_listener_transform() -> Transform3D:
+	var ship = get_tree().get_first_node_in_group("ship")
+	if ship is Node2D and is_instance_valid(ship):
+		var node := ship as Node2D
+		var angle := PI * 0.5 - node.global_rotation
+		return Transform3D(Basis(Vector3.UP, angle),
+			Vector3(node.global_position.x, 0.0, node.global_position.y) * FMOD_WORLD_SCALE)
+	return Transform3D.IDENTITY
+
+
+func _update_fmod(delta: float) -> void:
+	_fmod_server.call("set_listener_transform3d", 0, _fmod_listener_transform())
+	_update_fmod_engine(delta)
+	_update_fmod_music(delta)
+	for kind in _fmod_loops.keys():
+		var data: Dictionary = _fmod_loops[kind]
+		var event = data.get("event")
+		if event == null:
+			_fmod_loops.erase(kind)
+			continue
+		if kind in FMOD_3D_KINDS:
+			event.call("set_3d_attributes", _fmod_transform(data.get("source")))
+	_cleanup_fmod_oneshots()
+
+
+func _update_fmod_engine(delta: float) -> void:
+	if _fmod_engine == null:
+		return
+	var ship = get_tree().get_first_node_in_group("ship")
+	var target := 0.0
+	var pitch := 1.0
+	if ship is Node2D and is_instance_valid(ship):
+		var velocity = ship.get("velocity")
+		var speed := (velocity as Vector2).length() if velocity is Vector2 else 0.0
+		var max_speed := 560.0
+		var limit = ship.get("max_speed")
+		if limit != null:
+			max_speed = maxf(1.0, float(limit))
+		var t := clampf(speed / max_speed, 0.0, 1.0)
+		target = 0.16 + 0.55 * t
+		if bool(ship.get("thrusting")):
+			target += 0.12
+		pitch = lerpf(0.78, 1.28, t)
+	_fmod_engine_volume = lerpf(_fmod_engine_volume, target, clampf(delta * 4.0, 0.0, 1.0))
+	_fmod_engine.set("volume", _fmod_engine_volume)
+	_fmod_engine.set("pitch", pitch)
+	_fmod_engine.call("set_3d_attributes", _fmod_listener_transform())
+
+
+func _update_fmod_music(delta: float) -> void:
+	var target := 1.0 if (is_instance_valid(Game) and Game.in_combat) else 0.0
+	_fmod_music_mix = lerpf(_fmod_music_mix, target, clampf(delta * 0.8, 0.0, 1.0))
+	var level := 1.0 if music_enabled else 0.0
+	if _fmod_music_explore != null:
+		_fmod_music_explore.set("volume", (1.0 - _fmod_music_mix) * 0.55 * level)
+	if _fmod_music_combat != null:
+		_fmod_music_combat.set("volume", _fmod_music_mix * 0.65 * level)
+
+
+func _cleanup_fmod_oneshots() -> void:
+	for i in range(_fmod_oneshots.size() - 1, -1, -1):
+		var event = _fmod_oneshots[i]
+		if event == null or int(event.call("get_playback_state")) == 2:
+			if event != null:
+				event.call("release")
+			_fmod_oneshots.remove_at(i)
 
 
 func _listener_position():

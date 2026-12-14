@@ -23,6 +23,8 @@ being tuned and the story is still growing.
   mining platforms.
 - **Switch views** between the original 2D presentation and an experimental true-3D flight view
   from Options or with `--flight3d`.
+- **Hear FMOD audio** on desktop: positional weapons, looping engines and mining beams, station
+  ambience, and explore/combat music. The procedural synthesizer remains the fallback.
 - **Refine real materials** with process-annotated recipes, timed jobs and tiered components.
 - **Build a factory** with conveyors, refineries, fabricators, power, storage, defenses, belt
   splitters and visible cargo.
@@ -111,12 +113,14 @@ The graphics-phase1 3D track targets desktop only; Android and mobile export wer
 | [docs/MULTIPLAYER.md](docs/MULTIPLAYER.md) | Co-op/versus, the dedicated server, data mods and platform planning |
 | [docs/REPORTING.md](docs/REPORTING.md) | In-game bug reports, crash capture and upload transports |
 | [docs/AUTOMATION.md](docs/AUTOMATION.md) | Anonymous report relay, issue triage, autofix, daily feature email and nightly/weekly releases |
+| [audio/fmod/README.md](audio/fmod/README.md) | FMOD project, event map, bank build and licensing |
+| [docs/THIRD_PARTY.md](docs/THIRD_PARTY.md) | FMOD, Godot and asset attribution |
 
 ## Project status
 
 Orebound is a public alpha at **0.4alpha9** on the graphics-phase1 3D track.
 
-- The headless suite currently runs **1019 checks with 0 failures**.
+- The headless suite currently runs **1029 checks with 0 failures**.
 - CI runs on every push and pull request.
 - A nightly prerelease builds Windows and Linux.
 - A weekly versioned release bumps the alpha number and publishes the desktop set.

@@ -268,9 +268,10 @@ assets/art3d/stations/<archetype>/<archetype>.glb
 assets/art3d/asteroids/<family>/<family>_<variant>.glb
 assets/art3d/anomalies/<anomaly_id>/<anomaly_id>.glb
 assets/art3d/props/<prop_id>/<prop_id>.glb
-assets/audio/fmod/events/...
-assets/audio/fmod/source/...
-assets/audio/fmod/manifest.json
+audio/fmod/source/<event_id>.wav
+audio/fmod/Orebound/                 (FMOD Studio project)
+assets/audio/fmod/banks/Desktop/*.bank
+audio/fmod/manifest.json             (optional production delivery manifest)
 ```
 
 Every delivery includes `manifest.json`:

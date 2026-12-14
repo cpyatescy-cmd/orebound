@@ -1,0 +1,12 @@
+# Keep engine/audio binaries untouched by line-ending conversion.
+*.dll binary
+*.so binary
+*.so.* binary
+*.lib binary
+*.exp binary
+*.bank binary
+*.wav binary
+*.glb binary
+*.jpg binary
+*.png binary
+*.svg text

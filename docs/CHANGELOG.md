@@ -12,6 +12,10 @@
   models; Concord, Freeholder and Syndicate patrols/escorts use faction-specific models.
 - Processed the supplied environment scene into a 16-object pack used for stations, asteroid
   fields, logistics haulers, anomalies and signal buoys in the 3D view.
+- Integrated FMOD Studio with a 20-event placeholder bank set, semantic buses (Music/SFX/UI/
+  Ambient), positional 3D events, looping engine/mining/ambience beds and explore/combat music
+  crossfades. The original procedural audio remains the fallback when the extension or banks are
+  unavailable. Added the FMOD startup logo and in-game credit required by the Indie licence.
 - Set the presentation direction to true 3D with a desktop-only procedural placeholder pass until
   an art budget exists, and selected FMOD/Wwise-class middleware for the audio overhaul.
 - Rebalanced galaxy generation: new galaxies spread generated systems across tiers 0-8 so the list

@@ -73,8 +73,8 @@ Tested against a clean archive with the official 4.8 Windows build:
 | Check | Result |
 | --- | --- |
 | 4.8 `--import` | clean |
-| 4.8 Compatibility `--selftest` | 1019 / 0 |
-| 4.8 Forward+ `--selftest` | 1019 / 0 |
+| 4.8 Compatibility `--selftest` | 1029 / 0 |
+| 4.8 Forward+ `--selftest` | 1029 / 0 |
 | Compatibility `--screenshot --dock` | rendered via OpenGL 3.3 |
 | Forward+ `--screenshot --dock` | rendered via Vulkan 1.4 |
 | Draw calls / primitives | identical to 4.7.2 |
@@ -140,28 +140,37 @@ The ceiling is a clean, readable low-poly 3D style. Photorealism is not a code-o
 If a later art budget appears, imported glTF models/materials replace the procedural meshes
 through the same asset seam.
 
-## Audio: FMOD or Wwise
+## Audio: FMOD (placeholder pass in branch)
 
-Recommended: **FMOD** (selected).
+Selected: **FMOD**.
 
 - lighter Godot integration and GDExtension surface than Wwise;
-- free indie licensing under the current revenue threshold (verify before shipping);
+- free Indie licence under the current revenue/development-budget threshold (verify before
+  shipping);
 - event/bank workflow covers adaptive music, parameters, spatialisers, buses and snapshots;
-- Wwise is the alternative if its authoring workflow or platform licence is already in use.
+- Wwise remains the alternative if its authoring workflow or platform licence is already in use.
 
-Integration shape:
+Current integration:
 
-1. Add the FMOD GDExtension and platform binaries for Windows/Linux.
-2. Add an audio-service wrapper so gameplay calls semantic events (`weapon.fire`, `engine.loop`,
-   `music.combat`) rather than engine-specific APIs.
-3. Build banks from a small placeholder set first: UI click, weapon, impact, explosion, engine,
-   alarm, station ambience, music layers.
-4. Keep procedural audio as the fallback when the middleware or banks are unavailable.
-5. Add Master/Music/SFX/UI/Ambient volume, captions and mute settings.
-6. CI must tolerate missing FMOD SDK/banks for headless tests.
+1. `addons/fmod` ships the `utopia-rise/fmod-gdextension` 6.1.0 build (FMOD 2.03.06 runtime),
+   pruned to Windows/Linux x86_64. It loads on Godot 4.8.
+2. `scripts/autoloads/audio.gd` is the semantic audio service. Gameplay still calls kinds such as
+   `pulse`, `missile`, `explosion`, `scan`, `mining` and `station`; the service maps them to FMOD
+   event paths and falls back to the procedural generator if the extension or banks are missing.
+3. `audio/fmod/Orebound` is the FMOD Studio project (authored with 2.03.16). It builds 20 events
+   into `Master`, `SFX`, `Music`, `UI` and `Ambient` banks under
+   `assets/audio/fmod/banks/Desktop`.
+4. Positional events use the ship's planar position mirrored into the 3D scene. The engine loop
+   follows ship speed; mining and station ambience are looping positional beds; explore/combat
+   music crossfade on `Game.in_combat`.
+5. The FMOD logo is shown at startup and the FMOD/Firelight credit is in the pause-menu **CREDITS**
+   panel, as required by the licence.
+6. `tools/fmod/build_banks.ps1` regenerates the placeholder WAVs, rewrites the project and builds
+   the banks. Built banks are committed so CI and players do not need FMOD Studio.
 
-Without an audio budget, the middleware can still be integrated and validated with placeholder
-events. Production music/SFX remain a content cost.
+Still to do: mixer volume settings/captions in the options UI, snapshots for docked/combat states,
+production music/SFX, and a Linux audio-device smoke test. Production audio remains a content
+cost even though the middleware itself is free at this scale.
 
 ## Phase 1 initial 3D spike (in branch)
 
@@ -189,10 +198,10 @@ not mirrored to other multiplayer clients.
 
 | Phase | Scope | Estimate | Exit criteria |
 | --- | --- | --- | --- |
-| 0. Platform | 4.8 pin, Forward+, remove Android/APK, desktop CI/release, docs | 2-4 days | 1019/0, Windows/Linux exports, Forward+ screenshot |
+| 0. Platform | 4.8 pin, Forward+, remove Android/APK, desktop CI/release, docs | 2-4 days | 1029/0, Windows/Linux exports, Forward+ screenshot |
 | 1. 3D presentation spike | Sol-only `Node3D` mirror: ship, station, rocks, camera, light; **initial version now in branch** | 2-4 weeks | playable 3D-rendered flight with unchanged 2D simulation and saves |
 | 2. 3D content/runtime | all systems, LOD, instancing, particles, shield/weapon VFX, performance budgets | 3-6 weeks | 60 fps desktop at target settings, no gameplay regressions |
-| 3. Audio middleware | FMOD extension, semantic audio service, placeholder banks, buses/settings | 2-4 weeks | no procedural main-thread cost, no dropouts, middleware fallback |
+| 3. Audio middleware | FMOD extension, semantic audio service, 20-event placeholder banks, buses; **initial version now in branch** | 2-4 weeks | no procedural main-thread cost, no dropouts, middleware fallback |
 | 4. Full 3D gameplay | 6DOF controls, 3D collisions, AI, mining, networking, UI projections | 3-6 months | only after spike and art direction are accepted |
 | 5. Production art/audio | imported models, materials, animation, soundtrack, SFX | art-bound | replaces procedural placeholders |
 
@@ -213,10 +222,10 @@ not mirrored to other multiplayer clients.
 | Texture memory | fit within 2 GB VRAM at high; 1 GB at low |
 | Build size | monitor Windows/Linux package growth; no mobile ceiling |
 | Audio main-thread | under 0.2 ms for music/mixer |
-| Regression | 1019 headless checks stay green; screenshot comparison per milestone |
+| Regression | 1029 headless checks stay green; screenshot comparison per milestone |
 
 ## Open decisions
 
 1. **Placeholder art:** confirm low-poly procedural art is acceptable until a budget exists.
 2. **Desktop platforms:** Windows and Linux only, or add macOS later?
-3. **FMOD SDK access:** provide the FMOD account/SDK and bank source when the audio phase starts.
+3. ~~**FMOD SDK access:**~~ Resolved: FMOD Studio is installed, the Indie licence is approved, and the 20-event placeholder bank set is authored and committed.
