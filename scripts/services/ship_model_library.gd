@@ -5,7 +5,21 @@ class_name ShipModelLibrary
 ## tools guidance in assets/art3d/ships/README.md.
 
 const PACK_PATH := "res://assets/art3d/ships/ship_pack.glb"
+const FACTION_PACK_PATH := "res://assets/art3d/ships/faction_pack.glb"
 const PACK_PREFIX := "pack_ship_"
+
+const PIRATE_MODELS := {
+	"s": "faction_ship_01",
+	"m": "faction_ship_06",
+	"l": "faction_ship_13",
+	"xl": "faction_ship_14",
+}
+
+const PATROL_MODELS := {
+	"concord": { "patrol": "faction_ship_04", "escort": "faction_ship_10" },
+	"freeholders": { "patrol": "faction_ship_15", "escort": "faction_ship_05" },
+	"syndicate": { "patrol": "faction_ship_18", "escort": "faction_ship_08" },
+}
 
 const PLAYER_MODELS := {
 	"kestrel": "pack_ship_04",
@@ -36,8 +50,11 @@ const SIZE_MODELS := {
 const SIZE_LENGTH := { "s": 3.2, "m": 4.8, "l": 7.0, "xl": 10.0 }
 
 static var _template: Node3D
+static var _faction_template: Node3D
 static var _available := false
+static var _faction_available := false
 static var _checked := false
+static var _faction_checked := false
 
 
 static func available() -> bool:
@@ -58,10 +75,34 @@ static func release() -> void:
 	_template = null
 	_available = false
 	_checked = false
+	if _faction_template != null and is_instance_valid(_faction_template):
+		_faction_template.free()
+	_faction_template = null
+	_faction_available = false
+	_faction_checked = false
 
 
 static func ship_model(size_id: String, seed_text: String = "") -> Node3D:
 	return _instantiate(_pick_for_size(size_id, seed_text.hash()), size_id)
+
+
+static func hostile_model(size_id: String, seed_text: String = "") -> Node3D:
+	var key := size_id if size_id in PIRATE_MODELS else "s"
+	var model := _instantiate_faction(String(PIRATE_MODELS[key]), key)
+	if model != null:
+		return model
+	return ship_model(size_id, seed_text)
+
+
+static func faction_model(faction_id: String, role: String, size_id: String,
+		seed_text: String = "") -> Node3D:
+	var faction_key := faction_id if faction_id in PATROL_MODELS else "concord"
+	var role_key := role if role in ["patrol", "escort"] else "patrol"
+	var entries: Dictionary = PATROL_MODELS[faction_key]
+	var model := _instantiate_faction(String(entries.get(role_key, entries["patrol"])), size_id)
+	if model != null:
+		return model
+	return ship_model(size_id, seed_text)
 
 
 static func _pick_for_size(size_id: String, hash_value: int) -> String:
@@ -79,6 +120,18 @@ static func _instantiate(node_name: String, size_id: String) -> Node3D:
 		return null
 	var model: Node3D = source.duplicate()
 	fit_length(model, float(SIZE_LENGTH.get(size_id, 2.4)))
+	return model
+
+
+static func _instantiate_faction(node_name: String, size_id: String) -> Node3D:
+	_ensure_faction_template()
+	if not _faction_available or _faction_template == null:
+		return null
+	var source: Node3D = _faction_template.get_node_or_null(node_name)
+	if source == null:
+		return null
+	var model: Node3D = source.duplicate()
+	fit_length(model, float(SIZE_LENGTH.get(size_id, 3.2)))
 	return model
 
 
@@ -102,6 +155,18 @@ static func _ensure_template() -> void:
 	if scene is PackedScene:
 		_template = (scene as PackedScene).instantiate() as Node3D
 		_available = _template != null and _template.get_child_count() > 0
+
+
+static func _ensure_faction_template() -> void:
+	if _faction_checked:
+		return
+	_faction_checked = true
+	if not ResourceLoader.exists(FACTION_PACK_PATH):
+		return
+	var scene := load(FACTION_PACK_PATH)
+	if scene is PackedScene:
+		_faction_template = (scene as PackedScene).instantiate() as Node3D
+		_faction_available = _faction_template != null and _faction_template.get_child_count() > 0
 
 
 static func _aabb(node: Node) -> AABB:

@@ -1,0 +1,216 @@
+{
+  "source": "f01d3c1a-2c25-4176-ad53-d9d777e39b4c_0.glb",
+  "processed": "split, centered, dominant axis -> +X, simplified",
+  "texture": "embedded",
+  "ships": [
+    {
+      "id": "faction_ship_01",
+      "source_tris": 25454,
+      "parts": 26,
+      "size": [
+        0.1164,
+        0.0767,
+        0.1076
+      ],
+      "source_long_axis": "X"
+    },
+    {
+      "id": "faction_ship_02",
+      "source_tris": 17582,
+      "parts": 17,
+      "size": [
+        0.2449,
+        0.0924,
+        0.0546
+      ],
+      "source_long_axis": "X"
+    },
+    {
+      "id": "faction_ship_03",
+      "source_tris": 114937,
+      "parts": 52,
+      "size": [
+        0.2354,
+        0.3882,
+        0.1577
+      ],
+      "source_long_axis": "Y"
+    },
+    {
+      "id": "faction_ship_04",
+      "source_tris": 145954,
+      "parts": 66,
+      "size": [
+        0.5551,
+        0.1137,
+        0.1701
+      ],
+      "source_long_axis": "X"
+    },
+    {
+      "id": "faction_ship_05",
+      "source_tris": 57170,
+      "parts": 36,
+      "size": [
+        0.2767,
+        0.1332,
+        0.1164
+      ],
+      "source_long_axis": "X"
+    },
+    {
+      "id": "faction_ship_06",
+      "source_tris": 35748,
+      "parts": 19,
+      "size": [
+        0.0767,
+        0.0791,
+        0.1253
+      ],
+      "source_long_axis": "Z"
+    },
+    {
+      "id": "faction_ship_07",
+      "source_tris": 61377,
+      "parts": 30,
+      "size": [
+        0.3614,
+        0.1263,
+        0.1003
+      ],
+      "source_long_axis": "X"
+    },
+    {
+      "id": "faction_ship_08",
+      "source_tris": 27534,
+      "parts": 17,
+      "size": [
+        0.1336,
+        0.0721,
+        0.0776
+      ],
+      "source_long_axis": "X"
+    },
+    {
+      "id": "faction_ship_09",
+      "source_tris": 21566,
+      "parts": 15,
+      "size": [
+        0.1801,
+        0.0446,
+        0.1128
+      ],
+      "source_long_axis": "X"
+    },
+    {
+      "id": "faction_ship_10",
+      "source_tris": 36642,
+      "parts": 9,
+      "size": [
+        0.2193,
+        0.071,
+        0.0908
+      ],
+      "source_long_axis": "X"
+    },
+    {
+      "id": "faction_ship_11",
+      "source_tris": 80804,
+      "parts": 54,
+      "size": [
+        0.328,
+        0.0854,
+        0.213
+      ],
+      "source_long_axis": "X"
+    },
+    {
+      "id": "faction_ship_12",
+      "source_tris": 118985,
+      "parts": 40,
+      "size": [
+        0.2059,
+        0.1162,
+        0.434
+      ],
+      "source_long_axis": "Z"
+    },
+    {
+      "id": "faction_ship_13",
+      "source_tris": 108067,
+      "parts": 32,
+      "size": [
+        0.2708,
+        0.0826,
+        0.2261
+      ],
+      "source_long_axis": "X"
+    },
+    {
+      "id": "faction_ship_14",
+      "source_tris": 173589,
+      "parts": 76,
+      "size": [
+        0.5692,
+        0.119,
+        0.2569
+      ],
+      "source_long_axis": "X"
+    },
+    {
+      "id": "faction_ship_15",
+      "source_tris": 113206,
+      "parts": 45,
+      "size": [
+        0.2029,
+        0.1177,
+        0.3315
+      ],
+      "source_long_axis": "Z"
+    },
+    {
+      "id": "faction_ship_16",
+      "source_tris": 131794,
+      "parts": 49,
+      "size": [
+        0.4321,
+        0.1317,
+        0.2077
+      ],
+      "source_long_axis": "X"
+    },
+    {
+      "id": "faction_ship_17",
+      "source_tris": 93984,
+      "parts": 40,
+      "size": [
+        0.1862,
+        0.0803,
+        0.3361
+      ],
+      "source_long_axis": "Z"
+    },
+    {
+      "id": "faction_ship_18",
+      "source_tris": 72572,
+      "parts": 37,
+      "size": [
+        0.2755,
+        0.0671,
+        0.1661
+      ],
+      "source_long_axis": "X"
+    },
+    {
+      "id": "faction_ship_19",
+      "source_tris": 56542,
+      "parts": 38,
+      "size": [
+        0.2782,
+        0.077,
+        0.1229
+      ],
+      "source_long_axis": "X"
+    }
+  ]
+}

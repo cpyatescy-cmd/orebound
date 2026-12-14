@@ -19,3 +19,13 @@ bounds per ship.
 `ShipModelLibrary` maps player hulls and size classes to the pack nodes. The
 current mapping is an art-placeholder assignment, not a final hull identity.
 Replace individual nodes or the mapping when production models arrive.
+
+## Faction / pirate pack
+
+`faction_pack.glb` is the second supplied AI lineup
+(`f01d3c1a-2c25-4176-ad53-d9d777e39b4c_0.glb`). It was processed the same
+way: 19 named nodes (`faction_ship_01` … `faction_ship_19`), dominant axis
+rotated to +X, centered, simplified to 25% and packed with a shared texture.
+`faction_pack_manifest.json` records the split bounds. Combat ships use named
+aliases from `ShipModelLibrary` for pirate S/M/L/XL and faction patrols/escorts.
+

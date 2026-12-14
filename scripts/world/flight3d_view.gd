@@ -365,7 +365,16 @@ func _build_combat(node) -> Node3D:
 	var size_id := String(node.get("size_id"))
 	if not size_id in ["s", "m", "l", "xl"]:
 		size_id = "m"
-	var imported: Node3D = ShipModelLibraryScript.ship_model(size_id, String(node.get("display_name")))
+	var role := String(node.get("role"))
+	var faction_id := String(node.get("faction_id"))
+	var seed_text := String(node.get("display_name"))
+	var imported: Node3D
+	if role == "hostile":
+		imported = ShipModelLibraryScript.hostile_model(size_id, seed_text)
+	else:
+		imported = ShipModelLibraryScript.faction_model(faction_id, role, size_id, seed_text)
+	if imported == null:
+		imported = ShipModelLibraryScript.ship_model(size_id, seed_text)
 	if imported != null:
 		imported.set_meta("lift", 0.0)
 		return imported
