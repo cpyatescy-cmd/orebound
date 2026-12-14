@@ -21,6 +21,18 @@ var _sphere_mesh: SphereMesh
 var _materials: Dictionary = {}
 var _star_light: DirectionalLight3D
 var _elapsed := 0.0
+var _camera_zoom := 0.5
+var _mining_active := false
+var _mining_focus = null
+var _mining_zoom := 1.0
+var _fx_root: Node3D
+var _beam_pool: Array[MeshInstance3D] = []
+var _flash_pool: Array[MeshInstance3D] = []
+var _beam_player_material: StandardMaterial3D
+var _beam_enemy_material: StandardMaterial3D
+var _beam_index := 0
+var _flash_index := 0
+var _mining_light: OmniLight3D
 
 
 func setup(p_main: Node) -> void:
@@ -29,6 +41,7 @@ func setup(p_main: Node) -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_build_environment()
 	_build_camera()
+	_build_weapon_fx()
 	rebuild()
 	set_process(true)
 
@@ -60,9 +73,76 @@ func _process(delta: float) -> void:
 	if main == null:
 		return
 	_elapsed += delta
+	if _mining_active and (_mining_focus == null or not is_instance_valid(_mining_focus)):
+		clear_mining_focus()
 	_sync_entities()
 	_sync_player()
+	_apply_mining_visibility()
+	_update_weapon_fx()
 	_update_camera(delta)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed:
+		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
+			zoom_step(0.88)
+			get_viewport().set_input_as_handled()
+		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			zoom_step(1.14)
+			get_viewport().set_input_as_handled()
+
+
+func zoom_step(factor: float) -> void:
+	if _mining_active:
+		_mining_zoom = clampf(_mining_zoom * factor, 0.35, 2.6)
+	else:
+		_camera_zoom = clampf(_camera_zoom * factor, 0.35, 2.6)
+
+
+func set_mining_focus(asteroid) -> void:
+	_mining_focus = asteroid
+	_mining_active = asteroid != null and is_instance_valid(asteroid)
+	_mining_zoom = 1.0
+	if camera != null:
+		camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	if _mining_light == null:
+		_mining_light = OmniLight3D.new()
+		_mining_light.light_color = Color("#cfe8ff")
+		_mining_light.light_energy = 1.2
+		_mining_light.omni_range = 40.0
+		add_child(_mining_light)
+	_mining_light.visible = true
+	_apply_mining_visibility()
+
+
+func clear_mining_focus() -> void:
+	_mining_active = false
+	_mining_focus = null
+	_mining_zoom = 1.0
+	if camera != null:
+		camera.projection = Camera3D.PROJECTION_PERSPECTIVE
+	if _mining_light != null and is_instance_valid(_mining_light):
+		_mining_light.visible = false
+	_apply_mining_visibility()
+
+
+func _apply_mining_visibility() -> void:
+	if _system_root != null and is_instance_valid(_system_root):
+		_system_root.visible = not _mining_active
+	if _player_mesh != null and is_instance_valid(_player_mesh):
+		_player_mesh.visible = not _mining_active
+	if _fx_root != null and is_instance_valid(_fx_root):
+		_fx_root.visible = not _mining_active
+	var focus_key := ""
+	if _mining_active and _mining_focus != null and is_instance_valid(_mining_focus):
+		focus_key = "asteroid:" + str(_mining_focus.get_instance_id())
+	for key in _mirrors.keys():
+		var mirror = _mirrors[key]
+		if is_instance_valid(mirror):
+			mirror.visible = not _mining_active or String(key) == focus_key
+			for child in mirror.get_children():
+				if child is Label3D:
+					child.visible = not _mining_active
 
 
 func _exit_tree() -> void:
@@ -113,6 +193,159 @@ func _build_camera() -> void:
 	camera.far = 4000.0
 	camera.current = true
 	add_child(camera)
+
+
+func _build_weapon_fx() -> void:
+	_fx_root = Node3D.new()
+	_fx_root.name = "Flight3DWeaponFX"
+	add_child(_fx_root)
+	_beam_player_material = _weapon_beam_material(Color("#73e7ff"))
+	_beam_enemy_material = _weapon_beam_material(Color("#ff8a4d"))
+	var box := BoxMesh.new()
+	box.size = Vector3.ONE
+	var flash_mesh := _sphere()
+	for i in range(28):
+		var beam := MeshInstance3D.new()
+		beam.mesh = box
+		beam.material_override = _beam_player_material
+		beam.visible = false
+		beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_fx_root.add_child(beam)
+		_beam_pool.append(beam)
+	for i in range(16):
+		var flash := MeshInstance3D.new()
+		flash.mesh = flash_mesh
+		flash.material_override = _beam_player_material
+		flash.visible = false
+		flash.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_fx_root.add_child(flash)
+		_flash_pool.append(flash)
+
+
+func _weapon_beam_material(color: Color) -> StandardMaterial3D:
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.albedo_color = Color(color.r, color.g, color.b, 0.82)
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.emission_enabled = true
+	material.emission = color
+	material.emission_energy_multiplier = 6.0
+	return material
+
+
+func explosion_at(pos_2d: Vector2) -> void:
+	## 3D burst at the mirrored ship position. The 2D CPUParticles burst is
+	## hidden by the 3D view, so this is what the player sees when a ship dies.
+	if DisplayServer.get_name() == "headless":
+		return
+	var root := Node3D.new()
+	root.name = "Flight3DExplosion"
+	root.position = _to3d(pos_2d)
+	add_child(root)
+	var flash := MeshInstance3D.new()
+	flash.mesh = _sphere()
+	flash.material_override = _weapon_beam_material(Color("#ffb066"))
+	flash.scale = Vector3.ONE * 0.45
+	root.add_child(flash)
+	var light := OmniLight3D.new()
+	light.light_color = Color("#ff9a55")
+	light.light_energy = 5.0
+	light.omni_range = 7.0
+	root.add_child(light)
+	var tween := create_tween()
+	tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	tween.tween_property(flash, "scale", Vector3.ONE * 2.6, 0.5)
+	tween.parallel().tween_property(flash, "transparency", 1.0, 0.5)
+	tween.parallel().tween_property(light, "light_energy", 0.0, 0.5)
+	var particles := GPUParticles3D.new()
+	particles.amount = 44
+	particles.lifetime = 0.9
+	particles.one_shot = true
+	particles.explosiveness = 0.92
+	particles.emitting = true
+	var process := ParticleProcessMaterial.new()
+	process.direction = Vector3(1.0, 0.0, 0.0)
+	process.spread = 180.0
+	process.initial_velocity_min = 1.5
+	process.initial_velocity_max = 7.0
+	process.gravity = Vector3.ZERO
+	process.scale_min = 0.4
+	process.scale_max = 1.6
+	process.color = Color("#ff9a55")
+	particles.process_material = process
+	var spark := SphereMesh.new()
+	spark.radius = 0.06
+	spark.height = 0.12
+	spark.radial_segments = 6
+	spark.rings = 3
+	spark.surface_set_material(0, _weapon_beam_material(Color("#ffb066")))
+	particles.draw_pass_1 = spark
+	root.add_child(particles)
+	get_tree().create_timer(1.25).timeout.connect(root.queue_free)
+
+
+func _update_weapon_fx() -> void:
+	if _fx_root == null:
+		return
+	for beam in _beam_pool:
+		beam.visible = false
+	for flash in _flash_pool:
+		flash.visible = false
+	_beam_index = 0
+	_flash_index = 0
+	if _mining_active or main == null or not is_instance_valid(main.ship):
+		return
+	var shot_value = main.ship.get("_shot_time")
+	if shot_value != null and float(shot_value) > 0.0:
+		var target = main.ship.get("_shot_target")
+		var start := _to3d(main.ship.global_position) + Vector3(0.0, 0.55, 0.0)
+		if target is Vector2:
+			_draw_weapon_beam(start, _to3d(target), true)
+			_draw_weapon_flash(start, true)
+	for key in _mirrors.keys():
+		if not String(key).begins_with("combat:"):
+			continue
+		var mirror = _mirrors[key]
+		if not is_instance_valid(mirror):
+			continue
+		var source = mirror.get_meta("source", null)
+		if not is_instance_valid(source):
+			continue
+		var timer = source.get("_beam_timer")
+		if timer == null or float(timer) <= 0.0:
+			continue
+		var target = source.get("_beam_target")
+		if target is Vector2:
+			_draw_weapon_beam(mirror.position + Vector3(0.0, 0.15, 0.0),
+				_to3d(target), false)
+			_draw_weapon_flash(mirror.position, false)
+
+
+func _draw_weapon_beam(start: Vector3, finish: Vector3, player: bool) -> void:
+	if _beam_index >= _beam_pool.size():
+		return
+	var length := start.distance_to(finish)
+	if length < 0.02:
+		return
+	var beam := _beam_pool[_beam_index]
+	_beam_index += 1
+	beam.visible = true
+	beam.material_override = _beam_player_material if player else _beam_enemy_material
+	beam.position = (start + finish) * 0.5
+	var width := 0.15 if player else 0.11
+	beam.scale = Vector3(width, width, length)
+	beam.look_at(finish, Vector3.UP)
+
+
+func _draw_weapon_flash(at: Vector3, player: bool) -> void:
+	if _flash_index >= _flash_pool.size():
+		return
+	var flash := _flash_pool[_flash_index]
+	_flash_index += 1
+	flash.visible = true
+	flash.position = at
+	flash.material_override = _beam_player_material if player else _beam_enemy_material
+	flash.scale = Vector3.ONE * (0.22 if player else 0.30)
 
 
 func _build_system_backdrop() -> void:
@@ -203,6 +436,7 @@ func _sync_category(nodes: Array, category: String, builder: Callable) -> void:
 			if mirror == null:
 				continue
 			_mirrors[key] = mirror
+			mirror.set_meta("source", node)
 			add_child(mirror)
 		var p := _to3d(node.global_position)
 		var lift := float(mirror.get_meta("lift", 0.0))
@@ -224,7 +458,7 @@ func _sync_player() -> void:
 	if not is_instance_valid(_player_mesh):
 		_player_mesh = _build_player(main.ship)
 		add_child(_player_mesh)
-	_player_mesh.visible = true
+	_player_mesh.visible = not _mining_active
 	_player_mesh.position = _to3d(main.ship.global_position) + Vector3(0.0, 0.55, 0.0)
 	_player_mesh.rotation.y = -float(main.ship.global_rotation)
 
@@ -232,15 +466,26 @@ func _sync_player() -> void:
 func _update_camera(delta: float) -> void:
 	if main == null or not is_instance_valid(main.ship):
 		return
+	if _mining_active and _mining_focus != null and is_instance_valid(_mining_focus):
+		var radius := maxf(0.7, float(_mining_focus.radius) * WORLD_SCALE)
+		var center := _to3d(_mining_focus.global_position) + Vector3(0.0, radius * 0.2, 0.0)
+		var dist := maxf(6.0, radius * 8.0)
+		camera.global_position = center + Vector3(0.0, 0.0, dist)
+		camera.size = maxf(2.0, radius * 5.0) * _mining_zoom
+		camera.look_at(center, Vector3.UP)
+		if _mining_light != null:
+			_mining_light.position = center + Vector3(0.0, radius * 2.0, radius * 3.0)
+		return
 	var target := _to3d(main.ship.global_position)
 	var forward := Vector3(cos(float(main.ship.global_rotation)), 0.0,
 		sin(float(main.ship.global_rotation)))
-	var desired := target - forward * CAMERA_BACK + Vector3.UP * CAMERA_HEIGHT
+	var desired := target - forward * CAMERA_BACK * _camera_zoom \
+		+ Vector3.UP * CAMERA_HEIGHT * _camera_zoom
 	if camera.global_position.length_squared() < 0.01:
 		camera.global_position = desired
 	else:
 		camera.global_position = camera.global_position.lerp(desired, clampf(delta * 4.0, 0.0, 1.0))
-	var look := target + forward * CAMERA_LOOK_AHEAD + Vector3.UP * 0.8
+	var look := target + forward * CAMERA_LOOK_AHEAD * _camera_zoom + Vector3.UP * 0.8
 	camera.look_at(look, Vector3.UP)
 
 
@@ -297,6 +542,7 @@ func _build_asteroid(node) -> Node3D:
 		str(node.get_instance_id()))
 	if imported != null:
 		imported.set_meta("lift", radius * 0.5)
+		_add_asteroid_tag(imported, node, ore, radius)
 		return imported
 	var root := Node3D.new()
 	var mesh := MeshInstance3D.new()
@@ -305,6 +551,7 @@ func _build_asteroid(node) -> Node3D:
 	mesh.scale = Vector3(radius, radius * randf_range(0.62, 0.9), radius)
 	root.add_child(mesh)
 	root.set_meta("lift", radius * 0.5)
+	_add_asteroid_tag(root, node, ore, radius)
 	return root
 
 
@@ -315,6 +562,7 @@ func _build_large_asteroid(node) -> Node3D:
 		"large:" + str(node.get_instance_id()))
 	if imported != null:
 		imported.set_meta("lift", radius * 0.35)
+		_add_asteroid_tag(imported, node, ore, radius, true)
 		return imported
 	var root := Node3D.new()
 	var mesh := MeshInstance3D.new()
@@ -323,7 +571,49 @@ func _build_large_asteroid(node) -> Node3D:
 	mesh.scale = Vector3(radius, radius * 0.7, radius)
 	root.add_child(mesh)
 	root.set_meta("lift", radius * 0.45)
+	_add_asteroid_tag(root, node, ore, radius, true)
 	return root
+
+
+func _add_asteroid_tag(root: Node3D, node, ore: String, radius: float,
+		large: bool = false) -> void:
+	var text := ""
+	var scanned_value = node.get("scanned")
+	var visible_scanned := false
+	if scanned_value is bool:
+		visible_scanned = scanned_value
+	if large:
+		var name_label = node.get("_label")
+		if name_label is Label:
+			text = String((name_label as Label).text)
+		var status_label = node.get("_status")
+		if status_label is Label and not String((status_label as Label).text).is_empty():
+			text += "  //  " + String((status_label as Label).text)
+	if text.is_empty() and node.has_method("_tag_text"):
+		text = String(node.call("_tag_text"))
+	if text.is_empty():
+		text = "ASTEROID"
+	var volatile_value = node.get("_volatile")
+	var volatile := false
+	if volatile_value is bool:
+		volatile = volatile_value
+	var tint := Color("#7f90a8")
+	if volatile:
+		tint = Color("#ff8a5c")
+	elif visible_scanned:
+		tint = DB.item_color(ore).lightened(0.25)
+	var inverse := 1.0 / maxf(0.001, root.scale.x)
+	var label := Label3D.new()
+	label.text = text
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.no_depth_test = true
+	label.font_size = 80 if not large else 96
+	label.outline_size = 14
+	label.modulate = tint.lightened(0.18)
+	label.position = Vector3(0.0, (radius + (0.65 if large else 0.4)) * inverse, 0.0)
+	label.scale = Vector3.ONE * inverse
+	label.visibility_range_end = 140.0
+	root.add_child(label)
 
 
 func _build_station(node) -> Node3D:
@@ -378,7 +668,7 @@ func _build_station(node) -> Node3D:
 	label.no_depth_test = true
 	label.font_size = 96
 	label.outline_size = 16
-	label.modulate = tint
+	label.modulate = tint.lightened(0.18)
 	label.position = Vector3(0.0, 9.5, 0.0)
 	root.add_child(label)
 	root.set_meta("lift", 2.0)
@@ -394,7 +684,7 @@ func _add_station_label(root: Node3D, text: String, accent) -> void:
 	label.no_depth_test = true
 	label.font_size = 96
 	label.outline_size = 16
-	label.modulate = tint
+	label.modulate = tint.lightened(0.18)
 	label.position = Vector3(0.0, 8.0 * inverse, 0.0)
 	label.scale = Vector3.ONE * inverse
 	root.add_child(label)

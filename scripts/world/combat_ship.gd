@@ -356,6 +356,9 @@ func take_damage(amount: float) -> void:
 
 
 func _burst() -> void:
+	if Visuals.flight3d and main != null and main.flight3d != null:
+		main.flight3d.explosion_at(global_position)
+		return
 	var p := CPUParticles2D.new()
 	p.amount = 34
 	p.one_shot = true

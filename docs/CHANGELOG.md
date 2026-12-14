@@ -12,6 +12,12 @@
   models; Concord, Freeholder and Syndicate patrols/escorts use faction-specific models.
 - Processed the supplied environment scene into a 16-object pack used for stations, asteroid
   fields, logistics haulers, anomalies and signal buoys in the 3D view.
+- Polished the 3D presentation: asteroid ore/volatility tags, a focused 3D asteroid in the mining
+  view, surface-clamped mining-beam impacts, visible player/hostile weapon beams, 3D ship-death
+  explosions, mouse-wheel camera zoom, MSAA/anisotropic hull filtering, range scanning for nearby
+  asteroids, and wandering NPC paths with separation to stop hulls overlapping.
+- Reduced FMOD command traffic by only updating listeners, engine pitch/volume, music fades and
+  positional loops when their values actually change.
 - Integrated FMOD Studio with a 20-event placeholder bank set, semantic buses (Music/SFX/UI/
   Ambient), positional 3D events, looping engine/mining/ambience beds and explore/combat music
   crossfades. The original procedural audio remains the fallback when the extension or banks are

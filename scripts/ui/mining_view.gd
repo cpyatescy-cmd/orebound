@@ -50,6 +50,8 @@ func _ready() -> void:
 	_build_body()
 	_aim = get_viewport().get_visible_rect().size * 0.5 + Vector2(160, 0)
 	grab_focus()
+	if Visuals.flight3d and main != null and main.flight3d != null:
+		main.flight3d.set_mining_focus(asteroid)
 	set_process(true)
 
 
@@ -241,8 +243,17 @@ func _close() -> void:
 	_closing = true
 	if is_instance_valid(Audio):
 		Audio.stop_loop("mining")
+	if Visuals.flight3d and main != null and main.flight3d != null:
+		main.flight3d.clear_mining_focus()
 	if main != null and main.has_method("exit_mining_mode"):
 		main.exit_mining_mode()
+
+
+func _exit_tree() -> void:
+	if is_instance_valid(Audio):
+		Audio.stop_loop("mining")
+	if Visuals.flight3d and main != null and main.flight3d != null:
+		main.flight3d.clear_mining_focus()
 
 
 func _patch_at(pos: Vector2) -> int:
@@ -267,6 +278,31 @@ func _inside_asteroid(pos: Vector2) -> bool:
 	return pos.distance_to(_asteroid_center()) <= _asteroid_radius() * 0.98
 
 
+func _beam_impact(from: Vector2, target: Vector2) -> Vector2:
+	## Stop the mining beam on the near surface of the rock instead of letting
+	## it draw through the body to the cursor.
+	if asteroid == null or not is_instance_valid(asteroid):
+		return target
+	var center := _asteroid_center()
+	var radius := _asteroid_radius()
+	var dir := target - from
+	var a := dir.dot(dir)
+	if a < 0.0001:
+		return target
+	var offset := from - center
+	var b := 2.0 * offset.dot(dir)
+	var c := offset.dot(offset) - radius * radius
+	var disc := b * b - 4.0 * a * c
+	if disc < 0.0:
+		return target
+	var t := (-b - sqrt(disc)) / (2.0 * a)
+	if t < 0.0:
+		t = (-b + sqrt(disc)) / (2.0 * a)
+	if t < 0.0 or t > 1.0:
+		return target
+	return from + dir * t
+
+
 func _asteroid_center() -> Vector2:
 	return get_viewport().get_visible_rect().size * 0.5 + Vector2(40, 24)
 
@@ -289,6 +325,14 @@ func _input(event: InputEvent) -> void:
 		if not (_mouse_firing and _mine_rect().has_point(event.position)):
 			_aim = event.position
 		get_viewport().set_input_as_handled()
+	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_WHEEL_UP:
+		if Visuals.flight3d and main != null and main.flight3d != null:
+			main.flight3d.zoom_step(0.88)
+			get_viewport().set_input_as_handled()
+	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+		if Visuals.flight3d and main != null and main.flight3d != null:
+			main.flight3d.zoom_step(1.14)
+			get_viewport().set_input_as_handled()
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		if event.pressed and _close_rect().has_point(event.position):
 			_close()
@@ -373,7 +417,8 @@ func _scan_rect() -> Rect2:
 func _draw() -> void:
 	var vp := get_viewport().get_visible_rect().size
 	var safe := Game.display_safe_insets(vp)
-	draw_rect(Rect2(Vector2.ZERO, vp), Color(0.008, 0.015, 0.028, 0.985))
+	draw_rect(Rect2(Vector2.ZERO, vp),
+		Color(0.008, 0.015, 0.028, 0.28 if Visuals.flight3d else 0.985))
 	# Scanline grid
 	for i in range(1, 8):
 		var y := vp.y * float(i) / 8.0
@@ -396,33 +441,34 @@ func _draw() -> void:
 func _draw_asteroid(vp: Vector2) -> void:
 	var center := _asteroid_center()
 	var radius := _asteroid_radius()
-	var body := Color(0.46, 0.44, 0.41)
-	if asteroid != null and is_instance_valid(asteroid) and asteroid.scanned:
-		body = body.lerp(DB.item_color(asteroid.ore_id), 0.35)
-	var pts := PackedVector2Array()
-	for p in _body_points:
-		pts.append(center + p.rotated(_spin) * radius)
-	draw_colored_polygon(pts, body.darkened(0.20))
-	var outline := pts.duplicate()
-	outline.append(pts[0])
-	draw_polyline(outline, body.lightened(0.38), 2.0, true)
-	# craters
-	for i in range(5):
-		var a := _spin * 0.7 + float(i) * 1.9
-		var d := (0.18 + 0.10 * float(i % 3)) * radius
-		var cp := center + Vector2(cos(a), sin(a)) * d
-		draw_circle(cp, radius * (0.06 + 0.02 * float(i % 2)), body.darkened(0.36))
-	# fractures from cutting barren stone
-	if asteroid != null and is_instance_valid(asteroid) and asteroid.instability > 0.0:
-		var cracks := maxi(1, int(ceil(asteroid.instability * 8.0)))
-		var crack_alpha := 0.22 + 0.55 * asteroid.instability
-		if asteroid.instability >= 0.75:
-			crack_alpha *= 0.72 + 0.28 * (0.5 + 0.5 * sin(_elapsed * 7.0))
-		for i in range(cracks):
-			var a := _spin * 0.5 + float(i) * 2.399
-			var from := center + Vector2(cos(a), sin(a)) * radius * 0.18
-			var to := center + Vector2(cos(a + 0.18), sin(a + 0.18)) * radius * 0.94
-			draw_line(from, to, Color(1.0, 0.55, 0.28, crack_alpha), 1.6)
+	if not Visuals.flight3d:
+		var body := Color(0.46, 0.44, 0.41)
+		if asteroid != null and is_instance_valid(asteroid) and asteroid.scanned:
+			body = body.lerp(DB.item_color(asteroid.ore_id), 0.35)
+		var pts := PackedVector2Array()
+		for p in _body_points:
+			pts.append(center + p.rotated(_spin) * radius)
+		draw_colored_polygon(pts, body.darkened(0.20))
+		var outline := pts.duplicate()
+		outline.append(pts[0])
+		draw_polyline(outline, body.lightened(0.38), 2.0, true)
+		# craters
+		for i in range(5):
+			var a := _spin * 0.7 + float(i) * 1.9
+			var d := (0.18 + 0.10 * float(i % 3)) * radius
+			var cp := center + Vector2(cos(a), sin(a)) * d
+			draw_circle(cp, radius * (0.06 + 0.02 * float(i % 2)), body.darkened(0.36))
+		# fractures from cutting barren stone
+		if asteroid != null and is_instance_valid(asteroid) and asteroid.instability > 0.0:
+			var cracks := maxi(1, int(ceil(asteroid.instability * 8.0)))
+			var crack_alpha := 0.22 + 0.55 * asteroid.instability
+			if asteroid.instability >= 0.75:
+				crack_alpha *= 0.72 + 0.28 * (0.5 + 0.5 * sin(_elapsed * 7.0))
+			for i in range(cracks):
+				var a := _spin * 0.5 + float(i) * 2.399
+				var from := center + Vector2(cos(a), sin(a)) * radius * 0.18
+				var to := center + Vector2(cos(a + 0.18), sin(a + 0.18)) * radius * 0.94
+				draw_line(from, to, Color(1.0, 0.55, 0.28, crack_alpha), 1.6)
 	# patches
 	if asteroid != null and is_instance_valid(asteroid):
 		var active_hit := _patch_at(_aim)
@@ -450,30 +496,31 @@ func _draw_asteroid(vp: Vector2) -> void:
 	# crosshair / mining laser
 	var target := _aim
 	var from := Vector2(vp.x * 0.5, vp.y - 34.0)
+	var impact := _beam_impact(from, target)
 	var glow := clampf(_beam_glow, 0.0, 1.0)
 	var pulse := 0.5 + 0.5 * sin(_beam_pulse)
 	# Idle targeting line stays faint; firing replaces it with a layered beam.
-	draw_line(from, target, Color(0.32, 0.85, 1.0, 0.18 + 0.22 * glow), 1.2)
+	draw_line(from, impact, Color(0.32, 0.85, 1.0, 0.18 + 0.22 * glow), 1.2)
 	if glow > 0.01:
 		var flare := glow * (0.70 + 0.30 * pulse)
-		draw_line(from, target, Color(0.18, 0.60, 1.0, 0.10 * glow), 14.0 * glow + 5.0)
-		draw_line(from, target, Color(0.35, 0.85, 1.0, 0.30 * glow), 6.0 * glow + 2.0)
-		draw_line(from, target, Color(0.88, 0.98, 1.0, 0.90 * glow), 1.4 + 1.6 * glow)
+		draw_line(from, impact, Color(0.18, 0.60, 1.0, 0.10 * glow), 14.0 * glow + 5.0)
+		draw_line(from, impact, Color(0.35, 0.85, 1.0, 0.30 * glow), 6.0 * glow + 2.0)
+		draw_line(from, impact, Color(0.88, 0.98, 1.0, 0.90 * glow), 1.4 + 1.6 * glow)
 		# Muzzle bloom.
 		draw_circle(from, 10.0 + 10.0 * glow, Color(0.30, 0.78, 1.0, 0.18 * glow))
 		draw_arc(from, 13.0 + 9.0 * glow, 0.0, TAU, 28, Color(0.70, 0.95, 1.0, 0.80 * glow), 2.0)
-		# Impact flare and rotating sparks.
-		draw_circle(target, 9.0 + 10.0 * glow + 9.0 * _impact_flash, Color(1.0, 0.72, 0.32, 0.16 * glow))
-		draw_arc(target, 15.0 + 10.0 * glow + 12.0 * _impact_flash, 0.0, TAU, 36,
+		# Impact flare and rotating sparks, clamped to the rock surface.
+		draw_circle(impact, 9.0 + 10.0 * glow + 9.0 * _impact_flash, Color(1.0, 0.72, 0.32, 0.16 * glow))
+		draw_arc(impact, 15.0 + 10.0 * glow + 12.0 * _impact_flash, 0.0, TAU, 36,
 			Color(1.0, 0.88, 0.55, 0.85 * flare), 2.0)
 		for i in range(10):
 			var ang := _beam_pulse * 0.8 + float(i) * TAU / 10.0
 			var inner := 12.0 + 6.0 * sin(_beam_pulse * 1.7 + float(i))
 			var outer := inner + 6.0 + 14.0 * glow * (0.35 + 0.65 * absf(sin(_beam_pulse * 2.1 + float(i))))
 			var dir := Vector2(cos(ang), sin(ang))
-			draw_line(target + dir * inner, target + dir * outer, Color(1.0, 0.80, 0.45, 0.75 * glow), 1.6)
+			draw_line(impact + dir * inner, impact + dir * outer, Color(1.0, 0.80, 0.45, 0.75 * glow), 1.6)
 		if _extract_pulse > 0.01:
-			draw_arc(target, 18.0 + (1.0 - _extract_pulse) * 36.0, 0.0, TAU, 36,
+			draw_arc(impact, 18.0 + (1.0 - _extract_pulse) * 36.0, 0.0, TAU, 36,
 				Color(1.0, 0.90, 0.50, _extract_pulse * 0.85), 2.2)
 	# Crosshair reticle.
 	draw_circle(target, 10.0, Color(0.32, 0.85, 1.0, 0.25))

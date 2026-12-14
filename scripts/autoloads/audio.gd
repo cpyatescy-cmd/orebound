@@ -66,6 +66,12 @@ var _fmod_music_combat: Object
 var _fmod_loops: Dictionary = {}
 var _fmod_music_mix := 0.0
 var _fmod_engine_volume := 0.0
+var _fmod_last_listener := Transform3D()
+var _fmod_last_engine_volume := -1.0
+var _fmod_last_engine_pitch := -1.0
+var _fmod_last_engine_transform := Transform3D()
+var _fmod_last_music_explore := -1.0
+var _fmod_last_music_combat := -1.0
 
 const MUSIC_CHORDS := [
 	[55.00, 65.41, 82.41, 110.00],
@@ -268,7 +274,8 @@ func start_loop(kind: String, source = null) -> void:
 		event.call("set_3d_attributes", _fmod_transform(source))
 	event.set("volume", 1.0)
 	event.call("start")
-	_fmod_loops[kind] = { "event": event, "source": source }
+	_fmod_loops[kind] = { "event": event, "source": source,
+		"last": source if source is Vector2 else null }
 
 
 func stop_loop(kind: String) -> void:
@@ -325,7 +332,10 @@ func _fmod_listener_transform() -> Transform3D:
 
 
 func _update_fmod(delta: float) -> void:
-	_fmod_server.call("set_listener_transform3d", 0, _fmod_listener_transform())
+	var listener := _fmod_listener_transform()
+	if not listener.is_equal_approx(_fmod_last_listener):
+		_fmod_server.call("set_listener_transform3d", 0, listener)
+		_fmod_last_listener = listener
 	_update_fmod_engine(delta)
 	_update_fmod_music(delta)
 	for kind in _fmod_loops.keys():
@@ -334,8 +344,10 @@ func _update_fmod(delta: float) -> void:
 		if event == null:
 			_fmod_loops.erase(kind)
 			continue
-		if kind in FMOD_3D_KINDS:
-			event.call("set_3d_attributes", _fmod_transform(data.get("source")))
+		var source = data.get("source")
+		if kind in FMOD_3D_KINDS and source is Vector2 and data.get("last") != source:
+			event.call("set_3d_attributes", _fmod_transform(source))
+			data["last"] = source
 	_cleanup_fmod_oneshots()
 
 
@@ -358,9 +370,16 @@ func _update_fmod_engine(delta: float) -> void:
 			target += 0.12
 		pitch = lerpf(0.78, 1.28, t)
 	_fmod_engine_volume = lerpf(_fmod_engine_volume, target, clampf(delta * 4.0, 0.0, 1.0))
-	_fmod_engine.set("volume", _fmod_engine_volume)
-	_fmod_engine.set("pitch", pitch)
-	_fmod_engine.call("set_3d_attributes", _fmod_listener_transform())
+	if absf(_fmod_engine_volume - _fmod_last_engine_volume) > 0.01:
+		_fmod_engine.set("volume", _fmod_engine_volume)
+		_fmod_last_engine_volume = _fmod_engine_volume
+	if absf(pitch - _fmod_last_engine_pitch) > 0.01:
+		_fmod_engine.set("pitch", pitch)
+		_fmod_last_engine_pitch = pitch
+	var listener := _fmod_listener_transform()
+	if not listener.is_equal_approx(_fmod_last_engine_transform):
+		_fmod_engine.call("set_3d_attributes", listener)
+		_fmod_last_engine_transform = listener
 
 
 func _update_fmod_music(delta: float) -> void:
@@ -368,9 +387,15 @@ func _update_fmod_music(delta: float) -> void:
 	_fmod_music_mix = lerpf(_fmod_music_mix, target, clampf(delta * 0.8, 0.0, 1.0))
 	var level := 1.0 if music_enabled else 0.0
 	if _fmod_music_explore != null:
-		_fmod_music_explore.set("volume", (1.0 - _fmod_music_mix) * 0.55 * level)
+		var explore_volume := (1.0 - _fmod_music_mix) * 0.55 * level
+		if absf(explore_volume - _fmod_last_music_explore) > 0.01:
+			_fmod_music_explore.set("volume", explore_volume)
+			_fmod_last_music_explore = explore_volume
 	if _fmod_music_combat != null:
-		_fmod_music_combat.set("volume", _fmod_music_mix * 0.65 * level)
+		var combat_volume := _fmod_music_mix * 0.65 * level
+		if absf(combat_volume - _fmod_last_music_combat) > 0.01:
+			_fmod_music_combat.set("volume", combat_volume)
+			_fmod_last_music_combat = combat_volume
 
 
 func _cleanup_fmod_oneshots() -> void:

@@ -89,8 +89,9 @@ The graphics-phase1 3D track targets desktop only; Android and mobile export wer
 | `W` / `S` | Thrust / retro-brake |
 | `A` / `D` | Rotate |
 | `E` | Open the mining view for a nearby asteroid |
-| `R` | Scan ore, signals, anomalies or cargo |
+| `R` | Scan nearby asteroids from range, signals, anomalies or cargo |
 | `Space` | Fire at the nearest hostile in range |
+| Mouse wheel | Zoom the 3D flight and mining cameras |
 | `F` | Dock at a station |
 | `J` | Jump from a portal (direct with a Star Map destination, otherwise choose a system) |
 | `B` | Deploy an outpost kit or anchor a mining platform |

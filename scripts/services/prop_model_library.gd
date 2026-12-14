@@ -80,11 +80,31 @@ static func _instantiate(node_name: String, target_length: float) -> Node3D:
 	if source == null:
 		return null
 	var model: Node3D = source.duplicate()
+	_apply_material_filtering(model)
 	var aabb := _aabb(model)
 	var longest: float = maxf(aabb.size.x, maxf(aabb.size.y, aabb.size.z))
 	if longest > 0.0001:
 		model.scale = Vector3.ONE * (target_length / longest)
 	return model
+
+
+static func _apply_material_filtering(model: Node3D) -> void:
+	for child in model.find_children("*", "MeshInstance3D", true, false):
+		var instance := child as MeshInstance3D
+		if instance == null or instance.mesh == null:
+			continue
+		var mesh: Mesh = instance.mesh.duplicate()
+		for surface in range(mesh.get_surface_count()):
+			var material = mesh.surface_get_material(surface)
+			if material is BaseMaterial3D:
+				var copy := (material as BaseMaterial3D).duplicate() as BaseMaterial3D
+				copy.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+				mesh.surface_set_material(surface, copy)
+		instance.mesh = mesh
+		if instance.material_override is BaseMaterial3D:
+			var override := (instance.material_override as BaseMaterial3D).duplicate() as BaseMaterial3D
+			override.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+			instance.material_override = override
 
 
 static func _ensure_template() -> void:

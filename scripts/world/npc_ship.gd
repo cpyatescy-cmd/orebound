@@ -108,13 +108,32 @@ func _station_pos() -> Vector2:
 
 
 func _move_to(point: Vector2, delta: float, arrive: float = 28.0) -> bool:
-	var to := point - global_position
+	var wobble := Vector2(cos(_t * 0.65 + float(get_instance_id() % 17)),
+		sin(_t * 0.51 + float(get_instance_id() % 11))) * 22.0
+	var to := point + wobble - global_position
 	var dist := to.length()
 	if dist <= arrive:
 		return true
-	global_position += to / dist * minf(SPEED * delta, dist)
+	var step := minf(SPEED * delta, dist)
+	var avoid := _separation()
+	if avoid.length_squared() > 0.0001:
+		global_position += (to.normalized() + avoid).normalized() * step
+	else:
+		global_position += to / dist * step
 	rotation = lerp_angle(rotation, to.angle(), clampf(delta * 3.0, 0.0, 1.0))
 	return false
+
+
+func _separation() -> Vector2:
+	var push := Vector2.ZERO
+	for other in get_tree().get_nodes_in_group("npc_ships"):
+		if other == self or not is_instance_valid(other):
+			continue
+		var diff: Vector2 = global_position - other.global_position
+		var distance := diff.length()
+		if distance > 0.001 and distance < 95.0:
+			push += diff.normalized() * ((95.0 - distance) / 95.0)
+	return push.limit_length(1.2)
 
 
 func _orbit_point() -> Vector2:
@@ -265,6 +284,9 @@ func take_damage(amount: float) -> void:
 
 
 func _burst() -> void:
+	if Visuals.flight3d and main != null and main.flight3d != null:
+		main.flight3d.explosion_at(global_position)
+		return
 	var p := CPUParticles2D.new()
 	p.amount = 22
 	p.one_shot = true

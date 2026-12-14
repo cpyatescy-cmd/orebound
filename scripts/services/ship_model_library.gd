@@ -119,6 +119,7 @@ static func _instantiate(node_name: String, size_id: String) -> Node3D:
 	if source == null:
 		return null
 	var model: Node3D = source.duplicate()
+	_apply_material_filtering(model)
 	fit_length(model, float(SIZE_LENGTH.get(size_id, 2.4)))
 	return model
 
@@ -131,8 +132,30 @@ static func _instantiate_faction(node_name: String, size_id: String) -> Node3D:
 	if source == null:
 		return null
 	var model: Node3D = source.duplicate()
+	_apply_material_filtering(model)
 	fit_length(model, float(SIZE_LENGTH.get(size_id, 3.2)))
 	return model
+
+
+static func _apply_material_filtering(model: Node3D) -> void:
+	## The pack texture is a dense 2048 atlas. Force trilinear/anisotropic
+	## sampling on the per-instance copies so hulls stay crisp at close zoom.
+	for child in model.find_children("*", "MeshInstance3D", true, false):
+		var instance := child as MeshInstance3D
+		if instance == null or instance.mesh == null:
+			continue
+		var mesh: Mesh = instance.mesh.duplicate()
+		for surface in range(mesh.get_surface_count()):
+			var material = mesh.surface_get_material(surface)
+			if material is BaseMaterial3D:
+				var copy := (material as BaseMaterial3D).duplicate() as BaseMaterial3D
+				copy.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+				mesh.surface_set_material(surface, copy)
+		instance.mesh = mesh
+		if instance.material_override is BaseMaterial3D:
+			var override := (instance.material_override as BaseMaterial3D).duplicate() as BaseMaterial3D
+			override.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+			instance.material_override = override
 
 
 static func fit_length(model: Node3D, target_length: float) -> void:

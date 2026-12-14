@@ -1348,7 +1348,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			return
 		if event.is_action_pressed("help"):
-			Game.toast.emit("W/S thrust  A/D turn  E mine  R scan  F dock  J jump  SPACE fire  P autopilot  ESC menu", Color("#4fd1ff"))
+			Game.toast.emit("W/S thrust  A/D turn  E mine  R scan  F dock  J jump  SPACE fire  WHEEL zoom  P autopilot  ESC menu", Color("#4fd1ff"))
 			get_viewport().set_input_as_handled()
 			return
 	if _jump_open and event.is_action_pressed("pause"):
@@ -3294,6 +3294,8 @@ func _scan_nearby() -> void:
 	if site != null and is_instance_valid(site):
 		_resolve_anomaly(site)
 		return
+	if _scan_nearby_asteroids(scan_reach):
+		return
 	var t: Asteroid = ship.mining_target
 	if t == null or not is_instance_valid(t):
 		_scan_large_asteroid()
@@ -3319,6 +3321,37 @@ func _scan_nearby() -> void:
 		var blast := t.burst_damage_at(ship.global_position.distance_to(t.global_position))
 		text += "  |  VOLATILE  ~%d HULL AT THIS RANGE" % int(ceil(blast))
 	Game.toast.emit(text, ACCENT)
+
+
+func _scan_nearby_asteroids(scan_reach: float) -> bool:
+	var candidates: Array = []
+	for asteroid in asteroids:
+		if not is_instance_valid(asteroid) or asteroid.scanned:
+			continue
+		var distance: float = ship.global_position.distance_to(asteroid.global_position) - asteroid.radius
+		if distance <= scan_reach:
+			candidates.append({ "node": asteroid, "distance": distance })
+	if candidates.is_empty():
+		return false
+	candidates.sort_custom(func(a, b): return float(a["distance"]) < float(b["distance"]))
+	var scanned := 0
+	for entry in candidates:
+		if scanned >= 3:
+			break
+		var asteroid = entry["node"]
+		if not is_instance_valid(asteroid):
+			continue
+		asteroid.mark_scanned()
+		Game.mark_asteroid_scanned(Game.current_system, asteroid.asteroid_id,
+			asteroid.scan_snapshot())
+		scanned += 1
+	if scanned <= 0:
+		return false
+	Game.toast.emit("SCAN COMPLETE  //  %d ASTEROID%s  //  BASIC ORE DATA SYNCED" % [
+		scanned, "" if scanned == 1 else "S"], ACCENT)
+	if is_instance_valid(Audio):
+		Audio.play("scan")
+	return true
 
 
 func _scan_signal_node(node) -> void:
@@ -3776,6 +3809,22 @@ func _shot_tick() -> void:
 				_mining_view._mouse_firing = true
 				_mining_view._beam_glow = 1.0
 				_mining_view._aim = _mining_view._asteroid_center() + Vector2(80, 0)
+	if _shot_combat and _shot_frames == 40 and is_instance_valid(ship):
+		var hostile = null
+		for candidate in combat_ships:
+			if is_instance_valid(candidate) and String(candidate.get("role")) == "hostile":
+				hostile = candidate
+				break
+		if hostile != null:
+			ship.set("_shot_time", 1.2)
+			ship.set("_shot_target", hostile.global_position)
+			hostile.set("_beam_timer", 1.2)
+			hostile.set("_beam_target", ship.global_position)
+	if _shot_combat and _shot_frames == 80:
+		for candidate in combat_ships:
+			if is_instance_valid(candidate) and String(candidate.get("role")) == "hostile":
+				candidate.take_damage(99999.0)
+				break
 	if _shot_dock and _shot_frames == 38 and not _shot_npc_factory:
 		# Give the preview an active timed build so the progress UI is visible.
 		Game.add_item_force("coal", 12)
