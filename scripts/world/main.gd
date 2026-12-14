@@ -400,6 +400,8 @@ func _build_main_menu() -> void:
 	)
 	var report_btn := _menu_button(v, "REPORT A BUG", Color("#ffcf6b"))
 	report_btn.pressed.connect(_open_bug_report)
+	var menu_credits := _menu_button(v, "CREDITS", Color("#7f90a8"))
+	menu_credits.pressed.connect(_open_credits)
 	if Reports.pending_count() > 0:
 		var pending := _menu_label(v, "QUEUED REPORTS  //  %d waiting to upload" % Reports.pending_count(), 10, Color("#ffcf6b"))
 		pending.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

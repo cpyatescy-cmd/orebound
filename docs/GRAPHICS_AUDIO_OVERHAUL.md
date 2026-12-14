@@ -161,8 +161,8 @@ Current integration:
    into `Master`, `SFX`, `Music`, `UI` and `Ambient` banks under
    `assets/audio/fmod/banks/Desktop`.
 4. Positional events use the ship's planar position mirrored into the 3D scene. The engine loop
-   follows ship speed; mining and station ambience are looping positional beds; explore/combat
-   music crossfade on `Game.in_combat`.
+   follows ship speed; mining, station ambience and nearby-anomaly hum are looping positional
+   beds; explore/combat music crossfade on `Game.in_combat`.
 5. The FMOD logo is shown at startup and the FMOD/Firelight credit is in the pause-menu **CREDITS**
    panel, as required by the licence.
 6. `tools/fmod/build_banks.ps1` regenerates the placeholder WAVs, rewrites the project and builds
