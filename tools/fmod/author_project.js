@@ -70,6 +70,9 @@
     clear("Bank");
     clear("MixerGroup");
     clear("AudioFile");
+    clear("AudioTable");
+    clear("DataFile");
+    clear("Asset");
     clear("Snapshot");
     clear("Tag");
     clear("EffectPreset");

@@ -45,6 +45,10 @@ if ($LASTEXITCODE -ne 0) {
 }
 
 Write-Host "Building Desktop banks..."
+foreach ($unused in @("Assets\Haptics", "AudioTable")) {
+    $path = Join-Path $project $unused
+    if (Test-Path $path) { Remove-Item -Recurse -Force $path }
+}
 & $cli -build -platforms "Desktop" $projectFile
 if ($LASTEXITCODE -ne 0) { throw "FMOD bank build failed." }
 
