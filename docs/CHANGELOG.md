@@ -6,6 +6,8 @@
   export was dropped; releases now build Windows and Linux only.
 - Added an experimental 3D flight presentation (`--flight3d` or the **VIEW** option) that mirrors
   the existing 2D simulation into a procedural 3D scene with a chase camera, lighting and outlines.
+- Processed the supplied AI ship lineup into a 17-ship pack (split, centered, +X forward,
+  simplified, shared texture) and integrated it into the 3D flight view.
 - Set the presentation direction to true 3D with a desktop-only procedural placeholder pass until
   an art budget exists, and selected FMOD/Wwise-class middleware for the audio overhaul.
 - Rebalanced galaxy generation: new galaxies spread generated systems across tiers 0-8 so the list

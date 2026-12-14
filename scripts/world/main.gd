@@ -5386,6 +5386,8 @@ func _run_selftest() -> void:
 	failures += _expect(not bool(Game.settings.get("flight_3d", true)), "3D view setting toggles off")
 	Game.settings["flight_3d"] = flight_before
 	failures += _expect(not VisualAssets.has("ships/__missing__"), "missing visual assets fall back")
+	failures += _expect(ResourceLoader.exists("res://assets/art3d/ships/ship_pack.glb"),
+		"AI ship model pack is available")
 	var probe := GradientTexture2D.new()
 	probe.width = 4
 	probe.height = 4

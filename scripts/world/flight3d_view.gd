@@ -3,6 +3,7 @@ extends Node3D
 ## Forward+ Node3D scene without touching simulation, saves, combat or networking.
 ## Enabled with --flight3d or Game.settings["flight_3d"].
 
+const ShipModelLibraryScript := preload("res://scripts/services/ship_model_library.gd")
 const WORLD_SCALE := 0.035
 const CAMERA_BACK := 40.0
 const CAMERA_HEIGHT := 55.0
@@ -61,6 +62,12 @@ func _process(delta: float) -> void:
 	_sync_entities()
 	_sync_player()
 	_update_camera(delta)
+
+
+func _exit_tree() -> void:
+	## Release the cached unpacked template when the 3D view is disabled so no
+	## off-tree mesh instances survive the scene change.
+	ShipModelLibraryScript.release()
 
 
 func _build_environment() -> void:
@@ -241,6 +248,13 @@ func _to3d(p: Vector2) -> Vector3:
 
 
 func _build_player(ship: Node) -> Node3D:
+	var ship_id := String(ship.get("ship_id"))
+	var size_id := String(DB.ship_data(ship_id).get("size", "s"))
+	var imported: Node3D = ShipModelLibraryScript.player_model(ship_id, size_id)
+	if imported != null:
+		imported.name = "Player3D"
+		imported.set_meta("lift", 0.0)
+		return imported
 	var root := Node3D.new()
 	root.name = "Player3D"
 	var color = ship.get("accent")
@@ -348,6 +362,13 @@ func _build_station(node) -> Node3D:
 
 
 func _build_combat(node) -> Node3D:
+	var size_id := String(node.get("size_id"))
+	if not size_id in ["s", "m", "l", "xl"]:
+		size_id = "m"
+	var imported: Node3D = ShipModelLibraryScript.ship_model(size_id, String(node.get("display_name")))
+	if imported != null:
+		imported.set_meta("lift", 0.0)
+		return imported
 	var root := Node3D.new()
 	var color = node.get("color")
 	var hull := MeshInstance3D.new()
@@ -362,6 +383,10 @@ func _build_combat(node) -> Node3D:
 
 
 func _build_npc(node) -> Node3D:
+	var imported: Node3D = ShipModelLibraryScript.ship_model("m", String(node.get("display_name")))
+	if imported != null:
+		imported.set_meta("lift", 0.0)
+		return imported
 	var root := Node3D.new()
 	var color = node.get("color")
 	var hull := MeshInstance3D.new()
