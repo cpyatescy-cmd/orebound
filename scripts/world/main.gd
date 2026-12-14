@@ -5390,6 +5390,8 @@ func _run_selftest() -> void:
 		"AI ship model pack is available")
 	failures += _expect(ResourceLoader.exists("res://assets/art3d/ships/faction_pack.glb"),
 		"AI faction/pirate model pack is available")
+	failures += _expect(ResourceLoader.exists("res://assets/art3d/environment/env_pack.glb"),
+		"AI environment/prop model pack is available")
 	var probe := GradientTexture2D.new()
 	probe.width = 4
 	probe.height = 4

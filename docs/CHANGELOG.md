@@ -10,6 +10,8 @@
   simplified, shared texture) and integrated it into the 3D flight view.
 - Processed the supplied pirate/faction lineup into a 19-ship pack. Pirates use S/M/L/XL
   models; Concord, Freeholder and Syndicate patrols/escorts use faction-specific models.
+- Processed the supplied environment scene into a 16-object pack used for stations, asteroid
+  fields, logistics haulers, anomalies and signal buoys in the 3D view.
 - Set the presentation direction to true 3D with a desktop-only procedural placeholder pass until
   an art budget exists, and selected FMOD/Wwise-class middleware for the audio overhaul.
 - Rebalanced galaxy generation: new galaxies spread generated systems across tiers 0-8 so the list

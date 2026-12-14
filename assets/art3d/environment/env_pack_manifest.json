@@ -1,0 +1,183 @@
+{
+  "source": "569150c7-8cba-4c45-a7b6-ca5cc0d271a2_0.glb",
+  "processed": "split, centered, dominant axis -> +X, simplified",
+  "texture": "embedded",
+  "ships": [
+    {
+      "id": "env_prop_01",
+      "source_tris": 20044,
+      "parts": 79,
+      "size": [
+        0.0585,
+        0.0983,
+        0.0602
+      ],
+      "source_long_axis": "Y"
+    },
+    {
+      "id": "env_prop_02",
+      "source_tris": 3406,
+      "parts": 3,
+      "size": [
+        0.0332,
+        0.0314,
+        0.0308
+      ],
+      "source_long_axis": "X"
+    },
+    {
+      "id": "env_prop_03",
+      "source_tris": 322863,
+      "parts": 221,
+      "size": [
+        0.3116,
+        0.1801,
+        0.5269
+      ],
+      "source_long_axis": "Z"
+    },
+    {
+      "id": "env_prop_04",
+      "source_tris": 222452,
+      "parts": 92,
+      "size": [
+        0.2815,
+        0.1909,
+        0.4148
+      ],
+      "source_long_axis": "Z"
+    },
+    {
+      "id": "env_prop_05",
+      "source_tris": 119656,
+      "parts": 96,
+      "size": [
+        0.1976,
+        0.1718,
+        0.306
+      ],
+      "source_long_axis": "Z"
+    },
+    {
+      "id": "env_prop_06",
+      "source_tris": 10000,
+      "parts": 10,
+      "size": [
+        0.0624,
+        0.0548,
+        0.0633
+      ],
+      "source_long_axis": "Z"
+    },
+    {
+      "id": "env_prop_07",
+      "source_tris": 121571,
+      "parts": 113,
+      "size": [
+        0.2568,
+        0.1868,
+        0.3525
+      ],
+      "source_long_axis": "Z"
+    },
+    {
+      "id": "env_prop_08",
+      "source_tris": 13346,
+      "parts": 3,
+      "size": [
+        0.0761,
+        0.1004,
+        0.0765
+      ],
+      "source_long_axis": "Y"
+    },
+    {
+      "id": "env_prop_09",
+      "source_tris": 16914,
+      "parts": 6,
+      "size": [
+        0.067,
+        0.0688,
+        0.0634
+      ],
+      "source_long_axis": "Y"
+    },
+    {
+      "id": "env_prop_10",
+      "source_tris": 189760,
+      "parts": 134,
+      "size": [
+        0.3445,
+        0.0923,
+        0.3501
+      ],
+      "source_long_axis": "Z"
+    },
+    {
+      "id": "env_prop_11",
+      "source_tris": 14572,
+      "parts": 6,
+      "size": [
+        0.0619,
+        0.0719,
+        0.0634
+      ],
+      "source_long_axis": "Y"
+    },
+    {
+      "id": "env_prop_12",
+      "source_tris": 270835,
+      "parts": 170,
+      "size": [
+        0.3927,
+        0.2016,
+        0.2933
+      ],
+      "source_long_axis": "X"
+    },
+    {
+      "id": "env_prop_13",
+      "source_tris": 67030,
+      "parts": 43,
+      "size": [
+        0.1343,
+        0.136,
+        0.1362
+      ],
+      "source_long_axis": "Z"
+    },
+    {
+      "id": "env_prop_14",
+      "source_tris": 65602,
+      "parts": 31,
+      "size": [
+        0.156,
+        0.1241,
+        0.1876
+      ],
+      "source_long_axis": "Z"
+    },
+    {
+      "id": "env_prop_15",
+      "source_tris": 7080,
+      "parts": 3,
+      "size": [
+        0.0426,
+        0.0423,
+        0.0445
+      ],
+      "source_long_axis": "Z"
+    },
+    {
+      "id": "env_prop_16",
+      "source_tris": 4988,
+      "parts": 2,
+      "size": [
+        0.033,
+        0.0327,
+        0.0354
+      ],
+      "source_long_axis": "Z"
+    }
+  ]
+}

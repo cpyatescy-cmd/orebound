@@ -4,6 +4,7 @@ extends Node3D
 ## Enabled with --flight3d or Game.settings["flight_3d"].
 
 const ShipModelLibraryScript := preload("res://scripts/services/ship_model_library.gd")
+const PropModelLibraryScript := preload("res://scripts/services/prop_model_library.gd")
 const WORLD_SCALE := 0.035
 const CAMERA_BACK := 40.0
 const CAMERA_HEIGHT := 55.0
@@ -65,9 +66,10 @@ func _process(delta: float) -> void:
 
 
 func _exit_tree() -> void:
-	## Release the cached unpacked template when the 3D view is disabled so no
+	## Release the cached unpacked templates when the 3D view is disabled so no
 	## off-tree mesh instances survive the scene change.
 	ShipModelLibraryScript.release()
+	PropModelLibraryScript.release()
 
 
 func _build_environment() -> void:
@@ -182,6 +184,9 @@ func _sync_entities() -> void:
 	_sync_category(main.npcs, "npc", Callable(self, "_build_npc"))
 	_sync_category(main.anomalies, "anomaly", Callable(self, "_build_anomaly"))
 	_sync_category(main.cargo_drops, "cargo", Callable(self, "_build_cargo"))
+	_sync_category(main.logistics_ships, "logistics", Callable(self, "_build_logistics"))
+	_sync_category(main.signal_nodes, "signal", Callable(self, "_build_signal"))
+	_sync_category(main._jump_portals, "portal", Callable(self, "_build_portal"))
 
 
 func _sync_category(nodes: Array, category: String, builder: Callable) -> void:
@@ -286,11 +291,17 @@ func _build_player(ship: Node) -> Node3D:
 
 
 func _build_asteroid(node) -> Node3D:
-	var root := Node3D.new()
 	var radius := maxf(0.35, float(node.radius) * WORLD_SCALE)
+	var ore := String(node.ore_id)
+	var imported: Node3D = PropModelLibraryScript.asteroid(ore, radius * 2.0,
+		str(node.get_instance_id()))
+	if imported != null:
+		imported.set_meta("lift", radius * 0.5)
+		return imported
+	var root := Node3D.new()
 	var mesh := MeshInstance3D.new()
 	mesh.mesh = _sphere()
-	mesh.material_override = _material(DB.item_color(String(node.ore_id)), 0.0, 0.08, 0.92)
+	mesh.material_override = _material(DB.item_color(ore), 0.0, 0.08, 0.92)
 	mesh.scale = Vector3(radius, radius * randf_range(0.62, 0.9), radius)
 	root.add_child(mesh)
 	root.set_meta("lift", radius * 0.5)
@@ -298,11 +309,17 @@ func _build_asteroid(node) -> Node3D:
 
 
 func _build_large_asteroid(node) -> Node3D:
-	var root := Node3D.new()
 	var radius := maxf(1.0, float(node.radius) * WORLD_SCALE)
+	var ore := String(node.ore_id)
+	var imported: Node3D = PropModelLibraryScript.asteroid(ore, radius * 2.0,
+		"large:" + str(node.get_instance_id()))
+	if imported != null:
+		imported.set_meta("lift", radius * 0.35)
+		return imported
+	var root := Node3D.new()
 	var mesh := MeshInstance3D.new()
 	mesh.mesh = _sphere()
-	mesh.material_override = _material(DB.item_color(String(node.ore_id)), 0.0, 0.05, 0.95)
+	mesh.material_override = _material(DB.item_color(ore), 0.0, 0.05, 0.95)
 	mesh.scale = Vector3(radius, radius * 0.7, radius)
 	root.add_child(mesh)
 	root.set_meta("lift", radius * 0.45)
@@ -310,6 +327,13 @@ func _build_large_asteroid(node) -> Node3D:
 
 
 func _build_station(node) -> Node3D:
+	var visual := String(node.get("visual"))
+	var tier := String(node.get("tier"))
+	var imported: Node3D = PropModelLibraryScript.station(visual, tier, String(node.station_name))
+	if imported != null:
+		_add_station_label(imported, String(node.station_name), node.get("accent"))
+		imported.set_meta("lift", 0.0)
+		return imported
 	var root := Node3D.new()
 	var accent = node.get("accent")
 	var tint: Color = accent if accent is Color else Color("#4fd1ff")
@@ -361,6 +385,21 @@ func _build_station(node) -> Node3D:
 	return root
 
 
+func _add_station_label(root: Node3D, text: String, accent) -> void:
+	var tint: Color = accent if accent is Color else Color("#4fd1ff")
+	var inverse := 1.0 / maxf(0.001, root.scale.x)
+	var label := Label3D.new()
+	label.text = text.to_upper()
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.no_depth_test = true
+	label.font_size = 96
+	label.outline_size = 16
+	label.modulate = tint
+	label.position = Vector3(0.0, 8.0 * inverse, 0.0)
+	label.scale = Vector3.ONE * inverse
+	root.add_child(label)
+
+
 func _build_combat(node) -> Node3D:
 	var size_id := String(node.get("size_id"))
 	if not size_id in ["s", "m", "l", "xl"]:
@@ -409,6 +448,10 @@ func _build_npc(node) -> Node3D:
 
 
 func _build_anomaly(node) -> Node3D:
+	var imported: Node3D = PropModelLibraryScript.anomaly(String(node.get("anomaly_id")))
+	if imported != null:
+		imported.set_meta("lift", 0.0)
+		return imported
 	var root := Node3D.new()
 	var color = node.get("color")
 	var tint: Color = color if color is Color else Color("#c79cff")
@@ -431,6 +474,36 @@ func _build_cargo(node) -> Node3D:
 	root.add_child(mesh)
 	root.set_meta("lift", 0.5)
 	return root
+
+
+func _build_logistics(node) -> Node3D:
+	var imported: Node3D = PropModelLibraryScript.hauler(str(node.get_instance_id()))
+	if imported != null:
+		imported.set_meta("lift", 0.0)
+		return imported
+	return _build_npc(node)
+
+
+func _build_signal(node) -> Node3D:
+	var imported: Node3D = PropModelLibraryScript.buoy(String(node.display_name))
+	if imported != null:
+		imported.set_meta("lift", 0.0)
+		return imported
+	var root := Node3D.new()
+	var mesh := MeshInstance3D.new()
+	mesh.mesh = _sphere()
+	mesh.scale = Vector3.ONE * 0.7
+	mesh.material_override = _material(Color("#4fd1ff"), 2.0, 0.1, 0.3)
+	root.add_child(mesh)
+	return root
+
+
+func _build_portal(_node) -> Node3D:
+	var imported: Node3D = PropModelLibraryScript.station("transit", "hub", "portal")
+	if imported != null:
+		imported.set_meta("lift", 0.0)
+		return imported
+	return Node3D.new()
 
 
 func _hull() -> Mesh:
