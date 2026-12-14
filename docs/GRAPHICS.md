@@ -1,7 +1,8 @@
 # Graphics direction investigation: toward photorealism
 
-> For the combined graphics, audio and engine assessment, see
-> [GRAPHICS_AUDIO_OVERHAUL.md](GRAPHICS_AUDIO_OVERHAUL.md).
+> **Superseded:** on 2026-12-14 the project chose true 3D, dropped Android and selected
+> Forward+ on desktop. See [GRAPHICS_AUDIO_OVERHAUL.md](GRAPHICS_AUDIO_OVERHAUL.md). This page is
+> retained as the original 2.5D feasibility study.
 
 An engineering and production assessment of moving Orebound's look closer to
 photorealism. This is a feasibility study, not a commitment: the recommended path

@@ -1,4 +1,7 @@
-# Orebound - Android
+# Orebound - Android (archived)
+
+> Android and mobile export were dropped from the graphics-phase1 3D track on
+> 2026-12-14. This guide is retained for the 2D `main` branch and for reference.
 
 ![Mobile touch layout](preview_mobile.png)
 

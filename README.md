@@ -2,8 +2,8 @@
 
 [![CI](https://github.com/cpyatescy-cmd/orebound/actions/workflows/ci.yml/badge.svg)](https://github.com/cpyatescy-cmd/orebound/actions/workflows/ci.yml)
 [![Latest release](https://img.shields.io/github/v/release/cpyatescy-cmd/orebound?include_prereleases&label=release)](https://github.com/cpyatescy-cmd/orebound/releases)
-[![Godot](https://img.shields.io/badge/Godot-4.7-478cbf?logo=godotengine&logoColor=white)](https://godotengine.org)
-[![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20Linux%20%7C%20Android-lightgrey)](docs/MOBILE.md)
+[![Godot](https://img.shields.io/badge/Godot-4.8-478cbf?logo=godotengine&logoColor=white)](https://godotengine.org)
+[![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20Linux-lightgrey)](https://github.com/cpyatescy-cmd/orebound/releases)
 
 **Mine. Refine. Build. Fly.** A top-down space mining and factory sandbox built with Godot 4.
 
@@ -60,12 +60,12 @@ being tuned and the story is still growing.
 
 ### Play a release
 
-Download the latest Windows, Linux or Android asset from
+Download the latest Windows or Linux asset from
 [Releases](https://github.com/cpyatescy-cmd/orebound/releases).
 
 ### Run from source
 
-Requires **Godot 4.7.2**.
+Requires **Godot 4.8**.
 
 ```powershell
 git clone https://github.com/cpyatescy-cmd/orebound.git
@@ -76,7 +76,7 @@ cd orebound
 ```
 
 On Linux or macOS, run Godot directly with `godot --path .`, or use PowerShell if installed.
-Mobile setup and exports are covered in [docs/MOBILE.md](docs/MOBILE.md).
+The graphics-phase1 3D track targets desktop only; Android and mobile export were dropped.
 
 ## Controls
 
@@ -109,16 +109,15 @@ Mobile setup and exports are covered in [docs/MOBILE.md](docs/MOBILE.md).
 | [docs/MULTIPLAYER.md](docs/MULTIPLAYER.md) | Co-op/versus, the dedicated server, data mods and platform planning |
 | [docs/REPORTING.md](docs/REPORTING.md) | In-game bug reports, crash capture and upload transports |
 | [docs/AUTOMATION.md](docs/AUTOMATION.md) | Anonymous report relay, issue triage, autofix, daily feature email and nightly/weekly releases |
-| [docs/MOBILE.md](docs/MOBILE.md) | Android build workflow |
 
 ## Project status
 
-Orebound is a public alpha at **0.4alpha9**.
+Orebound is a public alpha at **0.4alpha9** on the graphics-phase1 3D track.
 
-- The headless suite currently runs **978 checks with 0 failures**.
+- The headless suite currently runs **1013 checks with 0 failures**.
 - CI runs on every push and pull request.
-- A nightly prerelease builds Windows, Linux and Android.
-- A weekly versioned release bumps the alpha number and publishes the same platform set.
+- A nightly prerelease builds Windows and Linux.
+- A weekly versioned release bumps the alpha number and publishes the desktop set.
 - A daily feature digest is posted to a GitHub digest issue and emailed to the owner.
 - The repository is public and accepts anonymous crash and bug reports through the in-game
   reporter and the public relay.
@@ -153,7 +152,7 @@ scripts/world/         Flight, asteroids, stations, combat, story and world buil
 scripts/ui/            HUD, station, factory, star map, touch and mining views
 scripts/services/      Save, contract, economy, exploration and outfitting services
 data/                  Items, recipes, ships, skills, systems, balance and reporting config
-docs/                  Gameplay, development, mobile, reporting and roadmap documentation
+docs/                  Gameplay, development, graphics, reporting and roadmap documentation
 .github/workflows/     CI, issue triage, autofix, feature email and nightly/weekly releases
 tools/report_relay/    Cloudflare Worker for anonymous client reports
 ```
@@ -163,5 +162,5 @@ The full tree, save locations and extension points are in
 
 ## Credits
 
-Design and code for this project. Built with [Godot Engine 4.7.2](https://godotengine.org)
+Design and code for this project. Built with [Godot Engine 4.8](https://godotengine.org)
 (MIT licence).

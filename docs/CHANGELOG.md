@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Upgraded the graphics-phase1 track to Godot 4.8 and the Forward+ renderer. Android/mobile
+  export was dropped; releases now build Windows and Linux only.
+- Set the presentation direction to true 3D with a desktop-only procedural placeholder pass until
+  an art budget exists, and selected FMOD/Wwise-class middleware for the audio overhaul.
 - Rebalanced galaxy generation: new galaxies spread generated systems across tiers 0-8 so the list
   no longer has a single tier-0 and tier-1 entry. Tiers 0-4 gain core systems with matching risk
   and jump unlocks instead of appearing only once.

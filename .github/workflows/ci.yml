@@ -27,7 +27,7 @@ jobs:
           path: |
             /tmp/orebound-godot
             ~/.local/share/godot/export_templates
-          key: godot-${{ runner.os }}-${{ vars.GODOT_VERSION || '4.7.2' }}
+          key: godot-${{ runner.os }}-${{ vars.GODOT_VERSION || '4.8' }}
       - name: Install Godot headless
         run: bash scripts/ci/install_godot.sh
       - name: Import the project

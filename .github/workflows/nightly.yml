@@ -66,7 +66,7 @@ jobs:
           path: |
             /tmp/orebound-godot
             ~/.local/share/godot/export_templates
-          key: godot-${{ runner.os }}-${{ vars.GODOT_VERSION || '4.7.2' }}
+          key: godot-${{ runner.os }}-${{ vars.GODOT_VERSION || '4.8' }}
       - name: Install Godot headless
         run: bash scripts/ci/install_godot.sh
       - name: Import the project
@@ -78,65 +78,30 @@ jobs:
     needs: test
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    env:
-      ANDROID_HOME: /usr/local/lib/android/sdk
-      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
     steps:
       - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.checkout_ref || github.ref }}
-      - uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: "17"
-      - name: Install Android packages
-        run: |
-          SDKMANAGER="$(find "$ANDROID_HOME" -path '*/bin/sdkmanager' | head -n1)"
-          yes | "$SDKMANAGER" --licenses > /dev/null || true
-          "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.1" > /dev/null
       - name: Cache Godot and export templates
         uses: actions/cache@v6
         with:
           path: |
             /tmp/orebound-godot
             ~/.local/share/godot/export_templates
-          key: godot-${{ runner.os }}-${{ vars.GODOT_VERSION || '4.7.2' }}
+          key: godot-${{ runner.os }}-${{ vars.GODOT_VERSION || '4.8' }}
       - name: Install Godot headless
         run: bash scripts/ci/install_godot.sh
       - name: Import the project
         run: godot --headless --path . --import
-      - name: Export Windows, Linux and Android
+      - name: Export Windows and Linux
         env:
           ASSET_PREFIX: ${{ inputs.asset_prefix || 'Orebound-nightly' }}
-          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          ANDROID_KEYSTORE_USER: ${{ vars.ANDROID_KEYSTORE_USER || 'orebound' }}
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD || 'orebound' }}
         run: |
           set -euo pipefail
           mkdir -p builds/nightly
           godot --headless --path . --export-release "Windows Desktop" "builds/nightly/${ASSET_PREFIX}-windows.exe"
           godot --headless --path . --export-release "Linux" "builds/nightly/${ASSET_PREFIX}-linux.x86_64"
-          if [ -n "${ANDROID_KEYSTORE_BASE64:-}" ]; then
-            mkdir -p builds/keys
-            printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 -d > builds/keys/orebound-release.keystore
-            export GODOT_ANDROID_KEYSTORE_RELEASE_PATH="$PWD/builds/keys/orebound-release.keystore"
-            export GODOT_ANDROID_KEYSTORE_RELEASE_USER="$ANDROID_KEYSTORE_USER"
-            export GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD="$ANDROID_KEYSTORE_PASSWORD"
-            godot --headless --path . --export-release "Android" "builds/nightly/${ASSET_PREFIX}-android.apk"
-          else
-            mkdir -p "$HOME/.android"
-            if [ ! -f "$HOME/.android/debug.keystore" ]; then
-              keytool -genkeypair -keystore "$HOME/.android/debug.keystore" \
-                -storepass android -alias androiddebugkey -keypass android \
-                -keyalg RSA -keysize 2048 -validity 10000 \
-                -dname "CN=Android Debug,O=Android,C=US"
-            fi
-            export GODOT_ANDROID_KEYSTORE_DEBUG_PATH="$HOME/.android/debug.keystore"
-            export GODOT_ANDROID_KEYSTORE_DEBUG_USER="androiddebugkey"
-            export GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD="android"
-            godot --headless --path . --export-debug "Android" "builds/nightly/${ASSET_PREFIX}-android-debug.apk"
-          fi
-      - name: Upload desktop and Android artifacts
+      - name: Upload desktop artifacts
         uses: actions/upload-artifact@v7
         with:
           name: nightly-desktop
@@ -185,9 +150,8 @@ jobs:
           - Workflow run: ${RUN_URL}
           - Headless suite: passed (see the test job)
 
-          Android is signed with the release keystore when the repository secrets
-          \`ANDROID_KEYSTORE_BASE64\` and \`ANDROID_KEYSTORE_PASSWORD\` are configured;
-          otherwise it is a debug-signed APK.
+          Windows and Linux desktop builds are attached. Android and mobile targets are
+          not part of the graphics-phase1 3D track.
           EOF
           FLAGS=()
           if [ "${PRERELEASE:-true}" = "true" ]; then

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-VERSION="${GODOT_VERSION:-4.7.2}"
+VERSION="${GODOT_VERSION:-4.8}"
 BASE="https://github.com/godotengine/godot/releases/download/${VERSION}-stable"
 BIN_NAME="Godot_v${VERSION}-stable_linux.x86_64"
 TEMPLATE_DIR="${HOME}/.local/share/godot/export_templates/${VERSION}.stable"

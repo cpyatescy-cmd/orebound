@@ -114,19 +114,13 @@ provider, set `AUTOFIX_PROVIDER=api` and add `AUTOFIX_API_KEY`.
 
 `.github/workflows/nightly.yml` runs daily at 03:00 UTC and on manual dispatch:
 
-1. installs Godot 4.7.2 and export templates on Ubuntu;
+1. installs Godot 4.8 and export templates on Ubuntu;
 2. runs the full headless suite and stops if any check fails;
-3. exports Windows, Linux and Android;
+3. exports Windows and Linux;
 4. creates a `nightly-YYYYMMDD-HHMM` prerelease with a SHA-256 manifest.
 
-Android uses the release keystore when these secrets are present, otherwise it falls back
-to a debug-signed APK:
-
-| Name | Kind | Purpose |
-| --- | --- | --- |
-| `ANDROID_KEYSTORE_BASE64` | secret | base64 of `orebound-release.keystore` |
-| `ANDROID_KEYSTORE_PASSWORD` | secret | store/key password |
-| `ANDROID_KEYSTORE_USER` | variable | key alias, default `orebound` |
+Android and mobile builds were removed from the graphics-phase1 3D track. Only Windows and
+Linux desktop artifacts are attached.
 
 ## Daily feature email
 
@@ -163,10 +157,10 @@ Without these secrets the digest issue is used instead.
 1. runs `scripts/ci/bump_version.py` to increment the alpha number (or applies an exact
    `version` input such as `0.4alpha`);
 2. updates `project.godot`, `Game.VERSION`, the selftest version check,
-   `export_presets.cfg`, `README.md`, `docs/MOBILE.md`, `VERSION` and `docs/CHANGELOG.md`;
+   `export_presets.cfg`, `README.md`, `VERSION` and `docs/CHANGELOG.md`;
 3. commits and pushes the bump to `main`;
 4. calls the reusable release build with the new tag and asset prefix;
-5. publishes the versioned Windows, Linux and Android assets. A dispatch can set
+5. publishes the versioned Windows and Linux assets. A dispatch can set
    `make_latest` and clear the prerelease flag to publish it as the repository's latest
    release.
 
@@ -178,14 +172,14 @@ The nightly workflow remains daily; the weekly workflow is the versioned release
 
 - compiles the Python automation scripts;
 - installs Godot headless;
-- runs the full 883-check suite.
+- runs the full 1013-check suite.
 
 ## Release download counts
 
 `.github/workflows/release-downloads.yml` runs every six hours and on manual dispatch. It
 reads `download_count` for every asset on every release and rewrites
 [`docs/RELEASE_DOWNLOADS.md`](RELEASE_DOWNLOADS.md), committing the table when counts change.
-This is the durable per-file download counter for installers, APKs and archives.
+This is the durable per-file download counter for desktop installers and archives.
 
 ## Repository settings
 
