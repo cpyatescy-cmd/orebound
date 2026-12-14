@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4alpha11 — weekly release
+
+Automated weekly build.
+
 ## 0.4alpha10 — alpha release
 
 - Rebalanced galaxy generation: new galaxies spread generated systems across tiers 0-8 so the list
