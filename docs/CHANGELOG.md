@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Added a thrust-reactive 3D engine plume to the player ship: while the engine is under thrust,
+  layered additive exhaust cones extend and flicker behind the hull and the engine glow/light
+  brightens, then fade out when coasting.
 - Destroying the last hostile now immediately clears the combat lock so docking and the mining
   view are available again without waiting out the ten-second hold timer. The active refining
   or fabrication job is now pinned above the scrolling recipe list with a live progress bar and

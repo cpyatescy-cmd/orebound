@@ -65,6 +65,12 @@ var _nav_marker: Node3D
 var _nav_marker_rings: Array = []
 var _nav_marker_beam: MeshInstance3D
 var _nav_marker_label: Label3D
+var _player_plume_root: Node3D
+var _player_plume_layers: Array = []
+var _player_engine_glow: MeshInstance3D
+var _player_engine_glow_size := 0.1
+var _player_engine_light: OmniLight3D
+var _player_thrust_amount := 0.0
 
 
 func setup(p_main: Node) -> void:
@@ -113,6 +119,7 @@ func _process(delta: float) -> void:
 		clear_mining_focus()
 	_sync_entities()
 	_sync_player()
+	_update_player_plume(delta)
 	_update_nav_marker(delta)
 	_apply_mining_visibility()
 	if _mining_active and _mining_focus != null and is_instance_valid(_mining_focus) \
@@ -983,6 +990,131 @@ func _to3d(p: Vector2) -> Vector3:
 	return Vector3(p.x, 0.0, p.y) * WORLD_SCALE
 
 
+func _plume_material(color: Color, alpha: float) -> StandardMaterial3D:
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	material.albedo_color = Color(color.r, color.g, color.b, alpha)
+	material.disable_receive_shadows = true
+	return material
+
+
+func _attach_player_engine(root: Node3D, engine_origin: Vector3, hull_length: float) -> void:
+	## Idle engine glow plus a layered additive exhaust plume that only appears
+	## while the ship's engine is under thrust.
+	var engine_color := Color("#6fe7ff")
+	_player_plume_root = null
+	_player_plume_layers.clear()
+	_player_engine_glow = null
+	_player_engine_light = null
+	_player_thrust_amount = 0.0
+	var glow := MeshInstance3D.new()
+	glow.mesh = _sphere()
+	_player_engine_glow_size = maxf(0.06, hull_length * 0.09)
+	glow.material_override = _material(engine_color, 3.2, 0.0, 0.25)
+	glow.position = engine_origin + Vector3(-_player_engine_glow_size * 0.35, 0.0, 0.0)
+	glow.scale = Vector3.ONE * _player_engine_glow_size * 0.7
+	glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(glow)
+	_player_engine_glow = glow
+	var light := OmniLight3D.new()
+	light.light_color = engine_color
+	light.light_energy = 0.30
+	light.omni_range = maxf(1.0, hull_length * 0.9)
+	light.position = engine_origin + Vector3(-_player_engine_glow_size, 0.0, 0.0)
+	root.add_child(light)
+	_player_engine_light = light
+	var plume_root := Node3D.new()
+	plume_root.name = "EnginePlume"
+	plume_root.position = engine_origin
+	plume_root.visible = false
+	root.add_child(plume_root)
+	_player_plume_root = plume_root
+	var cone_mesh := CylinderMesh.new()
+	cone_mesh.top_radius = 0.04
+	cone_mesh.bottom_radius = 0.5
+	cone_mesh.height = 1.0
+	cone_mesh.radial_segments = 14
+	cone_mesh.rings = 1
+	var specs := [
+		{"width": 0.22, "length": 0.80, "alpha": 0.30,
+			"color": engine_color.lerp(Color("#2a7dff"), 0.32)},
+		{"width": 0.125, "length": 0.56, "alpha": 0.55,
+			"color": engine_color.lightened(0.18)},
+		{"width": 0.058, "length": 0.34, "alpha": 0.84,
+			"color": Color("#ecfeff")},
+	]
+	var index := 0
+	for spec in specs:
+		var layer_color: Color = spec["color"]
+		var layer_alpha := float(spec["alpha"])
+		var material := _plume_material(layer_color, layer_alpha)
+		var layer := MeshInstance3D.new()
+		layer.mesh = cone_mesh
+		layer.material_override = material
+		layer.rotation = Vector3(0.0, 0.0, PI * 0.5)
+		layer.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		layer.visible = false
+		plume_root.add_child(layer)
+		_player_plume_layers.append({
+			"node": layer,
+			"width": hull_length * float(spec["width"]),
+			"length": hull_length * float(spec["length"]),
+			"color": layer_color,
+			"alpha": layer_alpha,
+			"material": material,
+			"index": index,
+		})
+		index += 1
+
+
+func _update_player_plume(delta: float) -> void:
+	var thrusting := false
+	if main != null and is_instance_valid(main.ship):
+		var raw_thrust = main.ship.get("thrusting")
+		if raw_thrust is bool:
+			thrusting = bool(raw_thrust)
+	_player_thrust_amount = move_toward(_player_thrust_amount,
+		1.0 if thrusting else 0.0, delta * (8.0 if thrusting else 5.0))
+	var wave := sin(_elapsed * 38.0)
+	if _player_engine_light != null and is_instance_valid(_player_engine_light):
+		_player_engine_light.light_energy = lerpf(0.30, 2.6, _player_thrust_amount) \
+			* (0.92 + 0.08 * wave)
+	if _player_engine_glow != null and is_instance_valid(_player_engine_glow):
+		var pulse := 1.0 + 0.06 * sin(_elapsed * 22.0) * _player_thrust_amount
+		var glow_scale := lerpf(0.7, 1.55, _player_thrust_amount) * pulse
+		_player_engine_glow.scale = Vector3.ONE * _player_engine_glow_size * glow_scale
+	if _player_plume_root == null or not is_instance_valid(_player_plume_root):
+		return
+	var visible := _player_thrust_amount > 0.015 and not _mining_active
+	_player_plume_root.visible = visible
+	if not visible:
+		return
+	var flicker := 0.86 + 0.14 * sin(_elapsed * 47.0) + 0.06 * sin(_elapsed * 23.0 + 1.7)
+	for layer in _player_plume_layers:
+		var node = layer.get("node")
+		if node == null or not is_instance_valid(node):
+			continue
+		var layer_index := int(layer.get("index", 0))
+		var layer_fade := 1.0 - 0.12 * float(layer_index)
+		var length := float(layer.get("length", 0.5)) * (0.35 + 0.65 * _player_thrust_amount) \
+			* flicker * layer_fade
+		var width := float(layer.get("width", 0.05)) * (0.78 + 0.30 * _player_thrust_amount) \
+			* (0.94 + 0.06 * sin(_elapsed * 31.0 + float(layer_index)))
+		node.visible = true
+		node.position = Vector3(-length * 0.5, 0.0, 0.0)
+		node.scale = Vector3(width, maxf(0.02, length), width)
+		var material = layer.get("material")
+		if material is StandardMaterial3D:
+			var base_color: Color = layer.get("color", Color("#6fe7ff"))
+			var base_alpha := float(layer.get("alpha", 0.4))
+			(material as StandardMaterial3D).albedo_color = Color(
+				base_color.r, base_color.g, base_color.b,
+				base_alpha * (0.30 + 0.70 * _player_thrust_amount))
+
+
 func _build_player(ship: Node) -> Node3D:
 	var ship_id := String(ship.get("ship_id"))
 	var size_id := String(DB.ship_data(ship_id).get("size", "s"))
@@ -992,19 +1124,7 @@ func _build_player(ship: Node) -> Node3D:
 		imported.set_meta("lift", 0.0)
 		var aabb := _aabb(imported)
 		var hull_length := maxf(0.2, aabb.size.x)
-		var glow_size := maxf(0.06, hull_length * 0.09)
-		var plume := MeshInstance3D.new()
-		plume.mesh = _sphere()
-		plume.scale = Vector3.ONE * glow_size * 1.25
-		plume.position = Vector3(aabb.position.x - glow_size * 0.6, 0.0, 0.0)
-		plume.material_override = _material(Color("#6fe7ff"), 3.2, 0.0, 0.25)
-		imported.add_child(plume)
-		var engine_light := OmniLight3D.new()
-		engine_light.light_color = Color("#6fe7ff")
-		engine_light.light_energy = 1.2
-		engine_light.omni_range = maxf(1.0, hull_length * 0.6)
-		engine_light.position = plume.position
-		imported.add_child(engine_light)
+		_attach_player_engine(imported, Vector3(aabb.position.x, 0.0, 0.0), hull_length)
 		return imported
 	var root := Node3D.new()
 	root.name = "Player3D"
@@ -1021,18 +1141,7 @@ func _build_player(ship: Node) -> Node3D:
 	cockpit.position = Vector3(0.2, 0.22, 0.0)
 	cockpit.material_override = _material(Color("#bff4ff"), 1.4, 0.2, 0.18)
 	root.add_child(cockpit)
-	var engine := MeshInstance3D.new()
-	engine.mesh = _sphere()
-	engine.scale = Vector3.ONE * 0.25
-	engine.position = Vector3(-1.4, 0.02, 0.0)
-	engine.material_override = _material(Color("#ff9a4a"), 3.0, 0.0, 0.2)
-	root.add_child(engine)
-	var light := OmniLight3D.new()
-	light.light_color = Color("#ffb05a")
-	light.light_energy = 1.2
-	light.omni_range = 9.0
-	light.position = Vector3(-1.4, 0.0, 0.0)
-	root.add_child(light)
+	_attach_player_engine(root, Vector3(-1.4, 0.0, 0.0), 3.8)
 	return root
 
 
