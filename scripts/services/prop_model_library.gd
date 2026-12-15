@@ -41,6 +41,7 @@ static var _buoy_template: Node3D
 static var _buoy_checked := false
 static var _available := false
 static var _checked := false
+static var _palette_cache: Dictionary = {}
 
 
 static func station(visual: String, tier: String = "", seed_text: String = "") -> Node3D:
@@ -57,6 +58,135 @@ static func asteroid(ore_id: String, diameter: float, seed_text: String = "") ->
 			return ferrous
 	var model := _pick(ASTEROID_MODELS, "%s:%s" % [ore_id, seed_text])
 	return _instantiate(model, maxf(0.7, diameter))
+
+
+static func asteroid_model_name(ore_id: String, seed_text: String = "") -> String:
+	## Mirrors asteroid() so other views can match the model used in the main 3D view.
+	if ore_id in FEROUS_ORES:
+		return _pick(FEROUS_MODELS, "%s:%s" % [ore_id, seed_text])
+	return _pick(ASTEROID_MODELS, "%s:%s" % [ore_id, seed_text])
+
+
+static func asteroid_palette(ore_id: String, seed_text: String = "") -> Dictionary:
+	## Samples the chosen main-view asteroid model's base-colour texture at its
+	## mesh UVs and returns dark/mid/light rock tones plus an accent tone.
+	var model_name := asteroid_model_name(ore_id, seed_text)
+	if _palette_cache.has(model_name):
+		return _palette_cache[model_name]
+	var palette := _sample_model_palette(model_name)
+	_palette_cache[model_name] = palette
+	return palette
+
+
+static func _sample_model_palette(model_name: String) -> Dictionary:
+	var model: Node3D = null
+	if model_name in FEROUS_MODELS:
+		model = _get_ferrous_template(model_name)
+	else:
+		_ensure_template()
+		if _template != null:
+			model = _template.get_node_or_null(model_name) as Node3D
+	if model == null:
+		return {}
+	var colors: Array = []
+	var metallic_total := 0.0
+	var roughness_total := 0.0
+	var materials_sampled := 0
+	var mesh_nodes: Array = []
+	if model is MeshInstance3D:
+		mesh_nodes.append(model)
+	mesh_nodes.append_array(model.find_children("*", "MeshInstance3D", true, false))
+	for child in mesh_nodes:
+		var instance := child as MeshInstance3D
+		if instance == null or instance.mesh == null:
+			continue
+		var mesh: Mesh = instance.mesh
+		for surface in range(mesh.get_surface_count()):
+			var material = mesh.surface_get_material(surface)
+			if not material is BaseMaterial3D:
+				continue
+			var base_material := material as BaseMaterial3D
+			var texture := base_material.albedo_texture
+			if texture == null:
+				continue
+			var image: Image = texture.get_image()
+			if image == null:
+				continue
+			if image.is_compressed():
+				image.decompress()
+			var width := image.get_width()
+			var height := image.get_height()
+			if width <= 0 or height <= 0:
+				continue
+			var arrays := mesh.surface_get_arrays(surface)
+			if arrays.size() <= Mesh.ARRAY_TEX_UV:
+				continue
+			var uvs = arrays[Mesh.ARRAY_TEX_UV]
+			if uvs == null:
+				continue
+			var indices = arrays[Mesh.ARRAY_INDEX]
+			if indices is PackedInt32Array and (indices as PackedInt32Array).size() >= 3:
+				var tri_count := (indices as PackedInt32Array).size() / 3
+				var stride := maxi(1, tri_count / 160)
+				for tri in range(0, tri_count, stride):
+					var i0 := (indices as PackedInt32Array)[tri * 3]
+					var i1 := (indices as PackedInt32Array)[tri * 3 + 1]
+					var i2 := (indices as PackedInt32Array)[tri * 3 + 2]
+					var uv: Vector2 = (Vector2(uvs[i0]) + Vector2(uvs[i1])
+						+ Vector2(uvs[i2])) / 3.0
+					var sample := _sample_texture(image, uv, width, height)
+					if sample.r + sample.g + sample.b > 0.01:
+						colors.append(sample)
+			else:
+				var stride := maxi(1, uvs.size() / 160)
+				for i in range(0, uvs.size(), stride):
+					var uv: Vector2 = uvs[i]
+					var sample := _sample_texture(image, uv, width, height)
+					if sample.r + sample.g + sample.b > 0.01:
+						colors.append(sample)
+			metallic_total += base_material.metallic
+			roughness_total += base_material.roughness
+			materials_sampled += 1
+	if colors.is_empty():
+		return {}
+	colors.sort_custom(func(a: Color, b: Color) -> bool:
+		return a.get_luminance() < b.get_luminance())
+	var count := colors.size()
+	var dark: Color = colors[clampi(int(float(count) * 0.15), 0, count - 1)]
+	var mid: Color = colors[clampi(int(float(count) * 0.50), 0, count - 1)]
+	var light: Color = colors[clampi(int(float(count) * 0.85), 0, count - 1)]
+	var accent := mid
+	var best_saturation := -1.0
+	for index in range(count / 4, count):
+		var c: Color = colors[index]
+		var high: float = maxf(c.r, maxf(c.g, c.b))
+		var low: float = minf(c.r, minf(c.g, c.b))
+		var saturation: float = (high - low) / maxf(0.001, high)
+		if saturation > best_saturation:
+			best_saturation = saturation
+			accent = c
+	var metallic_avg := metallic_total / maxf(1.0, float(materials_sampled))
+	var roughness_avg := roughness_total / maxf(1.0, float(materials_sampled))
+	if model_name in FEROUS_MODELS:
+		metallic_avg = 0.20
+		roughness_avg = 0.70
+	return {
+		"model": model_name,
+		"dark": dark,
+		"mid": mid,
+		"light": light,
+		"accent": accent,
+		"metallic": clampf(metallic_avg, 0.0, 0.45),
+		"roughness": clampf(roughness_avg, 0.45, 1.0),
+	}
+
+
+static func _sample_texture(image: Image, uv: Vector2, width: int, height: int) -> Color:
+	var u := uv.x - floorf(uv.x)
+	var v := uv.y - floorf(uv.y)
+	var px := clampi(int(u * float(width - 1)), 0, width - 1)
+	var py := clampi(int(v * float(height - 1)), 0, height - 1)
+	return image.get_pixel(px, py)
 
 
 static func hauler(seed_text: String = "") -> Node3D:
@@ -94,6 +224,7 @@ static func release() -> void:
 		_buoy_template.free()
 	_buoy_template = null
 	_buoy_checked = false
+	_palette_cache.clear()
 
 
 static func _instantiate_ferrous(ore_id: String, seed_text: String,

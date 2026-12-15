@@ -5,13 +5,20 @@ class_name MiningVoxelAsteroid
 ## across the whole 3D surface, localized hit-block destruction, and glowing
 ## fissures that spread as the asteroid's structural instability rises.
 
-const GRID := 35
+const PropModelLibraryScript := preload("res://scripts/services/prop_model_library.gd")
+const GRID := 55
 const FLATTEN := 1.15
-const ROCK_BASE := Color("#8a8276")
-const CRACK_CHAINS := 26
-const CRACK_STEPS := 9
+const ROCK_DARK_FALLBACK := Color("#463f38")
+const ROCK_MID_FALLBACK := Color("#6f665c")
+const ROCK_LIGHT_FALLBACK := Color("#948a7d")
+const CRACK_CHAINS := 32
+const CRACK_STEPS := 12
 
 var _asteroid
+var _rock_dark := ROCK_DARK_FALLBACK
+var _rock_mid := ROCK_MID_FALLBACK
+var _rock_light := ROCK_LIGHT_FALLBACK
+var _ore_blend := ROCK_MID_FALLBACK
 var _instance: MultiMeshInstance3D
 var _multimesh: MultiMesh
 var _voxels: Array = []
@@ -52,26 +59,38 @@ func build(asteroid) -> void:
 	var seed_value := int(_asteroid.asteroid_id)
 	if seed_value == 0:
 		seed_value = hash("voxel:%s" % str(_asteroid.radius))
+	var palette: Dictionary = PropModelLibraryScript.asteroid_palette(
+		String(_asteroid.ore_id), str(_asteroid.get_instance_id()))
+	if not palette.is_empty():
+		_rock_dark = palette.get("dark", _rock_dark)
+		_rock_mid = palette.get("mid", _rock_mid)
+		_rock_light = palette.get("light", _rock_light)
+		var accent: Color = palette.get("accent", _rock_mid)
+		_ore_blend = _rock_mid.lerp(accent, 0.45)
+	var phase := float(absi(seed_value) % 6283) * 0.001
 	var patches: Array = _asteroid.patches
 	for i in range(patches.size()):
 		_patch_groups[i] = []
-	# 1. Solid voxel body.
+	# 1. Solid voxel body with a smooth low-frequency shape field.
 	for cz in range(GRID):
 		for cy in range(GRID):
 			for cx in range(GRID):
-				var index := _cell_index(cx, cy, cz)
 				var nx := (float(cx) + 0.5 - float(GRID) * 0.5) / (float(GRID) * 0.5)
 				var ny := (float(cy) + 0.5 - float(GRID) * 0.5) / (float(GRID) * 0.5)
 				var nz := (float(cz) + 0.5 - float(GRID) * 0.5) / (float(GRID) * 0.5)
-				var noise := _noise(cx, cy, cz, seed_value)
 				var ellipsoid := nx * nx + ny * ny + nz * nz * FLATTEN
-				if ellipsoid > 1.0 + (noise - 0.5) * 0.16:
+				var limit := _surface_limit(nx, ny, nz, phase)
+				if ellipsoid > limit:
 					continue
+				var index := _cell_index(cx, cy, cz)
 				var pos := Vector3(nx, ny, nz) * _radius_world
+				var smooth := _surface_tone(nx, ny, nz, phase)
+				var cell_grain := _noise(cx, cy, cz, seed_value)
+				var shade := clampf(smooth * 0.88 + cell_grain * 0.12, 0.0, 1.0)
 				_voxels[index] = {
 					"pos": pos,
 					"patch": -1,
-					"shade": noise,
+					"shade": shade,
 					"rad": ellipsoid,
 					"nx": nx, "ny": ny, "nz": nz,
 				}
@@ -88,7 +107,7 @@ func build(asteroid) -> void:
 	_build_cracks(seed_value)
 	# 5. MultiMesh renderer + fissure renderer.
 	var box := BoxMesh.new()
-	box.size = Vector3(_voxel_step * 0.94, _voxel_step * 0.94, _voxel_step * 0.94)
+	box.size = Vector3(_voxel_step * 0.985, _voxel_step * 0.985, _voxel_step * 0.985)
 	_multimesh = MultiMesh.new()
 	_multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	_multimesh.use_colors = true
@@ -97,8 +116,8 @@ func build(asteroid) -> void:
 	material.albedo_color = Color.WHITE
 	material.vertex_color_use_as_albedo = true
 	material.vertex_color_is_srgb = true
-	material.roughness = 0.82
-	material.metallic = 0.08
+	material.roughness = clampf(float(palette.get("roughness", 0.82)), 0.45, 1.0)
+	material.metallic = clampf(float(palette.get("metallic", 0.10)), 0.0, 0.45)
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
 	_instance = MultiMeshInstance3D.new()
 	_instance.name = "VoxelInstances"
@@ -479,7 +498,7 @@ func _update_cracks(instability: float) -> void:
 	var clamped := clampf(instability, 0.0, 1.0)
 	var reveal := clampf(0.20 + clamped * 0.85, 0.0, 1.0)
 	var limit := maxi(1, int(ceil(float(_crack_segments.size()) * reveal)))
-	var thickness := _voxel_step * 0.14
+	var thickness := _voxel_step * 0.17
 	var transforms: Array = []
 	for i in range(mini(limit, _crack_segments.size())):
 		var segment: Dictionary = _crack_segments[i]
@@ -538,7 +557,12 @@ func _rebuild_visible() -> void:
 
 func _voxel_color(voxel: Dictionary, scanned: bool) -> Color:
 	var shade := float(voxel["shade"])
-	var variation := (shade - 0.5) * 0.16
+	var tone := clampf(shade, 0.0, 1.0)
+	var rock := _rock_mid
+	if tone < 0.5:
+		rock = _rock_dark.lerp(_rock_mid, tone * 2.0)
+	else:
+		rock = _rock_mid.lerp(_rock_light, (tone - 0.5) * 2.0)
 	var patch_index := int(voxel.get("patch", -1))
 	if patch_index >= 0:
 		var patch_data: Dictionary = _asteroid.patches[patch_index]
@@ -550,18 +574,25 @@ func _voxel_color(voxel: Dictionary, scanned: bool) -> Color:
 		var color: Color = DB.item_color(ore)
 		if not DB.item_volatile(ore).is_empty():
 			color = color.lerp(Color("#ffb36b"), 0.20)
-		if variation >= 0.0:
-			color = color.lightened(variation)
+		# Harmonise the identification colour with the main-view model palette.
+		color = color.lerp(_ore_blend, 0.24)
+		var palette_luma := _rock_mid.get_luminance()
+		var value_scale := clampf(0.70 + palette_luma * 0.65, 0.70, 1.12)
+		color = Color(color.r * value_scale, color.g * value_scale,
+			color.b * value_scale, 1.0)
+		var grain := (tone - 0.5) * 0.20
+		if grain >= 0.0:
+			color = color.lightened(grain)
 		else:
-			color = color.darkened(-variation)
+			color = color.darkened(-grain)
 		if patch_index == _hover_patch:
 			color = color.lerp(Color.WHITE, 0.28).lightened(0.10)
 		return color
-	var rock := ROCK_BASE
-	if variation >= 0.0:
-		rock = rock.lightened(variation)
+	var grain := (tone - 0.5) * 0.18
+	if grain >= 0.0:
+		rock = rock.lightened(grain)
 	else:
-		rock = rock.darkened(-variation)
+		rock = rock.darkened(-grain)
 	if patch_index >= 0:
 		if patch_index == _hover_patch:
 			rock = rock.lightened(0.27)
@@ -577,23 +608,27 @@ func _kill_voxel(index: int) -> void:
 	if _exposed_flag[index] == 1:
 		_exposed_flag[index] = 0
 	var coords: Vector3i = _cell_coords(index)
-	var offsets: Array = [
-		Vector3i(1, 0, 0), Vector3i(-1, 0, 0), Vector3i(0, 1, 0),
-		Vector3i(0, -1, 0), Vector3i(0, 0, 1), Vector3i(0, 0, -1),
-	]
-	for raw_offset in offsets:
-		var offset: Vector3i = raw_offset
-		var nx: int = coords.x + offset.x
-		var ny: int = coords.y + offset.y
-		var nz: int = coords.z + offset.z
-		if nx < 0 or ny < 0 or nz < 0 or nx >= GRID or ny >= GRID or nz >= GRID:
-			continue
-		var nidx := _cell_index(nx, ny, nz)
-		if _voxels[nidx] == null or _alive[nidx] != 1:
-			continue
-		if _exposed_flag[nidx] == 0:
-			_exposed_flag[nidx] = 1
-			_exposed_list.append(nidx)
+	var cx := coords.x
+	var cy := coords.y
+	var cz := coords.z
+	if cx > 0:
+		_expose_if_needed(index - 1)
+	if cx < GRID - 1:
+		_expose_if_needed(index + 1)
+	if cy > 0:
+		_expose_if_needed(index - GRID)
+	if cy < GRID - 1:
+		_expose_if_needed(index + GRID)
+	if cz > 0:
+		_expose_if_needed(index - GRID * GRID)
+	if cz < GRID - 1:
+		_expose_if_needed(index + GRID * GRID)
+
+
+func _expose_if_needed(index: int) -> void:
+	if _voxels[index] != null and _alive[index] == 1 and _exposed_flag[index] == 0:
+		_exposed_flag[index] = 1
+		_exposed_list.append(index)
 
 
 func _nearest_alive(candidates: Array, anchor: Vector3, patch_filter: int,
@@ -614,16 +649,15 @@ func _nearest_alive(candidates: Array, anchor: Vector3, patch_filter: int,
 
 func _is_exposed(index: int) -> bool:
 	var coords: Vector3i = _cell_coords(index)
-	for raw_offset in [Vector3i(1, 0, 0), Vector3i(-1, 0, 0), Vector3i(0, 1, 0),
-			Vector3i(0, -1, 0), Vector3i(0, 0, 1), Vector3i(0, 0, -1)]:
-		var offset: Vector3i = raw_offset
-		var nx: int = coords.x + offset.x
-		var ny: int = coords.y + offset.y
-		var nz: int = coords.z + offset.z
-		if nx < 0 or ny < 0 or nz < 0 or nx >= GRID or ny >= GRID or nz >= GRID:
-			return true
-		if _voxels[_cell_index(nx, ny, nz)] == null:
-			return true
+	if coords.x <= 0 or coords.y <= 0 or coords.z <= 0 \
+			or coords.x >= GRID - 1 or coords.y >= GRID - 1 or coords.z >= GRID - 1:
+		return true
+	if _voxels[index - 1] == null or _voxels[index + 1] == null:
+		return true
+	if _voxels[index - GRID] == null or _voxels[index + GRID] == null:
+		return true
+	if _voxels[index - GRID * GRID] == null or _voxels[index + GRID * GRID] == null:
+		return true
 	return false
 
 
@@ -695,6 +729,25 @@ func _raycast_local(origin: Vector3, direction: Vector3) -> int:
 			cell.z += step.z
 			t_next.z += t_delta.z
 	return -1
+
+
+func _surface_limit(nx: float, ny: float, nz: float, phase: float) -> float:
+	## Low-frequency smooth outline variation so the body reads as a rounded rock
+	## instead of a noisy per-voxel bump map.
+	var lump := sin(nx * 2.15 + phase) * cos(ny * 1.85 - phase * 0.6) * 0.48
+	lump += cos(ny * 2.45 + nz * 1.55 + phase * 1.2) * 0.30
+	lump += sin(nz * 2.70 + nx * 1.25 - phase * 0.8) * 0.22
+	var detail := sin(nx * 5.7 + ny * 4.9 + nz * 5.2 + phase * 1.7) * 0.016
+	return 1.0 + lump * 0.095 + detail
+
+
+func _surface_tone(nx: float, ny: float, nz: float, phase: float) -> float:
+	## Smooth shading field for subtle contiguous mottling across voxels.
+	var value := sin(nx * 5.1 + ny * 3.7 + phase * 1.9) \
+		* cos(nz * 4.3 - phase * 0.7) * 0.55
+	value += sin(nz * 7.2 - ny * 5.4 + phase * 2.3) * 0.30
+	value += cos(nx * 9.1 + ny * 8.2 - nz * 4.6 - phase) * 0.15
+	return clampf(0.5 + value * 0.5, 0.0, 1.0)
 
 
 func _noise(cx: int, cy: int, cz: int, seed_value: int) -> float:

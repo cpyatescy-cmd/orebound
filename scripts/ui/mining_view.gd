@@ -39,8 +39,17 @@ var _stone_carved := 0
 var _orbiting := false
 var _hover_patch := -1
 var _hover_hit: Dictionary = {}
+var _active_mining := false
+var _active_ore := ""
+var _active_patch := -1
+var _active_volatile := false
+var _fx_particles: Array = []
+var _mini_explosions: Array = []
+var _fx_emit_accum := 0.0
+var _fx_explosion_timer := 0.0
 var _body_points := PackedVector2Array()
 var _rng := RandomNumberGenerator.new()
+var _fx_rng := RandomNumberGenerator.new()
 var _font: Font
 
 
@@ -51,6 +60,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_font = get_theme_default_font()
 	_rng.seed = asteroid.asteroid_id if asteroid != null else 17
+	_fx_rng.seed = (asteroid.asteroid_id if asteroid != null else 17) * 37 + 911
 	_build_body()
 	_aim = get_viewport().get_visible_rect().size * 0.5 + Vector2(160, 0)
 	grab_focus()
@@ -89,6 +99,7 @@ func _process(delta: float) -> void:
 		return
 	_refresh_hover()
 	var firing := _is_firing()
+	_update_mining_activity(firing)
 	var was_firing := _last_firing
 	if firing and not _last_firing:
 		_press_flash = 1.0
@@ -110,7 +121,225 @@ func _process(delta: float) -> void:
 		_beam_glow = move_toward(_beam_glow, 0.0, delta * 6.0)
 		_heat = move_toward(_heat, 0.0, delta * 0.62)
 		_extract_acc = 0.0
+	_update_mining_fx(delta)
 	queue_redraw()
+
+
+func _update_mining_activity(firing: bool) -> void:
+	_active_mining = firing and _enter_guard <= 0.0 and not _beam_cutoff
+	_active_ore = ""
+	_active_patch = -1
+	if not _active_mining or asteroid == null or not is_instance_valid(asteroid):
+		_active_mining = false
+		_active_volatile = false
+		return
+	if _voxel_mining_active():
+		if _hover_hit.is_empty():
+			_active_mining = false
+		else:
+			var patch_index := int(_hover_hit.get("patch", -1))
+			if patch_index >= 0 and patch_index < asteroid.patches.size() \
+					and float(asteroid.patches[patch_index].get("remaining", 0.0)) > 0.0:
+				_active_patch = patch_index
+				_active_ore = String(asteroid.patches[patch_index].get("ore", ""))
+	else:
+		var patch_index := _patch_at(_aim)
+		if patch_index >= 0 and patch_index < asteroid.patches.size() \
+				and float(asteroid.patches[patch_index].get("remaining", 0.0)) > 0.0:
+			_active_patch = patch_index
+			_active_ore = String(asteroid.patches[patch_index].get("ore", ""))
+		elif not _inside_asteroid(_aim):
+			_active_mining = false
+	_active_volatile = _active_mining and not DB.item_volatile(_active_ore).is_empty()
+
+
+func _mining_impact_point() -> Vector2:
+	var vp := get_viewport().get_visible_rect().size
+	var target := _aim
+	var from := Vector2(vp.x * 0.5, vp.y - 34.0)
+	if _voxel_mining_active():
+		if not _hover_hit.is_empty():
+			return _hover_hit.get("center", target)
+		return target
+	if _patch_at(target) >= 0:
+		return target
+	return _beam_impact(from, target)
+
+
+func _update_mining_fx(delta: float) -> void:
+	if _imploding:
+		_fx_particles.clear()
+		_mini_explosions.clear()
+		return
+	var impact := _mining_impact_point()
+	if _active_mining:
+		var rate := 100.0 if _active_volatile else 82.0
+		_fx_emit_accum += rate * delta
+		var emit_count := int(_fx_emit_accum)
+		_fx_emit_accum -= float(emit_count)
+		var chip_color := _impact_chip_color()
+		for _i in range(emit_count):
+			_spawn_impact_particle(impact, chip_color)
+		if _active_volatile:
+			_fx_explosion_timer -= delta
+			if _fx_explosion_timer <= 0.0:
+				_fx_explosion_timer = _fx_rng.randf_range(0.07, 0.15)
+				_spawn_mini_explosion(impact)
+	else:
+		_fx_emit_accum = 0.0
+		_fx_explosion_timer = 0.0
+	var i := _fx_particles.size() - 1
+	while i >= 0:
+		var particle: Dictionary = _fx_particles[i]
+		var life := float(particle["life"]) - delta
+		if life <= 0.0:
+			_fx_particles.remove_at(i)
+			i -= 1
+			continue
+		var vel: Vector2 = particle["vel"]
+		if bool(particle.get("spark", false)):
+			vel *= maxf(0.0, 1.0 - delta * 1.15)
+		else:
+			vel = vel * maxf(0.0, 1.0 - delta * 1.35) \
+				+ Vector2(0.0, 185.0 * delta * float(particle.get("gravity", 0.45)))
+		particle["vel"] = vel
+		particle["pos"] = (particle["pos"] as Vector2) + vel * delta
+		particle["rot"] = float(particle.get("rot", 0.0)) \
+			+ float(particle.get("spin", 0.0)) * delta
+		particle["life"] = life
+		_fx_particles[i] = particle
+		i -= 1
+	var j := _mini_explosions.size() - 1
+	while j >= 0:
+		var explosion: Dictionary = _mini_explosions[j]
+		var age := float(explosion["age"]) + delta
+		if age >= float(explosion["dur"]):
+			_mini_explosions.remove_at(j)
+		else:
+			explosion["age"] = age
+			_mini_explosions[j] = explosion
+		j -= 1
+
+
+func _impact_chip_color() -> Color:
+	if _active_patch >= 0 and asteroid != null and is_instance_valid(asteroid) \
+			and _active_patch < asteroid.patches.size():
+		var ore := String(asteroid.patches[_active_patch].get("ore", "hematite"))
+		return DB.item_color(ore).lerp(Color("#b7ada0"), 0.35)
+	return Color("#9a9084")
+
+
+func _spawn_impact_particle(impact: Vector2, chip_color: Color) -> void:
+	var spark := _fx_rng.randf() < (0.52 if _active_volatile else 0.44)
+	if _fx_rng.randf() < 0.68:
+		var angle := _fx_rng.randf_range(-PI * 0.98, -PI * 0.02)
+		var speed := _fx_rng.randf_range(110.0, 310.0) if spark \
+			else _fx_rng.randf_range(75.0, 240.0)
+		var vel := Vector2(cos(angle), sin(angle)) * speed
+		var origin := impact + Vector2(_fx_rng.randf_range(-6.0, 6.0),
+			_fx_rng.randf_range(-6.0, 6.0))
+		var color := chip_color
+		if spark:
+			color = Color("#d4f3ff").lerp(Color("#ffe4a8"), _fx_rng.randf_range(0.0, 0.60))
+		else:
+			color = chip_color.lerp(Color("#d8cdbc"), _fx_rng.randf_range(0.10, 0.45))
+			var shade := _fx_rng.randf_range(0.85, 1.32)
+			color = Color(color.r * shade, color.g * shade, color.b * shade, 1.0)
+		var life := _fx_rng.randf_range(0.32, 0.62) if spark \
+			else _fx_rng.randf_range(0.50, 0.95)
+		_fx_particles.append({
+			"pos": origin,
+			"vel": vel,
+			"life": life,
+			"max_life": life,
+			"size": _fx_rng.randf_range(2.2, 3.8) if spark \
+				else _fx_rng.randf_range(3.5, 7.2),
+			"color": color,
+			"spark": spark,
+			"rot": _fx_rng.randf_range(0.0, TAU),
+			"spin": _fx_rng.randf_range(-9.0, 9.0),
+			"gravity": 0.35 if spark else 0.72,
+		})
+
+
+func _spawn_mini_explosion(impact: Vector2) -> void:
+	## Cosmetic only: volatile ore pops and sparks while the beam is active.
+	## Gameplay damage/heat is still handled solely by the existing burst rules.
+	var pos := impact + Vector2(_fx_rng.randf_range(-1.0, 1.0),
+		_fx_rng.randf_range(-1.0, 1.0)) * 18.0
+	if _voxel_mining_active() and _active_patch >= 0 and _fx_rng.randf() < 0.45:
+		var info: Dictionary = main.flight3d.mining_patch_screen(_active_patch)
+		if not info.is_empty():
+			var center: Vector2 = info.get("center", impact)
+			var radius: float = float(info.get("radius", 28.0))
+			var pick_angle := _fx_rng.randf_range(0.0, TAU)
+			var pick_radius := sqrt(_fx_rng.randf()) * radius * 0.72
+			pos = center + Vector2(cos(pick_angle), sin(pick_angle)) * pick_radius
+	var life := _fx_rng.randf_range(0.40, 0.64)
+	_mini_explosions.append({
+		"pos": pos,
+		"age": 0.0,
+		"dur": life,
+		"radius": _fx_rng.randf_range(16.0, 28.0),
+		"seed": _fx_rng.randf_range(0.0, TAU),
+	})
+	var burst_count := _fx_rng.randi_range(12, 18)
+	for _i in range(burst_count):
+		var angle := _fx_rng.randf_range(-PI, PI)
+		var speed := _fx_rng.randf_range(60.0, 230.0)
+		var color := Color("#ffc24d").lerp(Color("#ff4a20"),
+			_fx_rng.randf_range(0.0, 0.8))
+		var particle_life := _fx_rng.randf_range(0.24, 0.50)
+		_fx_particles.append({
+			"pos": pos,
+			"vel": Vector2(cos(angle), sin(angle)) * speed,
+			"life": particle_life,
+			"max_life": particle_life,
+			"size": _fx_rng.randf_range(1.8, 3.4),
+			"color": color,
+			"spark": true,
+			"rot": 0.0,
+			"spin": 0.0,
+			"gravity": 0.25,
+		})
+
+
+func _draw_mining_fx() -> void:
+	for raw_explosion in _mini_explosions:
+		var explosion: Dictionary = raw_explosion
+		var duration := maxf(0.01, float(explosion["dur"]))
+		var t := clampf(float(explosion["age"]) / duration, 0.0, 1.0)
+		var pos: Vector2 = explosion["pos"]
+		var radius := float(explosion["radius"])
+		var seed_angle := float(explosion["seed"])
+		var fade := 1.0 - t
+		draw_circle(pos, radius * (0.42 + 0.70 * t), Color(1.0, 0.45, 0.12, fade * 0.40))
+		draw_circle(pos, radius * (0.22 + 0.36 * t), Color(1.0, 0.82, 0.42, fade * 0.68))
+		draw_circle(pos, radius * (0.10 + 0.16 * t), Color(1.0, 0.96, 0.78, fade * 0.85))
+		draw_arc(pos, radius * (0.35 + 0.95 * t), 0.0, TAU, 22,
+			Color(1.0, 0.70, 0.28, fade * 0.95), 2.4)
+		for k in range(8):
+			var angle := seed_angle + float(k) * TAU / 8.0 + t * 0.6
+			var dir := Vector2(cos(angle), sin(angle))
+			draw_line(pos + dir * radius * 0.40, pos + dir * radius * (0.85 + 1.05 * t),
+				Color(1.0, 0.78, 0.36, fade * 0.82), 1.9)
+	for raw_particle in _fx_particles:
+		var particle: Dictionary = raw_particle
+		var max_life := maxf(0.01, float(particle["max_life"]))
+		var life_frac := clampf(float(particle["life"]) / max_life, 0.0, 1.0)
+		var pos: Vector2 = particle["pos"]
+		var color: Color = particle["color"]
+		var alpha := minf(1.0, life_frac * 1.45)
+		if bool(particle.get("spark", false)):
+			var vel: Vector2 = particle["vel"]
+			draw_line(pos, pos - vel * 0.036, Color(color.r, color.g, color.b, alpha),
+				float(particle["size"]))
+		else:
+			var size := float(particle["size"]) * (0.60 + 0.40 * life_frac)
+			draw_set_transform(pos, float(particle.get("rot", 0.0)), Vector2.ONE)
+			draw_rect(Rect2(Vector2(-size, -size) * 0.5, Vector2(size, size)),
+				Color(color.r, color.g, color.b, alpha))
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
 func _refresh_hover() -> void:
@@ -276,6 +505,9 @@ func _start_implode() -> void:
 	_implode_t = 0.0
 	_beam_glow = 0.0
 	_orbiting = false
+	_active_mining = false
+	_fx_particles.clear()
+	_mini_explosions.clear()
 	_mouse_firing = false
 	_touch_firing = false
 	_touch_index = -1
@@ -517,6 +749,7 @@ func _draw() -> void:
 	draw_string(_font, Vector2(24 + safe.x, 64 + safe.y), "TARGET LOCK  //  %s" % String(DB.system_data(Game.current_system).get("name", Game.current_system)).to_upper(),
 		HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("#7f90a8"))
 	_draw_asteroid(vp)
+	_draw_mining_fx()
 	_draw_drones(vp)
 	_draw_patch_list(vp)
 	_draw_status(vp)
@@ -609,12 +842,7 @@ func _draw_asteroid(vp: Vector2) -> void:
 	# crosshair / mining laser
 	var target := _aim
 	var from := Vector2(vp.x * 0.5, vp.y - 34.0)
-	var impact := target
-	if _voxel_mining_active():
-		if not _hover_hit.is_empty():
-			impact = _hover_hit.get("center", target)
-	elif _patch_at(target) < 0:
-		impact = _beam_impact(from, target)
+	var impact := _mining_impact_point()
 	var glow := clampf(_beam_glow, 0.0, 1.0)
 	var pulse := 0.5 + 0.5 * sin(_beam_pulse)
 	# Idle targeting line stays faint; firing replaces it with a layered beam.

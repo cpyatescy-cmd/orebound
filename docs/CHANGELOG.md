@@ -40,6 +40,11 @@
   fissure marks that spread as instability rises, and highlights the hovered ore patch in the
   world, with its name and patch-list row. Added 3D enemy ship health bars (with shield strips) and
   right-drag camera rotation in the 3D flight view.
+- Refined the 3D mining asteroid again: 55-step voxel grid with smaller, tighter blocks and a
+  smooth low-frequency body shape; rock and ore colours are now derived from the main-view
+  asteroid model selected by `PropModelLibrary` (sampled from its base-colour texture). Active
+  mining emits rock/ore chips and sparks at the laser impact point, and mining a volatile ore
+  patch adds small cosmetic-only explosions while the beam is held.
 - Integrated FMOD Studio with a 20-event placeholder bank set, semantic buses (Music/SFX/UI/
   Ambient), positional 3D events, looping engine/mining/ambience beds and explore/combat music
   crossfades. The original procedural audio remains the fallback when the extension or banks are
