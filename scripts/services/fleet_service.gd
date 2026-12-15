@@ -38,7 +38,8 @@ func fire_officer(id: String) -> bool:
 
 
 func can_commission_escort() -> bool:
-	return Game.has_skill("command1") and Game.credits >= Game.ESCORT_COST and Game.escorts.size() < 3
+	return Game.has_skill("command1") and Game.credits >= Game.ESCORT_COST \
+		and Game.escorts.size() < Game.corporation_fighter_cap()
 
 
 func commission_escort() -> bool:
@@ -46,10 +47,14 @@ func commission_escort() -> bool:
 		Game.toast.emit("Escort unavailable (command skill, credits or wing full)", Color("#ff6b6b"))
 		return false
 	Game.credits -= Game.ESCORT_COST
-	var names: Array = ["Lance", "Sabre", "Ward", "Pike"]
-	var escort_name: String = String(names[Game.escorts.size() % names.size()])
-	Game.escorts.append({ "name": escort_name, "damage": 5.0 + float(Game.escorts.size()) })
-	Game.toast.emit("Escort %s joined your wing" % escort_name, Color("#4fd1ff"))
+	var record := Game.corporation_create_commissioned_escort()
+	if record.is_empty():
+		return false
+	if Game.escorts.size() < 3:
+		record["salary"] = 45
+	Game.escorts.append(record)
+	Game.toast.emit("Escort %s joined your wing" % String(record.get("name", "Pilot")), Color("#4fd1ff"))
+	Game.corp_roster_changed.emit()
 	Game._notify()
 	return true
 
@@ -183,7 +188,7 @@ func tick_haulers(delta: float) -> void:
 
 
 func crew_upkeep() -> int:
-	var total := Game.officers.size() * 35 + Game.escorts.size() * 45 + Game.haulers.size() * 30
+	var total := Game.officers.size() * 35 + Game.corporation_payroll() + Game.haulers.size() * 30
 	total += Game.outposts * 30
 	for sid in Game.factory_state.keys():
 		total += int(Game.factory_summary(String(sid)).get("modules", 0)) * 15

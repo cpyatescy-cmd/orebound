@@ -4,11 +4,11 @@
   "economy": {
     "starting_credits": 300,
     "market_buy": 1.6,
-    "contract_reward": 1.12,
+    "contract_reward": 1.18,
     "contract_time": 1.12,
     "upkeep": 1.10,
-    "bounty": 1.12,
-    "salvage": 1.06,
+    "bounty": 1.16,
+    "salvage": 1.12,
     "refine_fee": 0.08,
     "fabricate_fee": 0.08
   },
@@ -48,5 +48,8 @@
     "patch_richness": 2.07,
     "extract_rate": 1.00,
     "volatile_heat": 0.95
+  },
+  "corporation": {
+    "mining_cycle_seconds": 900.0
   }
 }

@@ -11,7 +11,7 @@
 
 Orebound gives you a survey ship, a real industrial chemistry chain, and a frontier that reacts
 to what you build. Cut ore out of asteroids, refine it through blast furnaces, Bayer and
-Hall–Héroult aluminium, Kroll titanium and Czochralski silicon, then turn components into
+HallÃ¢â‚¬â€œHÃƒÂ©roult aluminium, Kroll titanium and Czochralski silicon, then turn components into
 ships, outposts, mining platforms and a working factory floor.
 
 The game is a public alpha. It is playable, tested and released nightly and weekly, but systems are still
@@ -31,10 +31,20 @@ being tuned and the story is still growing.
 - **Found planetary colonies** that extract ore over time, and upgrade them through three
   tiers.
 - **Command a fleet** with escort formations and screen/attack/hold standing orders.
-- **Plot multi-jump routes** and let the autopilot fold through each waypoint.
-- **Run a living economy** with faction traffic, events, price pressure, limit orders, smuggling
-  and station needs.
-- **Build a corporation** with a shared bank and chat, post escrowed player contracts,
+- **Found an NPC corporation** and recruit named fighter and mining pilots with their own
+  levels, combat styles, personalities, salary floors, morale and pay demands. Assign spare
+  hangar hulls, cycle escorts to protect miners, and defend or lose hulls to pirate ambushes
+  for good.
+- **Plot multi-jump routes** and let the autopilot warp through each waypoint with a spool-up,
+  streak tunnel and a final top-speed run that drops you 3000 units short of the hub.
+- **Run a living economy** with five faction territories, events, price pressure, territory
+  sales taxes shown as separate lines, limit orders, smuggling and station needs.
+- **Explore the frontier** for fixed, depth-scaled wreck fields, rich ore caches and abandoned
+  stations among ordinary anomalies, and trade at Rustjaw or Hollow pirate outposts.
+- **Open Cargo & Storage anywhere at a station** on desktop in a movable, resizable window
+  with grid/list views, procedural item icons, tooltips and drag-drop transfers; mobile keeps
+  the inline layout.
+- **Build a player corporation** with a shared bank and chat, post escrowed player contracts,
   trade securely through the host ledger, and contest system influence.
 - **Fly 16 hulls** across general, combat, hauling and mining classes in S/M/L/XL sizes, with
   licenses, construction and size-gated refits.
@@ -123,7 +133,7 @@ The graphics-phase1 3D track targets desktop only; Android and mobile export wer
 
 Orebound is a public alpha at **0.4alpha9** on the graphics-phase1 3D track.
 
-- The headless suite currently runs **1054 checks with 0 failures**.
+- The headless suite currently runs **1143 checks with 0 failures**.
 - CI runs on every push and pull request.
 - A nightly prerelease builds Windows and Linux.
 - A weekly versioned release bumps the alpha number and publishes the desktop set.

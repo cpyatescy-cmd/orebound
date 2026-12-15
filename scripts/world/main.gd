@@ -11,6 +11,10 @@ const ASTEROID_SPACING_MULT := 1.5
 const ASTEROID_SPACING_PAD := 80.0
 const ASTEROID_PLACEMENT_ATTEMPTS := 192
 const SPECIAL_PLACEMENT_ATTEMPTS := 96
+const WARP_SPOOL_SECONDS := 2.0
+const WARP_TUNNEL_SECONDS := 1.2
+const WARP_EXIT_DISTANCE := 3000.0
+const WARP_ARRIVAL_SECONDS := 30.0
 const STAR_FUEL_RATE_MIN := 1.5
 const STAR_FUEL_RATE_MAX := 5.0
 const ACCENT := Color("#4fd1ff")
@@ -26,6 +30,7 @@ const PiratePoiScript := preload("res://scripts/world/pirate_poi.gd")
 const SignalNodeScript := preload("res://scripts/world/signal_node.gd")
 const CargoCanisterScript := preload("res://scripts/world/cargo_canister.gd")
 const LogisticsShipScript := preload("res://scripts/world/logistics_ship.gd")
+const CorpMinerShipScript := preload("res://scripts/world/corp_miner_ship.gd")
 const BeltRingScript := preload("res://scripts/world/belt_ring.gd")
 const RemoteShipScript := preload("res://scripts/world/remote_ship.gd")
 const Flight3DViewScript := preload("res://scripts/world/flight3d_view.gd")
@@ -34,6 +39,7 @@ const SystemMapScript := preload("res://scripts/ui/system_map.gd")
 const TouchControlsScript := preload("res://scripts/ui/touch_controls.gd")
 const MiningViewScript := preload("res://scripts/ui/mining_view.gd")
 const LocalMapOverlayScript := preload("res://scripts/ui/local_map_overlay.gd")
+const WarpOverlayScript := preload("res://scripts/ui/warp_overlay.gd")
 const ModLoaderScript := preload("res://scripts/services/mod_loader.gd")
 const ContentValidatorScript := preload("res://scripts/services/content_validator.gd")
 
@@ -68,6 +74,8 @@ var pirate_pois: Array = []
 var signal_nodes: Array = []
 var combat_ships: Array = []
 var escorts: Array = []
+var corp_miner_nodes: Dictionary = {}
+var corp_ambush_hostiles: Dictionary = {}
 var logistics_ships: Array = []
 var asteroid_catalog: Dictionary = {}
 
@@ -77,6 +85,20 @@ var outpost_deployed := false
 var _pirate_spawn_timer := 25.0
 var _micro_jump: Dictionary = {}
 var _clearance_check_timer := 1.0
+var _hostile_contacts: Dictionary = {}
+var _pirate_outpost_cache: Dictionary = {}
+var _pirate_outpost_seed := -1
+var _warp_layer: CanvasLayer
+var _warp_overlay: Control
+var _warp_phase := ""
+var _warp_timer := 0.0
+var _warp_duration := 1.0
+var _warp_destination := ""
+var _warp_destination_name := ""
+var _warp_destination_point := Vector2.ZERO
+var _warp_exit_point := Vector2.ZERO
+var _warp_fade := 0.0
+var _warp_effect := 0.0
 
 var _hub: Station
 var _corona_tick := 0.0
@@ -214,6 +236,8 @@ func _ready() -> void:
 	Game.pirate_ambush.connect(_on_pirate_ambush)
 	Game.pirate_clearance_requested.connect(_on_pirate_clearance_requested)
 	Game.asteroid_respawned.connect(_on_asteroid_respawned)
+	Game.corp_miner_ambushed.connect(_on_corp_miner_ambushed)
+	Game.corp_roster_changed.connect(_on_corp_roster_changed)
 	Game.dialogue_finished.connect(_on_dialogue_finished)
 	UpdateService.update_available.connect(_on_update_available)
 	UpdateService.update_none.connect(_on_update_none)
@@ -1825,6 +1849,8 @@ func _clear_world() -> void:
 	_jump_portals.clear()
 	_micro_jump = {}
 	escorts.clear()
+	corp_miner_nodes.clear()
+	corp_ambush_hostiles.clear()
 	logistics_ships.clear()
 	asteroid_catalog.clear()
 	_hub = null
@@ -1930,6 +1956,7 @@ func _build_world() -> void:
 		world_root.add_child(claim_beacon)
 
 	# Place special sites before asteroid fields so both sides reserve clear space.
+	_spawn_pirate_outposts(data)
 	_spawn_jump_portal(data)
 	_spawn_signal_nodes(data)
 	_spawn_anomalies(data)
@@ -1958,6 +1985,7 @@ func _build_world() -> void:
 	_spawn_faction_ships()
 	_spawn_patrols(data)
 	_spawn_escorts()
+	_sync_corp_miner_nodes()
 	_spawn_logistics_ships()
 	_spawn_npc_outpost_stations()
 	Visuals.apply_system(Game.current_system, data)
@@ -2095,6 +2123,30 @@ func _spawn_anomalies(data: Dictionary) -> void:
 			world_bound * 0.82, rng, rift_radius, world_bound * 0.90)
 		anomalies.append(rift)
 		world_root.add_child(rift)
+
+	# Fixed risk-banded exploration sites in Low-Sec / Null-Sec systems.
+	var explore_rng := RandomNumberGenerator.new()
+	explore_rng.seed = hash("%s:explore:%d" % [Game.current_system, Game.galaxy_seed])
+	for site in Game.exploration_sites_for(Game.current_system):
+		var site_id := String(site.get("id", ""))
+		if site_id.is_empty() or Game.anomaly_scanned(Game.current_system, site_id):
+			continue
+		var anomaly_id := String(site.get("anomaly_id", ""))
+		var data_row := DB.anomaly_by_id(anomaly_id)
+		if data_row.is_empty():
+			continue
+		var depth := int(site.get("depth", 1))
+		var node: Variant = AnomalyScript.new()
+		node.configure(data_row, Game.current_system, site_id)
+		node.display_name = "%s [D%d]" % [String(data_row.get("name", "Site")), depth]
+		node.set_meta("exploration_depth", depth)
+		var min_d := world_bound * clampf(0.34 + 0.10 * float(depth - 1), 0.30, 0.76)
+		var max_d := minf(world_bound * 0.90, min_d + world_bound * 0.15)
+		var site_radius := maxf(140.0, float(node.radius) * 2.2)
+		node.position = _find_special_position(Vector2.ZERO, min_d, max_d, explore_rng,
+			site_radius, world_bound * 0.90)
+		anomalies.append(node)
+		world_root.add_child(node)
 
 
 func _spawn_signal_nodes(_data: Dictionary) -> void:
@@ -2256,14 +2308,20 @@ func _spawn_ambient_pirates(count: int) -> void:
 		if pos.length() < STAR_CORONA_RADIUS + 120.0:
 			pos = pos.normalized() * (STAR_CORONA_RADIUS + 120.0)
 		node.position = pos
+		node.set_meta("identified", false)
 		combat_ships.append(node)
 		world_root.add_child(node)
 
 
 func _war_archetype() -> String:
+	var faction := DB.system_faction(Game.current_system)
+	if faction == "rustjaw":
+		return ["rustjaw_raider", "cinder_corvette", "saboteur_drone"][randi() % 3]
+	if faction == "hollow":
+		return ["hollow_stalker", "echo_drone", "cinder_corvette"][randi() % 3]
 	if not Game.war_active(Game.current_system):
 		return ""
-	match DB.system_faction(Game.current_system):
+	match faction:
 		"syndicate":
 			return ["cinder_corvette", "saboteur_drone", "echo_drone"][randi() % 3]
 		"concord":
@@ -2355,6 +2413,256 @@ func _tick_clearance_sites(delta: float) -> void:
 			poi.queue_free()
 
 
+func _pirate_outpost_sites(system_id: String) -> Array:
+	if _pirate_outpost_seed != int(Game.galaxy_seed):
+		_pirate_outpost_cache.clear()
+		_pirate_outpost_seed = int(Game.galaxy_seed)
+	if _pirate_outpost_cache.is_empty():
+		var eligible: Array = []
+		for sid in DB.system_ids_sorted():
+			var row := DB.system_data(String(sid))
+			if int(row.get("tier", 0)) >= 2:
+				eligible.append(String(sid))
+		var rng := RandomNumberGenerator.new()
+		rng.seed = hash("pirate_outposts:%d" % int(Game.galaxy_seed))
+		for i in range(eligible.size() - 1, 0, -1):
+			var j := rng.randi_range(0, i)
+			var tmp = eligible[i]
+			eligible[i] = eligible[j]
+			eligible[j] = tmp
+		var count := mini(10, eligible.size())
+		var rustjaw_names := ["Rustjaw Anchorage", "Rustjaw Scrapyard", "Rustjaw Freeport",
+			"Rustjaw Slagworks", "Rustjaw Drydock"]
+		var hollow_names := ["Hollow Anchorage", "Hollow Blind", "Hollow Reliquary",
+			"Hollow Blackdock", "Hollow Redoubt"]
+		for i in range(count):
+			var sid := String(eligible[i])
+			var faction := "rustjaw" if i % 2 == 0 else "hollow"
+			var pool: Array = rustjaw_names if faction == "rustjaw" else hollow_names
+			_pirate_outpost_cache[sid] = [{
+				"id": "pirate_outpost_%d" % i,
+				"name": String(pool[(i / 2) % pool.size()]),
+				"faction": faction,
+			}]
+	return _pirate_outpost_cache.get(system_id, [])
+
+
+func _spawn_pirate_outposts(_data: Dictionary) -> void:
+	for site in _pirate_outpost_sites(Game.current_system):
+		var rng := RandomNumberGenerator.new()
+		rng.seed = hash("pirate_outpost_pos:%s:%s:%d" % [
+			Game.current_system, String(site.get("id", "")), int(Game.galaxy_seed)])
+		var pos := _find_special_position(Vector2.ZERO, world_bound * 0.48,
+			world_bound * 0.80, rng, 320.0, world_bound * 0.88)
+		var station := Station.new()
+		station.station_name = String(site.get("name", "Pirate Outpost"))
+		station.tier = "pirate"
+		station.role = "pirate_outpost"
+		station.visual = "outpost"
+		station.system_id = Game.current_system
+		station.accent = DB.faction_color(String(site.get("faction", "rustjaw")))
+		station.description = "A pirate anchorage operated by %s. Dock, repair and trade under their territory tax." % DB.faction_name(String(site.get("faction", "rustjaw")))
+		station.docking_radius = 260.0
+		station.position = pos
+		station.set_meta("pirate_faction", String(site.get("faction", "rustjaw")))
+		stations.append(station)
+		world_root.add_child(station)
+		Visuals.decorate_station(station)
+
+
+func _ensure_warp_overlay() -> void:
+	if _warp_layer != null and is_instance_valid(_warp_layer):
+		return
+	_warp_layer = CanvasLayer.new()
+	_warp_layer.name = "WarpLayer"
+	_warp_layer.layer = 5
+	_warp_layer.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(_warp_layer)
+	_warp_overlay = WarpOverlayScript.new()
+	_warp_layer.add_child(_warp_overlay)
+
+
+func _update_warp_overlay(phase_name: String, progress: float, alpha: float,
+		streaks: float) -> void:
+	_ensure_warp_overlay()
+	if _warp_overlay == null or not is_instance_valid(_warp_overlay):
+		return
+	_warp_overlay.visible = alpha > 0.001 or streaks > 0.001
+	_warp_overlay.phase = phase_name
+	_warp_overlay.progress = clampf(progress, 0.0, 1.0)
+	_warp_overlay.alpha = clampf(alpha, 0.0, 1.0)
+	_warp_overlay.streaks = clampf(streaks, 0.0, 1.0)
+	_warp_overlay.queue_redraw()
+
+
+func _cancel_warp() -> void:
+	_warp_phase = ""
+	_warp_fade = 0.0
+	_warp_effect = 0.0
+	_warp_destination_point = Vector2.ZERO
+	if _warp_overlay != null and is_instance_valid(_warp_overlay):
+		_warp_overlay.visible = false
+	if is_instance_valid(ship):
+		ship.set_physics_process(true)
+	if hud != null:
+		hud.set_warning("")
+
+
+func _start_warp_jump(destination: String) -> bool:
+	if not _warp_phase.is_empty():
+		return false
+	if destination.is_empty() or destination == Game.current_system:
+		return false
+	if not Game.can_jump(destination):
+		Game.toast.emit(Game.jump_reason(destination), Color("#ff6b6b"))
+		return false
+	if get_tree() != null and get_tree().paused:
+		return false
+	if Game.ui_menu_open or _mining_view != null or _local_map_layer != null:
+		return false
+	if not is_instance_valid(ship):
+		return false
+	_ensure_warp_overlay()
+	_warp_phase = "spool"
+	_warp_timer = WARP_SPOOL_SECONDS
+	_warp_duration = WARP_SPOOL_SECONDS
+	_warp_destination = destination
+	_warp_destination_name = String(DB.system_data(destination).get("name", destination))
+	_warp_destination_point = Vector2.ZERO
+	_warp_fade = 0.0
+	_warp_effect = 0.0
+	ship.set_physics_process(false)
+	ship.velocity = Vector2.ZERO
+	ship.set("thrusting", false)
+	if is_instance_valid(Audio):
+		Audio.play("warp_spool")
+	if hud != null:
+		hud.set_warning("WARP SPOOLING  //  %s" % _warp_destination_name.to_upper())
+	return true
+
+
+func _tick_warp(delta: float) -> void:
+	if _warp_phase.is_empty():
+		if _warp_effect > 0.0:
+			_warp_effect = move_toward(_warp_effect, 0.0, delta * 2.0)
+			if flight3d != null and is_instance_valid(flight3d) \
+					and flight3d.has_method("set_warp_effect"):
+				flight3d.set_warp_effect(_warp_effect)
+		if _warp_overlay != null and is_instance_valid(_warp_overlay):
+			_warp_overlay.visible = false
+		return
+	if _warp_phase in ["spool", "tunnel"] and not is_instance_valid(ship):
+		_cancel_warp()
+		return
+	if _warp_phase == "spool":
+		_warp_timer -= delta
+		var p := clampf(1.0 - _warp_timer / maxf(0.01, _warp_duration), 0.0, 1.0)
+		_warp_fade = 0.10 + 0.22 * p
+		_warp_effect = 0.15 * p
+		_update_warp_overlay("spool", p, _warp_fade, 0.12 + 0.32 * p)
+		if hud != null:
+			hud.set_warning("WARP SPOOLING  //  %s  //  %d%%" % [
+				_warp_destination_name.to_upper(), int(round(p * 100.0))])
+		if _warp_timer <= 0.0:
+			_warp_phase = "tunnel"
+			_warp_timer = WARP_TUNNEL_SECONDS
+			_warp_duration = WARP_TUNNEL_SECONDS
+	elif _warp_phase == "tunnel":
+		_warp_timer -= delta
+		var p := clampf(1.0 - _warp_timer / maxf(0.01, _warp_duration), 0.0, 1.0)
+		_warp_fade = 0.32 + 0.60 * p
+		_warp_effect = 0.15 + 0.85 * p
+		_update_warp_overlay("tunnel", p, _warp_fade, 0.45 + 0.55 * p)
+		if is_instance_valid(ship):
+			var forward := Vector2.RIGHT.rotated(ship.rotation)
+			var warp_speed := 7200.0 + 2800.0 * p
+			ship.global_position += forward * warp_speed * delta
+			ship.velocity = forward * warp_speed
+		if hud != null:
+			hud.set_warning("WARP TRANSIT  //  %s" % _warp_destination_name.to_upper())
+		if _warp_timer <= 0.0:
+			_complete_warp_jump()
+	elif _warp_phase == "arrival":
+		_warp_timer -= delta
+		_warp_fade = move_toward(_warp_fade, 0.0, delta * 1.25)
+		_warp_effect = move_toward(_warp_effect, 0.0, delta * 2.2)
+		_update_warp_overlay("arrival", _warp_fade, _warp_fade, _warp_fade)
+		var arrived := false
+		if is_instance_valid(ship) and _warp_destination_point != Vector2.ZERO:
+			arrived = ship.global_position.distance_to(_warp_destination_point) <= 320.0
+		if _warp_timer <= 0.0 or not is_instance_valid(ship) or (arrived and _warp_fade <= 0.05):
+			_warp_phase = ""
+			_warp_fade = 0.0
+			_warp_effect = 0.0
+			if _warp_overlay != null and is_instance_valid(_warp_overlay):
+				_warp_overlay.visible = false
+	if flight3d != null and is_instance_valid(flight3d) and flight3d.has_method("set_warp_effect"):
+		flight3d.set_warp_effect(_warp_effect)
+
+
+func _complete_warp_jump() -> void:
+	var destination := _warp_destination
+	_warp_phase = ""
+	_warp_fade = 0.0
+	_warp_effect = 0.0
+	if _warp_overlay != null and is_instance_valid(_warp_overlay):
+		_warp_overlay.visible = false
+	if not Game.jump_to(destination):
+		if is_instance_valid(ship):
+			ship.set_physics_process(true)
+		if hud != null:
+			hud.set_warning("")
+		return
+	_setup_warp_arrival()
+
+
+func warp_exit_position(dest_point: Vector2) -> Vector2:
+	## Warp arrivals resolve WARP_EXIT_DISTANCE simulation units short of the
+	## destination hub, nudged sideways if the direct exit falls in the star's
+	## corona, and clamped inside the system boundary.
+	var radial := dest_point.normalized() if dest_point.length() > 1.0 else Vector2.RIGHT
+	var exit_pos := dest_point - radial * WARP_EXIT_DISTANCE
+	if exit_pos.length() < STAR_CORONA_RADIUS + 500.0:
+		var alt_dir := radial.rotated(PI * 0.5)
+		var alt_exit := dest_point - alt_dir * WARP_EXIT_DISTANCE
+		if alt_exit.length() > exit_pos.length():
+			exit_pos = alt_exit
+	if exit_pos.length() > world_bound * 0.96:
+		exit_pos = exit_pos.normalized() * world_bound * 0.96
+	return exit_pos
+
+
+func _setup_warp_arrival() -> void:
+	if not is_instance_valid(ship):
+		return
+	var dest_point := _hub.position if _hub != null and is_instance_valid(_hub) \
+		else Vector2(-400.0, 0.0) * world_scale
+	var exit_pos := warp_exit_position(dest_point)
+	var radial := dest_point.normalized() if dest_point.length() > 1.0 else Vector2.RIGHT
+	var dir := dest_point - exit_pos
+	if dir.length() < 1.0:
+		dir = radial
+	dir = dir.normalized()
+	ship.global_position = exit_pos
+	ship.rotation = dir.angle()
+	var top_speed := maxf(120.0, float(ship.max_speed) * Game.engine_multiplier()
+		* Game.speed_multiplier())
+	ship.velocity = dir * top_speed
+	ship.set_physics_process(true)
+	_warp_destination_point = dest_point
+	_warp_exit_point = exit_pos
+	_warp_phase = "arrival"
+	_warp_timer = WARP_ARRIVAL_SECONDS
+	_warp_duration = WARP_ARRIVAL_SECONDS
+	_warp_fade = 1.0
+	_warp_effect = 1.0
+	_update_warp_overlay("arrival", 1.0, _warp_fade, _warp_fade)
+	if flight3d != null and is_instance_valid(flight3d) and flight3d.has_method("set_warp_effect"):
+		flight3d.set_warp_effect(1.0)
+	if hud != null:
+		hud.set_warning("")
+
+
 func _spawn_jump_portal(data: Dictionary) -> void:
 	var direction := Game.jump_portal_direction(Game.current_system)
 	var portal_pos := direction * world_bound * 0.84
@@ -2430,29 +2738,215 @@ func _belt_patrol_route(data: Dictionary, rng: RandomNumberGenerator) -> Array:
 func _spawn_escorts() -> void:
 	for i in range(Game.escorts.size()):
 		var rec: Dictionary = Game.escorts[i]
-		var node: Variant = CombatShipScript.new()
-		node.configure(self, "escort", "", Game.current_system, 0)
-		node.display_name = String(rec.get("name", "Escort"))
-		node.damage = float(rec.get("damage", node.damage))
+		_spawn_escort_node(rec, i)
+
+
+func _spawn_escort_node(rec: Dictionary, index: int) -> Node2D:
+	var node: Variant = CombatShipScript.new()
+	var size_id := "s"
+	var assigned := String(rec.get("assigned_ship", ""))
+	if not assigned.is_empty():
+		size_id = String(DB.ship_data(assigned).get("size", "s"))
+	node.configure(self, "escort", "", Game.current_system, 0, "", size_id, 1.0)
+	node.apply_pilot_record(rec)
+	node.set_meta("pilot_id", String(rec.get("id", "")))
+	var anchor := _hub.position if _hub != null else Vector2.ZERO
+	if _hub == null and is_instance_valid(ship):
+		anchor = ship.global_position
+	node.position = anchor + Vector2(-220.0 - float(index) * 44.0, 90.0 + float(index) * 40.0) * world_scale
+	escorts.append(node)
+	combat_ships.append(node)
+	world_root.add_child(node)
+	return node
+
+
+func _sync_escort_nodes() -> void:
+	if world_root == null:
+		return
+	var live_ids: Dictionary = {}
+	for rec in Game.escorts:
+		if rec is Dictionary:
+			live_ids[String(rec.get("id", ""))] = rec
+	for i in range(escorts.size() - 1, -1, -1):
+		var node = escorts[i]
+		if not is_instance_valid(node):
+			escorts.remove_at(i)
+			continue
+		var pid := String(node.get("pilot_id"))
+		if not pid.is_empty() and not live_ids.has(pid):
+			escorts.remove_at(i)
+			combat_ships.erase(node)
+			node.queue_free()
+	var present: Dictionary = {}
+	for node in escorts:
+		if is_instance_valid(node):
+			present[String(node.get("pilot_id"))] = true
+	for i in range(Game.escorts.size()):
+		var rec = Game.escorts[i]
+		if not (rec is Dictionary):
+			continue
+		var pid := String(rec.get("id", ""))
+		if present.has(pid):
+			for node in escorts:
+				if is_instance_valid(node) and String(node.get("pilot_id")) == pid:
+					node.apply_pilot_record(rec)
+					break
+		elif pid not in [""]:
+			_spawn_escort_node(rec, i)
+
+
+func _on_corp_roster_changed() -> void:
+	if not _game_started:
+		return
+	_sync_escort_nodes()
+	_sync_corp_miner_nodes()
+
+
+func _sync_corp_miner_nodes() -> void:
+	if world_root == null:
+		return
+	var active: Dictionary = {}
+	for rec in Game.corp_miners:
+		if not (rec is Dictionary):
+			continue
+		var id := String(rec.get("id", ""))
+		if id.is_empty() or String(rec.get("system_id", Game.current_system)) != Game.current_system:
+			continue
+		active[id] = rec
+		var node = corp_miner_nodes.get(id)
+		if node != null and is_instance_valid(node):
+			node.set_ambush(bool(rec.get("ambush", false)))
+			continue
 		var anchor := _hub.position if _hub != null else Vector2.ZERO
-		node.position = anchor + Vector2(-220.0 - float(i) * 44.0, 90.0 + float(i) * 40.0) * world_scale
-		escorts.append(node)
-		combat_ships.append(node)
-		world_root.add_child(node)
+		var belt_pos := _corp_miner_site_position(rec)
+		var ship_node: Variant = CorpMinerShipScript.new()
+		ship_node.configure(self, rec, anchor, belt_pos)
+		corp_miner_nodes[id] = ship_node
+		world_root.add_child(ship_node)
+	for id in corp_miner_nodes.keys():
+		if active.has(id):
+			continue
+		var node = corp_miner_nodes[id]
+		if is_instance_valid(node):
+			node.queue_free()
+		corp_miner_nodes.erase(id)
+
+
+func _corp_miner_site_position(rec: Dictionary) -> Vector2:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash("corp_miner_site:%s:%s:%d" % [
+		String(rec.get("id", "")), String(rec.get("system_id", Game.current_system)), Game.galaxy_seed])
+	var data := DB.system_data(String(rec.get("system_id", Game.current_system)))
+	var belts: Array = data.get("belts", [])
+	if not belts.is_empty() and belts[0] is Dictionary:
+		var belt: Dictionary = belts[0]
+		var center := _vec(belt.get("center", [0, 0])) * world_scale
+		var inner := float(belt.get("inner", 1300.0)) * world_scale
+		var outer := float(belt.get("outer", 1900.0)) * world_scale
+		var ang := rng.randf() * TAU
+		return center + Vector2(cos(ang), sin(ang)) * rng.randf_range(inner, outer)
+	return Vector2(rng.randf_range(-1200.0, 1200.0), rng.randf_range(-900.0, 900.0))
+
+
+func _on_corp_miner_ambushed(miner_id: String, system_id: String, count: int) -> void:
+	if system_id != String(Game.current_system) or world_root == null:
+		return
+	_sync_corp_miner_nodes()
+	var node = corp_miner_nodes.get(miner_id)
+	var origin := _hub.position if _hub != null else Vector2.ZERO
+	if node != null and is_instance_valid(node):
+		node.set_ambush(true)
+		origin = node.position
+	var data := DB.system_data(system_id)
+	var tier := int(data.get("tier", 1))
+	var faction := DB.system_faction(system_id)
+	var ambush_archetype := ""
+	if faction == "rustjaw":
+		ambush_archetype = "rustjaw_raider"
+	elif faction == "hollow":
+		ambush_archetype = "hollow_stalker"
+	var pack: Array = []
+	var total := clampi(count, 1, 4)
+	for i in range(total):
+		var hostile: Variant = CombatShipScript.new()
+		hostile.configure(self, "hostile", faction, system_id, tier, ambush_archetype)
+		hostile.set_meta("corp_miner_id", miner_id)
+		var angle := TAU * float(i) / float(total) + 0.6
+		hostile.position = origin + Vector2(cos(angle), sin(angle)) * (260.0 + 70.0 * float(i))
+		combat_ships.append(hostile)
+		world_root.add_child(hostile)
+		pack.append(hostile)
+	corp_ambush_hostiles[miner_id] = pack
+	if hud != null:
+		hud.set_warning("CORP MINER AMBUSH  //  %s  //  %d HOSTILE%s" % [
+			_corp_miner_name(miner_id).to_upper(), total, "" if total == 1 else "S"])
+	if is_instance_valid(Audio):
+		Audio.play("scan")
+
+
+func _corp_miner_name(miner_id: String) -> String:
+	var rec := Game.corporation_find_pilot(miner_id)
+	return String(rec.get("name", "Corp Miner"))
+
+
+func _sync_corp_miner_ambushes() -> void:
+	if corp_ambush_hostiles.is_empty():
+		return
+	for miner_id in corp_ambush_hostiles.keys():
+		var pack: Array = corp_ambush_hostiles[miner_id]
+		var alive := false
+		for hostile in pack:
+			if is_instance_valid(hostile) and float(hostile.get("hp")) > 0.0:
+				alive = true
+				break
+		var rec := Game.corporation_find_pilot(String(miner_id))
+		if not alive and not rec.is_empty() and bool(rec.get("ambush", false)):
+			Game.corporation_resolve_miner_ambush(String(miner_id), true)
+			corp_ambush_hostiles.erase(miner_id)
+		elif rec.is_empty() or not bool(rec.get("ambush", false)):
+			for hostile in pack:
+				if is_instance_valid(hostile):
+					combat_ships.erase(hostile)
+					hostile.queue_free()
+			corp_ambush_hostiles.erase(miner_id)
+
+
+func corp_miner_position(miner_id: String) -> Vector2:
+	var node = corp_miner_nodes.get(miner_id)
+	if node != null and is_instance_valid(node):
+		return node.position
+	if _hub != null:
+		return _hub.position
+	return Vector2.ZERO
+
+
+func nearest_hostile_near(anchor: Vector2, max_range: float):
+	var best = null
+	var best_d := max_range * max_range
+	for node in get_tree().get_nodes_in_group("hostiles"):
+		if not is_instance_valid(node) or float(node.get("hp")) <= 0.0:
+			continue
+		var d: float = node.global_position.distance_squared_to(anchor)
+		if d < best_d:
+			best_d = d
+			best = node
+	return best
 
 
 func remove_combat_ship(node) -> void:
 	combat_ships.erase(node)
-	var removed_escort := false
+	var pilot_id := String(node.get("pilot_id")) if node.get("pilot_id") != null else ""
 	if node in escorts:
 		escorts.erase(node)
+	if not pilot_id.is_empty():
+		Game.corporation_report_pilot_lost(pilot_id, "destroyed in battle")
+		return
+	if node.get("role") == "escort":
 		for i in range(Game.escorts.size() - 1, -1, -1):
 			if String(Game.escorts[i].get("name", "")) == String(node.display_name):
 				Game.escorts.remove_at(i)
-				removed_escort = true
+				Game.bump()
 				break
-	if removed_escort:
-		Game.bump()
 
 
 func _spawn_logistics_ships() -> void:
@@ -3292,6 +3786,9 @@ func _process(delta: float) -> void:
 		return
 	if not is_instance_valid(ship):
 		return
+	_tick_warp(delta)
+	if _warp_phase == "spool" or _warp_phase == "tunnel":
+		return
 	_update_anomaly_audio()
 	Game.playtime += delta
 	Game.set_system_ship_count(Game.current_system, resource_ship_count())
@@ -3300,6 +3797,7 @@ func _process(delta: float) -> void:
 	_tick_support_repair(delta)
 	_tick_pirate_spawns(delta)
 	_tick_micro_jump()
+	_sync_corp_miner_ambushes()
 	_tick_clearance_sites(delta)
 	_update_autopilot_route()
 
@@ -3310,6 +3808,7 @@ func _process(delta: float) -> void:
 	_keep_in_bounds()
 	_apply_star_corona(delta)
 	_apply_star_fuel_regeneration(delta)
+	_update_hostile_contacts(delta)
 	_update_combat_warning()
 	_apply_base_defense(delta)
 
@@ -3369,6 +3868,61 @@ func star_fuel_regen_rate(distance: float) -> float:
 	return lerpf(STAR_FUEL_RATE_MIN, STAR_FUEL_RATE_MAX, closeness)
 
 
+func _update_hostile_contacts(delta: float) -> void:
+	if not is_instance_valid(ship):
+		return
+	var scan_reach := (Ship.SCAN_RANGE + Game.scan_range_bonus()) * 1.15
+	var seen: Dictionary = {}
+	for node in combat_ships:
+		if not is_instance_valid(node) or String(node.get("role")) != "hostile" \
+				or float(node.get("hp")) <= 0.0:
+			continue
+		var id: int = int(node.get_instance_id())
+		seen[id] = true
+		var rec: Dictionary = _hostile_contacts.get(id, { "age": 0.0, "identified": false })
+		rec["age"] = float(rec.get("age", 0.0)) + delta
+		var dist: float = ship.global_position.distance_to(node.global_position)
+		var identified := bool(rec.get("identified", false))
+		if not identified and (dist <= scan_reach or float(rec["age"]) >= 14.0):
+			identified = true
+		rec["identified"] = identified
+		rec["distance"] = dist
+		_hostile_contacts[id] = rec
+		node.set_meta("identified", identified)
+	for id in _hostile_contacts.keys():
+		if not seen.has(id):
+			_hostile_contacts.erase(id)
+
+
+func identify_nearest_hostile_contact(max_range: float) -> bool:
+	if not is_instance_valid(ship):
+		return false
+	var best = null
+	var best_d := max_range * max_range
+	for node in get_tree().get_nodes_in_group("hostiles"):
+		if not is_instance_valid(node) or float(node.get("hp")) <= 0.0:
+			continue
+		if bool(node.get_meta("identified", false)):
+			continue
+		var d: float = node.global_position.distance_squared_to(ship.global_position)
+		if d < best_d:
+			best_d = d
+			best = node
+	if best == null:
+		return false
+	best.set_meta("identified", true)
+	var id: int = int(best.get_instance_id())
+	var rec: Dictionary = _hostile_contacts.get(id, { "age": 0.0 })
+	rec["identified"] = true
+	_hostile_contacts[id] = rec
+	Game.toast.emit("CONTACT IDENTIFIED  //  %s  //  %s" % [
+		String(best.display_name).to_upper(),
+		DB.faction_name(String(best.get("faction_id"))).to_upper()], Color("#ffcf6b"))
+	if is_instance_valid(Audio):
+		Audio.play("scan")
+	return true
+
+
 func _update_combat_warning() -> void:
 	if hud == null:
 		return
@@ -3379,7 +3933,15 @@ func _update_combat_warning() -> void:
 		return
 	var hostile = nearest_hostile(760.0)
 	if hostile != null:
-		hud.set_warning("HOSTILE CONTACT  //  SPACE TO FIRE")
+		var identified := bool(hostile.get_meta("identified", true))
+		if identified:
+			var faction_id := String(hostile.get("faction_id"))
+			hud.set_warning("HOSTILE CONTACT  //  %s  //  %s  //  SPACE TO FIRE" % [
+				String(hostile.display_name).to_upper(),
+				DB.faction_name(faction_id).to_upper() if not faction_id.is_empty() else "RAIDERS"])
+		else:
+			var dist: float = ship.global_position.distance_to(hostile.global_position)
+			hud.set_warning("UNKNOWN CONTACT  //  %d m  //  PRESS R TO IDENTIFY" % int(dist))
 	else:
 		hud.set_warning("")
 
@@ -3441,6 +4003,8 @@ func _nearest_large_asteroid():
 func _scan_nearby() -> void:
 	var scan_reach := Ship.SCAN_RANGE + Game.scan_range_bonus()
 	if scan_special_priority():
+		return
+	if identify_nearest_hostile_contact(scan_reach * 1.6):
 		return
 	if _scan_nearby_asteroids(scan_reach):
 		return
@@ -3681,6 +4245,12 @@ func _update_prompt() -> void:
 	if Game.ui_capture_text:
 		hud.set_prompt("CHAT INPUT  //  ENTER TO SEND  //  ESC TO CANCEL")
 		return
+	if _warp_phase == "arrival" and is_instance_valid(ship) and _warp_destination_point != Vector2.ZERO:
+		var distance := ship.global_position.distance_to(_warp_destination_point)
+		if distance > 320.0:
+			hud.set_prompt("WARP ARRIVAL  //  %s  //  %d m  //  TOP SPEED" % [
+				_warp_destination_name.to_upper(), int(distance)])
+			return
 	var station := _nearest_station()
 	if station != null and ship.global_position.distance_to(station.global_position) <= station.docking_radius:
 		if not Game.can_dock():
@@ -3802,7 +4372,7 @@ func _update_autopilot_route() -> void:
 	if ship.global_position.distance_to(portal.global_position) <= portal.radius + 120.0:
 		var next := Game.jump_route_next()
 		if not next.is_empty() and Game.can_jump(next):
-			Game.jump_to(next)
+			_start_warp_jump(next)
 
 
 func _jump_destinations() -> Array:
@@ -3826,7 +4396,7 @@ func _try_portal_jump() -> void:
 	var destination := String(Game.nav_destination.get("system", ""))
 	if not destination.is_empty() and destination != Game.current_system:
 		if Game.can_jump(destination):
-			Game.jump_to(destination)
+			_start_warp_jump(destination)
 			return
 		var reason := Game.jump_reason(destination)
 		if not reason.is_empty():
@@ -3903,7 +4473,7 @@ func _open_jump_dialog() -> void:
 func _choose_jump_destination(system_id: String) -> void:
 	_close_jump_dialog()
 	if Game.can_jump(system_id):
-		Game.jump_to(system_id)
+		_start_warp_jump(system_id)
 	else:
 		var reason := Game.jump_reason(system_id)
 		if not reason.is_empty():
@@ -7805,7 +8375,7 @@ func _run_selftest() -> void:
 	var has_scanned := false
 	var only_map_kinds := true
 	var all_have_pos := true
-	var allowed_kinds := ["star", "planet", "station", "large_asteroid", "asteroid", "asteroid_summary", "jump"]
+	var allowed_kinds := ["star", "planet", "station", "large_asteroid", "asteroid", "asteroid_summary", "jump", "anomaly"]
 	for entry in local_entries:
 		var kind := String(entry.get("kind", ""))
 		if kind != "asteroid_summary" and not entry.has("pos"):
@@ -8097,6 +8667,711 @@ func _run_selftest() -> void:
 		delivery_total += int(count)
 	failures += _expect(delivery_total > 0, "platform output enters the factory delivery point")
 	failures += _expect(not InputMap.has_action("board"), "first-person boarding input removed")
+
+	# ============================================================ Phase 1: NPC corporations
+	Game.reset_run()
+	Game.credits = 10000
+	Game.playtime = 0.0
+	failures += _expect(not bool(Game.corp_founded), "corporation starts unfounded")
+	failures += _expect(Game.found_corporation("Orebound Logistics"), "found a player corporation")
+	failures += _expect(bool(Game.corp_founded) and Game.corp_name == "Orebound Logistics"
+		and Game.corp_tag == "ORE" and int(Game.corp_level) == 1 and int(Game.credits) == 9500,
+		"corporation founding deducts 500 cr and derives a tag")
+	failures += _expect(not Game.found_corporation("Second Corp"), "corporation can only be founded once")
+	failures += _expect(Game.corporation_fighter_cap() == 3, "level 1 corporation fields a three-ship wing")
+	failures += _expect(Game.corporation_upgrade_cost() == 1600 and Game.upgrade_corporation()
+		and int(Game.corp_level) == 2 and Game.corporation_capacity() == 9
+		and Game.corporation_fighter_cap() == 4,
+		"corporation level 2 expands crew and fighter caps")
+	Game.credits = 10000
+	failures += _expect(Game.corporation_upgrade_cost() == 3600 and Game.upgrade_corporation()
+		and int(Game.corp_level) == 3 and Game.corporation_capacity() == 12
+		and Game.corporation_fighter_cap() == 5 and Game.corporation_upgrade_cost() == 0
+		and not Game.can_upgrade_corporation(),
+		"corporation level 3 caps the upgrade path")
+	var app_key := "sol:corp_test"
+	var apps_a: Array = Game.corporation_applicants(app_key)
+	var apps_b: Array = Game.corporation_applicants(app_key)
+	var stable_apps := apps_a.size() == 3
+	if stable_apps:
+		for i in range(3):
+			if String((apps_a[i] as Dictionary).get("id", "")) \
+					!= String((apps_b[i] as Dictionary).get("id", "")):
+				stable_apps = false
+	failures += _expect(stable_apps, "station applicants stay stable within a rotation")
+	var fighter_app: Dictionary = {}
+	var miner_app: Dictionary = {}
+	for raw_app in apps_a:
+		if not (raw_app is Dictionary):
+			continue
+		var app_row: Dictionary = raw_app
+		if String(app_row.get("role", "")) == "fighter" and fighter_app.is_empty():
+			fighter_app = app_row
+		elif String(app_row.get("role", "")) == "miner" and miner_app.is_empty():
+			miner_app = app_row
+	failures += _expect(not fighter_app.is_empty() and not miner_app.is_empty()
+		and int(fighter_app.get("salary_ask", 0)) > int(fighter_app.get("salary_floor", 0))
+		and int(miner_app.get("salary_floor", 0)) > 0,
+		"applicants include fighter and miner pilots with salary floors")
+	var negotiation_open := int(Game.corporation_negotiation_offer(fighter_app))
+	failures += _expect(negotiation_open <= int(fighter_app.get("salary_ask", 0))
+		and negotiation_open >= int(fighter_app.get("salary_floor", 0))
+		and negotiation_open % 5 == 0,
+		"salary negotiation opens between the floor and the ask")
+	var fighter_floor := int(fighter_app.get("salary_floor", 1))
+	failures += _expect(not Game.corporation_hire_applicant(app_key,
+		String(fighter_app.get("id", "")), fighter_floor - 1),
+		"lowball offer is rejected below the salary floor")
+	failures += _expect(Game.corporation_hire_applicant(app_key,
+		String(fighter_app.get("id", "")), fighter_floor),
+		"fighter is hired at the salary floor")
+	failures += _expect(Game.corporation_hire_applicant(app_key,
+		String(miner_app.get("id", "")), -1),
+		"miner is hired at the asked salary")
+	failures += _expect(Game.escorts.size() == 1 and Game.corp_miners.size() == 1
+		and Game.corporation_crew_count() == 2,
+		"hired fighter and miner join the corporation roster")
+	var fighter_rec: Dictionary = Game.escorts[0]
+	var miner_rec: Dictionary = Game.corp_miners[0]
+	var fighter_id := String(fighter_rec.get("id", ""))
+	var miner_id := String(miner_rec.get("id", ""))
+	failures += _expect(Game.corporation_payroll()
+		== int(fighter_rec.get("salary", 0)) + int(miner_rec.get("salary", 0))
+		and Game.corporation_payroll() > 0 and Game.crew_upkeep() >= Game.corporation_payroll(),
+		"payroll sums pilot salaries and feeds crew upkeep")
+	var fighter_damage_before := Game.corporation_pilot_damage(fighter_id)
+	var fighter_level_before := int(fighter_rec.get("level", 1))
+	Game.corporation_award_xp(fighter_id, 2000.0)
+	failures += _expect(int(fighter_rec.get("level", 1)) > fighter_level_before
+		and float(fighter_rec.get("xp", 0.0)) >= 0.0
+		and Game.corporation_pilot_damage(fighter_id) > fighter_damage_before,
+		"pilot XP promotes and raises damage")
+	var spare_hull := ""
+	for sid in DB.ship_ids():
+		var candidate_hull := String(sid)
+		if candidate_hull == String(Game.current_ship) or candidate_hull in Game.owned_ships:
+			continue
+		if String(DB.ship_data(candidate_hull).get("size", "s")) == "s":
+			continue
+		spare_hull = candidate_hull
+		break
+	failures += _expect(not spare_hull.is_empty(), "a larger spare hull exists for pilot assignment")
+	if not spare_hull.is_empty():
+		Game.owned_ships.append(spare_hull)
+		var dmg_before_assign := Game.corporation_pilot_damage(fighter_id)
+		failures += _expect(Game.corporation_assign_ship(fighter_id, spare_hull)
+			and String(fighter_rec.get("assigned_ship", "")) == spare_hull
+			and spare_hull not in Game.owned_ships,
+			"assigning a hangar hull removes it from the spare pool")
+		failures += _expect(Game.corporation_pilot_damage(fighter_id) > dmg_before_assign,
+			"an assigned larger hull scales pilot damage")
+	failures += _expect(Game.corporation_cycle_miner_assignment(fighter_id) == miner_id,
+		"fighter escort assignment cycles onto the miner")
+	failures += _expect(Game.corporation_cycle_miner_assignment(fighter_id) == "",
+		"fighter escort assignment cycles back to the wing")
+	Game.current_system = "sol"
+	Game.corp_forced_ambush_chance = 0.0
+	var miner_ore := String(miner_rec.get("cargo_ore", "hematite"))
+	var stored_before_cycle := Game.storage_count(miner_ore, "sol")
+	miner_rec["cycle_timer"] = 0.1
+	Game._corporation.tick(0.2)
+	failures += _expect(int(miner_rec.get("delivered_total", 0)) > 0
+		and Game.storage_count(miner_ore, "sol") > stored_before_cycle,
+		"corp miner completes a cycle and delivers ore to storage")
+	failures += _expect(float(miner_rec.get("cycle_timer", 0.0)) > 60.0,
+		"corp miner resets to the long mining cycle after delivery")
+	miner_rec["morale"] = 20.0
+	miner_rec["demand_salary"] = 0
+	Game.unpaid_wages = 0
+	Game.corp_pay_timer = 0.0
+	Game._corporation.tick(0.01)
+	failures += _expect(int(miner_rec.get("demand_salary", 0)) > int(miner_rec.get("salary", 0)),
+		"low morale triggers a pay demand")
+	var demanded_salary := int(miner_rec.get("demand_salary", 0))
+	failures += _expect(Game.corporation_accept_crew_demand(miner_id)
+		and int(miner_rec.get("salary", 0)) == demanded_salary
+		and int(miner_rec.get("demand_salary", 0)) == 0,
+		"accepting a pay demand raises salary and settles morale")
+	var corp_save: Dictionary = Game.to_dict()
+	var saved_miner_salary := int(miner_rec.get("salary", 0))
+	var saved_fighter_level := int(fighter_rec.get("level", 1))
+	var saved_applicant_count := (Game.corp_applicants.get(app_key, []) as Array).size()
+	Game.reset_run()
+	Game.from_dict(corp_save)
+	var loaded_fighter: Dictionary = Game.corporation_find_pilot(fighter_id)
+	var loaded_miner: Dictionary = Game.corporation_find_pilot(miner_id)
+	failures += _expect(bool(Game.corp_founded) and Game.corp_name == "Orebound Logistics"
+		and int(Game.corp_level) == 3,
+		"corporation identity and level survive save/load")
+	failures += _expect(not loaded_fighter.is_empty() and not loaded_miner.is_empty()
+		and int(loaded_fighter.get("level", 1)) == saved_fighter_level
+		and String(loaded_fighter.get("assigned_ship", "")) == spare_hull
+		and int(loaded_miner.get("salary", 0)) == saved_miner_salary
+		and int(loaded_miner.get("delivered_total", 0)) > 0,
+		"corporation roster and pilot progress survive save/load")
+	failures += _expect((Game.corp_applicants.get(app_key, []) as Array).size()
+		== saved_applicant_count, "remaining station applicants survive save/load")
+	fighter_rec = loaded_fighter
+	miner_rec = loaded_miner
+	failures += _expect(Game.corporation_dismiss_pilot(fighter_id)
+		and Game.corporation_find_pilot(fighter_id).is_empty()
+		and spare_hull in Game.owned_ships,
+		"dismissing a pilot returns the assigned hull to the hangar")
+	var apps_third: Array = Game.corporation_applicants("sol:corp_test2")
+	var third_app: Dictionary = apps_third[0] if not apps_third.is_empty() else {}
+	var escorts_before_third := Game.escorts.size()
+	if not third_app.is_empty():
+		Game.corporation_hire_applicant("sol:corp_test2", String(third_app.get("id", "")), -1)
+	if Game.escorts.size() > escorts_before_third:
+		var third_rec: Dictionary = Game.escorts[Game.escorts.size() - 1]
+		var third_id := String(third_rec.get("id", ""))
+		var third_hull := ""
+		for sid in DB.ship_ids():
+			var candidate := String(sid)
+			if candidate != String(Game.current_ship) and candidate not in Game.owned_ships:
+				third_hull = candidate
+				break
+		if not third_hull.is_empty():
+			Game.owned_ships.append(third_hull)
+			Game.corporation_assign_ship(third_id, third_hull)
+		third_rec["demand_salary"] = int(third_rec.get("salary", 40)) + 10
+		third_rec["demand_timer"] = 0.05
+		Game.unpaid_wages = 0
+		Game.corp_pay_timer = 0.0
+		Game._corporation.tick(0.01)
+		failures += _expect(Game.corporation_find_pilot(third_id).is_empty()
+			and (third_hull.is_empty() or third_hull in Game.owned_ships),
+			"an unmet pay demand makes a pilot leave and returns the hull")
+	else:
+		failures += _expect(false, "an unmet pay demand makes a pilot leave and returns the hull")
+	var apps_loss: Array = Game.corporation_applicants("sol:corp_test3")
+	var loss_app: Dictionary = {}
+	for raw_app in apps_loss:
+		if raw_app is Dictionary and String((raw_app as Dictionary).get("role", "")) == "miner":
+			loss_app = raw_app
+			break
+	if not loss_app.is_empty():
+		Game.corporation_hire_applicant("sol:corp_test3", String(loss_app.get("id", "")), -1)
+	var loss_rec: Dictionary = Game.corp_miners[Game.corp_miners.size() - 1] \
+		if not Game.corp_miners.is_empty() else {}
+	var loss_id := String(loss_rec.get("id", ""))
+	var loss_hull := ""
+	for sid in DB.ship_ids():
+		var candidate := String(sid)
+		if candidate != String(Game.current_ship) and candidate not in Game.owned_ships:
+			loss_hull = candidate
+			break
+	if not loss_id.is_empty() and not loss_hull.is_empty():
+		Game.owned_ships.append(loss_hull)
+		Game.corporation_assign_ship(loss_id, loss_hull)
+		failures += _expect(Game.corporation_report_pilot_lost(loss_id, "destroyed in battle")
+			and Game.corporation_find_pilot(loss_id).is_empty()
+			and loss_hull not in Game.owned_ships,
+			"losing a pilot destroys the assigned hull permanently")
+	else:
+		failures += _expect(false, "losing a pilot destroys the assigned hull permanently")
+	var ambush_morale_before := float(miner_rec.get("morale", 70.0))
+	var ambush_delivered_before := int(miner_rec.get("delivered_total", 0))
+	failures += _expect(Game.corporation_force_miner_ambush(miner_id)
+		and bool(miner_rec.get("ambush", false))
+		and String(miner_rec.get("status", "")) == "ambushed"
+		and int(miner_rec.get("ambush_count", 0)) >= 1,
+		"corp miner ambush starts a timed defense")
+	failures += _expect(Game.corporation_resolve_miner_ambush(miner_id, true)
+		and not bool(miner_rec.get("ambush", true))
+		and int(miner_rec.get("delivered_total", 0)) > ambush_delivered_before
+		and float(miner_rec.get("morale", 0.0)) >= ambush_morale_before,
+		"a defended ambush lets the miner deliver and raises morale")
+	var apps_doom: Array = Game.corporation_applicants("sol:corp_test4")
+	var doom_app: Dictionary = {}
+	for raw_app in apps_doom:
+		if raw_app is Dictionary and String((raw_app as Dictionary).get("role", "")) == "miner":
+			doom_app = raw_app
+			break
+	var doomed_id := ""
+	var doomed_hull := ""
+	if not doom_app.is_empty():
+		var miners_before_doom := Game.corp_miners.size()
+		Game.corporation_hire_applicant("sol:corp_test4", String(doom_app.get("id", "")), -1)
+		if Game.corp_miners.size() > miners_before_doom:
+			var doomed_rec: Dictionary = Game.corp_miners[Game.corp_miners.size() - 1]
+			doomed_id = String(doomed_rec.get("id", ""))
+			for sid in DB.ship_ids():
+				var candidate := String(sid)
+				if candidate != String(Game.current_ship) and candidate not in Game.owned_ships:
+					doomed_hull = candidate
+					break
+			if not doomed_hull.is_empty():
+				Game.owned_ships.append(doomed_hull)
+				Game.corporation_assign_ship(doomed_id, doomed_hull)
+	if not doomed_id.is_empty() and not doomed_hull.is_empty():
+		Game.corporation_force_miner_ambush(doomed_id)
+		failures += _expect(Game.corporation_resolve_miner_ambush(doomed_id, false)
+			and Game.corporation_find_pilot(doomed_id).is_empty()
+			and doomed_hull not in Game.owned_ships,
+			"a lost miner ambush also loses the assigned hull permanently")
+	else:
+		failures += _expect(false, "a lost miner ambush also loses the assigned hull permanently")
+
+	# ============================================================ Phase 2: factions, tax, exploration
+	Game.reset_run()
+	failures += _expect(DB.factions.size() >= 5 and DB.faction_name("rustjaw") == "Rustjaw Gangs"
+		and DB.faction_name("hollow") == "Hollow Syndicate"
+		and bool(DB.faction_data("rustjaw").get("hostile", false))
+		and bool(DB.faction_data("hollow").get("hostile", false)),
+		"pirate factions load with hostile standing data")
+	failures += _expect(is_equal_approx(DB.faction_sales_tax("concord"), 0.04)
+		and is_equal_approx(DB.faction_sales_tax("rustjaw"), 0.10)
+		and is_equal_approx(DB.faction_sales_tax("hollow"), 0.08),
+		"factions define territory sales tax rates")
+	failures += _expect(not DB.anomaly_by_id("wreck_field").is_empty()
+		and not DB.anomaly_by_id("abandoned_station").is_empty()
+		and not DB.anomaly_by_id("rich_ore_cache").is_empty(),
+		"exploration anomaly types load")
+	failures += _expect(not DB.enemy_data("rustjaw_raider").is_empty()
+		and not DB.enemy_data("hollow_stalker").is_empty(),
+		"pirate enemy archetypes load")
+	Game.current_system = "sol"
+	var gross_price := Game.sell_price_gross("hematite", 5, "sol")
+	var net_price := Game.sell_price("hematite", 5, "sol")
+	var tax_amount := Game.sell_tax_amount("hematite", 5, "sol")
+	failures += _expect(is_equal_approx(Game.sell_tax_rate("sol"), 0.04),
+		"Concord territory charges its sales tax rate")
+	failures += _expect(gross_price > net_price and tax_amount == gross_price - net_price
+		and net_price == maxi(1, int(floor(float(gross_price) * 0.96))),
+		"sales tax is deducted from gross and reported separately")
+	Game.add_item_force("hematite", 5)
+	var credits_before_sale := Game.credits
+	var sale_toasts: Array = []
+	var sale_listener := func(text: String, _color: Color): sale_toasts.append(text)
+	Game.toast.connect(sale_listener)
+	var expected_sale := Game.sell_price("hematite", 5)
+	var actual_sale := Game.sell("hematite", 5)
+	Game.toast.disconnect(sale_listener)
+	var tax_line_seen := false
+	for raw_line in sale_toasts:
+		if String(raw_line).contains("territory tax"):
+			tax_line_seen = true
+	failures += _expect(actual_sale == expected_sale
+		and Game.credits == credits_before_sale + expected_sale and tax_line_seen,
+		"selling pays net after tax and shows the territory tax line")
+	var deep_sys := ""
+	for sid in DB.system_ids_sorted():
+		var sys_id := String(sid)
+		if int(DB.system_data(sys_id).get("tier", 0)) >= 4:
+			deep_sys = sys_id
+			break
+	if deep_sys.is_empty():
+		Game.generate_galaxy(13579)
+		for sid in DB.system_ids_sorted():
+			var sys_id := String(sid)
+			if int(DB.system_data(sys_id).get("tier", 0)) >= 4:
+				deep_sys = sys_id
+				break
+	failures += _expect(not deep_sys.is_empty(), "a high-tier frontier system exists for exploration")
+	var deep_sites: Array = Game.exploration_sites_for(deep_sys)
+	var deep_sites_again: Array = Game.exploration_sites_for(deep_sys)
+	var sites_kinds_ok := deep_sites.size() >= 2
+	if sites_kinds_ok:
+		for i in range(deep_sites.size()):
+			var site_row: Dictionary = deep_sites[i]
+			var repeat_row: Dictionary = deep_sites_again[i]
+			if String(site_row.get("id", "")) != String(repeat_row.get("id", "")) \
+					or int(site_row.get("depth", 0)) != i + 1 \
+					or String(site_row.get("anomaly_id", "")) not in [
+						"wreck_field", "rich_ore_cache", "abandoned_station"]:
+				sites_kinds_ok = false
+	failures += _expect(sites_kinds_ok, "frontier exploration sites are fixed, ordered and deterministic")
+	var depth_scale_ok := false
+	if deep_sites.size() >= 2:
+		var site_one: Dictionary = deep_sites[0]
+		var site_two: Dictionary = deep_sites[1]
+		depth_scale_ok = is_equal_approx(
+			Game._exploration.anomaly_depth_multiplier(deep_sys, String(site_one.get("id", ""))), 1.0) \
+			and is_equal_approx(
+				Game._exploration.anomaly_depth_multiplier(deep_sys, String(site_two.get("id", ""))), 1.4)
+	failures += _expect(depth_scale_ok, "deeper exploration sites raise reward scaling")
+	if deep_sites.size() >= 2:
+		var scan_site: Dictionary = deep_sites[deep_sites.size() - 1]
+		var scan_site_id := String(scan_site.get("id", ""))
+		var scan_anomaly := String(scan_site.get("anomaly_id", ""))
+		Game.anomalies_scanned.erase("%s:%s" % [deep_sys, scan_site_id])
+		var scan_result := Game.scan_anomaly(deep_sys, scan_site_id, scan_anomaly)
+		failures += _expect(not scan_result.is_empty()
+			and int(scan_result.get("depth", 0)) >= 2
+			and float(scan_result.get("depth_multiplier", 1.0)) > 1.0,
+			"exploration scans apply site depth scaling")
+		failures += _expect(Game.anomaly_scanned(deep_sys, scan_site_id)
+			and Game.scan_anomaly(deep_sys, scan_site_id, scan_anomaly).is_empty(),
+			"an exploration site resolves only once")
+
+	# pirate outposts + local map exploration markers
+	Game.reset_run()
+	var outpost_system := ""
+	var outpost_rows: Array = []
+	for sid in DB.system_ids_sorted():
+		var outpost_sys_id := String(sid)
+		var rows := _pirate_outpost_sites(outpost_sys_id)
+		if not rows.is_empty():
+			outpost_system = outpost_sys_id
+			outpost_rows = rows
+			break
+	var catalogue_ok := not outpost_system.is_empty() and outpost_rows.size() == 1
+	if catalogue_ok:
+		var outpost_row_data: Dictionary = outpost_rows[0]
+		if String(outpost_row_data.get("faction", "")) not in ["rustjaw", "hollow"]:
+			catalogue_ok = false
+		if not String(outpost_row_data.get("name", "")).contains("Rustjaw") \
+				and not String(outpost_row_data.get("name", "")).contains("Hollow"):
+			catalogue_ok = false
+	failures += _expect(catalogue_ok, "a deterministic pirate outpost catalogue spans frontier systems")
+	if not outpost_system.is_empty():
+		Game.current_system = outpost_system
+		_build_world()
+		var pirate_stations: Array = []
+		for station_node in stations:
+			if is_instance_valid(station_node) and String(station_node.role) == "pirate_outpost":
+				pirate_stations.append(station_node)
+		var outpost_row: Dictionary = outpost_rows[0]
+		failures += _expect(pirate_stations.size() == outpost_rows.size()
+			and String(pirate_stations[0].get("tier")) == "pirate"
+			and String(pirate_stations[0].get_meta("pirate_faction", ""))
+				== String(outpost_row.get("faction", ""))
+			and String(pirate_stations[0].station_name) == String(outpost_row.get("name", "")),
+			"pirate outpost stations spawn in their assigned frontier system")
+		failures += _expect(Game.sell_tax_rate(outpost_system) > 0.0
+			and Game.sell_price_gross("hematite", 1, outpost_system)
+				> Game.sell_price("hematite", 1, outpost_system),
+			"frontier systems charge a territory sales tax")
+		var anomaly_map: Variant = SystemMapScript.new()
+		anomaly_map.main = self
+		anomaly_map.system_id = Game.current_system
+		anomaly_map.live_world = true
+		anomaly_map.custom_minimum_size = Vector2(400, 300)
+		add_child(anomaly_map)
+		var map_lists_site := false
+		for entry in anomaly_map.entries():
+			if String(entry.get("kind", "")) == "anomaly":
+				map_lists_site = true
+				break
+		failures += _expect(map_lists_site, "local system map lists exploration sites")
+		anomaly_map.queue_free()
+	else:
+		failures += _expect(false, "pirate outpost stations spawn in their assigned frontier system")
+		failures += _expect(false, "local system map lists exploration sites")
+
+	# hostile contact identification
+	Game.reset_run()
+	Game.current_system = "sol"
+	_build_world()
+	if not is_instance_valid(ship):
+		_spawn_ship()
+	if hud == null or not is_instance_valid(hud):
+		hud = HUD.new()
+		hud.main = self
+		add_child(hud)
+	Game.in_combat = false
+	Game.combat_timer = 0.0
+	hud.set_warning("")
+	var probe_arch := "rustjaw_raider" if not DB.enemy_data("rustjaw_raider").is_empty() else ""
+	var far_probe: Variant = CombatShipScript.new()
+	far_probe.configure(self, "hostile", "rustjaw", "sol", 1, probe_arch)
+	far_probe.position = ship.global_position + Vector2(4000.0, 0.0)
+	combat_ships.append(far_probe)
+	world_root.add_child(far_probe)
+	_hostile_contacts.clear()
+	_update_hostile_contacts(0.1)
+	failures += _expect(not bool(far_probe.get_meta("identified", true)),
+		"distant hostile contact starts unidentified")
+	_update_hostile_contacts(14.2)
+	failures += _expect(bool(far_probe.get_meta("identified", false)),
+		"a hostile contact is identified after tracking time")
+	far_probe.remove_from_group("hostiles")
+	combat_ships.erase(far_probe)
+	far_probe.queue_free()
+	_hostile_contacts.clear()
+	if hud != null:
+		hud.set_warning("")
+	ship.global_position = Vector2(3200.0, 0.0)
+	var near_probe: Variant = CombatShipScript.new()
+	near_probe.configure(self, "hostile", "rustjaw", "sol", 1, probe_arch)
+	near_probe.position = Vector2(3800.0, 0.0)
+	near_probe.set_meta("identified", false)
+	combat_ships.append(near_probe)
+	world_root.add_child(near_probe)
+	_update_combat_warning()
+	failures += _expect(hud != null and hud._warning.text.contains("UNKNOWN CONTACT"),
+		"combat warning withholds unidentified hostile identity")
+	failures += _expect(identify_nearest_hostile_contact(1200.0)
+		and bool(near_probe.get_meta("identified", false)),
+		"scan identifies the nearest hostile contact")
+	_update_combat_warning()
+	failures += _expect(hud != null and hud._warning.text.contains("RUSTJAW RAIDER"),
+		"combat warning names the identified hostile and faction")
+	near_probe.remove_from_group("hostiles")
+	combat_ships.erase(near_probe)
+	near_probe.queue_free()
+	_hostile_contacts.clear()
+	if hud != null:
+		hud.set_warning("")
+
+	# ============================================================ Phase 3: warp overhaul
+	Game.reset_run()
+	Game.skill_points = 4
+	Game.learn_skill("astrogation1")
+	Game.completed.append("charted")
+	Game.credits = 1000
+	Game.fuel = 100.0
+	Game.current_system = "sol"
+	_build_world()
+	if not is_instance_valid(ship):
+		_spawn_ship()
+	_cancel_warp()
+	get_tree().paused = false
+	Game.ui_menu_open = false
+	Game.autopilot_enabled = false
+	var warp_credits_before := Game.credits
+	var warp_fuel_before := Game.fuel
+	failures += _expect(_start_warp_jump("proxima")
+		and _warp_phase == "spool" and not ship.is_physics_processing()
+		and ship.velocity == Vector2.ZERO and hud != null
+		and hud._warning.text.contains("WARP SPOOLING"),
+		"warp jump starts in a spool phase with the drive charging")
+	failures += _expect(not _start_warp_jump("vega") and _warp_phase == "spool",
+		"a warp in progress cannot be restarted")
+	_tick_warp(1.0)
+	failures += _expect(_warp_phase == "spool" and _warp_timer > 0.9
+		and _warp_layer != null and _warp_overlay != null and _warp_overlay.visible
+		and _warp_overlay.progress > 0.45 and _warp_overlay.streaks > 0.2,
+		"warp spool drives the overlay and radial streak effects")
+	_tick_warp(1.05)
+	failures += _expect(_warp_phase == "tunnel" and _warp_timer > 1.1,
+		"spool finishes into the warp tunnel phase")
+	var tunnel_start_pos: Vector2 = ship.global_position
+	_tick_warp(0.6)
+	failures += _expect(_warp_phase == "tunnel"
+		and ship.global_position.distance_to(tunnel_start_pos) > 3000.0
+		and _warp_overlay != null and _warp_overlay.visible
+		and _warp_overlay.phase == "tunnel",
+		"warp tunnel moves the ship at high speed under the streak overlay")
+	_tick_warp(0.7)
+	failures += _expect(Game.current_system == "proxima" and _warp_phase == "arrival"
+		and _warp_timer > 29.0 and _warp_overlay != null and _warp_overlay.visible
+		and _warp_fade > 0.95,
+		"warp tunnel resolves into an arrival fade in the destination system")
+	failures += _expect(int(warp_credits_before - Game.credits) == Game.jump_cost_to("proxima")
+		and is_equal_approx(warp_fuel_before - Game.fuel, Game.JUMP_FUEL),
+		"warp charges the normal jump cost and fuel once")
+	var synthetic_dest := Vector2(2000.0, 1000.0)
+	var synthetic_exit := warp_exit_position(synthetic_dest)
+	failures += _expect(absf(synthetic_exit.distance_to(synthetic_dest) - WARP_EXIT_DISTANCE) < 0.5,
+		"warp exit resolves 3000 simulation units short of the destination")
+	var expected_arrival_exit := warp_exit_position(_warp_destination_point)
+	failures += _expect(ship.global_position.distance_to(expected_arrival_exit) < 1.0
+		and ship.is_physics_processing(),
+		"arrival places the ship at the computed exit and returns control")
+	_update_prompt()
+	failures += _expect(hud != null and hud._prompt.text.contains("WARP ARRIVAL")
+		and hud._prompt.text.contains("TOP SPEED"),
+		"arrival HUD shows live remaining distance at top speed")
+	ship.global_position = _warp_destination_point + Vector2(40.0, 0.0)
+	_warp_fade = 0.0
+	_tick_warp(0.1)
+	failures += _expect(_warp_phase.is_empty() and _warp_overlay != null
+		and not _warp_overlay.visible,
+		"arrival clears once the ship reaches the destination")
+	_update_prompt()
+	failures += _expect(hud != null and not hud._prompt.text.contains("WARP ARRIVAL"),
+		"arrival HUD clears after reaching the hub")
+	get_tree().paused = true
+	failures += _expect(not _start_warp_jump("sol"), "warp cannot start while the tree is paused")
+	get_tree().paused = false
+
+	# ============================================================ Phase 4: drone rings, cargo window, maps
+	Game.reset_run()
+	Game.current_system = "sol"
+	Game.skills.append("fabrication1")
+	Game.skills.append("command1")
+	Game.credits = 20000
+	failures += _expect(Game.acquire_module("mining_drone_s") and Game.mining_drone_count() == 1,
+		"mining drone cradle equips one visible mining drone")
+	var drill_rock := Asteroid.new()
+	drill_rock.configure_patches([
+		{ "ore": "hematite", "amount": 10.0, "pos": [0.0, 0.0], "radius": 0.30 },
+	], 70.0, 515, 77)
+	add_child(drill_rock)
+	var drill_view: Variant = MiningViewScript.new()
+	drill_view.main = self
+	drill_view.asteroid = drill_rock
+	add_child(drill_view)
+	drill_view._active_mining = true
+	drill_view._extract_acc = 0.35
+	failures += _expect(is_equal_approx(drill_view.drone_ring_progress(0), 0.35),
+		"mining drone ring progress tracks extraction")
+	drill_view._extract_acc = 0.85
+	failures += _expect(drill_view.drone_ring_progress(0) > 0.8,
+		"mining drone ring progress rises with the extraction cycle")
+	drill_view._sync_mining_drone_progress()
+	if Visuals.flight3d and flight3d != null:
+		var ring_entries: Array = flight3d._mining_drones
+		var lit_segments := 0
+		if not ring_entries.is_empty():
+			var ring_segments: Array = ring_entries[0].get("segments", [])
+			for segment in ring_segments:
+				if segment is MeshInstance3D and (segment as MeshInstance3D).visible:
+					lit_segments += 1
+		failures += _expect(ring_entries.size() == 1 and lit_segments == 12,
+			"3D mining drone ring fills with extraction progress")
+	else:
+		failures += _expect(true, "3D mining drone ring awaits the desktop renderer")
+	drill_view.queue_free()
+	drill_rock.queue_free()
+	Game.reset_run()
+	Game.current_system = "sol"
+	Game.items = {}
+	Game.station_storage = {}
+	Game.ui_layout.erase("cargo_window")
+	Game.ui_layout.erase("cargo_window_grid")
+	Game.ui_layout.erase("win_custom_width")
+	Game.add_item_force("hematite", 9)
+	var split_deposit := Game.deposit_item("hematite", 4)
+	failures += _expect(split_deposit == 4 and Game.item_count("hematite") == 5
+		and Game.storage_count("hematite") == 4,
+		"cargo fixture splits the hold and station storage")
+	var cargo_script: Variant = load("res://scripts/ui/cargo_window.gd")
+	var cargo_win: Variant = cargo_script.new()
+	add_child(cargo_win)
+	cargo_win.set_window_open(true)
+	failures += _expect(cargo_win.visible and cargo_win._ship_label.text.begins_with("SHIP")
+		and cargo_win._station_label.text.begins_with("STATION"),
+		"cargo window opens with hold and storage totals")
+	var ship_grid = cargo_win._ship_host.get_child(0)
+	var station_grid = cargo_win._station_host.get_child(0)
+	failures += _expect(ship_grid is GridContainer and station_grid is GridContainer
+		and (ship_grid as GridContainer).get_child_count() == 1
+		and (station_grid as GridContainer).get_child_count() == 1,
+		"cargo window grid view lists each cargo stack")
+	var ship_slot = (ship_grid as GridContainer).get_child(0)
+	failures += _expect(String(ship_slot.tooltip_text).contains("Hematite")
+		and String(ship_slot.tooltip_text).contains("Volume")
+		and String(ship_slot.tooltip_text).contains("5 units"),
+		"cargo stacks expose item details in tooltips")
+	var grid_before_toggle: bool = cargo_win._grid_view
+	cargo_win._toggle_view()
+	failures += _expect(cargo_win._grid_view != grid_before_toggle
+		and bool(Game.ui_layout.get("cargo_window_grid", true)) == cargo_win._grid_view
+		and cargo_win._ship_host.get_child(0) is VBoxContainer,
+		"cargo window toggles between grid and list views")
+	cargo_win.transfer_item("hematite", "ship", "station")
+	failures += _expect(Game.item_count("hematite") == 0 and Game.storage_count("hematite") == 9,
+		"cargo window drag transfer moves the hold into storage")
+	cargo_win.transfer_item("hematite", "station", "ship")
+	failures += _expect(Game.item_count("hematite") == 9 and Game.storage_count("hematite") == 0,
+		"cargo window drag transfer moves storage back into the hold")
+	cargo_win._rect = Rect2(120.0, 90.0, 640.0, 500.0)
+	cargo_win._save_rect()
+	var saved_cargo_rect: Array = Game.ui_layout.get("cargo_window", [])
+	failures += _expect(saved_cargo_rect.size() == 4
+		and is_equal_approx(float(saved_cargo_rect[0]), 120.0)
+		and is_equal_approx(float(saved_cargo_rect[2]), 640.0),
+		"cargo window rect persists in the UI layout")
+	cargo_win.queue_free()
+	var cargo_win2: Variant = cargo_script.new()
+	add_child(cargo_win2)
+	failures += _expect(is_equal_approx(cargo_win2._rect.position.x, 120.0)
+		and is_equal_approx(cargo_win2._rect.size.x, 640.0),
+		"cargo window restores its saved rect")
+	cargo_win2.queue_free()
+	fake_station.station_name = "Selftest Station"
+	var cargo_ui: Variant = StationUI.new()
+	cargo_ui.main = self
+	add_child(cargo_ui)
+	Game.force_mobile = false
+	cargo_ui.open(fake_station)
+	cargo_ui.set_cargo_window_open(true)
+	failures += _expect(cargo_ui._cargo_window_open and cargo_ui._cargo_window != null
+		and cargo_ui._cargo_window.visible,
+		"desktop station opens the floating cargo and storage window")
+	cargo_ui.close()
+	failures += _expect(not cargo_ui._cargo_window_open
+		and cargo_ui._cargo_window != null and not cargo_ui._cargo_window.visible,
+		"closing the station closes the floating cargo window")
+	Game.force_mobile = true
+	cargo_ui.open(fake_station)
+	cargo_ui.set_cargo_window_open(true)
+	failures += _expect(not cargo_ui._cargo_window_open
+		and not cargo_ui._cargo_window.visible,
+		"mobile layout keeps cargo inline without a floating window")
+	cargo_ui.close()
+	Game.force_mobile = false
+	cargo_ui.queue_free()
+
+	# station UI smoke: corporation and agency tabs, pirate outpost header
+	Game.reset_run()
+	Game.credits = 5000
+	Game.found_corporation("Harbor Combine")
+	var phase_ui: Variant = StationUI.new()
+	phase_ui.main = self
+	add_child(phase_ui)
+	phase_ui.open(fake_station)
+	failures += _expect(phase_ui._page_titles.has("Corporation")
+		and phase_ui._page_titles.has("Agency"),
+		"station UI exposes corporation and agency tabs")
+	var ui_corp_key := String(Game.current_station_key)
+	var ui_apps: Array = Game.corporation_applicants(ui_corp_key)
+	var ui_hired := 0
+	for raw_ui_app in ui_apps:
+		if ui_hired >= 2:
+			break
+		if raw_ui_app is Dictionary:
+			if Game.corporation_hire_applicant(ui_corp_key,
+					String((raw_ui_app as Dictionary).get("id", "")), -1):
+				ui_hired += 1
+	phase_ui._select_page_by_title("Corporation")
+	phase_ui._rebuild()
+	var corp_header_seen := false
+	var corp_fighters_seen := false
+	var corp_miners_seen := false
+	for node in phase_ui.find_children("*", "Label", true, false):
+		if node is Label:
+			var label_text := String((node as Label).text)
+			if label_text.contains("HARBOR COMBINE"):
+				corp_header_seen = true
+			if label_text.contains("FIGHTER PILOTS"):
+				corp_fighters_seen = true
+			if label_text.contains("MINING PILOTS"):
+				corp_miners_seen = true
+	failures += _expect(corp_header_seen and ui_hired == 2,
+		"corporation tab shows the founded corporation header")
+	failures += _expect(corp_fighters_seen and corp_miners_seen,
+		"corporation tab renders fighter and mining pilot cards")
+	phase_ui._select_page_by_title("Agency")
+	phase_ui._rebuild()
+	var agency_text := false
+	for node in phase_ui.find_children("*", "Label", true, false):
+		if node is Label and String((node as Label).text).contains("RUSTJAW GANGS"):
+			agency_text = true
+	failures += _expect(agency_text, "agency tab lists pirate faction territory and tax")
+	phase_ui.close()
+	phase_ui.queue_free()
+	var pirate_station := Station.new()
+	pirate_station.station_name = "Rustjaw Test Anchorage"
+	pirate_station.tier = "pirate"
+	pirate_station.role = "pirate_outpost"
+	pirate_station.set_meta("pirate_faction", "rustjaw")
+	add_child(pirate_station)
+	var pirate_ui: Variant = StationUI.new()
+	pirate_ui.main = self
+	add_child(pirate_ui)
+	pirate_ui.open(pirate_station)
+	var pirate_header_seen := false
+	for node in pirate_ui.find_children("*", "Label", true, false):
+		if node is Label and String((node as Label).tooltip_text).contains("PIRATE OUTPOST"):
+			pirate_header_seen = true
+	failures += _expect(pirate_header_seen, "pirate outpost station shows its faction outpost header")
+	pirate_ui.close()
+	pirate_ui.queue_free()
+	pirate_station.queue_free()
 
 	print("=== %d FAILURE(S) ===" % failures)
 	print("RESULT: " + ("PASS" if failures == 0 else "FAIL"))

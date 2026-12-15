@@ -32,6 +32,13 @@ var accuracy := 0.72
 var _beam_miss := false
 var _target = null
 
+var pilot_id := ""
+var assigned_ship := ""
+var combat_style := ""
+var retreating := false
+var retreat_timer := 0.0
+var retreat_threshold := 0.30
+
 var _t := 0.0
 var _flash := 0.0
 var _beam_target := Vector2.ZERO
@@ -96,6 +103,25 @@ func configure(p_main, p_role: String, p_faction: String, p_system: String, tier
 	if not npc_tint.is_empty():
 		color = Color(npc_tint)
 	hp = hp_max
+
+
+func apply_pilot_record(record: Dictionary) -> void:
+	pilot_id = String(record.get("id", ""))
+	display_name = String(record.get("name", display_name))
+	combat_style = String(record.get("combat_style", "gun"))
+	assigned_ship = String(record.get("assigned_ship", ""))
+	var stats: Dictionary = Game.corporation_pilot_stats(record)
+	damage = float(stats.get("damage", damage))
+	hp_max = float(stats.get("hp_max", hp_max))
+	hp = hp_max
+	accuracy = float(stats.get("accuracy", accuracy))
+	speed = float(stats.get("speed", speed))
+	retreat_threshold = float(stats.get("retreat_at", 0.30))
+	if not assigned_ship.is_empty():
+		var ship := DB.ship_data(assigned_ship)
+		size_id = String(ship.get("size", size_id))
+	if _label != null and is_instance_valid(_label):
+		_label.text = display_name.to_upper()
 
 
 func set_npc_color(npc_color: Color) -> void:
@@ -287,9 +313,39 @@ func _patrol_ai(delta: float) -> void:
 
 
 func _escort_ai(delta: float) -> void:
+	if not retreating and hp_max > 0.0 and hp <= hp_max * retreat_threshold:
+		retreating = true
+		retreat_timer = 12.0
+		if is_instance_valid(Audio):
+			Audio.play_at("scan", global_position, 500.0)
+		Game.toast.emit("%s RETREATING FOR REPAIRS" % display_name.to_upper(), Color("#ffcf6b"))
+	if retreating:
+		retreat_timer -= delta
+		var home: Vector2 = main.hub_station().global_position \
+			if main.has_method("hub_station") and main.hub_station() != null else Vector2.ZERO
+		var to_home := home - global_position
+		if to_home.length() > 8.0:
+			global_position += to_home.normalized() * speed * 1.18 * delta
+		if retreat_timer <= 0.0 or to_home.length() <= 120.0:
+			retreating = false
+			hp = hp_max
+			Game.toast.emit("%s REJOINED THE WING" % display_name.to_upper(), Color("#4fd1ff"))
+		return
+	var pilot := Game.corporation_find_pilot(pilot_id) if not pilot_id.is_empty() else {}
+	var assigned_miner := String(pilot.get("assigned_miner", "")) if not pilot.is_empty() else ""
 	var order := Game.escort_order
-	var search := 1600.0 if order == "attack" else 620.0
-	var hostile = main.nearest_hostile(search)
+	if not assigned_miner.is_empty() and order != "hold":
+		order = "escort_miner"
+	var search := 1600.0 if order == "attack" else (900.0 if order == "escort_miner" else 620.0)
+	var anchor := global_position
+	if order == "escort_miner" and not assigned_miner.is_empty() \
+			and main.has_method("corp_miner_position"):
+		anchor = main.corp_miner_position(assigned_miner)
+	var hostile = null
+	if order == "escort_miner" and main.has_method("nearest_hostile_near"):
+		hostile = main.nearest_hostile_near(anchor, search)
+	else:
+		hostile = main.nearest_hostile(search)
 	if hostile != null and is_instance_valid(hostile):
 		var to_target: Vector2 = hostile.global_position - global_position
 		var dist := to_target.length()
@@ -299,7 +355,12 @@ func _escort_ai(delta: float) -> void:
 				global_position += to_target / maxf(1.0, dist) * speed * delta
 		fire_timer -= delta
 		if fire_timer <= 0.0 and dist < 540.0:
-			fire_timer = randf_range(0.9, 1.5)
+			var style_cycle: float = 1.35
+			match combat_style:
+				"missile": style_cycle = 1.65
+				"plasma": style_cycle = 1.80
+				"drone": style_cycle = 1.05
+			fire_timer = randf_range(style_cycle * 0.75, style_cycle * 1.2)
 			var roll := Game.attack_roll(accuracy, float(hostile.speed) * 0.7, dist, 540.0)
 			_beam_miss = not bool(roll.get("hit", true))
 			_beam_target = hostile.global_position
@@ -307,11 +368,21 @@ func _escort_ai(delta: float) -> void:
 				_beam_target += Vector2(randf_range(-50.0, 50.0), randf_range(-50.0, 50.0))
 			_beam_timer = 0.10
 			if not _beam_miss:
-				hostile.take_damage(damage * float(roll.get("impact", 1.0)))
+				var shot_damage := Game.corporation_pilot_damage(pilot_id) \
+					if not pilot_id.is_empty() else damage
+				var was_alive: bool = float(hostile.get("hp")) > 0.0
+				hostile.take_damage(shot_damage * float(roll.get("impact", 1.0)))
+				if not pilot_id.is_empty():
+					Game.corporation_award_xp(pilot_id, 28.0 if was_alive and hostile.hp <= 0.0 else 4.0)
 			if is_instance_valid(Audio):
 				Audio.play_at("pulse", global_position, 850.0)
 		return
 	if order == "hold":
+		return
+	if order == "escort_miner" and not assigned_miner.is_empty() and anchor != global_position:
+		var to_anchor := anchor - global_position
+		if to_anchor.length() > 120.0:
+			global_position += to_anchor.normalized() * speed * delta
 		return
 	var slot := _escort_slot()
 	var to_slot: Vector2 = slot - global_position
@@ -348,7 +419,7 @@ func take_damage(amount: float) -> void:
 			Game.register_kill(system_id, "", hp_max)
 		elif role == "patrol":
 			Game.toast.emit("Faction patrol destroyed", Color("#ff6b6b"))
-		else:
+		elif pilot_id.is_empty():
 			Game.toast.emit("Escort %s destroyed" % display_name, Color("#ff6b6b"))
 		if main != null and main.has_method("remove_combat_ship"):
 			main.remove_combat_ship(self)
@@ -396,11 +467,13 @@ func _draw() -> void:
 		draw_arc(Vector2.ZERO, 21.0, 0.0, TAU, 24,
 			Color(0.45, 0.75, 1.0, 0.55 * clampf(shield / maxf(1.0, shield_max), 0.0, 1.0)), 1.4)
 
-	# health pip bar
-	var w := 30.0
-	var frac := clampf(hp / maxf(1.0, hp_max), 0.0, 1.0)
-	draw_rect(Rect2(Vector2(-w * 0.5, 17), Vector2(w, 3.5)), Color(0.05, 0.07, 0.10, 0.9))
-	draw_rect(Rect2(Vector2(-w * 0.5, 17), Vector2(w * frac, 3.5)), RED if role == "hostile" else ACCENT)
+	# health pip bar (hostiles hidden until their contact is identified)
+	var show_bar := role != "hostile" or bool(get_meta("identified", true))
+	if show_bar:
+		var w := 30.0
+		var frac := clampf(hp / maxf(1.0, hp_max), 0.0, 1.0)
+		draw_rect(Rect2(Vector2(-w * 0.5, 17), Vector2(w, 3.5)), Color(0.05, 0.07, 0.10, 0.9))
+		draw_rect(Rect2(Vector2(-w * 0.5, 17), Vector2(w * frac, 3.5)), RED if role == "hostile" else ACCENT)
 
 	if _beam_timer > 0.0:
 		var beam_col := Color(1.0, 0.70, 0.35, 0.85) if not _beam_miss else Color(0.70, 0.80, 0.95, 0.35)

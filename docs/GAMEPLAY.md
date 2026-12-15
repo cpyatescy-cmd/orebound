@@ -10,14 +10,16 @@ Orebound is a top-down space mining and factory sandbox. This page collects the 
 | --- | --- |
 | **Refine** | Refining feeds one shared production queue. Every recipe has at most four inputs, one each from the **metal**, **mineral**, **catalyst** and **special** ore roles, and all of those ores are abundant in tier-0 systems. Any coal requirement can also be met with **coke at 0.3 units per coal** (rounded up), so a hot coke stock can replace raw coal. Jobs are timed by recipe difficulty. The queue pane shows the active job's progress, then up to five queued requests horizontally; clicking the same recipe again adds runs to its existing queued request instead of creating another queue entry. Queued jobs are saved with the run. Ready recipes sort to the top, and cargo plus station storage both count as inputs. If you undock before a refine finishes, the output is delivered to that system's station storage; overflow is auto-sold at the local market. NPC stations charge a credit fee per run; player outposts refine for free. |
 | **Fabricate** | Fabrication uses the same shared queue and the same four-role structure at the component level: metal, mineral, catalyst and special parts. Tier 0 builds the early ship chain (hull plates, circuits, thrusters and a larger hull); tier 1 introduces the Outpost Kit and platform construction. Timed builds, ready recipes first; **TRACK** pins a fabrication recipe's requirements to the flight HUD. NPC stations charge a credit fee per run; player outposts fabricate for free. |
-| **Market** | Buy and sell local goods in separate **BUY** and **SELL** tabs. The SELL tab lists both ship cargo and this station's storage, so stored stacks can be sold without withdrawing. Prices react to your trades, NPC faction traffic and active system events. Faction standing adjusts the spread. A **Black Market** section trades contraband at a premium and raises system heat. Limit orders let you post bids/asks with escrow, broker fees and partial fills. |
-| **Storage** | Ship hold and per-system station storage in one page: both capacities and values, deposit/take 5 or all, jettison one stack or a single unit into space (recover with `R` near the canister), platform deliveries, and direct cargo handoff to another pilot in the same system. Storage capacity grows with skills, discovered systems, outposts, Storage Bay modules and **purchased +150 expansions**. |
+| **Market** | Buy and sell local goods in separate **BUY** and **SELL** tabs. The SELL tab lists both ship cargo and this station's storage, so stored stacks can be sold without withdrawing. Prices react to your trades, NPC faction traffic and active system events. Faction standing adjusts the spread, and the controlling faction's territory sales tax is shown as a separate line with gross, tax and net proceeds. A **Black Market** section trades contraband at a premium and raises system heat. Limit orders let you post bids/asks with escrow, broker fees and partial fills. |
+| **Storage / Cargo & Storage** | Ship hold and per-system station storage in one page: both capacities and values, deposit/take 5 or all, jettison one stack or a single unit into space (recover with `R` near the canister), platform deliveries, and direct cargo handoff to another pilot in the same system. On desktop a standalone movable/resizable **CARGO & STORAGE** window can open beside the station with grid/list views, procedural item icons, detail tooltips and drag-drop transfers; its position, size and view mode persist. Mobile keeps the inline page. Storage capacity grows with skills, discovered systems, outposts, Storage Bay modules and **purchased +150 expansions**. |
+| **Agency** | Shows the current system's controlling faction and sales-tax rate, reward multipliers, every faction's territory count, tax, trade bonus and standing, plus fixed exploration sites known in the current system with depth and scanned state. |
+| **Corporation** | Found and upgrade a player NPC corporation, review rotating station applicants and their salary asks/floors, hire or counter-offer, manage fighter and mining pilots, assign spare hangar hulls, cycle fighter escorts onto miners, accept pay demands, dismiss pilots and read the corporation log. |
+| **Fleet** | Hire officers for permanent bonuses through a station-specific rotating roster. Hired officers appear in a separate payroll list with **DISMISS**, while the local **Available Officers** list refreshes every five minutes. Commission up to three combat escorts and buy logistics haulers that run automated trade lanes. In multiplayer it lists online pilots and the session leaderboard. |
 | **Story** | The three-arc storyline hub: current chapter and objective for **The Quiet Signal**, **The Cinder War** and **The Freeholder Ledger**, accept/turn-in story operations, make ending decisions, review war fronts, inspect station needs and deliver supplies, and read every recovered codex entry. |
 | **Shipyard** | Buy and switch between five detailed hulls with live model previews, install permanent upgrades, buy hull insurance, and check outpost / platform supplies. The top of the page starts with **REFUEL**: type a credit amount to see the units added, resulting tank percentage and exact cost live, or press **FULL (100%)** to fill the tank. The owned-hull list shows only the current ship plus hulls stored at this station; hulls stored elsewhere stay there until you return. Hull upgrades live in a separate **Upgrades** sub-tab. |
 | **Upgrades** | Twelve tiered hull upgrade lines, from core cargo/mining/drive modules through hull plating, fuel injectors, salvage manipulators, shield capacitors, targeting arrays, deep scanners, weapon calibration, trade computers and reinforced frames. Higher tiers require skills, while some lines accept a researched blueprint alternative. |
 | **Outfitting** | Fit weapon, shield, engine and utility modules into slots. Each module changes live stats; removed modules stay in storage for free refits. It now lives under the **Shipyard** category. |
 | **Factory Floor** | An expandable 16 x 9 to 28 x 16 physical production grid with a **3D isometric view** and 2D fallback. Place generators, refineries, fabricators, directional conveyors with visible cargo, ore inputs, market/store/freight outputs, storage racks, turrets and shields. Hover a module (or hold it on touch) to see its name. Station-wide upgrade modules are built here too. Per-building buffers, power, raids and base defense are simulated live. |
-| **Fleet** | Hire officers for permanent bonuses through a station-specific rotating roster. Hired officers appear in a separate payroll list with **DISMISS**, while the local **Available Officers** list refreshes every five minutes. Commission up to three combat escorts and buy logistics haulers that run automated trade lanes. In multiplayer it lists online pilots and the session leaderboard. |
 | **Research** | Unlocks after the **Foundations** campaign step (first outpost). Spend research points from anomalies and campaign steps on blueprints that unlock recipes, modules and ships. Research points can also be funded with credits. |
 | **Trade** | Live arbitrage routes between discovered systems, a remote market board with per-system buy/sell/stock/trend data, plus recent sell-price history for local commodities. |
 | **Skills** | Unlocks after the **First Light** campaign step (mine 25 ore). Spend points earned from objectives and contracts on recipes, hulls, cargo/storage and jump routes once you have left the Sol starter system (Jump Navigation I can be learned in Sol to chart the first route). While any skill points remain unspent, the sidebar border around **Skills** throbs gold. |
@@ -112,6 +114,11 @@ the rock: glancing contact is harmless, while a fast head-on collision is heavy.
 absorbs the hit first and the remainder cuts into the hull; collisions do not trigger the
 combat docking lock.
 
+Mining drones fitted to the hull orbit the mining-view asteroid with extraction-cycle progress
+rings in both the 2D mining view and the 3D voxel mining presentation; the ring fills as the
+current extraction cycle advances toward the next extracted unit and shifts to gold when
+cutting a volatile ore patch.
+
 Aiming outside the coloured ore patches cuts **stone** from the asteroid body. Stone is a bulk
 resource: refine three units into two **limestone** at a station, giving a second supply route
 for flux, glass and ceramics. Cutting stone is risky. Every unit can start a fracture, and
@@ -155,6 +162,13 @@ It is guarded by a **Bastion** station and patrol ships. Fly inside and press **
   missing skill or fuel requirement.
 Bastion patrols also sweep the local belts between waypoints rather than sitting at the hub.
 
+Player-facing jumps (portal, Star Map, station Star Map and autopilot waypoints) use the warp
+sequence: about **2 seconds of spool-up**, a **~1.2 second streak tunnel**, then an arrival fade
+in the new system. The ship exits **3000 simulation units** short of the destination hub facing
+it at the current top speed; the HUD shows live remaining distance and clears the warp prompt
+once you reach the hub. Normal credit and fuel jump costs are charged once when the tunnel
+completes.
+
 ### Large static asteroids and mining platforms
 
 Each system has one or more **large static asteroids** on the radar — massive ore bodies that a
@@ -171,10 +185,20 @@ first; Sol remains communal. The platform then works the deposit automatically:
 
 ### Living economy, factions and events
 
-`data/factions.json` defines three trading powers: the **Concord Mining Guild**, the
-**Freeholder Collective** and the **Cinder Syndicate**. Every system has an owner and visible
-faction traffic. NPC miners, traders and fabricators fly independently, cut rocks, buy and sell
-cargo and run production. Their actions feed the same supply/demand model as yours.
+`data/factions.json` defines five powers: the lawful **Concord Mining Guild**, **Freeholder
+Collective** and **Cinder Syndicate**, plus hostile **Rustjaw Gangs** and **Hollow Syndicate**.
+Every system has an owner and visible faction traffic. NPC miners, traders and fabricators fly
+independently, cut rocks, buy and sell cargo and run production. Their actions feed the same
+supply/demand model as yours.
+
+- **Territory sales tax** is charged in every system (Concord 4%, Freeholders 3%, Syndicate 6%,
+  Rustjaw 10%, Hollow 8%) and shown as a separate line in market/trade quotes and sale toasts.
+  The SELL price is net after tax. Ten deterministic **pirate outposts** are spread across
+  frontier systems by the shared galaxy seed; they are dockable stations offering repair and
+  trade and are host-seed-authoritative in multiplayer.
+- **Hostile contacts** start unidentified on the HUD as unknown contacts at range or until the
+  tracking timer runs out; scan with **R** to identify the ship and faction. Enemy health bars
+  in the 3D view stay hidden until a contact is identified.
 
 - **Prices are stateful.** Buying raises the local price; selling depresses it; both drift back
   toward the system baseline over time. NPC traffic applies smaller pressure.
@@ -292,7 +316,7 @@ galaxy seed, so different stations show different candidates. Hired officers are
 every local roster and listed separately under **Hired Officers** with their bonuses and a
 **DISMISS** button. Dismissing removes them from payroll; they can return in a future rotation.
 
-### Cargo manifest, station storage, jettison and transfers
+### Cargo manifest, station storage, jettison, transfers and Cargo & Storage window
 
 The combined **Cargo & Storage** page lists every item in your own hold with its tier, category,
 unit volume, total volume and appraised value, plus everything stored at the current station.
@@ -603,6 +627,36 @@ galaxy seed; scanning it pays research and a little salvage. Rare systems additi
 clearing it awards rare tech/components, credits and research, then returns you to the rift
 site. Both special sites use the same scan-and-resolve flow as other anomalies.
 
+Systems at tier 2 and above also spawn a fixed, deterministic set of risk-banded exploration
+sites: **wreck fields**, **rich ore caches** and **abandoned stations**. Deeper sites follow
+the same scan-and-resolve flow, scale credits, loot amounts and research by depth (1.0x, 1.4x,
+1.8x, up to 1.6x for the deepest band) and appear on the local System Map once the system is
+mapped. Exploration sites are visible in the Agency tab with scanned/unresolved state.
+
+### NPC corporations and crews
+
+A player can found one NPC corporation for 500 cr from the station **Corporation** tab and
+upgrade it twice (1600 cr then 3600 cr). Level controls crew capacity (6 / 9 / 12) and fighter
+wing cap (3 / 4 / 5). Each station offers three rotating applicants with portrait, fighter or
+miner role, level, combat style (gunner/missileer/plasma/drone handler), personality and a
+salary ask with a hidden minimum floor. **HIRE** pays the ask; **OFFER** makes a counter-offer
+that can be rejected if it falls below the floor.
+
+Hired fighter pilots fly as visible escorts using the assigned hull's size model and stats,
+gain XP for hits and kills, retreat to the hub when badly damaged, and can be cycled to escort a
+specific mining pilot instead of the player's wing. Mining pilots run independent 15-minute
+cycles in their current system, visibly fly to a belt site, deliver ore to that system's
+station storage and gain XP. Crew morale slowly rises when paid and falls while upkeep is
+unpaid; low morale produces a pay demand with a countdown, and ignoring it makes the pilot
+leave. Pilots can be dismissed to return an assigned hull to the spare hangar pool. Assigning a
+spare hull removes it from the hangar; losing a pilot in battle or to a pirate mining ambush
+loses that assigned hull permanently. Miner ambushes spawn a visible pirate pack at the miner's
+location, and escorts assigned to that miner defend it automatically.
+
+In multiplayer, corporation roster and applicant data is local per player, like other personal
+piloting state; pirate outposts, territory taxes and the galaxy layout are shared from the
+host seed and remain save-safe.
+
 ### NPC mining outposts
 
 After the **First Light** campaign step, tier-0 systems offer a construction project at their
@@ -645,10 +699,13 @@ Store. Editor builds open the release page instead of replacing the Godot execut
 
 ### Audio, controller and localisation
 
-A procedural audio autoload synthesises short UI, laser, hit, jump and alarm tones without
-binary assets (skipped under the headless server). The ambient score is generated live as
-slow four-chord pads with detuned stereo voices, a sparse bell arpeggio and a low pulse;
-combat tightens the arpeggio and adds a heartbeat bass. Movement, mining, docking, scanning,
+On desktop, FMOD runs a 21-event bank set authored under `audio/fmod` and mapped through the
+semantic audio service (weapons, combat impacts, engine/mining/ambience loops, UI, music
+crossfades and a `WarpSpool` jump charge-up event), with positional playback for world sounds.
+The startup FMOD splash and pause-menu credits satisfy the licence attribution. The original
+procedural audio autoload remains the fallback when FMOD or its banks are unavailable; it
+synthesises UI, laser, hit, jump, warp and alarm tones without binary assets and generates the
+ambient score live (skipped under the headless server). Movement, mining, docking, scanning,
 deploying and firing all have keyboard and gamepad bindings. `data/locale.json` ships English
 and Spanish strings for HUD labels, station tabs and section headers, with `Loc.t(key, fallback)`
 providing English fallback.

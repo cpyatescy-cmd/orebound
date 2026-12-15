@@ -27,6 +27,7 @@ const FMOD_EVENTS := {
 	"collapse": "event:/Combat/Collapse",
 	"alarm": "event:/Ship/Alarm",
 	"jump": "event:/Ship/Jump",
+	"warp_spool": "event:/Ship/WarpSpool",
 	"click": "event:/UI/Click",
 	"confirm": "event:/UI/Confirm",
 	"error": "event:/UI/Error",
@@ -479,6 +480,10 @@ func _play_kind(kind: String, volume_db: float, pan: float) -> void:
 		"jump":
 			_tone(240.0, 0.18, 0.20, false, volume_db, pan)
 			_tone(420.0, 0.24, 0.18, false, volume_db, pan)
+		"warp_spool":
+			_sweep(80.0, 780.0, 1.4, 0.30, volume_db, pan)
+			_sweep(120.0, 1040.0, 1.8, 0.16, volume_db, pan)
+			_noise(0.6, 0.12, 2.5, volume_db, pan)
 		"chime":
 			_tone(620.0, 0.12, 0.22, false, volume_db, pan)
 			_tone(930.0, 0.16, 0.16, false, volume_db, pan)

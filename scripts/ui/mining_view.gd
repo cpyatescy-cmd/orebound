@@ -100,6 +100,7 @@ func _process(delta: float) -> void:
 	_refresh_hover()
 	var firing := _is_firing()
 	_update_mining_activity(firing)
+	_sync_mining_drone_progress()
 	var was_firing := _last_firing
 	if firing and not _last_firing:
 		_press_flash = 1.0
@@ -877,6 +878,27 @@ func _draw_asteroid(vp: Vector2) -> void:
 	draw_line(target + Vector2(0, 8), target + Vector2(0, 20), Color(1, 1, 1, 0.8), 1.2)
 
 
+func _sync_mining_drone_progress() -> void:
+	var progress := clampf(_extract_acc, 0.0, 1.0)
+	if Visuals.flight3d and main != null and main.flight3d != null \
+			and main.flight3d.has_method("set_mining_drone_progress"):
+		main.flight3d.set_mining_drone_progress(progress, _active_mining)
+
+
+func drone_ring_progress(index: int = 0) -> float:
+	## Normalised extraction cycle for the orbiting mining drones. Each drone
+	## shows the shared beam cycle with a small per-drone phase offset so the
+	## rings read as individual machines feeding the same hold.
+	var base := clampf(_extract_acc, 0.0, 1.0)
+	if not _active_mining or base <= 0.0001:
+		return base
+	var count := maxi(1, Game.mining_drone_count())
+	var phase_offset := 0.0
+	if count > 1:
+		phase_offset = (float(index) / float(count)) * 0.35
+	return clampf(fposmod(base + phase_offset, 1.0), 0.0, 1.0)
+
+
 func _draw_drones(_vp: Vector2) -> void:
 	var count := Game.mining_drone_count()
 	if count <= 0:
@@ -889,6 +911,18 @@ func _draw_drones(_vp: Vector2) -> void:
 		var toward := (center - drone).normalized()
 		var side := toward.orthogonal() * 4.0
 		var forward := toward * 7.0
+		# Extraction-cycle progress ring around each drone.
+		var ring_radius := 17.0
+		var progress := drone_ring_progress(i)
+		draw_arc(drone, ring_radius, 0.0, TAU, 28, Color(0.16, 0.34, 0.44, 0.55), 2.2, true)
+		if progress > 0.001:
+			var ring_color := Color("#ffcf6b") if _active_volatile else Color("#4fd1ff")
+			var sweep := TAU * progress
+			draw_arc(drone, ring_radius, -PI * 0.5, -PI * 0.5 + sweep, 28,
+				Color(ring_color.r, ring_color.g, ring_color.b, 0.95), 2.2, true)
+			var end_dir := Vector2(cos(-PI * 0.5 + sweep), sin(-PI * 0.5 + sweep))
+			draw_circle(drone + end_dir * ring_radius, 2.1, Color(1.0, 1.0, 1.0, 0.92))
+		# Drone body and mining beam.
 		draw_colored_polygon(PackedVector2Array([
 			drone + forward, drone + side - toward * 3.0, drone - side - toward * 3.0,
 		]), Color(0.35, 0.85, 1.0, 0.85))

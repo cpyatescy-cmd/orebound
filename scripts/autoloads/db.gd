@@ -411,6 +411,10 @@ func faction_color(id: String) -> Color:
 	return Color(String(faction_data(id).get("color", "#7f90a8")))
 
 
+func faction_sales_tax(id: String) -> float:
+	return clampf(float(faction_data(id).get("sales_tax", 0.05)), 0.0, 0.50)
+
+
 func system_faction(system_id: String) -> String:
 	var data := system_data(system_id)
 	if data.has("faction"):
@@ -477,6 +481,11 @@ func ship_data(id: String) -> Dictionary:
 	out = out.duplicate(true)
 	out["cost"] = int(round(float(out.get("cost", 0)) * balance_mult("progression", "ship_cost")))
 	return out
+
+
+func ship_name(id: String) -> String:
+	var row := ship_data(id)
+	return String(row.get("name", id.capitalize()))
 
 
 func ship_ids() -> Array:

@@ -1,7 +1,35 @@
-﻿# Changelog
+# Changelog
 
 ## Unreleased
 
+- Added player-founded NPC corporations: 500 cr founding, three upgrade levels expanding crew
+  and fighter caps, rotating station applicants with levels, combat styles, personalities,
+  salary asks/floors and counter-offers, fighter and mining pilots with XP/levels, morale, pay
+  demands, dismissal/leaving, spare hangar hull assignments and permanent loss of assigned
+  hulls. Escort nodes mirror assigned hull sizes and pilot records; corp miner nodes fly
+  visible independent mining runs that deliver to station storage and can be ambushed by
+  pirate packs. Corporation state is local per player in multiplayer and saved.
+- Added frontier exploration and pirate powers: Rustjaw Gangs and Hollow Syndicate factions with
+  hostile standing, territory sales-tax rates and new raider/stalker enemy archetypes. Fixed
+  risk-banded wreck fields, rich ore caches and abandoned stations now spawn in tier 2+
+  systems with depth-scaled payouts (up to 1.6x). Commodity sales deduct territory tax as a
+  separate line and return net proceeds; ten deterministic pirate outpost stations are
+  distributed across frontier systems with dock/repair/trade services and an Agency tab.
+  Hostile contacts start unidentified until scanned or tracked; 3D enemy health bars stay
+  hidden until identification.
+- Overhauled warp travel: jumps now spool for ~2 s with a charging drive and growing radial
+  streaks, transition through a ~1.2 s high-speed tunnel under a full-screen warp overlay and
+  arrive with a fade 3000 simulation units short of the destination hub. The arrival HUD shows
+  live remaining distance and top-speed guidance; portal, Star Map, station and autopilot
+  jumps use the new flow while direct `Game.jump_to` remains available for tests and saves.
+  Added an FMOD `WarpSpool` event (21 events total) and a procedural fallback sweep.
+- Added a visual pass for the Star Map, local System Map and local map overlay (starfields,
+  glow and ray effects, faction territory shading, orbit rings, illuminated jump gates and
+  animated route travelers) plus exploration-site markers. Desktop stations now open a
+  standalone movable/resizable **Cargo & Storage** window with grid/list toggle, procedural
+  item icons, tooltips, drag-drop transfers, persisted position/size and view mode; mobile
+  keeps the inline cargo page. Mining drones now show extraction-cycle progress rings in both
+  2D and 3D mining views. Headless suite grew to 1143 checks (0 failures).
 - Upgraded the graphics-phase1 track to Godot 4.8 and the Forward+ renderer. Android/mobile
   export was dropped; releases now build Windows and Linux only.
 - The 3D flight view is now the default presentation (including for older saves without the
@@ -176,19 +204,19 @@ Automated weekly build.
 
 Automated weekly build.
 
-## 0.4alpha3 â€” weekly release
+## 0.4alpha3 Ã¢â‚¬â€ weekly release
 
 Automated weekly build.
 
-## 0.4alpha2 â€” weekly release
+## 0.4alpha2 Ã¢â‚¬â€ weekly release
 
 Automated weekly build.
 
-## 0.4alpha1 â€” weekly release
+## 0.4alpha1 Ã¢â‚¬â€ weekly release
 
 Automated weekly build.
 
-## 0.4alpha8 â€” alpha release
+## 0.4alpha8 Ã¢â‚¬â€ alpha release
 
 - (Fork `graphics-phase1`) Stations render 10% larger for a stronger sense of
   scale while the docking radius stays exact. Hull class scale now spans S 0.78,
@@ -209,7 +237,7 @@ Automated weekly build.
 
 ## 0.4alpha7 - alpha release
 - Asteroids now yield **stone** when the mining beam is aimed at the body outside the ore
-  patches. Stone refines into limestone (3 stone â†’ 2 limestone), opening a second supply route
+  patches. Stone refines into limestone (3 stone Ã¢â€ â€™ 2 limestone), opening a second supply route
   for flux, glass and ceramics.
 - Cutting stone can start fractures. Structural instability accumulates per asteroid, warns at
   75%, and collapses the rock at 100% even when ore patches are still full.
@@ -311,12 +339,12 @@ Automated weekly build.
 - The release workflow accepts an exact version and a `make_latest` flag, and weekly bumps
   can start a numbered series from a base version such as `0.4alpha`.
 
-## 0.4alpha â€” alpha release
+## 0.4alpha Ã¢â‚¬â€ alpha release
 
 - Skill points can no longer be spent in the Sol starter system; train after discovering
   another system, with Jump Navigation I kept available to chart the first route. The
   **Skills** sidebar border now throbs gold while points are unspent.
-- Asteroid ore patches are another 50% richer (`mining.patch_richness` 1.38 â†’ 2.07).
+- Asteroid ore patches are another 50% richer (`mining.patch_richness` 1.38 Ã¢â€ â€™ 2.07).
 - The mission log shows live objective progress, such as `[200 / 400]`, instead of only the
   final target.
 - The **mission log** is redesigned with a proper tab bar: **Objectives**, **Contracts** and
@@ -330,15 +358,15 @@ Automated weekly build.
   is not reported as a crash. The relay also keys issues by report id so a retried upload
   returns the existing issue.
 
-## 0.3alpha10 â€” weekly release
+## 0.3alpha10 Ã¢â‚¬â€ weekly release
 
 Automated weekly build.
 
-## 0.3alpha9 â€” weekly release
+## 0.3alpha9 Ã¢â‚¬â€ weekly release
 
 Automated weekly build.
 
-## 0.3alpha8 â€” weekly release
+## 0.3alpha8 Ã¢â‚¬â€ weekly release
 
 Automated weekly build.
 
@@ -360,10 +388,10 @@ Automated weekly build.
 - The content validator now checks that every **tier 0 refinery recipe** is
   reachable from the starter system (Sol) using only starter ore, large asteroids
   and market purchases plus tier 0 refining. The current Sol recipe set passes.
-- Asteroid ore levels are 50% richer (`mining.patch_richness` 0.92 â†’ 1.38).
+- Asteroid ore levels are 50% richer (`mining.patch_richness` 0.92 Ã¢â€ â€™ 1.38).
 - The **Star Map** now has **Galaxy** and **Local System** sub-tabs. The local view
   maps the current star, planets, stations, large asteroids, scanned asteroids with
-  ore composition, unscanned asteroids and jump points â€” never ships.
+  ore composition, unscanned asteroids and jump points Ã¢â‚¬â€ never ships.
 - Factory-floor modules now show their name on mouse hover in both the 3D and 2D
   views, and on touch hold (0.45 s) on mobile.
 - The station sidebar adds a white border around **Skills** whenever unspent skill
@@ -390,18 +418,18 @@ Release notes for Orebound. Older entries are kept for context; forward-looking 
 
 Orebound can now capture crashes and file bug reports without leaving the game:
 
-- **Automatic crash capture** â€” an unclean shutdown is detected on the next launch,
+- **Automatic crash capture** Ã¢â‚¬â€ an unclean shutdown is detected on the next launch,
   the last heartbeat and debug-log tail are packed into a `[Crash]` GitHub issue,
   and duplicate sessions are deduplicated.
-- **REPORT A BUG** on the title screen and in the pause menu â€” the dialog captures
+- **REPORT A BUG** on the title screen and in the pause menu Ã¢â‚¬â€ the dialog captures
   the current viewport, attaches a screenshot, tech info and the last 240 debug-log
   lines, and files a `[Bug]` issue.
-- **Local queue first** â€” reports are written to `user://reports/pending/` before any
+- **Local queue first** Ã¢â‚¬â€ reports are written to `user://reports/pending/` before any
   network call and retried later.
-- **Optional production reporting** â€” automatic crash upload defaults on for
+- **Optional production reporting** Ã¢â‚¬â€ automatic crash upload defaults on for
   alpha/beta/rc builds and off for production. Options exposes **AUTO CRASH
   REPORTS** and **REPORT LOGS** on both menus.
-- **Pluggable transport** â€” `OREBOUND_REPORT_ENDPOINT` for a relay (recommended for
+- **Pluggable transport** Ã¢â‚¬â€ `OREBOUND_REPORT_ENDPOINT` for a relay (recommended for
   distributed builds), `OREBOUND_GITHUB_TOKEN` for direct GitHub REST uploads, or an
   authenticated `gh` CLI. With no transport the report stays queued and the dialog
   offers a prefilled GitHub issue URL.
@@ -418,34 +446,34 @@ browser URL rather than embedding a GitHub credential in the binary.
 
 The shipyard is now a full hull-class progression instead of five fixed hulls:
 
-- **Four roles** â€” general, combat, hauling and mining â€” each with **S, M, L and
+- **Four roles** Ã¢â‚¬â€ general, combat, hauling and mining Ã¢â‚¬â€ each with **S, M, L and
   XL** hulls, for 16 data-driven hulls in `data/ships.json`.
 - **Hull licenses** in `data/hull_licenses.json` gate purchase, selection and
   construction. Licenses are bought once, persist in saves, and require the
   matching pilot, command, logistics or mining skill.
-- **Purchase or build** â€” licensed hulls can be bought with credits or built
+- **Purchase or build** Ã¢â‚¬â€ licensed hulls can be bought with credits or built
   from fabricated components using per-hull `build_components` and
   `build_credits`.
-- **Per-hull mounts** â€” weapon, shield, engine and utility capacity comes from
+- **Per-hull mounts** Ã¢â‚¬â€ weapon, shield, engine and utility capacity comes from
   each hull's `mounts` array, and module sizes are gated (an S hull cannot fit an
   M module). Switching hulls returns incompatible modules to storage.
 - **Class bonuses** apply only to that hull's role, so combat hulls get weapon
   and accuracy bonuses while haulers get cargo and fuel efficiency.
-- **Size-tiered refits** â€” upgrade lines are rated S/M/L/XL in
+- **Size-tiered refits** Ã¢â‚¬â€ upgrade lines are rated S/M/L/XL in
   `data/hull_upgrades.json`; S refits appear on S hulls, XL refits on XL hulls,
   with larger bonuses and costs at each size.
-- **System availability** â€” core systems sell S/M hulls, while frontier systems
+- **System availability** Ã¢â‚¬â€ core systems sell S/M hulls, while frontier systems
   sell L/XL hulls.
-- **Capability-scaled piracy** â€” ambient spawn caps, double-spawn chance and
+- **Capability-scaled piracy** Ã¢â‚¬â€ ambient spawn caps, double-spawn chance and
   pirate hull sizes scale with the player's current hull power, so capital ships
   draw L/XL packs instead of lone S raiders.
-- **Momentum targeting** â€” every shot rolls against range and target speed.
+- **Momentum targeting** Ã¢â‚¬â€ every shot rolls against range and target speed.
   Fast, small targets are harder to hit, and long-range hits land with reduced
   impact. Misses draw a drifting shot and a `MISS` marker instead of silent
   instant damage.
 
-**Self-critique:** hull progression is deliberately gated twice â€” license plus
-skill/credits â€” so a new pilot cannot skip straight to a capital ship. The trade
+**Self-critique:** hull progression is deliberately gated twice Ã¢â‚¬â€ license plus
+skill/credits Ã¢â‚¬â€ so a new pilot cannot skip straight to a capital ship. The trade
 off is that the shipyard shows locked hulls instead of hiding them, which keeps
 the long-term goal visible but makes the catalog busier. Upgrade lines are
 size-specific and do not transfer across hull sizes; that is intentional, but
@@ -478,17 +506,17 @@ players a stable hold target while aiming with a second finger.
 
 The starter and core systems were spawning raiders too aggressively for early
 progression: Sol opened with two or three hostiles, then added another every
-25â€“55 seconds up to eight, with a 40% chance of a double spawn. That made mining,
+25Ã¢â‚¬â€œ55 seconds up to eight, with a 40% chance of a double spawn. That made mining,
 refining and the opening story steps a race against constant combat.
 
 Spawn pressure is now data-driven in `data/balance.json` under `spawns`:
 
 | Area | Initial cap | Ambient cadence | Active cap | Double chance |
 | --- | ---: | ---: | ---: | ---: |
-| Starter (Sol) | 1 | 90â€“150s | 3 | 0% |
-| Other core systems | 3 | 60â€“100s | 5 | 20% |
-| Frontier systems | 4 | 90â€“180s | 6 | 0% |
-| War fronts | â€” | 35â€“60s | +3 over cap | â€” |
+| Starter (Sol) | 1 | 90Ã¢â‚¬â€œ150s | 3 | 0% |
+| Other core systems | 3 | 60Ã¢â‚¬â€œ100s | 5 | 20% |
+| Frontier systems | 4 | 90Ã¢â‚¬â€œ180s | 6 | 0% |
+| War fronts | Ã¢â‚¬â€ | 35Ã¢â‚¬â€œ60s | +3 over cap | Ã¢â‚¬â€ |
 
 Sol also carries a `starter: true` flag in `data/systems.json`. The opening
 combat chapter still has raiders, but they arrive at a pace that leaves room to
@@ -496,9 +524,9 @@ mine, refine and read the story. Bounty/clearance contracts remain a way to get
 a dedicated fight immediately.
 
 **Self-critique:** the starter cadence is deliberately conservative; a player who
-rushes straight to the â€œdestroy two raidersâ€ step may wait a couple of minutes
-or take a bounty contract. The alternative â€” keeping a fast cadence and only
-reducing the cap â€” still produced constant interruptions. Frontier and war
+rushes straight to the Ã¢â‚¬Å“destroy two raidersÃ¢â‚¬Â step may wait a couple of minutes
+or take a bounty contract. The alternative Ã¢â‚¬â€ keeping a fast cadence and only
+reducing the cap Ã¢â‚¬â€ still produced constant interruptions. Frontier and war
 pressure is unchanged or only slightly softened so the dangerous systems still
 feel dangerous. No economy, progression or combat-stat balance changed. See
 [docs/rebalance_0.3alpha4.md](rebalance_0.3alpha4.md) for the full rationale.
@@ -540,21 +568,21 @@ screenshots showed too much chrome: a full-width status card, a permanent
 mission log, a minimap floating in the play area, toasts over the station header
 and a station window designed for a desktop mouse.
 
-- **Flight HUD** â€” the status card is now compact (ship, credits, hull, shield,
+- **Flight HUD** Ã¢â‚¬â€ the status card is now compact (ship, credits, hull, shield,
   cargo, fuel; property/heat/event prose removed). The mission log collapses to
   its header and expands on demand. The minimap moved to the top-right corner,
   below the collapsed log, clear of the flight path and thumb controls.
-- **Popups** â€” toasts are bottom snackbars when docked and mid-lower banners in
+- **Popups** Ã¢â‚¬â€ toasts are bottom snackbars when docked and mid-lower banners in
   flight; the NPC hail sits in the lower-middle of the screen with larger
   ACCEPT/DECLINE buttons. Dialogue hides the flight chrome and adds a dim
   backdrop, so transmissions read as a modal instead of covering the top info.
-- **Station UI** â€” the station is a full-safe-area window on phones/tablets with
+- **Station UI** Ã¢â‚¬â€ the station is a full-safe-area window on phones/tablets with
   a larger title, credits and 44px navigation/action buttons. Page subtitles and
   desktop-only footer instructions are hidden. Recipe cards promote the produced
-  item to a bright `OUTPUT â†’ â€¦` line, hide the CRAFT INPUTS link clutter, and use
+  item to a bright `OUTPUT Ã¢â€ â€™ Ã¢â‚¬Â¦` line, hide the CRAFT INPUTS link clutter, and use
   larger BUILD/ALL/TRACK controls. Market rows simplify price text and enlarge
   BUY buttons; contract cards drop the long description on small screens.
-- **Review against mobile patterns** â€” persistent information is reduced to the
+- **Review against mobile patterns** Ã¢â‚¬â€ persistent information is reduced to the
   top corners, primary actions live in the bottom corners, the map sits in a
   corner rather than the play field, and modal content dims the background. This
   follows the same hierarchy used by map/trading apps: compact status, one
@@ -576,23 +604,23 @@ forward-thrust / left-right-rotate scheme well: the player either needs two
 fingers to thrust and steer or has to tap-turn repeatedly. The final overlay uses
 an analog stick for movement and native `TouchScreenButton` nodes for actions.
 
-- **Analog movement stick** â€” vertical axis is thrust/brake and horizontal axis is
+- **Analog movement stick** Ã¢â‚¬â€ vertical axis is thrust/brake and horizontal axis is
   turn, mirroring `W`/`S` + `A`/`D`. Push diagonally to thrust and turn at once.
   A single thumb therefore flies the ship without chorded d-pad presses. Turn
   uses the analog strength with a 16% dead-zone; thrust/brake engage past 28%.
-- **Direct input path** â€” the stick is read in `_input` with an explicit finger
+- **Direct input path** Ã¢â‚¬â€ the stick is read in `_input` with an explicit finger
   index, not through `Control.gui_input`. This avoids the 0.1alpha routing
   failure and keeps the stick working even when a finger leaves the drawn base.
-- **Native action buttons** â€” FIRE, MINE, SCAN, DOCK, AUTO and pause are
+- **Native action buttons** Ã¢â‚¬â€ FIRE, MINE, SCAN, DOCK, AUTO and pause are
   `TouchScreenButton` nodes, which track multiple fingers and drive InputMap
   actions directly. Hit areas are 8% larger than the drawn circles.
-- **Safe layout** â€” the stick base and action cluster sit inside the display safe
+- **Safe layout** Ã¢â‚¬â€ the stick base and action cluster sit inside the display safe
   area; AUTO is clear of the mission-log gutter and the news ticker is hidden
   while touch controls are visible.
-- **Focus-loss safety** â€” held stick actions and buttons are released through
+- **Focus-loss safety** Ã¢â‚¬â€ held stick actions and buttons are released through
   `NOTIFICATION_PAUSED`, preventing a stuck thruster or FIRE after a phone call
   or app switch.
-- **Real input tests** â€” the selftest pushes `InputEventScreenTouch` and
+- **Real input tests** Ã¢â‚¬â€ the selftest pushes `InputEventScreenTouch` and
   `InputEventScreenDrag` through the viewport and requires the stick to thrust,
   turn, brake, release, and coexist with a held FIRE button.
 

@@ -251,6 +251,25 @@ function shipJump() {
   writeWav("ship_jump", buf);
 }
 
+function shipWarpSpool() {
+  let lp = 0;
+  const buf = make(2.15, 39, (t, dt, i, n, rng, getPhase, setPhase) => {
+    const p = clamp(t / 2.05, 0, 1);
+    const freq = 70 + 760 * Math.pow(p, 2.1);
+    setPhase(sweep(getPhase(), freq, dt));
+    lp = lowpass(lp, rng() * 2 - 1, 0.035 + 0.18 * p);
+    const swell = 0.22 + 0.78 * Math.pow(p, 1.6);
+    let s = Math.sin(getPhase()) * swell * 0.40;
+    s += Math.sin(getPhase() * 0.5) * swell * 0.20;
+    s += lp * (0.12 + 0.35 * p);
+    s += Math.sin(TAU * (180 + 520 * p) * t) * swell * 0.10;
+    return s;
+  });
+  fadeInOut(buf, 0.06, 0.12);
+  normalize(buf, 0.82);
+  writeWav("ship_warp_spool", buf);
+}
+
 function uiClick() {
   const buf = make(0.07, 20, (t, dt, i, n, rng) => {
     let s = (rng() * 2 - 1) * Math.exp(-t * 140) * 0.5;
@@ -484,6 +503,7 @@ function main() {
   combatCollapse();
   shipAlarm();
   shipJump();
+  shipWarpSpool();
   uiClick();
   uiConfirm();
   uiError();

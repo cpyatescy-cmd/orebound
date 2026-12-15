@@ -40,6 +40,7 @@
     { name: "Engine", folder: "Ship", file: "ship_engine", bank: "SFX", bus: "SFX", spatial: true, stereo: false, loop: true },
     { name: "Alarm", folder: "Ship", file: "ship_alarm", bank: "UI", bus: "UI", spatial: false, stereo: true, loop: false },
     { name: "Jump", folder: "Ship", file: "ship_jump", bank: "SFX", bus: "SFX", spatial: true, stereo: false, loop: false },
+    { name: "WarpSpool", folder: "Ship", file: "ship_warp_spool", bank: "SFX", bus: "SFX", spatial: false, stereo: false, loop: false },
 
     { name: "Click", folder: "UI", file: "ui_click", bank: "UI", bus: "UI", spatial: false, stereo: true, loop: false },
     { name: "Confirm", folder: "UI", file: "ui_confirm", bank: "UI", bus: "UI", spatial: false, stereo: true, loop: false },

@@ -26,6 +26,10 @@ var _materials: Dictionary = {}
 var _star_light: DirectionalLight3D
 var _environment: Environment
 var _starfield: MultiMeshInstance3D
+var _warp_effect := 0.0
+var _backdrop_planets: Array = []
+var _backdrop_star: MeshInstance3D
+var _backdrop_star_scale := 1.0
 var _detail_level := -1
 var _elapsed := 0.0
 var _camera_zoom := 0.5
@@ -52,6 +56,11 @@ var _mining_voxels: Node3D
 var _mining_screen_center := Vector2.ZERO
 var _mining_screen_radius := 0.0
 var _mining_stone_carved := 0
+var _mining_drone_root: Node3D
+var _mining_drones: Array = []
+var _mining_drone_progress := 0.0
+var _mining_drone_active := false
+var _mining_drone_spin := 0.0
 
 
 func setup(p_main: Node) -> void:
@@ -95,6 +104,7 @@ func _process(delta: float) -> void:
 	_elapsed += delta
 	if _mining_active:
 		_mining_spin += delta * 0.16
+		_mining_drone_spin += delta * 0.9
 	if _mining_active and (_mining_focus == null or not is_instance_valid(_mining_focus)):
 		clear_mining_focus()
 	_sync_entities()
@@ -104,7 +114,29 @@ func _process(delta: float) -> void:
 			and _mining_voxels != null and is_instance_valid(_mining_voxels):
 		_mining_voxels.sync(_mining_focus, _mining_stone_carved)
 	_update_weapon_fx()
+	_apply_warp_visual()
 	_update_camera(delta)
+
+
+func set_warp_effect(value: float) -> void:
+	_warp_effect = clampf(value, 0.0, 1.0)
+
+
+func _apply_warp_visual() -> void:
+	if not _backdrop_planets.is_empty():
+		for i in range(_backdrop_planets.size()):
+			var entry: Dictionary = _backdrop_planets[i]
+			var node = entry.get("node")
+			if node == null or not is_instance_valid(node):
+				continue
+			var base_pos: Vector3 = entry["pos"]
+			var base_scale: float = float(entry["scale"])
+			var phase_value := float(entry.get("phase", float(i)))
+			var pulse := 1.0 + _warp_effect * (0.80 + 0.14 * sin(_elapsed * 6.5 + phase_value))
+			node.scale = Vector3.ONE * base_scale * pulse
+			node.position = base_pos * (1.0 + _warp_effect * 0.55)
+	if _backdrop_star != null and is_instance_valid(_backdrop_star):
+		_backdrop_star.scale = Vector3.ONE * _backdrop_star_scale * (1.0 + _warp_effect * 0.35)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -185,7 +217,8 @@ func _detail_allows_mirror(category: String) -> bool:
 		return true
 	if _detail_level == 1:
 		return category != "cargo"
-	return category != "cargo" and category != "signal" and category != "logistics"
+	return category != "cargo" and category != "signal" and category != "logistics" \
+		and category != "corpminer"
 
 
 func _detail_allows_label(category: String) -> bool:
@@ -231,11 +264,17 @@ func set_mining_focus(asteroid, screen_center: Vector2 = Vector2.ZERO,
 		_mining_light.omni_range = 40.0
 		add_child(_mining_light)
 	_mining_light.visible = true
+	_mining_drone_spin = 0.0
+	_mining_drone_progress = 0.0
+	_mining_drone_active = false
 	if _mining_active:
 		_mining_voxels = MiningVoxelAsteroidScript.new()
 		_mining_voxels.name = "MiningVoxelAsteroid"
 		add_child(_mining_voxels)
 		_mining_voxels.build(asteroid)
+		_rebuild_mining_drones()
+	else:
+		_clear_mining_drones()
 	_apply_mining_visibility()
 
 
@@ -249,11 +288,104 @@ func clear_mining_focus() -> void:
 	if _mining_voxels != null and is_instance_valid(_mining_voxels):
 		_mining_voxels.queue_free()
 		_mining_voxels = null
+	_clear_mining_drones()
+	if _mining_drone_root != null and is_instance_valid(_mining_drone_root):
+		_mining_drone_root.visible = false
 	if camera != null:
 		camera.projection = Camera3D.PROJECTION_PERSPECTIVE
 	if _mining_light != null and is_instance_valid(_mining_light):
 		_mining_light.visible = false
 	_apply_mining_visibility()
+
+
+func set_mining_drone_progress(progress: float, active: bool) -> void:
+	## Called by the mining overlay each frame. Drives the arc length of the 3D
+	## progress rings orbiting the voxel asteroid alongside each drone.
+	_mining_drone_progress = clampf(progress, 0.0, 1.0)
+	_mining_drone_active = active
+	_update_mining_drone_ring_segments()
+
+
+func _clear_mining_drones() -> void:
+	for entry in _mining_drones:
+		var node = entry.get("node")
+		if node != null and is_instance_valid(node):
+			node.queue_free()
+	_mining_drones.clear()
+
+
+func _rebuild_mining_drones() -> void:
+	_clear_mining_drones()
+	if _mining_drone_root == null or not is_instance_valid(_mining_drone_root):
+		_mining_drone_root = Node3D.new()
+		_mining_drone_root.name = "MiningDroneRings"
+		_mining_drone_root.top_level = true
+		add_child(_mining_drone_root)
+	_mining_drone_root.visible = false
+	var count := clampi(Game.mining_drone_count(), 0, 6)
+	if count <= 0:
+		return
+	var body_mesh := CylinderMesh.new()
+	body_mesh.top_radius = 0.0
+	body_mesh.bottom_radius = 3.6
+	body_mesh.height = 10.0
+	body_mesh.radial_segments = 6
+	body_mesh.rings = 1
+	var segment_mesh := BoxMesh.new()
+	segment_mesh.size = Vector3(6.0, 1.7, 1.0)
+	var torus_mesh := TorusMesh.new()
+	torus_mesh.inner_radius = 14.2
+	torus_mesh.outer_radius = 16.2
+	torus_mesh.rings = 28
+	torus_mesh.ring_segments = 6
+	var ring_radius := 16.0
+	var seg_count := 14
+	var body_mat := _material(Color("#58d8ff"), 2.6, 0.2, 0.4)
+	var ring_mat := _material(Color("#4fd1ff"), 2.4, 0.1, 0.4)
+	var bg_mat := _material(Color(0.16, 0.34, 0.44), 0.4, 0.0, 0.8)
+	for i in range(count):
+		var unit := Node3D.new()
+		unit.name = "MiningDrone%d" % i
+		_mining_drone_root.add_child(unit)
+		var body := MeshInstance3D.new()
+		body.mesh = body_mesh
+		body.material_override = body_mat
+		body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		unit.add_child(body)
+		var bg_ring := MeshInstance3D.new()
+		bg_ring.mesh = torus_mesh
+		bg_ring.material_override = bg_mat
+		bg_ring.rotation = Vector3(PI * 0.5, 0.0, 0.0)
+		bg_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		unit.add_child(bg_ring)
+		var segments: Array = []
+		for s in range(seg_count):
+			var seg_angle := TAU * float(s) / float(seg_count)
+			var seg := MeshInstance3D.new()
+			seg.mesh = segment_mesh
+			seg.material_override = ring_mat
+			seg.position = Vector3(cos(seg_angle), sin(seg_angle), 0.0) * ring_radius
+			seg.rotation = Vector3(0.0, 0.0, seg_angle + PI * 0.5)
+			seg.visible = false
+			seg.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			unit.add_child(seg)
+			segments.append(seg)
+		_mining_drones.append({"node": unit, "segments": segments})
+
+
+func _update_mining_drone_ring_segments() -> void:
+	if _mining_drones.is_empty():
+		return
+	for entry in _mining_drones:
+		var segments: Array = entry.get("segments", [])
+		var total := segments.size()
+		var lit := 0
+		if _mining_drone_active and _mining_drone_progress > 0.002:
+			lit = clampi(int(ceil(_mining_drone_progress * float(total))), 1, total)
+		for s in range(total):
+			var seg = segments[s]
+			if seg != null and is_instance_valid(seg):
+				seg.visible = s < lit
 
 
 func mining_zoom() -> float:
@@ -535,6 +667,8 @@ func _draw_weapon_flash(at: Vector3, player: bool) -> void:
 
 
 func _build_system_backdrop() -> void:
+	_backdrop_planets.clear()
+	_backdrop_star = null
 	var data := DB.system_data(Game.current_system)
 	var star_color := Color(String(data.get("star_color", "#fff0c0")))
 	var star_radius := float(data.get("star_radius", 340.0)) * 1.35 * WORLD_SCALE
@@ -545,6 +679,8 @@ func _build_system_backdrop() -> void:
 	star.scale = Vector3.ONE * star_size
 	star.position = Vector3(0.0, -star_size * 0.5 - 6.0, 0.0)
 	_system_root.add_child(star)
+	_backdrop_star = star
+	_backdrop_star_scale = star_size
 	var light := OmniLight3D.new()
 	light.light_color = star_color
 	light.light_energy = 2.0
@@ -565,6 +701,12 @@ func _build_system_backdrop() -> void:
 		var p2: Vector2 = Vector2(main._vec(planet_data.get("pos", [1700, -1000]))) * float(main.world_scale) * WORLD_SCALE
 		planet.position = Vector3(p2.x, -planet_size * 0.5 - 4.0, p2.y)
 		_system_root.add_child(planet)
+		_backdrop_planets.append({
+			"node": planet,
+			"pos": planet.position,
+			"scale": planet_size,
+			"phase": float(_backdrop_planets.size()) * 1.7,
+		})
 
 	_build_starfield()
 
@@ -609,6 +751,7 @@ func _sync_entities() -> void:
 	_sync_category(main.anomalies, "anomaly", Callable(self, "_build_anomaly"))
 	_sync_category(main.cargo_drops, "cargo", Callable(self, "_build_cargo"))
 	_sync_category(main.logistics_ships, "logistics", Callable(self, "_build_logistics"))
+	_sync_category(main.corp_miner_nodes.values(), "corpminer", Callable(self, "_build_corp_miner"))
 	_sync_category(main.signal_nodes, "signal", Callable(self, "_build_signal"))
 	_sync_category(main._jump_portals, "portal", Callable(self, "_build_portal"))
 
@@ -694,6 +837,8 @@ func _update_camera(delta: float) -> void:
 			_mining_light.light_energy = 1.65
 			_mining_light.omni_range = maxf(40.0, radius * 12.0)
 			_mining_light.position = center + Vector3(0.0, radius * 0.7, radius * 4.4)
+		_update_mining_drone_visuals(center, screen_center, offset_px, screen_radius,
+			world_per_pixel, radius)
 		return
 	_refresh_camera_detail()
 	var ship_thrusting = main.ship.get("thrusting")
@@ -721,6 +866,29 @@ func _update_camera(delta: float) -> void:
 	var look_forward := forward.rotated(Vector3.UP, _camera_yaw)
 	var look := target + look_forward * CAMERA_LOOK_AHEAD * _camera_zoom + Vector3.UP * 0.8
 	camera.look_at(look, Vector3.UP)
+
+
+func _update_mining_drone_visuals(center: Vector3, _screen_center: Vector2,
+		offset_px: Vector2, screen_radius: float, world_per_pixel: float,
+		asteroid_radius: float) -> void:
+	if _mining_drone_root == null or not is_instance_valid(_mining_drone_root):
+		return
+	_mining_drone_root.visible = not _mining_drones.is_empty()
+	if not _mining_drone_root.visible:
+		return
+	_mining_drone_root.scale = Vector3.ONE * world_per_pixel
+	_mining_drone_root.global_position = center + Vector3(
+		offset_px.x * world_per_pixel, -offset_px.y * world_per_pixel, asteroid_radius * 0.9)
+	var orbit_px := maxf(24.0, screen_radius) + 34.0
+	var count := _mining_drones.size()
+	for i in range(count):
+		var entry: Dictionary = _mining_drones[i]
+		var unit = entry.get("node")
+		if unit == null or not is_instance_valid(unit):
+			continue
+		var angle := _mining_drone_spin + TAU * float(i) / float(count)
+		unit.position = Vector3(cos(angle) * orbit_px, -sin(angle) * orbit_px, 0.0)
+		unit.rotation = Vector3(0.0, 0.0, PI * 0.5 - angle)
 
 
 func _calculate_forward(rot: float) -> Vector3:
@@ -950,6 +1118,14 @@ func _add_station_label(root: Node3D, text: String, accent) -> void:
 	root.add_child(label)
 
 
+func _build_corp_miner(node) -> Node3D:
+	var imported: Node3D = PropModelLibraryScript.hauler("corpminer:" + str(node.get_instance_id()))
+	if imported != null:
+		imported.set_meta("lift", 0.0)
+		return imported
+	return _build_npc(node)
+
+
 func _build_combat(node) -> Node3D:
 	var size_id := String(node.get("size_id"))
 	if not size_id in ["s", "m", "l", "xl"]:
@@ -958,7 +1134,11 @@ func _build_combat(node) -> Node3D:
 	var faction_id := String(node.get("faction_id"))
 	var seed_text := String(node.get("display_name"))
 	var visual: Node3D = null
-	if role == "hostile":
+	var assigned_ship := String(node.get("assigned_ship")) if node.get("assigned_ship") != null else ""
+	if role == "escort" and not assigned_ship.is_empty():
+		var assigned_size := String(DB.ship_data(assigned_ship).get("size", size_id))
+		visual = ShipModelLibraryScript.player_model(assigned_ship, assigned_size)
+	elif role == "hostile":
 		visual = ShipModelLibraryScript.hostile_model(size_id, seed_text)
 	else:
 		visual = ShipModelLibraryScript.faction_model(faction_id, role, size_id, seed_text)
@@ -1029,6 +1209,7 @@ func _refresh_enemy_health_bar(root: Node3D, node) -> void:
 	var sprite = root.get_meta("health_bar")
 	if sprite == null or not is_instance_valid(sprite):
 		return
+	sprite.visible = bool(node.get_meta("identified", true))
 	var hp_max := maxf(1.0, float(node.get("hp_max")))
 	var hp := clampf(float(node.get("hp")), 0.0, hp_max)
 	var shield_max := float(node.get("shield_max"))

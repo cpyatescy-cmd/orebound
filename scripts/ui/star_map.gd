@@ -323,7 +323,16 @@ func _hit_test(local: Vector2) -> String:
 
 
 func _draw() -> void:
-	draw_rect(Rect2(Vector2.ZERO, size), Color(0.015, 0.035, 0.062, 0.98))
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0.012, 0.028, 0.052, 0.99))
+	draw_rect(Rect2(Vector2(0, 0), Vector2(size.x, size.y * 0.42)), Color(0.05, 0.09, 0.16, 0.25))
+	draw_rect(Rect2(Vector2(0, size.y * 0.62), Vector2(size.x, size.y * 0.38)), Color(0.10, 0.05, 0.13, 0.18))
+	var star_rng := RandomNumberGenerator.new()
+	star_rng.seed = 481516
+	for i in range(96):
+		var sp := Vector2(star_rng.randf() * size.x, star_rng.randf() * size.y)
+		var twinkle := 0.5 + 0.5 * sin(_pulse * 1.3 + float(i) * 1.7)
+		draw_circle(sp, 0.7 + star_rng.randf() * 1.3,
+			Color(0.68, 0.82, 1.0, 0.12 + 0.30 * twinkle))
 	draw_rect(Rect2(Vector2(0.5, 0.5), size - Vector2(1, 1)), Color(0.17, 0.31, 0.45, 0.7), false, 1.0)
 	var visible_count := 0
 	for entry in systems:
@@ -344,6 +353,18 @@ func _draw() -> void:
 		var y := size.y * float(gy) / 5.0
 		draw_line(Vector2(8, y), Vector2(size.x - 8, y), Color(0.2, 0.38, 0.55, 0.06), 1.0)
 
+	# Faction territory glow around discovered systems.
+	if bool(filters.get("core", true)) or bool(filters.get("deep", true)):
+		for entry in systems:
+			if not _entry_visible(entry) or not bool(entry.get("discovered", false)):
+				continue
+			var tgp: Array = entry.get("pos", [0.0, 0.0])
+			var tp := _to_screen(Vector2(float(tgp[0]), float(tgp[1])))
+			var tc := Color(String(entry.get("color", "#7f90a8")))
+			draw_circle(tp, 58.0, Color(tc.r, tc.g, tc.b, 0.045))
+			draw_circle(tp, 34.0, Color(tc.r, tc.g, tc.b, 0.055))
+			draw_arc(tp, 46.0, 0.0, TAU, 32, Color(tc.r, tc.g, tc.b, 0.07), 1.0)
+
 	var current_pos := Vector2.ZERO
 	for entry in systems:
 		if String(entry.get("id", "")) == current_id:
@@ -359,7 +380,17 @@ func _draw() -> void:
 				continue
 			var gp: Array = entry.get("pos", [0.0, 0.0])
 			var p := _to_screen(Vector2(float(gp[0]), float(gp[1])))
-			draw_dashed_line(current_pos, p, Color(0.3, 0.55, 0.75, 0.22), 1.0, 6.0)
+			var lane := p - current_pos
+			var locked_gate := bool(entry.get("locked", false))
+			draw_dashed_line(current_pos, p,
+				Color(0.8, 0.35, 0.32, 0.18) if locked_gate else Color(0.3, 0.55, 0.75, 0.18),
+				1.0, 6.0)
+			if lane.length() > 12.0:
+				var travel := fmod(_pulse * 0.48 + float(id.hash() % 100) * 0.01, 1.0)
+				var dot := current_pos + lane * travel
+				var lane_dir := lane.normalized()
+				draw_line(dot, dot - lane_dir * 16.0, Color(0.55, 0.9, 1.0, 0.55), 1.8)
+				draw_circle(dot, 2.0, Color(0.72, 0.96, 1.0, 0.85))
 
 	for entry in systems:
 		if not _entry_visible(entry):
@@ -383,9 +414,23 @@ func _draw_system(entry: Dictionary) -> void:
 	var current := id == current_id
 	var locked := bool(entry.get("locked", false))
 	var glow := 15.0 + (3.0 * sin(_pulse * 2.4 + float(id.hash() % 7))) if selected else 12.0
-	draw_circle(p, glow, Color(col.r, col.g, col.b, 0.10))
+	draw_circle(p, glow * 2.1, Color(col.r, col.g, col.b, 0.045))
+	draw_circle(p, glow * 1.35, Color(col.r, col.g, col.b, 0.08))
+	draw_circle(p, glow, Color(col.r, col.g, col.b, 0.12))
+	if selected or current:
+		for r in range(8):
+			var ray_angle := float(r) * TAU / 8.0 + _pulse * 0.25
+			var ray_dir := Vector2(cos(ray_angle), sin(ray_angle))
+			draw_line(p + ray_dir * 13.0, p + ray_dir * (20.0 + 4.0 * sin(_pulse * 2.6 + float(r))),
+				Color(col.r, col.g, col.b, 0.32), 1.1)
 	draw_circle(p, 6.0, col)
+	draw_circle(p + Vector2(-1.8, -1.8), 2.0, col.lightened(0.45))
 	draw_arc(p, 11.0, 0.0, TAU, 24, Color(col.r, col.g, col.b, 0.7), 1.4)
+	# Illuminated jump gate ring on charted systems.
+	if bool(entry.get("discovered", false)):
+		var gate_alpha := 0.20 if locked else 0.45 + 0.15 * sin(_pulse * 2.4)
+		draw_arc(p, 22.0, -PI * 0.35, PI * 0.35, 18, Color(0.45, 0.9, 0.75, gate_alpha), 1.4)
+		draw_arc(p, 22.0, PI * 0.65, PI * 1.35, 18, Color(0.45, 0.9, 0.75, gate_alpha), 1.4)
 	if locked:
 		draw_arc(p, 15.0, -0.6, 0.6, 14, Color(1.0, 0.35, 0.35, 0.85), 1.6)
 		draw_arc(p, 15.0, PI - 0.6, PI + 0.6, 14, Color(1.0, 0.35, 0.35, 0.85), 1.6)

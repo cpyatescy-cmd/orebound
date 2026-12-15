@@ -340,7 +340,13 @@ func buy_price(id: String, amount: int = 1, system_id: String = "") -> int:
 	return maxi(1, int(round(base * mod))) * amount
 
 
-func sell_price(id: String, amount: int = 1, system_id: String = "") -> int:
+func sales_tax_rate(system_id: String = "") -> float:
+	if system_id.is_empty():
+		system_id = Game.current_system
+	return DB.faction_sales_tax(DB.system_faction(system_id))
+
+
+func sell_price_gross(id: String, amount: int = 1, system_id: String = "") -> int:
 	if system_id.is_empty():
 		system_id = Game.current_system
 	var base := DB.item_value(id)
@@ -348,6 +354,22 @@ func sell_price(id: String, amount: int = 1, system_id: String = "") -> int:
 	var mod := local_price_modifier(system_id, id, -impact) * faction_sell_modifier(system_id)
 	mod *= Game.trade_multiplier(system_id)
 	return maxi(1, int(round(float(base) * mod))) * amount
+
+
+func sell_tax_amount(id: String, amount: int = 1, system_id: String = "") -> int:
+	if system_id.is_empty():
+		system_id = Game.current_system
+	var gross := sell_price_gross(id, amount, system_id)
+	return maxi(0, gross - sell_price(id, amount, system_id))
+
+
+func sell_price(id: String, amount: int = 1, system_id: String = "") -> int:
+	if system_id.is_empty():
+		system_id = Game.current_system
+	var gross := sell_price_gross(id, amount, system_id)
+	var rate := sales_tax_rate(system_id)
+	var net := gross if rate <= 0.0 else int(floor(float(gross) * (1.0 - rate)))
+	return maxi(1, net)
 
 
 func sell(id: String, amount: int) -> int:
@@ -358,6 +380,7 @@ func sell(id: String, amount: int) -> int:
 	if amount <= 0:
 		return 0
 	var price := sell_price(id, amount)
+	var tax := sell_tax_amount(id, amount)
 	Game.remove_item(id, amount)
 	Game.credits += price
 	Game.credits_earned += price
@@ -365,7 +388,11 @@ func sell(id: String, amount: int) -> int:
 	_market_stock_add(Game.current_system, id, amount)
 	record_market_action(Game.current_system, id, amount, false, "player")
 	record_price_snapshot()
-	Game.toast.emit("+%d cr  (%s x%d)" % [price, DB.item_name(id), amount], Color("#ffcf6b"))
+	if tax > 0:
+		Game.toast.emit("+%d cr  (%s x%d  //  territory tax %d cr)" % [
+			price, DB.item_name(id), amount, tax], Color("#ffcf6b"))
+	else:
+		Game.toast.emit("+%d cr  (%s x%d)" % [price, DB.item_name(id), amount], Color("#ffcf6b"))
 	Game._notify()
 	return price
 

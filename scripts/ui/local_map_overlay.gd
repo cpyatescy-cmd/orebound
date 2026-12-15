@@ -54,6 +54,15 @@ func _process(_delta: float) -> void:
 
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.006, 0.014, 0.026, 1.0))
+	draw_rect(Rect2(Vector2.ZERO, Vector2(size.x, 70.0)), Color(0.03, 0.07, 0.12, 0.65))
+	draw_line(Vector2(0.0, 70.0), Vector2(size.x, 70.0), Color(0.31, 0.82, 1.0, 0.22), 1.0)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 91827
+	var twinkle_time := float(Time.get_ticks_msec()) * 0.0014
+	for i in range(110):
+		var p := Vector2(rng.randf() * size.x, rng.randf() * size.y)
+		var twinkle := 0.5 + 0.5 * sin(twinkle_time + float(i) * 1.7)
+		draw_circle(p, 0.6 + rng.randf() * 1.3, Color(0.68, 0.84, 1.0, 0.08 + 0.26 * twinkle))
 	var data := DB.system_data(Game.current_system)
 	var system_name := String(data.get("name", Game.current_system))
 	draw_string(_font, Vector2(32.0, 38.0), "LOCAL SYSTEM MAP  //  %s" % system_name.to_upper(),

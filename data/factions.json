@@ -7,6 +7,7 @@
     "specialty": "ore",
     "desc": "The old industrial compact. Runs the Sol foundries and keeps the core systems supplied with bulk ore and machinery.",
     "trade_bonus": 0.0015,
+    "sales_tax": 0.04,
     "ships": { "miner": 2, "trader": 1, "fabricator": 1 }
   },
   "freeholders": {
@@ -17,6 +18,7 @@
     "specialty": "commodity",
     "desc": "Independent prospectors and agricultural co-ops. They move food, water and medicine along the frontier and dislike tariffs.",
     "trade_bonus": 0.0012,
+    "sales_tax": 0.03,
     "ships": { "miner": 2, "trader": 1, "fabricator": 0 }
   },
   "syndicate": {
@@ -27,6 +29,31 @@
     "specialty": "component",
     "desc": "A tightly run fabrication cartel. They buy raw stock cheap, turn it into high-value components, and sell into every market they can reach.",
     "trade_bonus": 0.0018,
+    "sales_tax": 0.06,
     "ships": { "miner": 1, "trader": 1, "fabricator": 2 }
+  },
+  "rustjaw": {
+    "name": "Rustjaw Gangs",
+    "short": "RUSTJAW",
+    "color": "#ff8a5c",
+    "home": "outer_rim",
+    "specialty": "salvage",
+    "desc": "Scrap-armoured raiders who strip wreck fields and sell salvaged hull plate from fortified outposts in the outer systems.",
+    "trade_bonus": 0.0016,
+    "sales_tax": 0.10,
+    "hostile": true,
+    "ships": { "miner": 1, "trader": 1, "fabricator": 0 }
+  },
+  "hollow": {
+    "name": "Hollow Syndicate",
+    "short": "HOLLOW",
+    "color": "#9c7cff",
+    "home": "silent_verge",
+    "specialty": "contraband",
+    "desc": "Masked brokers and stalker crews running quiet cargo through the deep frontier under a network of hidden anchorages.",
+    "trade_bonus": 0.0014,
+    "sales_tax": 0.08,
+    "hostile": true,
+    "ships": { "miner": 1, "trader": 1, "fabricator": 1 }
   }
 }

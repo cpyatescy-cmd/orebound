@@ -14,6 +14,8 @@ signal shipment_dispatched(system_id: String, item_id: String, amount: int, dest
 signal pirate_ambush(system_id: String, count: int)
 signal pirate_clearance_requested(contract_id: String, system_id: String, amount: int)
 signal asteroid_respawned(system_id: String, asteroid_id: int)
+signal corp_miner_ambushed(miner_id: String, system_id: String, count: int)
+signal corp_roster_changed
 signal dialogue_changed(line: Dictionary)
 signal dialogue_finished(source: String)
 
@@ -46,6 +48,7 @@ const EconomyServiceScript := preload("res://scripts/services/economy_service.gd
 const OutpostServiceScript := preload("res://scripts/services/outpost_service.gd")
 const GalaxyServiceScript := preload("res://scripts/services/galaxy_service.gd")
 const StoryServiceScript := preload("res://scripts/services/story_service.gd")
+const CorporationServiceScript := preload("res://scripts/services/corporation_service.gd")
 
 const DEFAULT_GALAXY_SEED := 41703
 const SYSTEM_SCALE := 3.5
@@ -183,6 +186,7 @@ var _outfitting = OutfittingServiceScript.new()
 var _economy = EconomyServiceScript.new()
 var _outposts = OutpostServiceScript.new()
 var _story = StoryServiceScript.new()
+var _corporation = CorporationServiceScript.new()
 var story_state: Dictionary = {}
 var autostart_after_reload := false
 var dialogue_queue: Array = []
@@ -208,6 +212,19 @@ var escort_formation := "wedge"
 var escort_order := "screen"
 var haulers: Array = []                        # { id, hauler, system_id, timer, earned }
 var _hauler_seq: int = 0
+
+# local NPC corporation / crew
+var corp_founded := false
+var corp_name := ""
+var corp_tag := ""
+var corp_level := 1
+var corp_seq := 0
+var corp_applicants: Dictionary = {}           # station key -> applicant records
+var corp_applicant_rotation: Dictionary = {}   # station key -> rotation slot
+var corp_miners: Array = []                    # miner pilot records
+var corp_log: Array = []
+var corp_pay_timer := 60.0
+var corp_forced_ambush_chance := -1.0          # test/debug override; -1 = normal rolling
 
 # exploration / campaign
 var anomalies_scanned: Array = []              # "system:site_id"
@@ -311,6 +328,7 @@ func _process(delta: float) -> void:
 	_tick_events(delta)
 	_tick_combat(delta)
 	_tick_haulers(delta)
+	_corporation.tick(delta)
 	_tick_contraband(delta)
 	_tick_factory(delta)
 	_tick_upkeep(delta)
@@ -2008,6 +2026,26 @@ func buy_price(id: String, amount: int = 1, system_id: String = "") -> int:
 
 func sell_price(id: String, amount: int = 1, system_id: String = "") -> int:
 	return _economy.sell_price(id, amount, system_id)
+
+
+func sell_price_gross(id: String, amount: int = 1, system_id: String = "") -> int:
+	return _economy.sell_price_gross(id, amount, system_id)
+
+
+func sell_tax_rate(system_id: String = "") -> float:
+	return _economy.sales_tax_rate(system_id)
+
+
+func sell_tax_amount(id: String, amount: int = 1, system_id: String = "") -> int:
+	return _economy.sell_tax_amount(id, amount, system_id)
+
+
+func exploration_sites_for(system_id: String) -> Array:
+	return _exploration.exploration_sites_for(system_id)
+
+
+func exploration_site(system_id: String, site_id: String) -> Dictionary:
+	return _exploration.exploration_site(system_id, site_id)
 
 
 func sell(id: String, amount: int) -> int:
@@ -4250,6 +4288,129 @@ func _tick_haulers(delta: float) -> void:
 
 func tick_haulers(delta: float) -> void:
 	_fleet.tick_haulers(delta)
+
+
+# ---------------------------------------------------------------- NPC corporation
+
+func found_corporation(display_name: String = "") -> bool:
+	return _corporation.found_corporation(display_name)
+
+
+func corporation_upgrade_cost() -> int:
+	return _corporation.upgrade_cost()
+
+
+func can_upgrade_corporation() -> bool:
+	return _corporation.can_upgrade_corporation()
+
+
+func upgrade_corporation() -> bool:
+	return _corporation.upgrade_corporation()
+
+
+func corporation_capacity() -> int:
+	return _corporation.corporation_capacity()
+
+
+func corporation_fighter_cap() -> int:
+	return _corporation.fighter_cap()
+
+
+func corporation_crew_count() -> int:
+	return _corporation.crew_count()
+
+
+func corporation_payroll() -> int:
+	return _corporation.payroll()
+
+
+func corporation_applicant_rotation_left() -> float:
+	return _corporation.applicant_rotation_seconds_left()
+
+
+func corporation_applicants(station_key: String = "") -> Array:
+	return _corporation.available_applicants(station_key)
+
+
+func corporation_negotiation_offer(applicant: Dictionary) -> int:
+	return _corporation.negotiation_offer(applicant)
+
+
+func corporation_hire_applicant(station_key: String, applicant_id: String,
+		offered_salary: int = -1) -> bool:
+	return _corporation.hire_applicant(station_key, applicant_id, offered_salary)
+
+
+func corporation_find_pilot(pilot_id: String) -> Dictionary:
+	return _corporation.find_pilot(pilot_id)
+
+
+func corporation_spare_hulls() -> Array:
+	return _corporation.spare_hulls()
+
+
+func corporation_assign_ship(pilot_id: String, ship_id: String) -> bool:
+	return _corporation.assign_ship(pilot_id, ship_id)
+
+
+func corporation_cycle_miner_assignment(pilot_id: String) -> String:
+	return _corporation.cycle_miner_assignment(pilot_id)
+
+
+func corporation_accept_crew_demand(pilot_id: String) -> bool:
+	return _corporation.accept_crew_demand(pilot_id)
+
+
+func corporation_dismiss_pilot(pilot_id: String) -> bool:
+	return _corporation.dismiss_pilot(pilot_id)
+
+
+func corporation_report_pilot_lost(pilot_id: String, reason: String = "destroyed in battle") -> bool:
+	return _corporation.report_pilot_lost(pilot_id, reason)
+
+
+func corporation_pilot_damage(pilot_id: String) -> float:
+	return _corporation.pilot_damage(pilot_id)
+
+
+func corporation_pilot_stats(record: Dictionary) -> Dictionary:
+	return _corporation.pilot_stats(record)
+
+
+func corporation_pilot_retreat_threshold(pilot_id: String) -> float:
+	return _corporation.pilot_retreat_threshold(pilot_id)
+
+
+func corporation_award_xp(pilot_id: String, amount: float) -> void:
+	_corporation.award_pilot_xp(pilot_id, amount)
+
+
+func corporation_create_commissioned_escort() -> Dictionary:
+	return _corporation.create_commissioned_escort()
+
+
+func corporation_force_miner_ambush(miner_id: String) -> bool:
+	return _corporation.force_miner_ambush(miner_id)
+
+
+func corporation_resolve_miner_ambush(miner_id: String, success: bool) -> bool:
+	return _corporation.resolve_miner_ambush(miner_id, success)
+
+
+func corporation_role_label(role: String) -> String:
+	return _corporation.role_label(role)
+
+
+func corporation_style_label(style: String) -> String:
+	return _corporation.style_label(style)
+
+
+func corporation_personality_label(personality: String) -> String:
+	return _corporation.personality_label(personality)
+
+
+func corporation_log_entries(limit: int = 8) -> Array:
+	return _corporation.log_entries(limit)
 
 
 func crew_upkeep() -> int:
@@ -6654,6 +6815,17 @@ func reset_run() -> void:
 	escort_order = "screen"
 	haulers = []
 	_hauler_seq = 0
+	corp_founded = false
+	corp_name = ""
+	corp_tag = ""
+	corp_level = 1
+	corp_seq = 0
+	corp_applicants = {}
+	corp_applicant_rotation = {}
+	corp_miners = []
+	corp_log = []
+	corp_pay_timer = 60.0
+	corp_forced_ambush_chance = -1.0
 	anomalies_scanned = []
 	price_history = {}
 	_history_timer = 20.0
@@ -6761,6 +6933,16 @@ func to_dict() -> Dictionary:
 		"escort_order": escort_order,
 		"haulers": haulers.duplicate(true),
 		"hauler_seq": _hauler_seq,
+		"corp_founded": corp_founded,
+		"corp_name": corp_name,
+		"corp_tag": corp_tag,
+		"corp_level": corp_level,
+		"corp_seq": corp_seq,
+		"corp_applicants": corp_applicants.duplicate(true),
+		"corp_applicant_rotation": corp_applicant_rotation.duplicate(true),
+		"corp_miners": corp_miners.duplicate(true),
+		"corp_log": corp_log.duplicate(),
+		"corp_pay_timer": corp_pay_timer,
 		"anomalies_scanned": anomalies_scanned.duplicate(),
 		"campaign_index": campaign_index,
 		"campaign_completed": campaign_completed.duplicate(),
@@ -7039,6 +7221,25 @@ func from_dict(d: Dictionary) -> void:
 	if not (haulers is Array):
 		haulers = []
 	_hauler_seq = int(d.get("hauler_seq", haulers.size()))
+	corp_founded = bool(d.get("corp_founded", false))
+	corp_name = String(d.get("corp_name", ""))
+	corp_tag = String(d.get("corp_tag", ""))
+	corp_level = clampi(int(d.get("corp_level", 1)), 1, 3)
+	corp_seq = int(d.get("corp_seq", 0))
+	corp_applicants = d.get("corp_applicants", {})
+	if not (corp_applicants is Dictionary):
+		corp_applicants = {}
+	corp_applicant_rotation = d.get("corp_applicant_rotation", {})
+	if not (corp_applicant_rotation is Dictionary):
+		corp_applicant_rotation = {}
+	corp_miners = d.get("corp_miners", [])
+	if not (corp_miners is Array):
+		corp_miners = []
+	corp_log = d.get("corp_log", [])
+	if not (corp_log is Array):
+		corp_log = []
+	corp_pay_timer = float(d.get("corp_pay_timer", 60.0))
+	_corporation.normalize_all()
 	anomalies_scanned = d.get("anomalies_scanned", [])
 	if not (anomalies_scanned is Array):
 		anomalies_scanned = []

@@ -29,6 +29,7 @@ const FactoryGridScript := preload("res://scripts/ui/factory_grid.gd")
 const FactoryIsoViewScript := preload("res://scripts/ui/factory_iso_view.gd")
 const PriceChartScript := preload("res://scripts/ui/price_chart.gd")
 const DragScrollScript := preload("res://scripts/ui/drag_scroll.gd")
+const CargoWindowScript := preload("res://scripts/ui/cargo_window.gd")
 const StarMapScript := preload("res://scripts/ui/star_map.gd")
 const SystemMapScript := preload("res://scripts/ui/system_map.gd")
 const StationVistaScript := preload("res://scripts/ui/station_vista.gd")
@@ -135,6 +136,9 @@ var _win_rect := Rect2(18, 52, 1188, 792)
 var _tab_index := 0
 var _dragging := false
 var _resizing := false
+var _custom_width := false
+var _cargo_window
+var _cargo_window_open := false
 var _drag_mouse := Vector2.ZERO
 var _drag_origin := Vector2.ZERO
 var _drag_size := Vector2.ZERO
@@ -196,6 +200,7 @@ func _ready() -> void:
 	var wr: Array = Game.ui_layout.get("win_rect", [])
 	if wr.size() == 4:
 		_win_rect = Rect2(float(wr[0]), float(wr[1]), float(wr[2]), float(wr[3]))
+	_custom_width = bool(Game.ui_layout.get("win_custom_width", false))
 	_tab_index = int(Game.ui_layout.get("tab", 0))
 	_hull_role = String(Game.ui_layout.get("hull_role", "general"))
 	if not _hull_role in ["general", "combat", "hauling", "mining"]:
@@ -223,6 +228,10 @@ func _ready() -> void:
 	_host.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_host.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(_host)
+	_cargo_window = CargoWindowScript.new()
+	_cargo_window.station_ui = self
+	_root.add_child(_cargo_window)
+	_cargo_window.set_window_open(false)
 
 	Game.changed.connect(_on_game_changed)
 	Ledger.changed.connect(_on_ledger_changed)
@@ -241,6 +250,8 @@ func _on_game_changed() -> void:
 		_refresh_factory_panel()
 	else:
 		_request_rebuild()
+	if _cargo_window != null and is_instance_valid(_cargo_window) and _cargo_window_open:
+		_cargo_window.refresh()
 
 
 func _input(event: InputEvent) -> void:
@@ -292,6 +303,8 @@ func _input(event: InputEvent) -> void:
 			var sz: Vector2 = _drag_size + delta
 			sz.x = clampf(sz.x, MIN_WINDOW.x, maxf(MIN_WINDOW.x, max_size.x))
 			sz.y = clampf(sz.y, MIN_WINDOW.y, maxf(MIN_WINDOW.y, max_size.y))
+			if absf(sz.x - _drag_size.x) > 0.5:
+				_custom_width = true
 			_win_rect.size = sz
 			_apply_window_rect()
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
@@ -461,13 +474,19 @@ func _apply_window_rect() -> void:
 	elif not _factory_mode:
 		_win_rect.position.x = maxf(_win_rect.position.x, _log_reserve() + 18.0 + safe.x)
 		_win_rect.position.y = maxf(_win_rect.position.y, 6.0 + safe.y)
-		_win_rect.size.x = _available_window_width(vp)
+		var available := _available_window_width(vp)
+		if _custom_width:
+			_win_rect.size.x = clampf(_win_rect.size.x, MIN_WINDOW.x,
+				maxf(MIN_WINDOW.x, available))
+		else:
+			_win_rect.size.x = available
 		_refresh_content_width_and_queue()
 	if _window != null and is_instance_valid(_window):
 		_window.position = _win_rect.position
 		_window.size = _win_rect.size
 		_window.custom_minimum_size = _window_min_size()
 	Game.ui_layout["win_rect"] = [_win_rect.position.x, _win_rect.position.y, _win_rect.size.x, _win_rect.size.y]
+	Game.ui_layout["win_custom_width"] = _custom_width
 	_sync_grip()
 
 
@@ -538,6 +557,9 @@ func _on_low_fuel_action(action: String) -> void:
 func close() -> void:
 	if _low_fuel_dialog != null and is_instance_valid(_low_fuel_dialog):
 		_low_fuel_dialog.hide()
+	_cargo_window_open = false
+	if _cargo_window != null and is_instance_valid(_cargo_window):
+		_cargo_window.set_window_open(false)
 	_open = false
 	_rebuild_pending = false
 	if _factory_mode:
@@ -623,7 +645,12 @@ func _rebuild() -> void:
 		_win_rect.position.x = clampf(_win_rect.position.x, _log_reserve() + 18.0,
 			maxf(_log_reserve() + 18.0, vp.x - MIN_WINDOW.x - 18.0))
 		_win_rect.position.y = clampf(_win_rect.position.y, 6.0, vp.y - MIN_WINDOW.y - 6.0)
-		_win_rect.size.x = _available_window_width(vp)
+		var available_w := _available_window_width(vp)
+		if _custom_width:
+			_win_rect.size.x = clampf(_win_rect.size.x, MIN_WINDOW.x,
+				maxf(MIN_WINDOW.x, available_w))
+		else:
+			_win_rect.size.x = available_w
 		_win_rect.size.y = clampf(_win_rect.size.y, MIN_WINDOW.y, vp.y - _win_rect.position.y - 6.0)
 	_refresh_content_width()
 
@@ -758,6 +785,7 @@ func _rebuild() -> void:
 	_add_page(Loc.t("tab.market", "Market"), "MARKET", "💰", func(page): _build_market_tab(page))
 	_add_page(Loc.t("tab.contracts", "Contracts"), "MARKET", "📜", func(page): _build_contracts_tab(page))
 	_add_page("Ledger", "MARKET", "L", func(page): _build_ledger_tab(page))
+	_add_page("Agency", "MARKET", "A", func(page): _build_agency_tab(page))
 	_add_page(Loc.t("tab.trade", "Trade"), "MARKET", "📈", func(page): _build_trade_tab(page))
 	_add_page(Loc.t("tab.skills", "Skills"), "PERSONAL", "🧠", func(page): _build_skills_tab(page))
 	_add_page(Loc.t("tab.research", "Research"), "PERSONAL", "🔬", func(page): _build_research_tab(page))
@@ -767,6 +795,7 @@ func _rebuild() -> void:
 	_add_page(Loc.t("tab.outfitting", "Outfitting"), "SHIPYARD", "🛠", func(page): _build_outfitting_tab(page))
 	_add_page(Loc.t("tab.upgrades", "Upgrades"), "SHIPYARD", "⬆", func(page): _build_upgrades_tab(page))
 	_add_page(Loc.t("tab.fleet", "Fleet"), "SHIPYARD", "👥", func(page): _build_fleet_tab(page))
+	_add_page("Corporation", "SHIPYARD", "C", func(page): _build_corporation_tab(page))
 	_add_page(Loc.t("tab.starmap", "Star Map"), "NAVIGATION", "🗺", func(page): _build_starmap_tab(page))
 
 	_build_sidebar()
@@ -775,6 +804,10 @@ func _rebuild() -> void:
 		_side_scroll.set_deferred("scroll_vertical", _sidebar_scroll)
 	_footer(v)
 	_select_page(clampi(_tab_index, 0, _page_controls.size() - 1))
+	if _cargo_window != null and is_instance_valid(_cargo_window):
+		_cargo_window.set_window_open(_cargo_window_open and not _mobile())
+		if _cargo_window_open and not _mobile():
+			_cargo_window.refresh()
 
 	_grip = Button.new()
 	_grip.text = "◢"
@@ -828,9 +861,16 @@ func _header(v: VBoxContainer) -> void:
 
 	var sys := DB.system_data(Game.current_system)
 	var sub := Label.new()
-	var player_owned := _station.tier != "hub" and _station.tier != "commerce" and _station.tier != "mining"
+	var pirate_faction := String(_station.get_meta("pirate_faction", ""))
+	var is_pirate := not pirate_faction.is_empty() or _station.tier == "pirate" \
+		or String(_station.role) == "pirate_outpost"
+	var player_owned := not is_pirate and _station.tier != "hub" \
+		and _station.tier != "commerce" and _station.tier != "mining"
 	var station_role := "COMMUNAL HUB  -  NO PLAYER OWNERSHIP"
-	if player_owned:
+	if is_pirate:
+		var pf := pirate_faction if not pirate_faction.is_empty() else "rustjaw"
+		station_role = "%s PIRATE OUTPOST  //  DOCK / REPAIR / TRADE" % DB.faction_name(pf).to_upper()
+	elif player_owned:
 		station_role = "PLAYER-OWNED FRONTIER OUTPOST"
 	elif _station.tier == "commerce":
 		station_role = "NPC COMMERCE STATION  -  VIEW ONLY"
@@ -842,7 +882,8 @@ func _header(v: VBoxContainer) -> void:
 		sub.text = "  //  %s" % String(sys.get("name", Game.current_system)).to_upper()
 	title.tooltip_text = "%s\n%s" % [_station.station_name, station_role]
 	sub.add_theme_font_size_override("font_size", 13 if mobile else 12)
-	sub.add_theme_color_override("font_color", GREEN if player_owned else MUTED)
+	sub.add_theme_color_override("font_color",
+		Color("#ff8a5c") if is_pirate else (GREEN if player_owned else MUTED))
 	sub.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	h.add_child(sub)
@@ -856,7 +897,7 @@ func _header(v: VBoxContainer) -> void:
 		var reps := HBoxContainer.new()
 		reps.add_theme_constant_override("separation", 5)
 		reps.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		for fid in ["concord", "freeholders", "syndicate"]:
+		for fid in DB.faction_ids():
 			if not DB.factions.has(fid):
 				continue
 			var rep := Game.faction_rep(String(fid))
@@ -1592,7 +1633,11 @@ func _build_market_tab(v: VBoxContainer) -> void:
 
 
 func _build_market_sell(v: VBoxContainer) -> void:
-	_section(v, "SELL", "Sell from your ship hold or this station's storage at the local price.")
+	_section(v, "SELL", "Sell from your ship hold or this station's storage at the local price after territory tax.")
+	var tax_fid := DB.system_faction(Game.current_system)
+	_label(v, "TERRITORY  %s   //   SALES TAX %d%%   //   NET PRICES SHOWN" % [
+		DB.faction_name(tax_fid).to_upper(), int(round(Game.sell_tax_rate() * 100.0))],
+		12, DB.faction_color(tax_fid))
 	_heading(v, "SHIP CARGO")
 	var any := false
 	for id in Game.items.keys():
@@ -1813,6 +1858,11 @@ func _cancel_order(order_id: int) -> void:
 
 func _build_cargo_tab(v: VBoxContainer) -> void:
 	_section(v, "CARGO & STATION STORAGE", "Your ship hold and this station's storage in one view. Move cargo between them, jettison it into space, or hand it to another pilot in this system.")
+	if not _mobile():
+		var float_btn := _button(v, "CLOSE CARGO & STORAGE WINDOW" if _cargo_window_open \
+			else "OPEN CARGO & STORAGE WINDOW  (GRID / LIST / DRAG-DROP)", ACCENT, 460)
+		float_btn.tooltip_text = "Open a movable, resizable cargo window beside the station window."
+		float_btn.pressed.connect(_toggle_cargo_window)
 	_label(v, "SHIP  %d / %d   //   FREE %d   //   %d units   //   %d cr" % [
 		Game.cargo_used(), Game.cargo_capacity, Game.free_capacity(),
 		Game.cargo_total_units(), Game.cargo_total_value(),
@@ -4420,6 +4470,252 @@ func _build_fleet_tab(v: VBoxContainer) -> void:
 			], 12, GOLD if i == 0 else TEXT)
 
 
+func _build_agency_tab(v: VBoxContainer) -> void:
+	_section(v, "FRONTIER AGENCY", "Territory control, faction sales taxes, standing and mission reward rates. Tax is deducted at sale and shown as a separate territory line in market and trade quotes.")
+	var fid := DB.system_faction(Game.current_system)
+	_label(v, "CURRENT SYSTEM  //  %s   //   CONTROLLER %s   //   SALES TAX %d%%" % [
+		String(DB.system_data(Game.current_system).get("name", Game.current_system)).to_upper(),
+		DB.faction_name(fid).to_upper(), int(round(DB.faction_sales_tax(fid) * 100.0)),
+	], 14, DB.faction_color(fid))
+	_label(v, "MISSION REWARD MULTIPLIER x%.2f   //   BOUNTY x%.2f   //   SALVAGE x%.2f" % [
+		DB.balance_mult("economy", "contract_reward", 1.0),
+		DB.balance_mult("economy", "bounty", 1.0),
+		DB.balance_mult("economy", "salvage", 1.0),
+	], 12, GOLD)
+	_label(v, "COMMODITY SALE TAX = gross local price x (1 - controller tax). Pirate outposts charge their controlling faction's tax.", 11, MUTED)
+	_heading(v, "FACTION TERRITORIES & TAXES")
+	for f in DB.faction_ids():
+		var fid_s := String(f)
+		var fdata := DB.faction_data(fid_s)
+		if fdata.is_empty():
+			continue
+		var systems_owned := 0
+		for sid in DB.system_ids_sorted():
+			if DB.system_faction(String(sid)) == fid_s:
+				systems_owned += 1
+		var rep := Game.faction_rep(fid_s)
+		var card := _card(v)
+		_label(card, "%s   //   %s   //   TAX %d%%   //   REP %d (%s)" % [
+			DB.faction_name(fid_s).to_upper(),
+			String(fdata.get("specialty", "trade")).to_upper(),
+			int(round(DB.faction_sales_tax(fid_s) * 100.0)), rep, _standing(rep),
+		], 14, DB.faction_color(fid_s))
+		_label(card, "SYSTEMS %d   //   TRADE BONUS %.2f%%   //   %s" % [
+			systems_owned, float(fdata.get("trade_bonus", 0.0)) * 100.0,
+			"PIRATE FACTION" if bool(fdata.get("hostile", false)) else "LAWFUL FACTION",
+		], 11, MUTED)
+		var desc := _label(card, String(fdata.get("desc", "")), 11, MUTED)
+		desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		desc.custom_minimum_size = Vector2(0, 0)
+	_heading(v, "KNOWN EXPLORATION SITES")
+	var sites := Game.exploration_sites_for(Game.current_system)
+	if sites.is_empty():
+		_label(v, "  No fixed exploration sites detected in this system. Low-Sec and Null-Sec space hold wreck fields, rich ore caches and abandoned stations.", 11, MUTED)
+	for site in sites:
+		var row := DB.anomaly_by_id(String(site.get("anomaly_id", "")))
+		_label(v, "  DEPTH %d  //  %s  //  %s" % [
+			int(site.get("depth", 1)), String(row.get("name", "Site")).to_upper(),
+			"SCANNED" if Game.anomaly_scanned(Game.current_system, String(site.get("id", ""))) else "UNRESOLVED",
+		], 11, GOLD if not Game.anomaly_scanned(Game.current_system, String(site.get("id", ""))) else MUTED)
+
+
+func _build_corporation_tab(v: VBoxContainer) -> void:
+	_section(v, "NPC CORPORATION", "Found a corporation, recruit fighter and mining pilots, negotiate pay, assign spare hangar hulls and send miners on independent runs. Unhappy crews demand raises or leave; lost pilots and their assigned ships are gone for good.")
+	if not Game.corp_founded:
+		_label(v, "FOUND A CORPORATION  //  %d cr" % 500, 16, GOLD)
+		var intro := _label(v, "A corporation lets you recruit named pilots with their own level, combat style, personality, salary and morale. Founding unlocks the applicant roster at this station.", 12, MUTED)
+		intro.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		intro.custom_minimum_size = Vector2(0, 0)
+		var found_btn := _button(v, "FOUND CORPORATION  (%d cr)" % 500, GREEN, 320)
+		found_btn.disabled = Game.credits < 500
+		found_btn.pressed.connect(_found_corp)
+		return
+	_label(v, "%s  [%s]  //  LEVEL %d  //  CREW %d / %d  //  FIGHTERS %d / %d" % [
+		Game.corp_name.to_upper(), Game.corp_tag, Game.corp_level,
+		Game.corporation_crew_count(), Game.corporation_capacity(),
+		Game.escorts.size(), Game.corporation_fighter_cap(),
+	], 14, GOLD)
+	var morale_total := 0.0
+	var crew_total := 0
+	for rec in Game.escorts + Game.corp_miners:
+		if rec is Dictionary:
+			morale_total += float(rec.get("morale", 75.0))
+			crew_total += 1
+	_label(v, "PAYROLL %d cr/min   //   AVG MORALE %d%%   //   UNPAID CYCLES %d   //   UPKEEP %d cr/min" % [
+		Game.corporation_payroll(), int(round(morale_total / maxf(1.0, float(crew_total)))),
+		Game.unpaid_wages, Game.crew_upkeep(),
+	], 12, RED if Game.unpaid_wages > 0 else MUTED)
+	var upgrade_cost := Game.corporation_upgrade_cost()
+	if upgrade_cost > 0:
+		var upgrade_btn := _button(v, "UPGRADE CORPORATION LEVEL %d  (%d cr)" % [
+			Game.corp_level + 1, upgrade_cost], Color("#c79cff"), 360)
+		upgrade_btn.disabled = not Game.can_upgrade_corporation()
+		upgrade_btn.tooltip_text = "Expands crew capacity and fighter wing slots."
+		upgrade_btn.pressed.connect(_upgrade_corp)
+	else:
+		_label(v, "CORPORATION AT MAXIMUM LEVEL", 12, GREEN)
+
+	var station_name := String(_station.station_name if _station != null else Game.current_station_key)
+	_heading(v, "APPLICANTS  //  %s" % station_name.to_upper())
+	_label(v, "ROSTER ROTATES IN %s  //  Applicants have a minimum acceptable salary; lowball offers may be rejected." % Game.format_time(Game.corporation_applicant_rotation_left()), 11, MUTED)
+	var applicants: Array = Game.corporation_applicants()
+	if applicants.is_empty():
+		_label(v, "  No applicants waiting at this station right now.", 12, MUTED)
+	for app in applicants:
+		var a: Dictionary = app
+		var card := _card(v)
+		var h := HBoxContainer.new()
+		h.add_theme_constant_override("separation", 12)
+		card.add_child(h)
+		_corp_portrait(h, String(a.get("portrait", "vey")))
+		var left := VBoxContainer.new()
+		left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		left.add_theme_constant_override("separation", 2)
+		h.add_child(left)
+		_label(left, "%s  //  %s  //  LV %d" % [
+			String(a.get("name", "Applicant")),
+			Game.corporation_role_label(String(a.get("role", "fighter"))).to_upper(),
+			int(a.get("level", 1)),
+		], 15, TEXT)
+		_label(left, "STYLE %s   //   PERSONALITY %s   //   ASK %d cr/min   //   MIN %d" % [
+			Game.corporation_style_label(String(a.get("combat_style", "gun"))).to_upper(),
+			Game.corporation_personality_label(String(a.get("personality", "calm"))).to_upper(),
+			int(a.get("salary_ask", 0)), int(a.get("salary_floor", 0)),
+		], 11, MUTED)
+		var actions := VBoxContainer.new()
+		actions.custom_minimum_size = Vector2(180, 0)
+		actions.add_theme_constant_override("separation", 4)
+		h.add_child(actions)
+		var ask := int(a.get("salary_ask", 0))
+		var hire_btn := _button(actions, "HIRE  (%d/min)" % ask, GREEN, 176)
+		hire_btn.pressed.connect(_hire_applicant.bind(String(a.get("id", "")), ask))
+		var offer := Game.corporation_negotiation_offer(a)
+		var offer_btn := _button(actions, "OFFER %d  (NEGOTIATE)" % offer,
+			GOLD if offer < ask else MUTED, 176)
+		offer_btn.tooltip_text = "Counter-offer. Lowball offers can be rejected."
+		offer_btn.pressed.connect(_hire_applicant.bind(String(a.get("id", "")), offer))
+
+	_heading(v, "FIGHTER PILOTS  (%d / %d)" % [Game.escorts.size(), Game.corporation_fighter_cap()])
+	if Game.escorts.is_empty():
+		_label(v, "  No fighter pilots hired.", 12, MUTED)
+	for rec in Game.escorts:
+		if rec is Dictionary:
+			_corp_pilot_card(v, rec, true)
+	_heading(v, "MINING PILOTS  (%d)" % Game.corp_miners.size())
+	if Game.corp_miners.is_empty():
+		_label(v, "  No mining pilots hired. Mining pilots run independent 15-minute cycles and deliver ore to station storage.", 12, MUTED)
+	for rec in Game.corp_miners:
+		if rec is Dictionary:
+			_corp_pilot_card(v, rec, false)
+
+	_heading(v, "CORPORATION LOG")
+	var log_lines := Game.corporation_log_entries(6)
+	if log_lines.is_empty():
+		_label(v, "  No corporation events yet.", 11, MUTED)
+	for line in log_lines:
+		_label(v, "  " + String(line), 11, MUTED)
+
+
+func _corp_portrait(parent: Node, portrait_id: String) -> void:
+	var path := "res://assets/portraits/%s.svg" % portrait_id
+	if ResourceLoader.exists(path):
+		var rect := TextureRect.new()
+		rect.texture = load(path) as Texture2D
+		rect.custom_minimum_size = Vector2(40, 40)
+		rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		parent.add_child(rect)
+		return
+	var fallback := _label(parent, portrait_id.substr(0, 1).to_upper(), 18, ACCENT)
+	fallback.custom_minimum_size = Vector2(32, 0)
+
+
+func _corp_pilot_card(v: VBoxContainer, rec: Dictionary, fighter: bool) -> void:
+	var pilot_id := String(rec.get("id", ""))
+	var card := _card(v)
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 12)
+	card.add_child(h)
+	_corp_portrait(h, String(rec.get("portrait", "vey")))
+	var left := VBoxContainer.new()
+	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	left.add_theme_constant_override("separation", 2)
+	h.add_child(left)
+	var level := maxi(1, int(rec.get("level", 1)))
+	_label(left, "%s  //  %s  //  LV %d  //  %s" % [
+		String(rec.get("name", "Pilot")), Game.corporation_role_label(String(rec.get("role", "fighter"))),
+		level, Game.corporation_style_label(String(rec.get("combat_style", "gun"))).to_upper(),
+	], 15, TEXT)
+	var stats := Game.corporation_pilot_stats(rec)
+	_label(left, "PERSONALITY %s   //   SALARY %d cr/min   //   MORALE %d%%   //   DAMAGE %.1f   //   HULL %.0f   //   XP %.0f / %d" % [
+		Game.corporation_personality_label(String(rec.get("personality", "calm"))).to_upper(),
+		int(rec.get("salary", 0)), int(round(float(rec.get("morale", 75.0)))),
+		float(stats.get("damage", 0.0)), float(stats.get("hp_max", 0.0)),
+		float(rec.get("xp", 0.0)), level * 100,
+	], 11, MUTED)
+	var ship_name := "NO ASSIGNED SHIP"
+	if not String(rec.get("assigned_ship", "")).is_empty():
+		ship_name = DB.ship_name(String(rec.get("assigned_ship", ""))).to_upper()
+	if fighter:
+		var escort_text := "WING ESCORT"
+		var miner_id := String(rec.get("assigned_miner", ""))
+		if not miner_id.is_empty():
+			var miner := Game.corporation_find_pilot(miner_id)
+			escort_text = "ESCORTING %s" % String(miner.get("name", "MINER")).to_upper()
+		_label(left, "SHIP %s   //   %s" % [ship_name, escort_text], 11, ACCENT)
+	else:
+		var system_name := String(DB.system_data(String(rec.get("system_id", Game.current_system))).get("name", rec.get("system_id", "")))
+		var status := String(rec.get("status", "mining")).to_upper()
+		var cargo_text := "CARGO %d %s" % [int(rec.get("cargo_amount", 0)), DB.item_name(String(rec.get("cargo_ore", "hematite")))]
+		if bool(rec.get("ambush", false)):
+			status = "AMBUSHED  %.0fs" % float(rec.get("ambush_timer", 0.0))
+			cargo_text = "PIRATES ON SITE"
+		elif status == "MINING":
+			status = "MINING  %s" % Game.format_time(maxf(0.0, float(rec.get("cycle_timer", 0.0))))
+		_label(left, "SHIP %s   //   %s   //   %s   //   DELIVERED %d" % [
+			ship_name, system_name.to_upper(), status, int(rec.get("delivered_total", 0)),
+		], 11, RED if bool(rec.get("ambush", false)) else ACCENT)
+		_label(left, cargo_text, 10, MUTED)
+	if int(rec.get("demand_salary", 0)) > 0:
+		_label(left, "PAY DEMAND  //  wants %d cr/min  //  %.0fs before leaving" % [
+			int(rec.get("demand_salary", 0)), float(rec.get("demand_timer", 0.0))], 11, RED)
+
+	var actions := VBoxContainer.new()
+	actions.custom_minimum_size = Vector2(210, 0)
+	actions.add_theme_constant_override("separation", 4)
+	h.add_child(actions)
+	var spare: Array = Game.corporation_spare_hulls()
+	var ship_opt := OptionButton.new()
+	ship_opt.add_theme_font_size_override("font_size", 11)
+	ship_opt.custom_minimum_size = Vector2(204, 28)
+	ship_opt.add_item("NO ASSIGNED SHIP", 0)
+	ship_opt.set_item_metadata(0, "")
+	ship_opt.select(0)
+	for i in range(spare.size()):
+		var sid := String(spare[i])
+		ship_opt.add_item("ASSIGN %s" % DB.ship_name(sid).to_upper(), i + 1)
+		ship_opt.set_item_metadata(i + 1, sid)
+		if sid == String(rec.get("assigned_ship", "")):
+			ship_opt.select(i + 1)
+	if not String(rec.get("assigned_ship", "")).is_empty():
+		ship_opt.add_item("UNASSIGN %s" % DB.ship_name(String(rec.get("assigned_ship", ""))).to_upper(), spare.size() + 1)
+		ship_opt.set_item_metadata(spare.size() + 1, "")
+		ship_opt.select(spare.size() + 1)
+	ship_opt.item_selected.connect(func(idx: int):
+		Game.corporation_assign_ship(pilot_id, String(ship_opt.get_item_metadata(idx))))
+	actions.add_child(ship_opt)
+	if fighter and not Game.corp_miners.is_empty():
+		var escort_btn := _button(actions, "CYCLE MINER ESCORT", Color("#4fd1ff"), 204)
+		escort_btn.tooltip_text = "Cycle wing escort or escort one of your mining pilots."
+		escort_btn.pressed.connect(_cycle_pilot_escort.bind(pilot_id))
+	if int(rec.get("demand_salary", 0)) > 0:
+		var raise_btn := _button(actions, "ACCEPT RAISE (%d/min)" % int(rec.get("demand_salary", 0)), GOLD, 204)
+		raise_btn.pressed.connect(_accept_pilot_demand.bind(pilot_id))
+	var dismiss_btn := _button(actions, "DISMISS PILOT", MUTED, 204)
+	dismiss_btn.tooltip_text = "Returns an assigned hull to the hangar."
+	dismiss_btn.pressed.connect(_dismiss_pilot.bind(pilot_id))
+
+
 func _build_research_tab(v: VBoxContainer) -> void:
 	_section(v, Loc.t("section.research", "BLUEPRINT RESEARCH"), "Anomalies and campaign steps award research points. Blueprints unlock recipes, modules and ships that are otherwise gated.")
 	if not Game.research_unlocked():
@@ -4982,7 +5278,10 @@ func _jump(id: String) -> void:
 	if not Game.can_jump(id):
 		return
 	close()
-	Game.jump_to(id)
+	if main != null and main.has_method("_start_warp_jump"):
+		main._start_warp_jump(id)
+	else:
+		Game.jump_to(id)
 
 
 func _acquire_module(id: String) -> void:
@@ -5007,6 +5306,42 @@ func _fire_officer(id: String) -> void:
 
 func _commission_escort() -> void:
 	Game.commission_escort()
+
+
+func _toggle_cargo_window() -> void:
+	set_cargo_window_open(not _cargo_window_open)
+
+
+func set_cargo_window_open(open: bool) -> void:
+	_cargo_window_open = open and not _mobile()
+	if _cargo_window != null and is_instance_valid(_cargo_window):
+		_cargo_window.set_window_open(_cargo_window_open)
+	if _open:
+		_request_rebuild()
+
+
+func _found_corp() -> void:
+	Game.found_corporation()
+
+
+func _upgrade_corp() -> void:
+	Game.upgrade_corporation()
+
+
+func _hire_applicant(applicant_id: String, offer: int) -> void:
+	Game.corporation_hire_applicant(Game.current_station_key, applicant_id, offer)
+
+
+func _cycle_pilot_escort(pilot_id: String) -> void:
+	Game.corporation_cycle_miner_assignment(pilot_id)
+
+
+func _accept_pilot_demand(pilot_id: String) -> void:
+	Game.corporation_accept_crew_demand(pilot_id)
+
+
+func _dismiss_pilot(pilot_id: String) -> void:
+	Game.corporation_dismiss_pilot(pilot_id)
 
 
 func _cycle_escort_formation() -> void:
@@ -5322,14 +5657,18 @@ func _buy_price_text(id: String) -> String:
 
 func _sell_price_text(id: String) -> String:
 	var price := Game.sell_price(id, 1)
+	var gross := Game.sell_price_gross(id, 1)
+	var tax_rate := Game.sell_tax_rate()
 	if _mobile():
-		return "%d cr each" % price
+		return "%d cr net  (tax %d%%)" % [price, int(round(tax_rate * 100.0))]
 	var mod := Game.local_price_modifier(Game.current_system, id) * Game.faction_sell_modifier(Game.current_system)
 	if has_bonus_trade():
 		mod *= 1.1
-	if is_equal_approx(mod, 1.0):
-		return "%d cr each" % price
-	return "%d cr each  (x%.2f local)" % [price, mod]
+	if not is_equal_approx(mod, 1.0):
+		return "%d cr net  (gross %d, tax %d%%, x%.2f local)" % [
+			price, gross, int(round(tax_rate * 100.0)), mod]
+	return "%d cr net  (gross %d, territory tax %d%%)" % [
+		price, gross, int(round(tax_rate * 100.0))]
 
 
 func _standing(rep: int) -> String:

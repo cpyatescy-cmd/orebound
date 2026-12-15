@@ -174,11 +174,17 @@ func _make_system(rng: RandomNumberGenerator, id: String, sys_name: String, tier
 		description = "Uncharted %s space. %s asteroid belts, high-risk traffic and open claims for anyone bold enough to hold them." % [
 			["frontier", "deep-void", "dark-sector", "rim"][clampi(tier - 5, 0, 3)], tier - 3,
 		]
+	var faction_pool := ["freeholders", "syndicate", "concord"]
+	if tier >= 5:
+		faction_pool = ["rustjaw", "hollow", "syndicate", "freeholders"]
+	elif tier >= 3:
+		faction_pool = ["hollow", "freeholders", "syndicate", "concord"]
+	var system_faction := String(faction_pool[rng.randi() % faction_pool.size()])
 
 	return {
 		"name": sys_name,
 		"tier": tier,
-		"faction": ["freeholders", "syndicate", "concord"][rng.randi() % 3],
+		"faction": system_faction,
 		"description": description,
 		"star_color": STAR_COLORS[rng.randi() % STAR_COLORS.size()],
 		"star_radius": radius,

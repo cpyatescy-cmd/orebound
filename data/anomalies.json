@@ -97,5 +97,54 @@
     "hull_damage": [0, 0],
     "micro_jump": true,
     "weight": 0
+  },
+  {
+    "id": "wreck_field",
+    "name": "Wreck Field",
+    "color": "#6ee7a8",
+    "desc": "A drift of stripped hulls and spilled cargo from broken convoys. Deeper fields hide richer salvage.",
+    "loot": [
+      { "item": "steel", "amount": 8, "chance": 0.90 },
+      { "item": "circuit", "amount": 3, "chance": 0.60 },
+      { "item": "hull_plate", "amount": 2, "chance": 0.45 },
+      { "item": "titanium", "amount": 4, "chance": 0.35 }
+    ],
+    "credits": [180, 520],
+    "research": [1, 2],
+    "hull_damage": [0, 10],
+    "weight": 0
+  },
+  {
+    "id": "abandoned_station",
+    "name": "Abandoned Station",
+    "color": "#ffcf6b",
+    "desc": "A dark, airless anchorage left to the void. Its sealed bays still hold tools, cells and a survey core.",
+    "loot": [
+      { "item": "machine_tools", "amount": 4, "chance": 0.80 },
+      { "item": "circuit", "amount": 4, "chance": 0.65 },
+      { "item": "fuel_cell", "amount": 2, "chance": 0.45 },
+      { "item": "advanced_circuit", "amount": 1, "chance": 0.25 },
+      { "item": "superconductor", "amount": 1, "chance": 0.20 }
+    ],
+    "credits": [420, 1100],
+    "research": [3, 6],
+    "hull_damage": [6, 20],
+    "weight": 0
+  },
+  {
+    "id": "rich_ore_cache",
+    "name": "Rich Ore Cache",
+    "color": "#ff8a5c",
+    "desc": "A collapsed ore vein exposed in a shattered rock. Dense rare-metal pockets wait to be cut free.",
+    "loot": [
+      { "item": "platinum", "amount": 4, "chance": 0.60 },
+      { "item": "iridium", "amount": 3, "chance": 0.45 },
+      { "item": "rare_earth", "amount": 6, "chance": 0.60 },
+      { "item": "hematite", "amount": 10, "chance": 0.80 }
+    ],
+    "credits": [120, 380],
+    "research": [1, 3],
+    "hull_damage": [0, 4],
+    "weight": 0
   }
 ]

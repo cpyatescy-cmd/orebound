@@ -242,6 +242,16 @@ func entries() -> Array:
 				"ore": ore, "secondary": String(site.get("secondary", "")),
 				"color": DB.item_color(ore),
 			})
+	if live_world and main != null and "anomalies" in main:
+		for site in main.anomalies:
+			if not is_instance_valid(site):
+				continue
+			out.append({
+				"key": "anomaly:%s" % String(site.site_id), "kind": "anomaly",
+				"name": String(site.display_name), "pos": site.position,
+				"color": site.color, "radius": maxf(3.0, float(site.radius) * 0.12),
+				"anomaly_id": String(site.anomaly_id),
+			})
 	var unscanned := 0
 	if live_world and main != null and "asteroids" in main:
 		for rock in main.asteroids:
@@ -339,6 +349,8 @@ func entry_text(entry: Dictionary) -> String:
 			return "JUMP POINT  //  %s  //  %s" % [
 				String(entry.get("name", "")), "OPEN" if bool(entry.get("unlocked", false)) else "LOCKED",
 			]
+		"anomaly":
+			return "EXPLORATION SITE  //  %s" % String(entry.get("name", "Site"))
 	return ""
 
 
@@ -348,6 +360,13 @@ func _draw() -> void:
 	var scale := float(t["scale"])
 	var extent := _extent()
 	draw_rect(Rect2(Vector2.ZERO, size), BG)
+	var star_rng := RandomNumberGenerator.new()
+	star_rng.seed = 73317
+	for i in range(110):
+		var sp := Vector2(star_rng.randf() * size.x, star_rng.randf() * size.y)
+		var twinkle := 0.5 + 0.5 * sin(_t * 1.4 + float(i) * 1.9)
+		draw_circle(sp, 0.6 + star_rng.randf() * 1.2,
+			Color(0.66, 0.82, 1.0, 0.10 + 0.30 * twinkle))
 	draw_rect(Rect2(Vector2(0.5, 0.5), size - Vector2(1.0, 1.0)), LINE, false, 1.0)
 	for ring in [0.25, 0.5, 0.75, 1.0]:
 		draw_arc(center, extent * scale * ring, 0.0, TAU, 96, GRID, 1.0)
@@ -356,7 +375,32 @@ func _draw() -> void:
 	draw_line(Vector2(center.x, center.y - extent * scale), Vector2(center.x, center.y + extent * scale),
 		GRID, 1.0)
 
-	for entry in entries():
+	var draw_entries := entries()
+	var faction_id := DB.system_faction(system_id)
+	var faction_color := DB.faction_color(faction_id)
+	draw_circle(center, extent * scale * 0.97, Color(faction_color.r, faction_color.g, faction_color.b, 0.025))
+	for entry in draw_entries:
+		if not entry.has("pos") or String(entry.get("kind", "")) != "planet":
+			continue
+		var p_screen := center + (Vector2(entry["pos"]) - Vector2(t["zero"])) * scale
+		var orbit_r := p_screen.distance_to(center)
+		if orbit_r > 4.0:
+			draw_arc(center, orbit_r, 0.0, TAU, 96,
+				Color(faction_color.r, faction_color.g, faction_color.b, 0.20), 1.0)
+			draw_arc(center, orbit_r, -0.25, 0.25, 12, Color(0.65, 0.85, 1.0, 0.30), 1.2)
+
+	var star_data := DB.system_data(system_id)
+	var star_color := Color(String(star_data.get("star_color", "#fff0c0")))
+	draw_circle(center, 46.0, Color(star_color.r, star_color.g, star_color.b, 0.06))
+	draw_circle(center, 28.0, Color(star_color.r, star_color.g, star_color.b, 0.13))
+	for r in range(10):
+		var ray_angle := float(r) * TAU / 10.0 + _t * 0.18
+		var ray_dir := Vector2(cos(ray_angle), sin(ray_angle))
+		draw_line(center + ray_dir * 17.0,
+			center + ray_dir * (28.0 + 5.0 * sin(_t * 2.0 + float(r))),
+			Color(star_color.r, star_color.g, star_color.b, 0.30), 1.3)
+
+	for entry in draw_entries:
 		if not entry.has("pos"):
 			continue
 		var kind := String(entry.get("kind", ""))
@@ -371,17 +415,29 @@ func _draw() -> void:
 				Color(1.0, 0.81, 0.42, 0.12))
 		match kind:
 			"jump":
-				var tip := screen + (screen - center).normalized() * 6.0
+				var out_dir := (screen - center).normalized()
+				var tip := screen + out_dir * 6.0
 				var left := Vector2(-(tip - screen).y, (tip - screen).x).normalized() * 4.5
+				draw_arc(screen, 10.0 + 1.5 * sin(_t * 2.2), 0.0, TAU, 24,
+					Color(color.r, color.g, color.b, 0.35), 1.2)
+				draw_line(center + out_dir * 32.0, screen - out_dir * 8.0,
+					Color(color.r, color.g, color.b, 0.12), 1.0)
 				draw_colored_polygon(PackedVector2Array([tip, screen + left, screen - left]), color)
-				draw_circle(screen, 3.5, color)
+				draw_circle(screen, 3.5, color.lightened(0.25))
 				draw_string(ThemeDB.fallback_font, screen + Vector2(7, 4),
-					"→ " + String(entry.get("name", "")).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1,
+					"JUMP " + String(entry.get("name", "")).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1,
 					9, color)
 			"planet":
-				draw_circle(screen, _screen_radius(entry), color)
-				draw_arc(screen, _screen_radius(entry) + 2.0, 0.0, TAU, 32, Color(color, 0.35), 1.0)
-				draw_string(ThemeDB.fallback_font, screen + Vector2(0, _screen_radius(entry) + 12),
+				var pr := _screen_radius(entry)
+				draw_circle(screen, pr * 2.2, Color(color.r, color.g, color.b, 0.07))
+				draw_circle(screen, pr + 3.0, Color(color.r, color.g, color.b, 0.16))
+				draw_circle(screen, pr, color.darkened(0.42))
+				draw_circle(screen + Vector2(-pr * 0.20, -pr * 0.18), pr * 0.86, color)
+				draw_circle(screen + Vector2(pr * 0.34, pr * 0.18), pr * 0.74,
+					Color(0.015, 0.03, 0.06, 0.56))
+				draw_arc(screen, pr + 2.4, -PI * 0.9, PI * 0.15, 24,
+					Color(color.lightened(0.5), 0.55 + 0.15 * sin(_t * 1.7)), 1.3)
+				draw_string(ThemeDB.fallback_font, screen + Vector2(0, pr + 12),
 					String(entry.get("name", "")), HORIZONTAL_ALIGNMENT_CENTER, 0, 9, MUTED)
 			"station":
 				var r := 5.0
@@ -389,6 +445,7 @@ func _draw() -> void:
 					screen + Vector2(0, -r), screen + Vector2(r, 0),
 					screen + Vector2(0, r), screen + Vector2(-r, 0),
 				])
+				draw_circle(screen, 9.0 + 1.5 * sin(_t * 2.8), Color(color.r, color.g, color.b, 0.10))
 				draw_colored_polygon(pts, color)
 				var outline := pts.duplicate()
 				outline.append(pts[0])
@@ -408,11 +465,32 @@ func _draw() -> void:
 					draw_circle(screen, ar, color)
 				else:
 					draw_arc(screen, ar, 0.0, TAU, 16, Color("#9fb3c8"), 1.2)
+			"anomaly":
+				var acolor := Color(entry.get("color", GOLD))
+				var ad := 5.5 + 1.2 * sin(_t * 2.6)
+				var adia := PackedVector2Array([
+					screen + Vector2(0, -ad), screen + Vector2(ad, 0),
+					screen + Vector2(0, ad), screen + Vector2(-ad, 0),
+				])
+				draw_colored_polygon(adia, Color(acolor.r, acolor.g, acolor.b, 0.85))
+				draw_arc(screen, ad + 4.0, 0.0, TAU, 20, Color(acolor.r, acolor.g, acolor.b, 0.45), 1.1)
+				draw_string(ThemeDB.fallback_font, screen + Vector2(8, 4),
+					String(entry.get("name", "Site")).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, acolor)
 			"star":
 				draw_circle(screen, 16.0, Color(color.r, color.g, color.b, 0.16))
 				draw_circle(screen, 10.0, Color(color.r, color.g, color.b, 0.34))
 				draw_circle(screen, 6.0, color)
-
+	if live_world and main != null and is_instance_valid(main.ship):
+		var zero: Vector2 = t["zero"]
+		var ship_pos: Vector2 = main.ship.global_position
+		var player_screen: Vector2 = center + (ship_pos - zero) * scale
+		var heading: Vector2 = Vector2.RIGHT.rotated(float(main.ship.rotation))
+		var side: Vector2 = heading.orthogonal() * 4.0
+		draw_circle(player_screen, 9.0, Color(0.35, 0.9, 1.0, 0.14))
+		draw_colored_polygon(PackedVector2Array([
+			player_screen + heading * 7.0, player_screen - heading * 4.0 + side,
+			player_screen - heading * 4.0 - side,
+		]), Color("#4fd1ff"))
 
 func _screen_radius(entry: Dictionary) -> float:
 	var t := _transform()
