@@ -5,6 +5,12 @@ extends Node2D
 const WORLD_BOUND := 6200.0
 const STAR_CORONA_RADIUS := 520.0
 const STAR_FUEL_RADIUS := 2400.0
+const ASTEROID_SPECIAL_CLEARANCE := 520.0
+const SPECIAL_SITE_CLEARANCE := 420.0
+const ASTEROID_SPACING_MULT := 1.5
+const ASTEROID_SPACING_PAD := 80.0
+const ASTEROID_PLACEMENT_ATTEMPTS := 192
+const SPECIAL_PLACEMENT_ATTEMPTS := 96
 const STAR_FUEL_RATE_MIN := 1.5
 const STAR_FUEL_RATE_MAX := 5.0
 const ACCENT := Color("#4fd1ff")
@@ -27,6 +33,7 @@ const StarMapScript := preload("res://scripts/ui/star_map.gd")
 const SystemMapScript := preload("res://scripts/ui/system_map.gd")
 const TouchControlsScript := preload("res://scripts/ui/touch_controls.gd")
 const MiningViewScript := preload("res://scripts/ui/mining_view.gd")
+const LocalMapOverlayScript := preload("res://scripts/ui/local_map_overlay.gd")
 const ModLoaderScript := preload("res://scripts/services/mod_loader.gd")
 const ContentValidatorScript := preload("res://scripts/services/content_validator.gd")
 
@@ -41,6 +48,8 @@ var _touch_layer: CanvasLayer
 var touch_controls
 var _mining_layer: CanvasLayer
 var _mining_view: Control
+var _local_map_layer: CanvasLayer
+var _local_map_view: Control
 var _jump_layer: CanvasLayer
 var _jump_root: Control
 var _jump_open := false
@@ -1800,6 +1809,10 @@ func _refresh_net_overlay() -> void:
 # ------------------------------------------------------------------ world
 
 func _clear_world() -> void:
+	if _local_map_layer != null and is_instance_valid(_local_map_layer):
+		_local_map_layer.queue_free()
+	_local_map_layer = null
+	_local_map_view = null
 	asteroids.clear()
 	large_asteroids.clear()
 	npcs.clear()
@@ -1896,26 +1909,6 @@ func _build_world() -> void:
 	claim_pos = _vec(beacon_data.get("pos", [-3650, 3050])) * world_scale
 	outpost_deployed = Game.outpost_count(Game.current_system) > 0
 
-	var belt_index := 0
-	for belt in data.get("belts", []):
-		var rng := RandomNumberGenerator.new()
-		rng.seed = hash("%s:belt:%d" % [Game.current_system, belt_index])
-		var belt_center := _vec(belt.get("center", [0, 0])) * world_scale
-		var inner := float(belt.get("inner", 1300.0)) * world_scale
-		var outer := float(belt.get("outer", 1900.0)) * world_scale
-		_spawn_belt(
-			inner,
-			outer,
-			int(belt.get("count", 20)),
-			belt.get("weights", {}),
-			rng,
-			belt_index,
-			Game.current_system,
-			belt_center
-		)
-		_add_belt_ring(belt_center, inner, outer, String(belt.get("name", "Asteroid Belt")), belt.get("weights", {}))
-		belt_index += 1
-
 	# Static ore bodies are platform sites, not ship-mineable rocks.
 	for site in data.get("large_asteroids", []):
 		var scaled_site: Dictionary = site.duplicate(true)
@@ -1936,15 +1929,37 @@ func _build_world() -> void:
 		claim_beacon.position = claim_pos
 		world_root.add_child(claim_beacon)
 
-	_spawn_faction_ships()
-	_spawn_anomalies(data)
+	# Place special sites before asteroid fields so both sides reserve clear space.
+	_spawn_jump_portal(data)
 	_spawn_signal_nodes(data)
+	_spawn_anomalies(data)
 	_spawn_clearance_sites(data)
+
+	var belt_index := 0
+	for belt in data.get("belts", []):
+		var rng := RandomNumberGenerator.new()
+		rng.seed = hash("%s:belt:%d" % [Game.current_system, belt_index])
+		var belt_center := _vec(belt.get("center", [0, 0])) * world_scale
+		var inner := float(belt.get("inner", 1300.0)) * world_scale
+		var outer := float(belt.get("outer", 1900.0)) * world_scale
+		_spawn_belt(
+			inner,
+			outer,
+			int(belt.get("count", 20)),
+			belt.get("weights", {}),
+			rng,
+			belt_index,
+			Game.current_system,
+			belt_center
+		)
+		_add_belt_ring(belt_center, inner, outer, String(belt.get("name", "Asteroid Belt")), belt.get("weights", {}))
+		belt_index += 1
+
+	_spawn_faction_ships()
 	_spawn_patrols(data)
 	_spawn_escorts()
 	_spawn_logistics_ships()
 	_spawn_npc_outpost_stations()
-	_spawn_jump_portal(data)
 	Visuals.apply_system(Game.current_system, data)
 
 
@@ -2019,14 +2034,17 @@ func _spawn_anomalies(data: Dictionary) -> void:
 			pick = wreck_pool[rng.randi() % wreck_pool.size()]
 		var node: Variant = AnomalyScript.new()
 		node.configure(pick, Game.current_system, site_id)
-		var ang := rng.randf() * TAU
 		# Alternate a nearer search band with a deep band so the first wreck is
-		# findable without a long empty sweep.
+		# findable without a long empty sweep, keeping clear of other sites.
 		var near := i % 2 == 0
-		var dist := rng.randf_range(1700.0, 3000.0) if near \
-			else rng.randf_range(3200.0, 5400.0)
-		dist = minf(dist * world_scale, world_bound * 0.88)
-		node.position = Vector2(cos(ang), sin(ang)) * dist
+		var min_dist := (1750.0 if near else 3400.0) * world_scale
+		var max_dist := (3200.0 if near else 5800.0) * world_scale
+		var max_bound := world_bound * 0.90
+		min_dist = minf(min_dist, max_bound)
+		max_dist = minf(max_dist, max_bound)
+		var site_radius := maxf(140.0, float(node.radius) * 2.2)
+		node.position = _find_special_position(Vector2.ZERO, min_dist, max_dist, rng,
+			site_radius, max_bound)
 		anomalies.append(node)
 		world_root.add_child(node)
 
@@ -2043,9 +2061,25 @@ func _spawn_anomalies(data: Dictionary) -> void:
 			var research: Variant = AnomalyScript.new()
 			research.configure(research_data, Game.current_system, site_id)
 			var planet_pos := _vec(planet.get("pos", [0, 0])) * world_scale
-			var pang := rng.randf() * TAU
-			var pdist := float(planet.get("radius", 300.0)) * 1.45 + rng.randf_range(280.0, 620.0)
-			research.position = planet_pos + Vector2(cos(pang), sin(pang)) * pdist
+			var research_radius := maxf(140.0, float(research.radius) * 2.2)
+			var research_pos := planet_pos
+			var research_placed := false
+			for _attempt in range(SPECIAL_PLACEMENT_ATTEMPTS):
+				var pang := rng.randf() * TAU
+				var pdist := float(planet.get("radius", 300.0)) * 1.45 \
+					+ rng.randf_range(280.0, 620.0)
+				var candidate := planet_pos + Vector2(cos(pang), sin(pang)) * pdist
+				if _special_site_position_clear(candidate, research_radius, ["planet"]):
+					research_pos = candidate
+					research_placed = true
+					break
+			if not research_placed:
+				var fallback_pang := rng.randf() * TAU
+				var fallback_pdist := float(planet.get("radius", 300.0)) * 1.45 \
+					+ rng.randf_range(280.0, 620.0)
+				research_pos = planet_pos \
+					+ Vector2(cos(fallback_pang), sin(fallback_pang)) * fallback_pdist
+			research.position = research_pos
 			anomalies.append(research)
 			world_root.add_child(research)
 
@@ -2056,9 +2090,9 @@ func _spawn_anomalies(data: Dictionary) -> void:
 			and rng.randf() < 0.3:
 		var rift: Variant = AnomalyScript.new()
 		rift.configure(micro_data, Game.current_system, micro_site)
-		var mang := rng.randf() * TAU
-		var mdist := world_bound * rng.randf_range(0.62, 0.82)
-		rift.position = Vector2(cos(mang), sin(mang)) * mdist
+		var rift_radius := maxf(140.0, float(rift.radius) * 2.2)
+		rift.position = _find_special_position(Vector2.ZERO, world_bound * 0.62,
+			world_bound * 0.82, rng, rift_radius, world_bound * 0.90)
 		anomalies.append(rift)
 		world_root.add_child(rift)
 
@@ -2252,7 +2286,16 @@ func _spawn_clearance_sites(_data: Dictionary = {}) -> void:
 			continue
 		var poi: Variant = PiratePoiScript.new()
 		poi.configure(id, String(c.get("title", "Pirate Clearance")), 360.0)
-		poi.position = Vector2(float(site.get("x", 0.0)), float(site.get("y", 0.0)))
+		var site_pos := Vector2(float(site.get("x", 0.0)), float(site.get("y", 0.0)))
+		var poi_radius := maxf(220.0, float(poi.spawn_radius) * 0.8)
+		if not _special_site_position_clear(site_pos, poi_radius):
+			var relocate_rng := RandomNumberGenerator.new()
+			relocate_rng.seed = hash("clearance_relocate:%s:%s:%d" % [
+				id, Game.current_system, Game.galaxy_seed])
+			site_pos = _find_special_position(Vector2.ZERO, 2800.0, 5200.0,
+				relocate_rng, poi_radius)
+			Game.set_clearance_site_position(id, site_pos.x, site_pos.y)
+		poi.position = site_pos
 		pirate_pois.append(poi)
 		world_root.add_child(poi)
 		if not bool(site.get("spawned", false)):
@@ -2629,9 +2672,86 @@ func _make_station(pos: Vector2, station_name: String, tier: String, system_id: 
 	return s
 
 
+func _special_keepout_sites() -> Array:
+	var out: Array = []
+	var data := DB.system_data(Game.current_system)
+	var planets: Array = data.get("planets", [])
+	if planets.is_empty() and not data.get("planet", {}).is_empty():
+		planets = [data.get("planet")]
+	for planet_data in planets:
+		out.append({
+			"kind": "planet",
+			"pos": _vec(planet_data.get("pos", [0, 0])) * world_scale,
+			"radius": float(planet_data.get("radius", 300.0)) * 1.45,
+		})
+	for station in stations:
+		if is_instance_valid(station):
+			out.append({"kind": "station", "pos": station.position, "radius": 320.0})
+	for rock in large_asteroids:
+		if is_instance_valid(rock):
+			out.append({"kind": "large", "pos": rock.position,
+				"radius": float(rock.radius) * 1.25})
+	for node in anomalies:
+		if is_instance_valid(node):
+			out.append({"kind": "anomaly", "pos": node.position,
+				"radius": maxf(140.0, float(node.radius) * 2.2)})
+	for node in signal_nodes:
+		if is_instance_valid(node):
+			out.append({"kind": "signal", "pos": node.position,
+				"radius": maxf(140.0, float(node.radius) * 2.2)})
+	for poi in pirate_pois:
+		if is_instance_valid(poi):
+			out.append({"kind": "poi", "pos": poi.position,
+				"radius": maxf(220.0, float(poi.spawn_radius) * 0.8)})
+	for portal in _jump_portals:
+		if is_instance_valid(portal):
+			out.append({"kind": "portal", "pos": portal.position,
+				"radius": maxf(220.0, float(portal.radius) * 1.5)})
+	if claim_pos != Vector2.ZERO:
+		out.append({"kind": "beacon", "pos": claim_pos, "radius": 180.0})
+	return out
+
+
+func _special_site_position_clear(pos: Vector2, self_radius: float,
+		ignore_kinds: Array = []) -> bool:
+	for site in _special_keepout_sites():
+		if String(site.get("kind", "")) in ignore_kinds:
+			continue
+		var site_pos: Vector2 = site.get("pos", Vector2.ZERO)
+		var need: float = self_radius + float(site.get("radius", 100.0)) + SPECIAL_SITE_CLEARANCE
+		if pos.distance_to(site_pos) < need:
+			return false
+	return true
+
+
+func _find_special_position(origin: Vector2, min_distance: float, max_distance: float,
+		rng: RandomNumberGenerator, self_radius: float,
+		max_radial_distance: float = 0.0) -> Vector2:
+	var fallback := origin + Vector2.RIGHT * min_distance
+	var best_margin := -INF
+	for _attempt in range(SPECIAL_PLACEMENT_ATTEMPTS):
+		var ang := rng.randf() * TAU
+		var dist := rng.randf_range(min_distance, max_distance)
+		if max_radial_distance > 0.0:
+			dist = minf(dist, max_radial_distance)
+		var candidate := origin + Vector2(cos(ang), sin(ang)) * dist
+		var margin := INF
+		for site in _special_keepout_sites():
+			var site_pos: Vector2 = site.get("pos", Vector2.ZERO)
+			var need: float = self_radius + float(site.get("radius", 100.0)) + SPECIAL_SITE_CLEARANCE
+			margin = minf(margin, candidate.distance_to(site_pos) - need)
+		if margin > best_margin:
+			best_margin = margin
+			fallback = candidate
+		if margin >= 0.0:
+			return candidate
+	return fallback
+
+
 func _spawn_belt(inner: float, outer: float, count: int, weights: Dictionary,
 		rng: RandomNumberGenerator, belt_index: int, system_id: String,
 		center: Vector2 = Vector2.ZERO) -> void:
+	var keepouts := _special_keepout_sites()
 	for i in range(count):
 		var id := absi(hash("%s:%d:%d" % [system_id, belt_index, i])) & 0x7fffffff
 		var patch_specs := _make_patch_specs(weights, rng)
@@ -2644,29 +2764,35 @@ func _spawn_belt(inner: float, outer: float, count: int, weights: Dictionary,
 		var patch_count := patch_specs.size()
 		var density := clampf(total_richness / 100.0, 0.0, 1.0)
 		var rock_radius := (26.0 + 16.0 * float(patch_count) + 14.0 * density) * 1.05
-		var pos: Vector2
-		var attempts := 0
-		while true:
+		var best_pos := center + Vector2.RIGHT * inner
+		var best_margin := -INF
+		for _attempt in range(ASTEROID_PLACEMENT_ATTEMPTS):
 			var ang := rng.randf() * TAU
 			var dist := rng.randf_range(inner, outer)
-			pos = center + Vector2(cos(ang), sin(ang)) * dist
-			attempts += 1
-			var clear := true
+			var candidate := center + Vector2(cos(ang), sin(ang)) * dist
+			var margin: float = candidate.length() - (STAR_CORONA_RADIUS + rock_radius + 180.0)
 			for station in stations:
-				if is_instance_valid(station) and pos.distance_to(station.position) < 520.0 * world_scale:
-					clear = false
-					break
-			# Keep rocks clear of every previously placed rock as well as stations.
-			if clear:
-				for other_key in asteroid_catalog:
-					var other: Dictionary = asteroid_catalog[other_key]
-					var other_pos: Vector2 = other.get("pos", Vector2.ZERO)
-					var other_radius := float(other.get("radius", 30.0))
-					if pos.distance_to(other_pos) < (rock_radius + other_radius) * 1.3 + 30.0:
-						clear = false
-						break
-			if clear or attempts > 48:
+				if is_instance_valid(station):
+					margin = minf(margin, candidate.distance_to(station.position)
+						- 520.0 * world_scale)
+			for other_key in asteroid_catalog:
+				var other: Dictionary = asteroid_catalog[other_key]
+				var other_pos: Vector2 = other.get("pos", Vector2.ZERO)
+				var other_radius := float(other.get("radius", 30.0))
+				margin = minf(margin, candidate.distance_to(other_pos)
+					- ((rock_radius + other_radius) * ASTEROID_SPACING_MULT + ASTEROID_SPACING_PAD))
+			for site in keepouts:
+				var site_pos: Vector2 = site.get("pos", Vector2.ZERO)
+				var site_radius := float(site.get("radius", 100.0))
+				margin = minf(margin, candidate.distance_to(site_pos)
+					- (rock_radius + site_radius + ASTEROID_SPECIAL_CLEARANCE))
+			if margin > best_margin:
+				best_margin = margin
+				best_pos = candidate
+			if margin >= 0.0:
+				best_pos = candidate
 				break
+		var pos := best_pos
 		var entry := {
 			"id": id,
 			"system_id": system_id,
@@ -3093,6 +3219,38 @@ func exit_mining_mode() -> void:
 		hud.set_mining_mode(false)
 	get_tree().paused = false
 	Game._notify()
+
+
+func open_local_map_view() -> void:
+	if _local_map_layer != null and is_instance_valid(_local_map_layer):
+		return
+	if not _game_started or _mining_view != null:
+		return
+	if station_ui != null and is_instance_valid(station_ui) and station_ui.is_open():
+		return
+	_local_map_layer = CanvasLayer.new()
+	_local_map_layer.name = "LocalMapLayer"
+	_local_map_layer.layer = 85
+	_local_map_layer.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(_local_map_layer)
+	var overlay: Control = LocalMapOverlayScript.new()
+	overlay.main = self
+	_local_map_layer.add_child(overlay)
+	_local_map_view = overlay
+	if hud != null:
+		hud.set_prompt("")
+	get_tree().paused = true
+
+
+func close_local_map_view() -> void:
+	if _local_map_layer != null and is_instance_valid(_local_map_layer):
+		_local_map_layer.queue_free()
+	_local_map_layer = null
+	_local_map_view = null
+	if is_instance_valid(flight3d) and flight3d.has_method("on_local_map_closed"):
+		flight3d.on_local_map_closed()
+	if get_tree() != null:
+		get_tree().paused = false
 
 
 # ------------------------------------------------------------------ loop
@@ -7477,6 +7635,22 @@ func _run_selftest() -> void:
 
 	Game.current_system = "sol"
 	_build_world()
+	var special_keepouts := _special_keepout_sites()
+	var special_gap_min := INF
+	for test_rock in asteroids:
+		for site in special_keepouts:
+			var gap: float = test_rock.position.distance_to(Vector2(site.pos)) \
+				- float(test_rock.radius) - float(site.radius)
+			special_gap_min = minf(special_gap_min, gap)
+	failures += _expect(special_gap_min >= ASTEROID_SPECIAL_CLEARANCE * 0.5,
+		"asteroids and special spawns keep clear of each other")
+	var asteroid_gap_min := INF
+	for i in range(asteroids.size()):
+		for j in range(i + 1, asteroids.size()):
+			var surface_gap: float = asteroids[i].position.distance_to(asteroids[j].position) \
+				- asteroids[i].radius - asteroids[j].radius
+			asteroid_gap_min = minf(asteroid_gap_min, surface_gap)
+	failures += _expect(asteroid_gap_min >= 150.0, "asteroids keep wider spacing within belts")
 	var wreck_ids := ["derelict_freighter", "unstable_wreck", "hulk_cluster"]
 	var has_wreck := false
 	for site in anomalies:

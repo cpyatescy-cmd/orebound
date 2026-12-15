@@ -45,6 +45,14 @@
   asteroid model selected by `PropModelLibrary` (sampled from its base-colour texture). Active
   mining emits rock/ore chips and sparks at the laser impact point, and mining a volatile ore
   patch adds small cosmetic-only explosions while the beam is held.
+- The 3D flight camera now rotates smoothly back to forward-facing when forward thrust resumes
+  after a right-drag camera turn. Flight zoom-out range was increased by 25% to 3.25x with
+  progressive detail reduction (SSAO/shadows/glow/MSAA, labels and minor props), and scrolling
+  down again at the limit opens a paused full-screen local system map with ESC to return.
+- Asteroid field generation now reserves larger separation from special sites (anomalies,
+  signals, pirate POIs, jump portals, planets, stations and large asteroids), uses wider
+  asteroid spacing and retries with best-candidate placement; newly spawned specials also keep
+  their own separation from existing sites.
 - Integrated FMOD Studio with a 20-event placeholder bank set, semantic buses (Music/SFX/UI/
   Ambient), positional 3D events, looping engine/mining/ambience beds and explore/combat music
   crossfades. The original procedural audio remains the fallback when the extension or banks are

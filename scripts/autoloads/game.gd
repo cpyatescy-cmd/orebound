@@ -4797,6 +4797,17 @@ func clearance_site(contract_id: String) -> Dictionary:
 	return site.duplicate(true) if site is Dictionary else {}
 
 
+func set_clearance_site_position(contract_id: String, x: float, y: float) -> void:
+	if not clearance_sites.has(contract_id):
+		return
+	var site = clearance_sites[contract_id]
+	if not (site is Dictionary):
+		return
+	site["x"] = x
+	site["y"] = y
+	clearance_sites[contract_id] = site
+
+
 func mark_clearance_spawned(contract_id: String) -> void:
 	if not clearance_sites.has(contract_id):
 		return

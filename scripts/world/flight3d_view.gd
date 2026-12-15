@@ -10,6 +10,9 @@ const WORLD_SCALE := 0.035
 const CAMERA_BACK := 40.0
 const CAMERA_HEIGHT := 55.0
 const CAMERA_LOOK_AHEAD := 18.0
+const FLIGHT_MIN_ZOOM := 0.35
+const FLIGHT_MAX_ZOOM := 3.25
+const CAMERA_RETURN_SPEED := 2.6
 
 var main
 var camera: Camera3D
@@ -21,6 +24,9 @@ var _hull_mesh: Mesh
 var _sphere_mesh: SphereMesh
 var _materials: Dictionary = {}
 var _star_light: DirectionalLight3D
+var _environment: Environment
+var _starfield: MultiMeshInstance3D
+var _detail_level := -1
 var _elapsed := 0.0
 var _camera_zoom := 0.5
 var _camera_yaw := 0.0
@@ -56,6 +62,7 @@ func setup(p_main: Node) -> void:
 	_build_camera()
 	_build_weapon_fx()
 	rebuild()
+	_refresh_camera_detail()
 	set_process(true)
 
 
@@ -127,8 +134,77 @@ func _unhandled_input(event: InputEvent) -> void:
 func zoom_step(factor: float) -> void:
 	if _mining_active:
 		_mining_zoom = clampf(_mining_zoom * factor, 0.35, 2.6)
-	else:
-		_camera_zoom = clampf(_camera_zoom * factor, 0.35, 2.6)
+		return
+	if factor > 1.0 and _camera_zoom >= FLIGHT_MAX_ZOOM - 0.001:
+		if main != null and main.has_method("open_local_map_view"):
+			main.open_local_map_view()
+		return
+	_camera_zoom = clampf(_camera_zoom * factor, FLIGHT_MIN_ZOOM, FLIGHT_MAX_ZOOM)
+	_refresh_camera_detail()
+
+
+func on_local_map_closed() -> void:
+	_camera_zoom = minf(_camera_zoom, FLIGHT_MAX_ZOOM * 0.90)
+	_refresh_camera_detail()
+
+
+func _refresh_camera_detail() -> void:
+	var level := 2
+	if _camera_zoom > 2.0:
+		level = 0
+	elif _camera_zoom > 1.0:
+		level = 1
+	if level == _detail_level:
+		return
+	_detail_level = level
+	_apply_detail_level()
+
+
+func _apply_detail_level() -> void:
+	if _environment != null:
+		_environment.ssao_enabled = _detail_level >= 2
+		_environment.glow_enabled = _detail_level >= 1
+		_environment.glow_intensity = 1.05 if _detail_level == 2 else 0.65
+		_environment.glow_bloom = 0.04 if _detail_level == 2 else 0.02
+	if _star_light != null:
+		_star_light.shadow_enabled = _detail_level >= 2
+		_star_light.directional_shadow_max_distance = 900.0 if _detail_level == 2 else 520.0
+	var viewport := get_viewport()
+	if viewport != null:
+		if _detail_level >= 2:
+			viewport.msaa_3d = Viewport.MSAA_4X
+		elif _detail_level == 1:
+			viewport.msaa_3d = Viewport.MSAA_2X
+		else:
+			viewport.msaa_3d = Viewport.MSAA_DISABLED
+	_apply_mining_visibility()
+
+
+func _detail_allows_mirror(category: String) -> bool:
+	if _detail_level >= 2:
+		return true
+	if _detail_level == 1:
+		return category != "cargo"
+	return category != "cargo" and category != "signal" and category != "logistics"
+
+
+func _detail_allows_label(category: String) -> bool:
+	if _detail_level <= 0:
+		return false
+	if _detail_level == 1 and (category == "asteroid" or category == "large"):
+		return false
+	return true
+
+
+func _apply_detail_to_mirror(mirror) -> void:
+	if mirror == null or not is_instance_valid(mirror):
+		return
+	var category := String(mirror.get_meta("category", ""))
+	var shown := not _mining_active and _detail_allows_mirror(category)
+	mirror.visible = shown
+	for child in mirror.get_children():
+		if child is Label3D:
+			child.visible = shown and _detail_allows_label(category)
 
 
 func set_mining_focus(asteroid, screen_center: Vector2 = Vector2.ZERO,
@@ -248,13 +324,10 @@ func _apply_mining_visibility() -> void:
 		_fx_root.visible = not _mining_active
 	if _mining_voxels != null and is_instance_valid(_mining_voxels):
 		_mining_voxels.visible = _mining_active
+	if _starfield != null and is_instance_valid(_starfield):
+		_starfield.visible = not _mining_active and _detail_level >= 1
 	for key in _mirrors.keys():
-		var mirror = _mirrors[key]
-		if is_instance_valid(mirror):
-			mirror.visible = not _mining_active
-			for child in mirror.get_children():
-				if child is Label3D:
-					child.visible = not _mining_active
+		_apply_detail_to_mirror(_mirrors[key])
 
 
 func _exit_tree() -> void:
@@ -284,6 +357,7 @@ func _build_environment() -> void:
 	env.adjustment_enabled = true
 	env.adjustment_contrast = 1.07
 	env.adjustment_saturation = 1.12
+	_environment = env
 	we.environment = env
 	add_child(we)
 
@@ -522,6 +596,8 @@ func _build_starfield() -> void:
 	inst.name = "Flight3DStars"
 	inst.multimesh = multimesh
 	_system_root.add_child(inst)
+	_starfield = inst
+	inst.visible = _detail_level >= 1
 
 
 func _sync_entities() -> void:
@@ -552,6 +628,7 @@ func _sync_category(nodes: Array, category: String, builder: Callable) -> void:
 				continue
 			_mirrors[key] = mirror
 			mirror.set_meta("source", node)
+			mirror.set_meta("category", category)
 			add_child(mirror)
 		var p := _to3d(node.global_position)
 		var lift := float(mirror.get_meta("lift", 0.0))
@@ -561,6 +638,7 @@ func _sync_category(nodes: Array, category: String, builder: Callable) -> void:
 			_refresh_asteroid_tag(mirror, node)
 		elif category == "combat":
 			_refresh_enemy_health_bar(mirror, node)
+		_apply_detail_to_mirror(mirror)
 	for key in _mirrors.keys():
 		if String(key).begins_with(prefix) and not seen.has(key):
 			var old = _mirrors[key]
@@ -617,6 +695,15 @@ func _update_camera(delta: float) -> void:
 			_mining_light.omni_range = maxf(40.0, radius * 12.0)
 			_mining_light.position = center + Vector3(0.0, radius * 0.7, radius * 4.4)
 		return
+	_refresh_camera_detail()
+	var ship_thrusting = main.ship.get("thrusting")
+	if ship_thrusting is bool and bool(ship_thrusting) and not _camera_dragging:
+		_camera_yaw = move_toward(_camera_yaw, 0.0, delta * CAMERA_RETURN_SPEED)
+		_camera_pitch = move_toward(_camera_pitch, 0.0, delta * CAMERA_RETURN_SPEED)
+		if absf(_camera_yaw) < 0.002:
+			_camera_yaw = 0.0
+		if absf(_camera_pitch) < 0.002:
+			_camera_pitch = 0.0
 	var target := _to3d(main.ship.global_position)
 	var forward := Vector3(cos(float(main.ship.global_rotation)), 0.0,
 		sin(float(main.ship.global_rotation)))

@@ -73,8 +73,8 @@ Tested against a clean archive with the official 4.8 Windows build:
 | Check | Result |
 | --- | --- |
 | 4.8 `--import` | clean |
-| 4.8 Compatibility `--selftest` | 1052 / 0 |
-| 4.8 Forward+ `--selftest` | 1052 / 0 |
+| 4.8 Compatibility `--selftest` | 1054 / 0 |
+| 4.8 Forward+ `--selftest` | 1054 / 0 |
 | Compatibility `--screenshot --dock` | rendered via OpenGL 3.3 |
 | Forward+ `--screenshot --dock` | rendered via Vulkan 1.4 |
 | Draw calls / primitives | identical to 4.7.2 |
@@ -205,7 +205,7 @@ not mirrored to other multiplayer clients.
 
 | Phase | Scope | Estimate | Exit criteria |
 | --- | --- | --- | --- |
-| 0. Platform | 4.8 pin, Forward+, remove Android/APK, desktop CI/release, docs | 2-4 days | 1052/0, Windows/Linux exports, Forward+ screenshot |
+| 0. Platform | 4.8 pin, Forward+, remove Android/APK, desktop CI/release, docs | 2-4 days | 1054/0, Windows/Linux exports, Forward+ screenshot |
 | 1. 3D presentation spike | Sol-only `Node3D` mirror: ship, station, rocks, camera, light; **initial version now in branch** | 2-4 weeks | playable 3D-rendered flight with unchanged 2D simulation and saves |
 | 2. 3D content/runtime | all systems, LOD, instancing, particles, shield/weapon VFX, performance budgets | 3-6 weeks | 60 fps desktop at target settings, no gameplay regressions |
 | 3. Audio middleware | FMOD extension, semantic audio service, 20-event placeholder banks, buses; **initial version now in branch** | 2-4 weeks | no procedural main-thread cost, no dropouts, middleware fallback |
@@ -229,7 +229,7 @@ not mirrored to other multiplayer clients.
 | Texture memory | fit within 2 GB VRAM at high; 1 GB at low |
 | Build size | monitor Windows/Linux package growth; no mobile ceiling |
 | Audio main-thread | under 0.2 ms for music/mixer |
-| Regression | 1052 headless checks stay green; screenshot comparison per milestone |
+| Regression | 1054 headless checks stay green; screenshot comparison per milestone |
 
 ## Open decisions
 
