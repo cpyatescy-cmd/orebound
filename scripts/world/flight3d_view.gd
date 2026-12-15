@@ -23,10 +23,17 @@ var _materials: Dictionary = {}
 var _star_light: DirectionalLight3D
 var _elapsed := 0.0
 var _camera_zoom := 0.5
+var _camera_yaw := 0.0
+var _camera_pitch := 0.0
+var _camera_dragging := false
 var _mining_active := false
 var _mining_focus = null
 var _mining_zoom := 1.0
 var _mining_spin := 0.0
+var _mining_orbit_yaw := 0.0
+var _mining_orbit_pitch := 0.0
+const HEALTH_BAR_W := 64
+const HEALTH_BAR_H := 14
 var _fx_root: Node3D
 var _beam_pool: Array[MeshInstance3D] = []
 var _flash_pool: Array[MeshInstance3D] = []
@@ -94,13 +101,27 @@ func _process(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton and event.pressed:
-		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
+	if _mining_active:
+		return
+	if get_tree() != null and get_tree().paused:
+		_camera_dragging = false
+		return
+	if event is InputEventMouseButton:
+		if event.button_index == MOUSE_BUTTON_WHEEL_UP and event.pressed:
 			zoom_step(0.88)
 			get_viewport().set_input_as_handled()
-		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN and event.pressed:
 			zoom_step(1.14)
 			get_viewport().set_input_as_handled()
+		elif event.button_index == MOUSE_BUTTON_RIGHT:
+			_camera_dragging = event.pressed
+			get_viewport().set_input_as_handled()
+	elif event is InputEventMouseMotion and _camera_dragging:
+		_camera_yaw = wrapf(_camera_yaw + event.relative.x * 0.006, -PI, PI)
+		var base_elevation := atan2(CAMERA_HEIGHT, CAMERA_BACK)
+		_camera_pitch = clampf(_camera_pitch + event.relative.y * 0.0043,
+			0.10 - base_elevation, 1.46 - base_elevation)
+		get_viewport().set_input_as_handled()
 
 
 func zoom_step(factor: float) -> void:
@@ -119,6 +140,9 @@ func set_mining_focus(asteroid, screen_center: Vector2 = Vector2.ZERO,
 	_mining_active = asteroid != null and is_instance_valid(asteroid)
 	_mining_zoom = 1.0
 	_mining_spin = 0.0
+	_mining_orbit_yaw = 0.0
+	_mining_orbit_pitch = 0.0
+	_camera_dragging = false
 	_mining_stone_carved = 0
 	_mining_screen_center = screen_center
 	_mining_screen_radius = screen_radius
@@ -143,6 +167,8 @@ func clear_mining_focus() -> void:
 	_mining_active = false
 	_mining_focus = null
 	_mining_zoom = 1.0
+	_mining_orbit_yaw = 0.0
+	_mining_orbit_pitch = 0.0
 	_mining_stone_carved = 0
 	if _mining_voxels != null and is_instance_valid(_mining_voxels):
 		_mining_voxels.queue_free()
@@ -162,6 +188,35 @@ func is_mining_active() -> bool:
 	return _mining_active
 
 
+func rotate_mining_view(delta: Vector2) -> void:
+	if not _mining_active:
+		return
+	_mining_orbit_yaw = wrapf(_mining_orbit_yaw + delta.x * 0.008, -PI, PI)
+	_mining_orbit_pitch = wrapf(_mining_orbit_pitch + delta.y * 0.008, -PI, PI)
+
+
+func mining_voxel_hit(screen_pos: Vector2) -> Dictionary:
+	if not _mining_active or _mining_focus == null or not is_instance_valid(_mining_focus) \
+			or _mining_voxels == null or not is_instance_valid(_mining_voxels) or camera == null:
+		return {}
+	return _mining_voxels.hit_test_screen(screen_pos, camera)
+
+
+func mining_carve_ore(patch_index: int, hit_index: int, units_got: int) -> void:
+	if _mining_voxels != null and is_instance_valid(_mining_voxels):
+		_mining_voxels.carve_ore(patch_index, hit_index, units_got)
+
+
+func mining_carve_rock(hit_index: int, units: int) -> void:
+	if _mining_voxels != null and is_instance_valid(_mining_voxels):
+		_mining_voxels.carve_rock(hit_index, units)
+
+
+func set_mining_hover_patch(patch_index: int) -> void:
+	if _mining_voxels != null and is_instance_valid(_mining_voxels):
+		_mining_voxels.set_hover_patch(patch_index)
+
+
 func mining_patch_screen(patch_index: int) -> Dictionary:
 	if not _mining_active or _mining_focus == null or not is_instance_valid(_mining_focus) \
 			or _mining_voxels == null or not is_instance_valid(_mining_voxels) or camera == null:
@@ -169,16 +224,10 @@ func mining_patch_screen(patch_index: int) -> Dictionary:
 	var patches: Array = _mining_focus.patches
 	if patch_index < 0 or patch_index >= patches.size():
 		return {}
-	var patch: Dictionary = patches[patch_index]
-	var local: Vector3 = _mining_voxels.patch_center_local(patch_index)
-	var world: Vector3 = _mining_voxels.transform * local
-	var center := camera.unproject_position(world)
-	var radius_world := maxf(0.7, float(_mining_focus.radius) * WORLD_SCALE)
-	var viewport_size := get_viewport().get_visible_rect().size
-	var world_per_pixel := camera.size / maxf(1.0, viewport_size.y)
-	var radius_px := float(patch.get("radius", 0.35)) * 0.52 * radius_world \
-		/ maxf(0.0001, world_per_pixel)
-	return { "center": center, "radius": maxf(10.0, radius_px) }
+	var info: Dictionary = _mining_voxels.patch_screen(patch_index, camera)
+	if not info.is_empty():
+		return info
+	return {}
 
 
 func set_mining_stone_carved(count: int) -> void:
@@ -510,6 +559,8 @@ func _sync_category(nodes: Array, category: String, builder: Callable) -> void:
 		mirror.rotation.y = -float(node.global_rotation)
 		if category == "asteroid" or category == "large":
 			_refresh_asteroid_tag(mirror, node)
+		elif category == "combat":
+			_refresh_enemy_health_bar(mirror, node)
 	for key in _mirrors.keys():
 		if String(key).begins_with(prefix) and not seen.has(key):
 			var old = _mirrors[key]
@@ -551,25 +602,37 @@ func _update_camera(delta: float) -> void:
 		var offset_px := screen_center - viewport_size * 0.5
 		var world_per_pixel := camera.size / maxf(1.0, viewport_size.y)
 		if _mining_voxels != null and is_instance_valid(_mining_voxels):
-			_mining_voxels.position = center + Vector3(offset_px.x * world_per_pixel,
+			var voxel_xform := _mining_voxels.transform
+			voxel_xform.origin = center + Vector3(offset_px.x * world_per_pixel,
 				-offset_px.y * world_per_pixel, 0.0)
+			var orbit_basis := Basis(Vector3.UP, _mining_orbit_yaw) \
+				* Basis(Vector3.RIGHT, _mining_orbit_pitch)
 			var spin_basis := Basis(Vector3(0.0, 0.0, 1.0), -_mining_spin)
 			var tilt_basis := Basis(Vector3(1.0, 0.0, 0.0), deg_to_rad(11.0)) \
 				* Basis(Vector3(0.0, 1.0, 0.0), deg_to_rad(16.0))
-			_mining_voxels.transform.basis = spin_basis * tilt_basis
+			voxel_xform.basis = orbit_basis * spin_basis * tilt_basis
+			_mining_voxels.transform = voxel_xform
 		if _mining_light != null:
-			_mining_light.position = center + Vector3(0.0, radius * 1.6, radius * 3.2)
+			_mining_light.light_energy = 1.65
+			_mining_light.omni_range = maxf(40.0, radius * 12.0)
+			_mining_light.position = center + Vector3(0.0, radius * 0.7, radius * 4.4)
 		return
 	var target := _to3d(main.ship.global_position)
 	var forward := Vector3(cos(float(main.ship.global_rotation)), 0.0,
 		sin(float(main.ship.global_rotation)))
-	var desired := target - forward * CAMERA_BACK * _camera_zoom \
-		+ Vector3.UP * CAMERA_HEIGHT * _camera_zoom
+	var base_elevation := atan2(CAMERA_HEIGHT, CAMERA_BACK)
+	var elevation := clampf(base_elevation + _camera_pitch, 0.10, 1.46)
+	var orbit_radius := sqrt(CAMERA_BACK * CAMERA_BACK + CAMERA_HEIGHT * CAMERA_HEIGHT) \
+		* _camera_zoom
+	var back_dir := (-forward).rotated(Vector3.UP, _camera_yaw)
+	var desired := target + back_dir * orbit_radius * cos(elevation) \
+		+ Vector3.UP * orbit_radius * sin(elevation)
 	if camera.global_position.length_squared() < 0.01:
 		camera.global_position = desired
 	else:
 		camera.global_position = camera.global_position.lerp(desired, clampf(delta * 4.0, 0.0, 1.0))
-	var look := target + forward * CAMERA_LOOK_AHEAD * _camera_zoom + Vector3.UP * 0.8
+	var look_forward := forward.rotated(Vector3.UP, _camera_yaw)
+	var look := target + look_forward * CAMERA_LOOK_AHEAD * _camera_zoom + Vector3.UP * 0.8
 	camera.look_at(look, Vector3.UP)
 
 
@@ -807,27 +870,136 @@ func _build_combat(node) -> Node3D:
 	var role := String(node.get("role"))
 	var faction_id := String(node.get("faction_id"))
 	var seed_text := String(node.get("display_name"))
-	var imported: Node3D
+	var visual: Node3D = null
 	if role == "hostile":
-		imported = ShipModelLibraryScript.hostile_model(size_id, seed_text)
+		visual = ShipModelLibraryScript.hostile_model(size_id, seed_text)
 	else:
-		imported = ShipModelLibraryScript.faction_model(faction_id, role, size_id, seed_text)
-	if imported == null:
-		imported = ShipModelLibraryScript.ship_model(size_id, seed_text)
-	if imported != null:
-		imported.set_meta("lift", 0.0)
-		return imported
+		visual = ShipModelLibraryScript.faction_model(faction_id, role, size_id, seed_text)
+	if visual == null:
+		visual = ShipModelLibraryScript.ship_model(size_id, seed_text)
+	if visual == null:
+		visual = _build_combat_fallback(node)
 	var root := Node3D.new()
+	root.add_child(visual)
+	root.set_meta("lift", 0.0)
+	if role == "hostile":
+		_add_enemy_health_bar(root, node, visual)
+	return root
+
+
+func _build_combat_fallback(node) -> Node3D:
+	var fallback := Node3D.new()
 	var color = node.get("color")
 	var hull := MeshInstance3D.new()
 	hull.mesh = _hull()
 	hull.material_override = _material(color if color is Color else Color("#ff6b6b"),
 		0.1, 0.45, 0.4)
-	var size_rank := ["s", "m", "l", "xl"].find(String(node.size_id) if String(node.size_id) in ["s", "m", "l", "xl"] else "m")
-	root.scale = Vector3.ONE * float([0.7, 1.0, 1.45, 2.0][clampi(size_rank, 0, 3)])
-	root.add_child(hull)
-	root.set_meta("lift", 0.35)
-	return root
+	var raw_size := String(node.get("size_id"))
+	if not raw_size in ["s", "m", "l", "xl"]:
+		raw_size = "m"
+	var size_rank := ["s", "m", "l", "xl"].find(raw_size)
+	fallback.scale = Vector3.ONE * float([0.7, 1.0, 1.45, 2.0][clampi(size_rank, 0, 3)])
+	fallback.add_child(hull)
+	return fallback
+
+
+func _add_enemy_health_bar(root: Node3D, node, visual: Node3D) -> void:
+	var bounds := _aabb_relative(visual, Transform3D.IDENTITY)
+	var max_extent: float = maxf(bounds.size.x, bounds.size.z)
+	if max_extent <= 0.001:
+		max_extent = 3.2
+	var width_world := clampf(max_extent * 0.38, 1.15, 2.2)
+	var height_world := width_world * float(HEALTH_BAR_H) / float(HEALTH_BAR_W)
+	var top := bounds.position.y + bounds.size.y * 0.5
+	var sprite := Sprite3D.new()
+	sprite.name = "EnemyHealthBar"
+	sprite.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	sprite.no_depth_test = true
+	sprite.shaded = false
+	sprite.double_sided = true
+	sprite.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	sprite.alpha_cut = SpriteBase3D.ALPHA_CUT_DISABLED
+	sprite.render_priority = 6
+	sprite.fixed_size = false
+	sprite.pixel_size = width_world / float(HEALTH_BAR_W)
+	sprite.position = Vector3(0.0, top + height_world * 0.5
+		+ maxf(0.24, bounds.size.y * 0.18), 0.0)
+	sprite.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var image := Image.create(HEALTH_BAR_W, HEALTH_BAR_H, false, Image.FORMAT_RGBA8)
+	var texture := ImageTexture.create_from_image(image)
+	sprite.texture = texture
+	root.add_child(sprite)
+	root.set_meta("health_bar", sprite)
+	root.set_meta("health_bar_texture", texture)
+	root.set_meta("health_bar_image", image)
+	root.set_meta("health_bar_key", "")
+	_refresh_enemy_health_bar(root, node)
+
+
+func _refresh_enemy_health_bar(root: Node3D, node) -> void:
+	if not root.has_meta("health_bar"):
+		return
+	var sprite = root.get_meta("health_bar")
+	if sprite == null or not is_instance_valid(sprite):
+		return
+	var hp_max := maxf(1.0, float(node.get("hp_max")))
+	var hp := clampf(float(node.get("hp")), 0.0, hp_max)
+	var shield_max := float(node.get("shield_max"))
+	var shield := maxf(0.0, float(node.get("shield")))
+	var has_shield := shield_max > 0.01
+	var health_frac := clampf(hp / hp_max, 0.0, 1.0)
+	var shield_frac := clampf(shield / shield_max, 0.0, 1.0) if has_shield else 0.0
+	var inner_w := HEALTH_BAR_W - 2
+	var health_pixels := int(round(health_frac * float(inner_w)))
+	var shield_pixels := int(round(shield_frac * float(inner_w))) if has_shield else 0
+	var key := "%d|%d|%d" % [health_pixels, shield_pixels, 1 if has_shield else 0]
+	if key == String(root.get_meta("health_bar_key", "")):
+		return
+	root.set_meta("health_bar_key", key)
+	var image: Image = root.get_meta("health_bar_image")
+	var bg := Color(0.015, 0.03, 0.055, 0.94)
+	for y in range(HEALTH_BAR_H):
+		for x in range(HEALTH_BAR_W):
+			image.set_pixel(x, y, bg)
+	var border := Color(0.80, 0.90, 1.0, 0.96)
+	for x in range(HEALTH_BAR_W):
+		image.set_pixel(x, 0, border)
+		image.set_pixel(x, HEALTH_BAR_H - 1, border)
+	for y in range(HEALTH_BAR_H):
+		image.set_pixel(0, y, border)
+		image.set_pixel(HEALTH_BAR_W - 1, y, border)
+	var health_top := 4 if has_shield else 1
+	for y in range(health_top, HEALTH_BAR_H - 1):
+		var shade := 1.0 if y > health_top else 0.76
+		var row_color := Color(1.0 * shade, 0.38 * shade, 0.36 * shade, 1.0)
+		for x in range(inner_w):
+			if x < health_pixels:
+				image.set_pixel(1 + x, y, row_color)
+	if has_shield:
+		var shield_color := Color(0.36, 0.80, 1.0, 1.0)
+		for y in range(1, 4):
+			for x in range(inner_w):
+				if x < shield_pixels:
+					image.set_pixel(1 + x, y, shield_color)
+	var texture: ImageTexture = root.get_meta("health_bar_texture")
+	texture.update(image)
+
+
+func _aabb_relative(node: Node, parent_xform: Transform3D) -> AABB:
+	var local_xform := parent_xform
+	if node is Node3D:
+		local_xform = parent_xform * (node as Node3D).transform
+	var out := AABB()
+	var first := true
+	if node is MeshInstance3D and (node as MeshInstance3D).mesh != null:
+		out = local_xform * (node as MeshInstance3D).mesh.get_aabb()
+		first = false
+	for child in node.get_children():
+		var child_aabb := _aabb_relative(child, local_xform)
+		if child_aabb.size != Vector3.ZERO:
+			out = child_aabb if first else out.merge(child_aabb)
+			first = false
+	return out
 
 
 func _build_npc(node) -> Node3D:

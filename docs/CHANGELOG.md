@@ -34,6 +34,12 @@
   coloured by ore type, outer rock erosion from stone mining, voxel removal as patches deplete,
   and projected patch hit-testing so aiming and the mining beam stay aligned. Pixel art is limited
   to this view; ships, stations and the rest of the 3D presentation keep their existing models.
+- Expanded the 3D mining asteroid with a finer 35-step voxel grid and a fuller, larger body, random
+  ore patches distributed over the whole surface, and right-drag rotation. The laser now destroys
+  the individual blocks it hits (ore or rock) without shrinking the asteroid, reveals glowing
+  fissure marks that spread as instability rises, and highlights the hovered ore patch in the
+  world, with its name and patch-list row. Added 3D enemy ship health bars (with shield strips) and
+  right-drag camera rotation in the 3D flight view.
 - Integrated FMOD Studio with a 20-event placeholder bank set, semantic buses (Music/SFX/UI/
   Ambient), positional 3D events, looping engine/mining/ambience beds and explore/combat music
   crossfades. The original procedural audio remains the fallback when the extension or banks are
