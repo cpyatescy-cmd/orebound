@@ -61,6 +61,10 @@ var _mining_drones: Array = []
 var _mining_drone_progress := 0.0
 var _mining_drone_active := false
 var _mining_drone_spin := 0.0
+var _nav_marker: Node3D
+var _nav_marker_rings: Array = []
+var _nav_marker_beam: MeshInstance3D
+var _nav_marker_label: Label3D
 
 
 func setup(p_main: Node) -> void:
@@ -109,6 +113,7 @@ func _process(delta: float) -> void:
 		clear_mining_focus()
 	_sync_entities()
 	_sync_player()
+	_update_nav_marker(delta)
 	_apply_mining_visibility()
 	if _mining_active and _mining_focus != null and is_instance_valid(_mining_focus) \
 			and _mining_voxels != null and is_instance_valid(_mining_voxels):
@@ -801,6 +806,85 @@ func _sync_player() -> void:
 	_player_mesh.visible = not _mining_active
 	_player_mesh.position = _to3d(main.ship.global_position) + Vector3(0.0, 0.55, 0.0)
 	_player_mesh.rotation.y = -float(main.ship.global_rotation)
+
+
+func _ensure_nav_marker() -> void:
+	if _nav_marker != null and is_instance_valid(_nav_marker):
+		return
+	var gold := Color("#ffcf6b")
+	_nav_marker = Node3D.new()
+	_nav_marker.name = "NavDestinationMarker"
+	add_child(_nav_marker)
+	_nav_marker_rings.clear()
+	var ring_mesh := TorusMesh.new()
+	ring_mesh.inner_radius = 1.15
+	ring_mesh.outer_radius = 1.36
+	ring_mesh.rings = 40
+	ring_mesh.ring_segments = 8
+	var ring_mat := _material(gold, 2.8, 0.1, 0.3)
+	for i in range(2):
+		var ring := MeshInstance3D.new()
+		ring.mesh = ring_mesh
+		ring.material_override = ring_mat
+		ring.scale = Vector3.ONE * (1.0 + 0.46 * float(i))
+		ring.position = Vector3(0.0, 0.03 * float(i), 0.0)
+		ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_nav_marker.add_child(ring)
+		_nav_marker_rings.append(ring)
+	var beam_mesh := CylinderMesh.new()
+	beam_mesh.top_radius = 0.025
+	beam_mesh.bottom_radius = 0.07
+	beam_mesh.height = 6.2
+	beam_mesh.radial_segments = 6
+	beam_mesh.rings = 1
+	_nav_marker_beam = MeshInstance3D.new()
+	_nav_marker_beam.mesh = beam_mesh
+	_nav_marker_beam.material_override = _material(gold, 2.2, 0.0, 0.45)
+	_nav_marker_beam.position = Vector3(0.0, 3.1, 0.0)
+	_nav_marker_beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_nav_marker.add_child(_nav_marker_beam)
+	var core := MeshInstance3D.new()
+	core.mesh = _sphere()
+	core.material_override = _material(Color("#fff3c4"), 2.6, 0.0, 0.35)
+	core.scale = Vector3.ONE * 0.30
+	core.position = Vector3(0.0, 0.12, 0.0)
+	core.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_nav_marker.add_child(core)
+	_nav_marker_label = Label3D.new()
+	_nav_marker_label.text = "DESTINATION"
+	_nav_marker_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_nav_marker_label.no_depth_test = true
+	_nav_marker_label.font_size = 64
+	_nav_marker_label.outline_size = 12
+	_nav_marker_label.modulate = gold.lightened(0.18)
+	_nav_marker_label.position = Vector3(0.0, 3.6, 0.0)
+	_nav_marker.add_child(_nav_marker_label)
+
+
+func _update_nav_marker(delta: float) -> void:
+	var active := Game.nav_destination_local() and main != null and not _mining_active
+	if not active:
+		if _nav_marker != null and is_instance_valid(_nav_marker):
+			_nav_marker.visible = false
+		return
+	_ensure_nav_marker()
+	if _nav_marker == null or not is_instance_valid(_nav_marker):
+		return
+	_nav_marker.visible = true
+	_nav_marker.position = _to3d(Game.nav_destination_pos()) + Vector3(0.0, 0.06, 0.0)
+	if _nav_marker_label != null and is_instance_valid(_nav_marker_label):
+		_nav_marker_label.text = "DESTINATION  //  %s" % Game.nav_destination_name().to_upper()
+		_nav_marker_label.position.y = 3.6 + 0.25 * sin(_elapsed * 2.6)
+	var wave := 0.5 + 0.5 * sin(_elapsed * 3.4)
+	for i in range(_nav_marker_rings.size()):
+		var ring: MeshInstance3D = _nav_marker_rings[i]
+		if ring == null or not is_instance_valid(ring):
+			continue
+		var base_scale := 1.0 + 0.46 * float(i)
+		ring.scale = Vector3.ONE * base_scale * (1.0 + 0.10 * wave)
+		ring.rotation.y = _elapsed * (0.55 + 0.25 * float(i))
+	if _nav_marker_beam != null and is_instance_valid(_nav_marker_beam):
+		_nav_marker_beam.scale = Vector3(1.0, 0.80 + 0.20 * wave, 1.0)
 
 
 func _update_camera(delta: float) -> void:

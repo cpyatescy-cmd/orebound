@@ -173,6 +173,16 @@ func _draw() -> void:
 		var bp: Vector2 = c + main.claim_pos * k
 		draw_arc(bp, 6.0, 0.0, TAU, 20, Color(0.43, 0.9, 0.65), 1.5)
 
+	# selected map destination highlight
+	if Game.nav_destination_local():
+		var dp: Vector2 = c + Game.nav_destination_pos() * k
+		var d_wave := 0.5 + 0.5 * sin(_pulse * 4.0)
+		draw_arc(dp, 8.0 + 3.5 * d_wave, 0.0, TAU, 24,
+			Color(1.0, 0.81, 0.42, 0.95), 1.8, true)
+		draw_arc(dp, 13.0 - 2.5 * d_wave, 0.0, TAU, 24,
+			Color(1.0, 0.81, 0.42, 0.36), 1.0, true)
+		draw_circle(dp, 2.8, Color(1.0, 0.86, 0.54, 1.0))
+
 	# player
 	if main != null and is_instance_valid(main.ship):
 		var sp: Vector2 = c + main.ship.global_position * k

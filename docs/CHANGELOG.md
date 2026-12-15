@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Destroying the last hostile now immediately clears the combat lock so docking and the mining
+  view are available again without waiting out the ten-second hold timer. The active refining
+  or fabrication job is now pinned above the scrolling recipe list with a live progress bar and
+  an **ADD RUN (+1)** button while materials allow more runs on that job. Selecting a local
+  destination on the Star Map now highlights it in flight with a world-space beacon/ring (2D and
+  3D), a screen-space HUD ring and label, and a pulsing minimap marker.
 - Added player-founded NPC corporations: 500 cr founding, three upgrade levels expanding crew
   and fighter caps, rotating station applicants with levels, combat styles, personalities,
   salary asks/floors and counter-offers, fighter and mining pilots with XP/levels, morale, pay
@@ -29,7 +35,7 @@
   standalone movable/resizable **Cargo & Storage** window with grid/list toggle, procedural
   item icons, tooltips, drag-drop transfers, persisted position/size and view mode; mobile
   keeps the inline cargo page. Mining drones now show extraction-cycle progress rings in both
-  2D and 3D mining views. Headless suite grew to 1143 checks (0 failures).
+  2D and 3D mining views. Headless suite grew to 1158 checks (0 failures).
 - Upgraded the graphics-phase1 track to Godot 4.8 and the Forward+ renderer. Android/mobile
   export was dropped; releases now build Windows and Linux only.
 - The 3D flight view is now the default presentation (including for older saves without the

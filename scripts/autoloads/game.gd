@@ -1685,6 +1685,56 @@ func start_craft(recipe_id: String, runs: int = 1) -> bool:
 	return true
 
 
+func can_add_run_to_active_craft(recipe_id: String = "") -> bool:
+	if not crafting_busy():
+		return false
+	var active_id := String(craft_job.get("recipe_id", ""))
+	if not recipe_id.is_empty() and recipe_id != active_id:
+		return false
+	var recipe := DB.recipe_by_id(active_id)
+	return not recipe.is_empty() and can_craft(recipe)
+
+
+func add_run_to_active_craft(recipe_id: String = "", runs: int = 1) -> bool:
+	## Extend the currently running job with extra runs, consuming the
+	## materials and fees for those runs immediately. Unlike start_craft(),
+	## which appends to craft_queue while busy, this directly grows craft_job.
+	if not crafting_busy():
+		return false
+	var active_id := String(craft_job.get("recipe_id", ""))
+	if active_id.is_empty() or (not recipe_id.is_empty() and recipe_id != active_id):
+		return false
+	var recipe := DB.recipe_by_id(active_id)
+	if recipe.is_empty():
+		return false
+	var single := craft_plan(recipe)
+	if not bool(single.get("ok", false)):
+		toast.emit(String(single.get("reason", "Nothing to build")), Color("#ff6b6b"))
+		return false
+	runs = clampi(runs, 1, maxi(1, max_craftable(active_id)))
+	var plan := craft_plan(recipe, runs)
+	if not bool(plan.get("ok", false)):
+		runs = 1
+		plan = single
+	if int(plan.get("fee", 0)) > 0:
+		credits -= int(plan["fee"])
+	for id in plan.get("inputs", {}):
+		_consume_crafting_item(String(id), int(plan["inputs"][id]))
+	var origin_system := String(craft_job.get("origin_system", current_system))
+	var duration := float(plan.get("time", 0.0)) / maxf(0.2, craft_speed_multiplier(origin_system))
+	craft_job["runs"] = int(craft_job.get("runs", 1)) + runs
+	craft_job["duration"] = float(craft_job.get("duration", 0.0)) + duration
+	craft_job["fee"] = int(craft_job.get("fee", 0)) + int(plan.get("fee", 0))
+	craft_job["chained"] = bool(craft_job.get("chained", false)) or bool(plan.get("chained", false))
+	craft_job["outputs"] = _merge_counts(craft_job.get("outputs", {}), plan.get("outputs", {}))
+	craft_job["leftovers"] = _merge_counts(craft_job.get("leftovers", {}), plan.get("leftovers", {}))
+	toast.emit("Added %d run%s to active %s  //  now x%d" % [
+		runs, "" if runs == 1 else "s", String(recipe.get("name", active_id)), int(craft_job.get("runs", runs)),
+	], Color("#4fd1ff"))
+	_notify()
+	return true
+
+
 func _merge_counts(a: Dictionary, b: Dictionary) -> Dictionary:
 	var out: Dictionary = a.duplicate()
 	for id in b:
@@ -5353,6 +5403,16 @@ func nav_destination_name() -> String:
 func nav_destination_pos() -> Vector2:
 	var p: Array = nav_destination.get("pos", [0.0, 0.0])
 	return Vector2(float(p[0]), float(p[1]))
+
+
+func nav_destination_local() -> bool:
+	## True when a concrete map destination (station, asteroid, jump point, …)
+	## is set in the current system and can be highlighted in flight.
+	if nav_destination.is_empty():
+		return false
+	if String(nav_destination.get("system", "")) != current_system:
+		return false
+	return String(nav_destination.get("kind", "")) != "system"
 
 
 func storage_count(id: String, system_id: String = "") -> int:

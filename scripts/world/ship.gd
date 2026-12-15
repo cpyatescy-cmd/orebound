@@ -246,6 +246,9 @@ func _fire_weapon(hostile, autonomous: bool) -> void:
 	_shot_target = hostile.global_position
 	if not hit:
 		_shot_target += Vector2(randf_range(-70.0, 70.0), randf_range(-70.0, 70.0))
+	# Enter combat before applying damage so killing the final hostile can clear
+	# the combat lock immediately instead of re-locking it after death.
+	Game.enter_combat("weapon fire")
 	match cls:
 		"missile":
 			_shot_time = 0.18
@@ -263,7 +266,6 @@ func _fire_weapon(hostile, autonomous: bool) -> void:
 			_shot_time = 0.10
 			if hit:
 				hostile.take_damage(damage)
-	Game.enter_combat("weapon fire")
 	if is_instance_valid(Audio):
 		var sound := "pulse"
 		match cls:

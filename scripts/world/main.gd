@@ -31,6 +31,7 @@ const SignalNodeScript := preload("res://scripts/world/signal_node.gd")
 const CargoCanisterScript := preload("res://scripts/world/cargo_canister.gd")
 const LogisticsShipScript := preload("res://scripts/world/logistics_ship.gd")
 const CorpMinerShipScript := preload("res://scripts/world/corp_miner_ship.gd")
+const NavDestinationMarkerScript := preload("res://scripts/world/nav_destination_marker.gd")
 const BeltRingScript := preload("res://scripts/world/belt_ring.gd")
 const RemoteShipScript := preload("res://scripts/world/remote_ship.gd")
 const Flight3DViewScript := preload("res://scripts/world/flight3d_view.gd")
@@ -101,6 +102,7 @@ var _warp_fade := 0.0
 var _warp_effect := 0.0
 
 var _hub: Station
+var _nav_marker: Node2D
 var _corona_tick := 0.0
 
 var _shot_mode := false
@@ -1854,6 +1856,7 @@ func _clear_world() -> void:
 	logistics_ships.clear()
 	asteroid_catalog.clear()
 	_hub = null
+	_nav_marker = null
 	claim_beacon = null
 	if world_root != null:
 		remove_child(world_root)
@@ -1865,6 +1868,10 @@ func _build_world() -> void:
 	_clear_world()
 	world_root = Node2D.new()
 	add_child(world_root)
+	_nav_marker = NavDestinationMarkerScript.new()
+	_nav_marker.name = "NavDestinationMarker"
+	_nav_marker.visible = false
+	world_root.add_child(_nav_marker)
 
 	var data := DB.system_data(Game.current_system)
 	if data.is_empty():
@@ -2909,6 +2916,7 @@ func _sync_corp_miner_ambushes() -> void:
 					combat_ships.erase(hostile)
 					hostile.queue_free()
 			corp_ambush_hostiles.erase(miner_id)
+			_sync_combat_clear()
 
 
 func corp_miner_position(miner_id: String) -> Vector2:
@@ -2933,6 +2941,23 @@ func nearest_hostile_near(anchor: Vector2, max_range: float):
 	return best
 
 
+func _sync_combat_clear() -> void:
+	## The last hostile going down immediately releases the combat lock so the
+	## player can dock or enter the mining view without waiting out the hold timer.
+	if Game.in_combat and not _has_live_hostiles():
+		Game.clear_combat()
+		Game.toast.emit("COMBAT CLEAR  //  AREA SECURE", Color("#6ee7a8"))
+
+
+func _has_live_hostiles() -> bool:
+	for node in combat_ships:
+		if not is_instance_valid(node):
+			continue
+		if String(node.get("role")) == "hostile" and float(node.get("hp")) > 0.0:
+			return true
+	return false
+
+
 func remove_combat_ship(node) -> void:
 	combat_ships.erase(node)
 	var pilot_id := String(node.get("pilot_id")) if node.get("pilot_id") != null else ""
@@ -2947,6 +2972,8 @@ func remove_combat_ship(node) -> void:
 				Game.escorts.remove_at(i)
 				Game.bump()
 				break
+	elif String(node.get("role")) == "hostile":
+		_sync_combat_clear()
 
 
 func _spawn_logistics_ships() -> void:
@@ -3789,6 +3816,7 @@ func _process(delta: float) -> void:
 	_tick_warp(delta)
 	if _warp_phase == "spool" or _warp_phase == "tunnel":
 		return
+	_update_nav_marker()
 	_update_anomaly_audio()
 	Game.playtime += delta
 	Game.set_system_ship_count(Game.current_system, resource_ship_count())
@@ -3866,6 +3894,38 @@ func star_fuel_regen_rate(distance: float) -> float:
 		return 0.0
 	var closeness := clampf(1.0 - (distance - STAR_CORONA_RADIUS) / (STAR_FUEL_RADIUS - STAR_CORONA_RADIUS), 0.0, 1.0)
 	return lerpf(STAR_FUEL_RATE_MIN, STAR_FUEL_RATE_MAX, closeness)
+
+
+func _update_nav_marker() -> void:
+	if _nav_marker == null or not is_instance_valid(_nav_marker):
+		return
+	var active := Game.nav_destination_local() and _mining_view == null
+	_nav_marker.visible = active
+	if active:
+		_nav_marker.position = Game.nav_destination_pos()
+
+
+func nav_destination_screen_position() -> Vector2:
+	## Projects the selected local destination into screen space for both the
+	## 2D camera and the 3D chase camera.
+	var world_pos := Game.nav_destination_pos()
+	if flight3d != null and is_instance_valid(flight3d) \
+			and flight3d.camera != null and is_instance_valid(flight3d.camera):
+		var cam3: Camera3D = flight3d.camera
+		var world3 := Vector3(world_pos.x, 0.0, world_pos.y) * Flight3DViewScript.WORLD_SCALE
+		var ship_screen := cam3.unproject_position(Vector3(ship.global_position.x, 0.0, ship.global_position.y)
+			* Flight3DViewScript.WORLD_SCALE) if is_instance_valid(ship) \
+			else get_viewport().get_visible_rect().size * 0.5
+		if not cam3.is_position_behind(world3):
+			return cam3.unproject_position(world3)
+		var local := cam3.global_transform.affine_inverse() * world3
+		var dir := Vector2(local.x, -local.y)
+		if dir.length() < 0.001:
+			dir = Vector2(0.0, 1.0)
+		return ship_screen + dir.normalized() * 2000.0
+	if world_root != null and is_instance_valid(world_root):
+		return world_root.get_global_transform_with_canvas() * world_pos
+	return get_viewport().get_visible_rect().size * 0.5
 
 
 func _update_hostile_contacts(delta: float) -> void:
@@ -9372,6 +9432,116 @@ func _run_selftest() -> void:
 	pirate_ui.close()
 	pirate_ui.queue_free()
 	pirate_station.queue_free()
+
+	# combat lock clears as soon as the last hostile is destroyed
+	Game.reset_run()
+	Game.current_system = "sol"
+	_build_world()
+	if not is_instance_valid(ship):
+		_spawn_ship()
+	Game.clear_combat()
+	var probe_a: Variant = CombatShipScript.new()
+	probe_a.configure(self, "hostile", "rustjaw", "sol", 1, "rustjaw_raider")
+	probe_a.position = ship.global_position + Vector2(800.0, 0.0)
+	combat_ships.append(probe_a)
+	world_root.add_child(probe_a)
+	var probe_b: Variant = CombatShipScript.new()
+	probe_b.configure(self, "hostile", "rustjaw", "sol", 1, "rustjaw_raider")
+	probe_b.position = ship.global_position + Vector2(-800.0, 0.0)
+	combat_ships.append(probe_b)
+	world_root.add_child(probe_b)
+	Game.enter_combat("weapon fire")
+	failures += _expect(Game.in_combat, "combat lock starts during a hostile fight")
+	probe_a.take_damage(99999.0)
+	failures += _expect(Game.in_combat and not Game.can_dock() and _has_live_hostiles(),
+		"combat lock stays while another hostile survives")
+	probe_b.take_damage(99999.0)
+	failures += _expect(not Game.in_combat and Game.can_dock() and not _has_live_hostiles()
+		and nearest_hostile(1200.0) == null,
+		"destroying the last hostile clears the combat and mining lock")
+
+	# active production recipe: pinned card, add-run button, materials gating
+	Game.reset_run()
+	Game.credits = 5000
+	Game.add_item_force("coal", 6)
+	failures += _expect(Game.craft("coke") and Game.crafting_busy()
+		and Game.craft_job_runs() == 1 and Game.craft_queue.is_empty(),
+		"active production job starts with one run")
+	var prod_duration := float(Game.craft_job.get("duration", 0.0))
+	var prod_coal := Game.item_count("coal")
+	var prod_ui: Variant = StationUI.new()
+	prod_ui.main = self
+	add_child(prod_ui)
+	prod_ui.open(fake_station)
+	prod_ui._select_page_by_title(Loc.t("tab.refine", "Refine"))
+	prod_ui._rebuild()
+	var refine_index: int = int(prod_ui._page_titles.find(Loc.t("tab.refine", "Refine")))
+	failures += _expect(prod_ui._tab_index == refine_index
+		and prod_ui._pinned_job_panel != null and prod_ui._pinned_job_panel.visible,
+		"refine view pins the active recipe above the recipe list")
+	var refine_scroll: Control = prod_ui._page_controls[prod_ui._tab_index]
+	var add_btn: Button = prod_ui._pinned_job_panel.find_child("AddActiveRunButton", true, false) as Button \
+		if prod_ui._pinned_job_panel != null else null
+	failures += _expect(not refine_scroll.is_ancestor_of(prod_ui._pinned_job_panel) and add_btn != null,
+		"pinned active recipe stays outside the scroll and offers add run")
+	if add_btn != null:
+		add_btn.pressed.emit()
+	failures += _expect(Game.craft_job_runs() == 2
+		and is_equal_approx(float(Game.craft_job.get("duration", 0.0)), prod_duration * 2.0)
+		and int((Game.craft_job.get("outputs", {}) as Dictionary).get("coke", 0)) == 2
+		and Game.item_count("coal") == prod_coal - 2 and Game.craft_queue.is_empty(),
+		"add run extends the active job with materials and time")
+	prod_ui._rebuild()
+	var add_btn2: Button = prod_ui._pinned_job_panel.find_child("AddActiveRunButton", true, false) as Button \
+		if prod_ui._pinned_job_panel != null else null
+	failures += _expect(prod_ui._pinned_job_panel != null and prod_ui._pinned_job_panel.visible
+		and add_btn2 != null,
+		"pinned add run remains available while materials allow")
+	if add_btn2 != null:
+		add_btn2.pressed.emit()
+	prod_ui._rebuild()
+	failures += _expect(Game.craft_job_runs() == 3 and Game.item_count("coal") == 0
+		and prod_ui._pinned_job_panel != null and prod_ui._pinned_job_panel.visible
+		and prod_ui._pinned_job_panel.find_child("AddActiveRunButton", true, false) == null,
+		"add run hides once materials run out while the active recipe stays pinned")
+	prod_ui._select_page_by_title(Loc.t("tab.fabricate", "Fabricate"))
+	prod_ui._rebuild()
+	failures += _expect(prod_ui._pinned_job_panel != null and prod_ui._pinned_job_panel.visible,
+		"fabricate view also keeps the active recipe pinned")
+	prod_ui.close()
+	prod_ui.queue_free()
+
+	# map destination highlight in flight mode
+	Game.reset_run()
+	Game.current_system = "sol"
+	_build_world()
+	if not is_instance_valid(ship):
+		_spawn_ship()
+	var nav_test_pos := Vector2(900.0, -420.0)
+	Game.set_nav_destination("sol", "station", "station:test", "Test Station", nav_test_pos)
+	failures += _expect(Game.nav_destination_local(),
+		"local map destination is recognised for the flight highlight")
+	_update_nav_marker()
+	failures += _expect(_nav_marker != null and is_instance_valid(_nav_marker)
+		and _nav_marker.visible and _nav_marker.position.distance_to(nav_test_pos) < 0.5,
+		"selected map destination shows a flight-world highlight marker")
+	var expected_screen: Vector2 = world_root.get_global_transform_with_canvas() * nav_test_pos
+	failures += _expect(nav_destination_screen_position().distance_to(expected_screen) < 1.0,
+		"destination highlight projects to the target in flight screen space")
+	if hud == null or not is_instance_valid(hud):
+		hud = HUD.new()
+		hud.main = self
+		add_child(hud)
+	hud._update_nav_destination()
+	failures += _expect(hud._nav_highlight != null and is_instance_valid(hud._nav_highlight)
+		and hud._nav_text != null and hud._nav_text.visible
+		and hud._nav_text.text.contains("TEST STATION"),
+		"flight HUD highlights and labels the selected destination")
+	Game.set_nav_destination("proxima", "system", "proxima", "Proxima Centauri")
+	_update_nav_marker()
+	failures += _expect(not Game.nav_destination_local() and not _nav_marker.visible,
+		"other-system destination hides the local flight highlight marker")
+	Game.clear_nav_destination()
 
 	print("=== %d FAILURE(S) ===" % failures)
 	print("RESULT: " + ("PASS" if failures == 0 else "FAIL"))

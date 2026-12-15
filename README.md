@@ -133,7 +133,7 @@ The graphics-phase1 3D track targets desktop only; Android and mobile export wer
 
 Orebound is a public alpha at **0.4alpha9** on the graphics-phase1 3D track.
 
-- The headless suite currently runs **1143 checks with 0 failures**.
+- The headless suite currently runs **1158 checks with 0 failures**.
 - CI runs on every push and pull request.
 - A nightly prerelease builds Windows and Linux.
 - A weekly versioned release bumps the alpha number and publishes the desktop set.

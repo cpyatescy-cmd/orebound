@@ -11,6 +11,7 @@ const MUTED := Color("#5d7687")
 const TEXT := Color("#d5e9f4")
 const FAINT := Color("#314655")
 const PANEL_BG := Color(0.03, 0.06, 0.11, 0.82)
+const NavHighlightScript := preload("res://scripts/ui/nav_highlight.gd")
 
 const RECENT_OBJECTIVE_TIME := 5.0
 const TOAST_HOME_Y := 14.0
@@ -52,6 +53,7 @@ var _poi_text: Label
 var _ore_markers: Array = []
 var _nav_arrow: Label
 var _nav_text: Label
+var _nav_highlight: Control
 var _chat_panel: PanelContainer
 var _chat_label: Label
 var _chat_input: LineEdit
@@ -978,6 +980,11 @@ func _compact_distance(pixels: float) -> String:
 func _update_nav_destination() -> void:
 	if main == null or _root == null:
 		return
+	if _nav_highlight == null or not is_instance_valid(_nav_highlight):
+		_nav_highlight = NavHighlightScript.new()
+		_nav_highlight.main = main
+		_root.add_child(_nav_highlight)
+		_root.move_child(_nav_highlight, 0)
 	if _nav_arrow == null:
 		_nav_arrow = Label.new()
 		_nav_arrow.text = "▲"
@@ -1009,19 +1016,23 @@ func _update_nav_destination() -> void:
 		_nav_text.position = Vector2(vp.x * 0.5 - 180.0, 22.0)
 		_nav_text.size = Vector2(360, 18)
 		return
-	var world = main.get("world_root")
-	if not (world is CanvasItem):
-		_nav_arrow.visible = false
-		_nav_text.visible = false
-		return
-	var target: Vector2 = (world as CanvasItem).get_global_transform_with_canvas() * Game.nav_destination_pos()
+	var target: Vector2
+	if main.has_method("nav_destination_screen_position"):
+		target = main.nav_destination_screen_position()
+	else:
+		var world = main.get("world_root")
+		if not (world is CanvasItem):
+			_nav_arrow.visible = false
+			_nav_text.visible = false
+			return
+		target = (world as CanvasItem).get_global_transform_with_canvas() * Game.nav_destination_pos()
 	var ship_pos: Vector2 = main.ship.get_global_transform_with_canvas().origin
 	if Rect2(Vector2(48, 48), vp - Vector2(96, 96)).has_point(target):
 		_nav_arrow.visible = false
 		_nav_text.visible = true
 		_nav_text.text = "DESTINATION  //  %s  //  %s" % [
 			name.to_upper(), _compact_distance(ship_pos.distance_to(target))]
-		_nav_text.position = target - Vector2(180, 46)
+		_nav_text.position = target - Vector2(180, 68)
 		_nav_text.size = Vector2(360, 18)
 		return
 	var dir := (target - ship_pos)

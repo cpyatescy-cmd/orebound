@@ -145,6 +145,7 @@ var _drag_size := Vector2.ZERO
 
 var _job_visual: Dictionary = {}
 var _job_visuals: Array = []
+var _pinned_job_panel: PanelContainer
 var _job_pulse := 0.0
 var _vista
 var _last_viewport := Vector2.ZERO
@@ -627,6 +628,7 @@ func _rebuild() -> void:
 	_side_panel = null
 	_side_scroll = null
 	_grip = null
+	_pinned_job_panel = null
 	_job_visual = {}
 	_job_visuals.clear()
 	_page_controls.clear()
@@ -740,6 +742,10 @@ func _rebuild() -> void:
 	_starmap_header.add_theme_constant_override("separation", 6)
 	_starmap_header.visible = false
 	left_col.add_child(_starmap_header)
+
+	# Active production job pinned above the scrolling recipe list so it stays
+	# readable and actionable while browsing lower recipes.
+	_build_pinned_job_panel(left_col)
 
 	var scroll_host := ScrollContainer.new()
 	scroll_host.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1330,6 +1336,24 @@ func _select_page(index: int) -> void:
 	_set_factory_mode(is_factory)
 	if is_factory:
 		_refresh_factory_panel()
+	_update_pinned_job_visibility()
+
+
+func _is_production_page(index: int = -1) -> bool:
+	if index < 0:
+		index = _tab_index
+	if index < 0 or index >= _page_titles.size():
+		return false
+	var title := String(_page_titles[index])
+	return title == Loc.t("tab.refine", "Refine") \
+		or title == Loc.t("tab.fabricate", "Fabricate")
+
+
+func _update_pinned_job_visibility() -> void:
+	if _pinned_job_panel == null or not is_instance_valid(_pinned_job_panel):
+		return
+	_pinned_job_panel.visible = Game.crafting_busy() and _is_production_page() \
+		and not _starmap_local and not _factory_mode
 
 
 func _set_factory_mode(enabled: bool) -> void:
@@ -1433,6 +1457,74 @@ func _build_fabricate_tab(v: VBoxContainer) -> void:
 	_apply_recipe_filter("fabricate")
 
 
+func _build_pinned_job_panel(parent: VBoxContainer) -> void:
+	if not Game.crafting_busy():
+		return
+	var job_recipe := DB.recipe_by_id(String(Game.craft_job.get("recipe_id", "")))
+	if job_recipe.is_empty():
+		return
+	var panel := PanelContainer.new()
+	panel.name = "PinnedActiveJob"
+	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var sb := _panel_style(Color(0.035, 0.075, 0.085, 0.98), Color(0.24, 0.55, 0.45, 0.85), 3)
+	sb.border_width_left = 3
+	sb.content_margin_left = 12
+	sb.content_margin_right = 12
+	sb.content_margin_top = 8
+	sb.content_margin_bottom = 8
+	panel.add_theme_stylebox_override("panel", sb)
+	panel.visible = false
+	parent.add_child(panel)
+	_pinned_job_panel = panel
+	var body := VBoxContainer.new()
+	body.add_theme_constant_override("separation", 4)
+	panel.add_child(body)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	body.add_child(row)
+	var job_cat := "REFINERY" if Game.craft_job_category() == "refine" else "FABRICATION"
+	var title := _label(row, "ACTIVE  //  %s  //  %s  x%d" % [
+		job_cat, Game.craft_job_name().to_upper(), Game.craft_job_runs(),
+	], 13, GREEN)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var rid := String(Game.craft_job.get("recipe_id", ""))
+	if Game.can_add_run_to_active_craft(rid):
+		var add_btn := _button(row, "ADD RUN  (+1)", GOLD, 118)
+		add_btn.name = "AddActiveRunButton"
+		add_btn.tooltip_text = "Add one more run to this active %s job (%s x%d available)." % [
+			job_cat.to_lower(), String(job_recipe.get("name", rid)),
+			maxi(1, Game.max_craftable(rid))]
+		add_btn.pressed.connect(_add_active_run.bind(rid))
+	_label(body, "OUTPUT  //  %s" % _outputs_text(job_recipe), 11, GREEN)
+	var bar := ProgressBar.new()
+	bar.min_value = 0.0
+	bar.max_value = 100.0
+	bar.value = Game.craft_progress() * 100.0
+	bar.show_percentage = false
+	bar.custom_minimum_size = Vector2(0, 14 if not _mobile() else 18)
+	var fill := StyleBoxFlat.new()
+	fill.bg_color = ACCENT
+	fill.set_corner_radius_all(4)
+	bar.add_theme_stylebox_override("fill", fill)
+	var bg := StyleBoxFlat.new()
+	bg.bg_color = Color(0.02, 0.05, 0.09, 0.95)
+	bg.set_corner_radius_all(4)
+	bar.add_theme_stylebox_override("background", bg)
+	body.add_child(bar)
+	var job_fee := int(Game.craft_job.get("fee", 0))
+	var fee_note := "  //  FEE %d cr" % job_fee if job_fee > 0 else ""
+	var chain_note := "  //  MULTISTAGE" if bool(Game.craft_job.get("chained", false)) else ""
+	var status := _label(body, "RUN %d  //  %d%%  //  ETA %s%s%s" % [
+		Game.craft_job_runs(), int(round(Game.craft_progress() * 100.0)),
+		_duration_text(Game.craft_time_left()), fee_note, chain_note,
+	], 11, GOLD)
+	_job_visuals.append({ "bar": bar, "fill": fill, "label": status })
+
+
+func _add_active_run(recipe_id: String) -> void:
+	Game.add_run_to_active_craft(recipe_id)
+
+
 func _production_queue_view(v: VBoxContainer) -> void:
 	var card := _card(v)
 	var head := HBoxContainer.new()
@@ -1441,38 +1533,7 @@ func _production_queue_view(v: VBoxContainer) -> void:
 	var title := _label(head, "PRODUCTION QUEUE", 13, GOLD)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_label(head, "%d / %d WAITING" % [Game.craft_queue_size(), Game.MAX_CRAFT_QUEUE], 11, MUTED)
-	if Game.crafting_busy():
-		var job_recipe := DB.recipe_by_id(String(Game.craft_job.get("recipe_id", "")))
-		var job_cat := "REFINERY" if Game.craft_job_category() == "refine" else "FABRICATION"
-		_label(card, "ACTIVE  //  %s  //  %s  x%d" % [
-			job_cat, Game.craft_job_name().to_upper(), Game.craft_job_runs(),
-		], 15, GREEN)
-		if not job_recipe.is_empty():
-			_label(card, "OUTPUT  →  %s" % _outputs_text(job_recipe), 12, GREEN)
-		var bar := ProgressBar.new()
-		bar.min_value = 0.0
-		bar.max_value = 100.0
-		bar.value = Game.craft_progress() * 100.0
-		bar.show_percentage = false
-		bar.custom_minimum_size = Vector2(0, 22 if _mobile() else 18)
-		var fill := StyleBoxFlat.new()
-		fill.bg_color = ACCENT
-		fill.set_corner_radius_all(4)
-		bar.add_theme_stylebox_override("fill", fill)
-		var bg := StyleBoxFlat.new()
-		bg.bg_color = Color(0.02, 0.05, 0.09, 0.95)
-		bg.set_corner_radius_all(4)
-		bar.add_theme_stylebox_override("background", bg)
-		card.add_child(bar)
-		var job_fee := int(Game.craft_job.get("fee", 0))
-		var fee_note := "  //  FEE %d cr" % job_fee if job_fee > 0 else ""
-		var chain_note := "  //  MULTISTAGE" if bool(Game.craft_job.get("chained", false)) else ""
-		var status := _label(card, "RUN %d  //  %d%%  //  ETA %s%s%s" % [
-			Game.craft_job_runs(), int(round(Game.craft_progress() * 100.0)),
-			_duration_text(Game.craft_time_left()), fee_note, chain_note,
-		], 12, GOLD)
-		_job_visuals.append({ "bar": bar, "fill": fill, "label": status })
-	else:
+	if not Game.crafting_busy():
 		_label(card, "No active job. Queue a recipe below.", 12, MUTED)
 	_label(card, "NEXT UP  //  click a recipe twice to add runs to its queued request", 11, MUTED)
 	var queue_row := HBoxContainer.new()
@@ -1490,7 +1551,6 @@ func _production_queue_view(v: VBoxContainer) -> void:
 			_label(cell, "%s x%d" % [String((job as Dictionary).get("name", "?")), int(job.get("runs", 1))], 12, TEXT)
 			var cat := "REFINE" if String(job.get("category", "")) == "refine" else "FABRICATE"
 			_label(cell, "%s  //  QUEUED" % cat, 10, MUTED)
-
 
 
 func _recipe_search_bar(v: VBoxContainer, category: String) -> void:
