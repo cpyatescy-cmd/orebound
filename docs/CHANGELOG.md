@@ -24,6 +24,10 @@
 - Fixed silent FMOD playback by driving `FmodServer.update()` every frame and selecting a working
   desktop output driver. Asteroid tags now refresh after scanning/mining, and signals, cargo and
   anomalies are prioritised over nearby asteroids when scanning (including from the mining view).
+- Added a destructible 3D-pixel asteroid to the 3D mining view: a voxel body with ore-patch voxels
+  coloured by ore type, outer rock erosion from stone mining, voxel removal as patches deplete,
+  and projected patch hit-testing so aiming and the mining beam stay aligned. Pixel art is limited
+  to this view; ships, stations and the rest of the 3D presentation keep their existing models.
 - Integrated FMOD Studio with a 20-event placeholder bank set, semantic buses (Music/SFX/UI/
   Ambient), positional 3D events, looping engine/mining/ambience beds and explore/combat music
   crossfades. The original procedural audio remains the fallback when the extension or banks are

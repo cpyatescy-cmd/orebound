@@ -35,6 +35,7 @@ var _imploding := false
 var _implode_t := 0.0
 var _closing := false
 var _enter_guard := 0.22
+var _stone_carved := 0
 var _body_points := PackedVector2Array()
 var _rng := RandomNumberGenerator.new()
 var _font: Font
@@ -51,7 +52,7 @@ func _ready() -> void:
 	_aim = get_viewport().get_visible_rect().size * 0.5 + Vector2(160, 0)
 	grab_focus()
 	if Visuals.flight3d and main != null and main.flight3d != null:
-		main.flight3d.set_mining_focus(asteroid)
+		main.flight3d.set_mining_focus(asteroid, _asteroid_center(), _asteroid_radius())
 	set_process(true)
 
 
@@ -159,6 +160,9 @@ func _update_mining(delta: float) -> void:
 			if got > 0:
 				Game.add_item("stone", got)
 				_extract_acc -= float(got)
+				_stone_carved += got * 2
+				if Visuals.flight3d and main != null and main.flight3d != null:
+					main.flight3d.set_mining_stone_carved(_stone_carved)
 				_extract_pulse = 1.0
 				_impact_flash = maxf(_impact_flash, 0.7)
 				if bool(result.get("warning", false)):
@@ -230,6 +234,8 @@ func _start_implode() -> void:
 	_touch_firing = false
 	_touch_index = -1
 	_mine_touch_index = -1
+	if Visuals.flight3d and main != null and main.flight3d != null:
+		main.flight3d.implode_mining_voxels()
 	if is_instance_valid(Audio):
 		Audio.stop_loop("mining")
 		Audio.play("collapse")
@@ -256,8 +262,25 @@ func _exit_tree() -> void:
 		main.flight3d.clear_mining_focus()
 
 
+func _voxel_mining_active() -> bool:
+	return Visuals.flight3d and main != null and main.flight3d != null \
+		and main.flight3d.is_mining_active()
+
+
 func _patch_at(pos: Vector2) -> int:
 	if asteroid == null or not is_instance_valid(asteroid):
+		return -1
+	if _voxel_mining_active():
+		for i in range(asteroid.patches.size()):
+			var patch: Dictionary = asteroid.patches[i]
+			if float(patch.get("remaining", 0.0)) <= 0.0:
+				continue
+			var info: Dictionary = main.flight3d.mining_patch_screen(i)
+			if info.is_empty():
+				continue
+			var patch_center: Vector2 = info.get("center", Vector2.ZERO)
+			if pos.distance_to(patch_center) <= float(info.get("radius", 10.0)):
+				return i
 		return -1
 	var center := _asteroid_center()
 	var radius := _asteroid_radius()
@@ -275,6 +298,8 @@ func _patch_at(pos: Vector2) -> int:
 func _inside_asteroid(pos: Vector2) -> bool:
 	if asteroid == null or not is_instance_valid(asteroid):
 		return false
+	if _voxel_mining_active():
+		return pos.distance_to(_asteroid_center()) <= _asteroid_radius() * 0.92
 	return pos.distance_to(_asteroid_center()) <= _asteroid_radius() * 0.98
 
 
@@ -282,6 +307,8 @@ func _beam_impact(from: Vector2, target: Vector2) -> Vector2:
 	## Stop the mining beam on the near surface of the rock instead of letting
 	## it draw through the body to the cursor.
 	if asteroid == null or not is_instance_valid(asteroid):
+		return target
+	if _voxel_mining_active():
 		return target
 	var center := _asteroid_center()
 	var radius := _asteroid_radius()
@@ -312,6 +339,8 @@ func _asteroid_radius() -> float:
 	var base := minf(vp.x, vp.y) * 0.32
 	if asteroid != null and is_instance_valid(asteroid):
 		base *= clampf(asteroid.radius / 86.0, 0.62, 1.0)
+	if Visuals.flight3d and main != null and main.flight3d != null:
+		base /= maxf(0.1, float(main.flight3d.mining_zoom()))
 	return base
 
 
@@ -486,6 +515,22 @@ func _draw_asteroid(vp: Vector2) -> void:
 			var pp := center + (p * radius * 0.74).rotated(_spin)
 			var pr := maxf(10.0, float(patch.get("radius", 0.3)) * radius * 0.52)
 			var ore := String(patch.get("ore", "hematite"))
+			if _voxel_mining_active():
+				if i == active_hit:
+					var info: Dictionary = main.flight3d.mining_patch_screen(i)
+					var ring_center := pp
+					var ring_radius := pr
+					if not info.is_empty():
+						ring_center = info.get("center", pp)
+						ring_radius = float(info.get("radius", pr))
+					var highlight: Color = DB.item_color(ore) if asteroid.scanned else Color("#d7e2ee")
+					var pulse_alpha := 0.45 + 0.35 * _beam_glow
+					draw_arc(ring_center, ring_radius + 4.0, 0.0, TAU, 28,
+						Color(highlight.r, highlight.g, highlight.b, pulse_alpha), 2.0)
+					if _beam_glow > 0.01:
+						draw_arc(ring_center, ring_radius + 8.0 + 5.0 * _beam_glow, 0.0, TAU, 28,
+							Color(1.0, 0.90, 0.60, 0.35 * _beam_glow), 1.6)
+				continue
 			if i == active_hit and _beam_glow > 0.01:
 				var glow := 0.35 + 0.65 * _beam_glow
 				draw_circle(pp, pr + 7.0 + 5.0 * _beam_glow, Color(1.0, 0.78, 0.38, 0.14 * glow))

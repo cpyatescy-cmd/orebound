@@ -183,6 +183,8 @@ cost even though the middleware itself is free at this scale.
   S/M/L/XL models and Concord/Freeholder/Syndicate patrols and escorts use faction models;
 - the supplied environment scene became `env_pack.glb` (16 objects) for stations, asteroid
   fields, logistics haulers, anomalies and signal buoys;
+- the 3D mining view renders its focused asteroid as a destructible voxel body with ore-coloured
+  patches; pixel art is limited to that view, while the rest of the 3D scene keeps its models;
 - procedural player hull, NPC/combat hulls, low-poly asteroid spheres, station ring/modules,
   anomalies and cargo pods;
 - star, planets, starfield, directional light, SSAO/glow/ACES tonemapping in Forward+;

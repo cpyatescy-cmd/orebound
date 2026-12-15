@@ -5,6 +5,7 @@ extends Node3D
 
 const ShipModelLibraryScript := preload("res://scripts/services/ship_model_library.gd")
 const PropModelLibraryScript := preload("res://scripts/services/prop_model_library.gd")
+const MiningVoxelAsteroidScript := preload("res://scripts/world/mining_voxel_asteroid.gd")
 const WORLD_SCALE := 0.035
 const CAMERA_BACK := 40.0
 const CAMERA_HEIGHT := 55.0
@@ -34,6 +35,10 @@ var _beam_enemy_material: StandardMaterial3D
 var _beam_index := 0
 var _flash_index := 0
 var _mining_light: OmniLight3D
+var _mining_voxels: Node3D
+var _mining_screen_center := Vector2.ZERO
+var _mining_screen_radius := 0.0
+var _mining_stone_carved := 0
 
 
 func setup(p_main: Node) -> void:
@@ -81,6 +86,9 @@ func _process(delta: float) -> void:
 	_sync_entities()
 	_sync_player()
 	_apply_mining_visibility()
+	if _mining_active and _mining_focus != null and is_instance_valid(_mining_focus) \
+			and _mining_voxels != null and is_instance_valid(_mining_voxels):
+		_mining_voxels.sync(_mining_focus, _mining_stone_carved)
 	_update_weapon_fx()
 	_update_camera(delta)
 
@@ -102,20 +110,32 @@ func zoom_step(factor: float) -> void:
 		_camera_zoom = clampf(_camera_zoom * factor, 0.35, 2.6)
 
 
-func set_mining_focus(asteroid) -> void:
+func set_mining_focus(asteroid, screen_center: Vector2 = Vector2.ZERO,
+		screen_radius: float = 0.0) -> void:
+	if _mining_voxels != null and is_instance_valid(_mining_voxels):
+		_mining_voxels.queue_free()
+		_mining_voxels = null
 	_mining_focus = asteroid
 	_mining_active = asteroid != null and is_instance_valid(asteroid)
 	_mining_zoom = 1.0
 	_mining_spin = 0.0
+	_mining_stone_carved = 0
+	_mining_screen_center = screen_center
+	_mining_screen_radius = screen_radius
 	if camera != null:
 		camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	if _mining_light == null:
 		_mining_light = OmniLight3D.new()
-		_mining_light.light_color = Color("#cfe8ff")
-		_mining_light.light_energy = 1.2
+		_mining_light.light_color = Color("#fff1dc")
+		_mining_light.light_energy = 1.35
 		_mining_light.omni_range = 40.0
 		add_child(_mining_light)
 	_mining_light.visible = true
+	if _mining_active:
+		_mining_voxels = MiningVoxelAsteroidScript.new()
+		_mining_voxels.name = "MiningVoxelAsteroid"
+		add_child(_mining_voxels)
+		_mining_voxels.build(asteroid)
 	_apply_mining_visibility()
 
 
@@ -123,11 +143,51 @@ func clear_mining_focus() -> void:
 	_mining_active = false
 	_mining_focus = null
 	_mining_zoom = 1.0
+	_mining_stone_carved = 0
+	if _mining_voxels != null and is_instance_valid(_mining_voxels):
+		_mining_voxels.queue_free()
+		_mining_voxels = null
 	if camera != null:
 		camera.projection = Camera3D.PROJECTION_PERSPECTIVE
 	if _mining_light != null and is_instance_valid(_mining_light):
 		_mining_light.visible = false
 	_apply_mining_visibility()
+
+
+func mining_zoom() -> float:
+	return _mining_zoom if _mining_active else 1.0
+
+
+func is_mining_active() -> bool:
+	return _mining_active
+
+
+func mining_patch_screen(patch_index: int) -> Dictionary:
+	if not _mining_active or _mining_focus == null or not is_instance_valid(_mining_focus) \
+			or _mining_voxels == null or not is_instance_valid(_mining_voxels) or camera == null:
+		return {}
+	var patches: Array = _mining_focus.patches
+	if patch_index < 0 or patch_index >= patches.size():
+		return {}
+	var patch: Dictionary = patches[patch_index]
+	var local: Vector3 = _mining_voxels.patch_center_local(patch_index)
+	var world: Vector3 = _mining_voxels.transform * local
+	var center := camera.unproject_position(world)
+	var radius_world := maxf(0.7, float(_mining_focus.radius) * WORLD_SCALE)
+	var viewport_size := get_viewport().get_visible_rect().size
+	var world_per_pixel := camera.size / maxf(1.0, viewport_size.y)
+	var radius_px := float(patch.get("radius", 0.35)) * 0.52 * radius_world \
+		/ maxf(0.0001, world_per_pixel)
+	return { "center": center, "radius": maxf(10.0, radius_px) }
+
+
+func set_mining_stone_carved(count: int) -> void:
+	_mining_stone_carved = maxi(0, count)
+
+
+func implode_mining_voxels() -> void:
+	if _mining_voxels != null and is_instance_valid(_mining_voxels):
+		_mining_voxels.implode()
 
 
 func _apply_mining_visibility() -> void:
@@ -137,20 +197,15 @@ func _apply_mining_visibility() -> void:
 		_player_mesh.visible = not _mining_active
 	if _fx_root != null and is_instance_valid(_fx_root):
 		_fx_root.visible = not _mining_active
-	var focus_key := ""
-	if _mining_active and _mining_focus != null and is_instance_valid(_mining_focus):
-		focus_key = "asteroid:" + str(_mining_focus.get_instance_id())
+	if _mining_voxels != null and is_instance_valid(_mining_voxels):
+		_mining_voxels.visible = _mining_active
 	for key in _mirrors.keys():
 		var mirror = _mirrors[key]
 		if is_instance_valid(mirror):
-			mirror.visible = not _mining_active or String(key) == focus_key
+			mirror.visible = not _mining_active
 			for child in mirror.get_children():
 				if child is Label3D:
 					child.visible = not _mining_active
-	if _mining_active and not focus_key.is_empty():
-		var focused = _mirrors.get(focus_key)
-		if focused != null and is_instance_valid(focused):
-			focused.rotation.y = -float(_mining_focus.global_rotation) + _mining_spin
 
 
 func _exit_tree() -> void:
@@ -481,13 +536,29 @@ func _update_camera(delta: float) -> void:
 		return
 	if _mining_active and _mining_focus != null and is_instance_valid(_mining_focus):
 		var radius := maxf(0.7, float(_mining_focus.radius) * WORLD_SCALE)
-		var center := _to3d(_mining_focus.global_position) + Vector3(0.0, radius * 0.2, 0.0)
+		var center := _to3d(_mining_focus.global_position)
+		var viewport_size := get_viewport().get_visible_rect().size
+		var screen_radius := _mining_screen_radius
+		if screen_radius <= 0.0:
+			screen_radius = minf(viewport_size.x, viewport_size.y) * 0.32
+		var screen_center := _mining_screen_center
+		if screen_center == Vector2.ZERO:
+			screen_center = viewport_size * 0.5
 		var dist := maxf(6.0, radius * 8.0)
 		camera.global_position = center + Vector3(0.0, 0.0, dist)
-		camera.size = maxf(2.0, radius * 5.0) * _mining_zoom
+		camera.size = radius * viewport_size.y / maxf(1.0, screen_radius) * _mining_zoom
 		camera.look_at(center, Vector3.UP)
+		var offset_px := screen_center - viewport_size * 0.5
+		var world_per_pixel := camera.size / maxf(1.0, viewport_size.y)
+		if _mining_voxels != null and is_instance_valid(_mining_voxels):
+			_mining_voxels.position = center + Vector3(offset_px.x * world_per_pixel,
+				-offset_px.y * world_per_pixel, 0.0)
+			var spin_basis := Basis(Vector3(0.0, 0.0, 1.0), -_mining_spin)
+			var tilt_basis := Basis(Vector3(1.0, 0.0, 0.0), deg_to_rad(11.0)) \
+				* Basis(Vector3(0.0, 1.0, 0.0), deg_to_rad(16.0))
+			_mining_voxels.transform.basis = spin_basis * tilt_basis
 		if _mining_light != null:
-			_mining_light.position = center + Vector3(0.0, radius * 2.0, radius * 3.0)
+			_mining_light.position = center + Vector3(0.0, radius * 1.6, radius * 3.2)
 		return
 	var target := _to3d(main.ship.global_position)
 	var forward := Vector3(cos(float(main.ship.global_rotation)), 0.0,

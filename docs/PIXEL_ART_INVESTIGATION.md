@@ -1,6 +1,12 @@
 # Pixel-art conversion investigation
 
-Status: investigation only. No engine or asset changes yet.
+Status: **decision applied — pixel art is limited to the 3D mining view.**
+
+The project did not convert ships, stations, asteroids or props outside mining to
+pixel art. Instead, `scripts/world/mining_voxel_asteroid.gd` renders the focused
+asteroid inside the 3D mining view as a destructible 3D pixel/voxel body, with
+ore patches coloured from their patch data. The rest of this document remains as
+the background investigation that led to that decision.
 
 The question was whether Orebound should move from the imported AI 3D models
 (ships, pirates, stations, asteroids, props) to generated pixel art.

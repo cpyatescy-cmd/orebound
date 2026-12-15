@@ -3819,7 +3819,7 @@ func _shot_tick() -> void:
 				# Show the MINE beam and impact feedback in the mining preview.
 				_mining_view._mouse_firing = true
 				_mining_view._beam_glow = 1.0
-				_mining_view._aim = _mining_view._asteroid_center() + Vector2(80, 0)
+				_mining_view._aim = _mining_view._asteroid_center()
 	if _shot_combat and _shot_frames == 40 and is_instance_valid(ship):
 		var hostile = null
 		for candidate in combat_ships:
