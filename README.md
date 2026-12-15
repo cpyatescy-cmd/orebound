@@ -21,8 +21,8 @@ being tuned and the story is still growing.
 
 - **Mine and survey** asteroids with a scanning view, ore patches, volatile rocks and remote
   mining platforms.
-- **Switch views** between the original 2D presentation and an experimental true-3D flight view
-  from Options or with `--flight3d`.
+- **Fly in true 3D** by default, with the original 2D presentation still selectable from the
+  VIEW toggle in Options or the pause menu (`--flight3d` forces 3D on startup).
 - **Hear FMOD audio** on desktop: positional weapons, looping engines and mining beams, station
   ambience, and explore/combat music. The procedural synthesizer remains the fallback.
 - **Refine real materials** with process-annotated recipes, timed jobs and tiered components.

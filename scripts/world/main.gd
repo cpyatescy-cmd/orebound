@@ -769,11 +769,11 @@ func _visual_quality_label() -> String:
 
 
 func _flight3d_label() -> String:
-	return "3D" if bool(Game.settings.get("flight_3d", false)) else "2D"
+	return "3D" if bool(Game.settings.get("flight_3d", true)) else "2D"
 
 
 func _apply_flight3d() -> void:
-	var enabled := bool(Game.settings.get("flight_3d", false)) \
+	var enabled := bool(Game.settings.get("flight_3d", true)) \
 		and DisplayServer.get_name() != "headless"
 	if enabled and is_instance_valid(ship) and world_root != null:
 		if flight3d == null or not is_instance_valid(flight3d):
@@ -6927,8 +6927,8 @@ func _run_selftest() -> void:
 	Game.from_dict(old_settings_save)
 	failures += _expect(String(Game.settings.get("visual_quality", "")) == "auto",
 		"older saves backfill visual quality")
-	failures += _expect(not bool(Game.settings.get("flight_3d", true)),
-		"older saves backfill the 2D/3D view setting")
+	failures += _expect(bool(Game.settings.get("flight_3d", false)),
+		"older saves backfill the 3D flight view setting")
 	var future_save := Game.to_dict()
 	future_save["version"] = 99
 	future_save["future_marker"] = { "nested": 7 }

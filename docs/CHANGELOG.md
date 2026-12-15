@@ -4,6 +4,8 @@
 
 - Upgraded the graphics-phase1 track to Godot 4.8 and the Forward+ renderer. Android/mobile
   export was dropped; releases now build Windows and Linux only.
+- The 3D flight view is now the default presentation (including for older saves without the
+  view setting); the 2D view remains available from the VIEW toggle.
 - Added an experimental 3D flight presentation (`--flight3d` or the **VIEW** option) that mirrors
   the existing 2D simulation into a procedural 3D scene with a chase camera, lighting and outlines.
 - Processed the supplied AI ship lineup into a 17-ship pack (split, centered, +X forward,
