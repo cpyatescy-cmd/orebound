@@ -5560,6 +5560,28 @@ func _run_selftest() -> void:
 		"AI faction/pirate model pack is available")
 	failures += _expect(ResourceLoader.exists("res://assets/art3d/environment/env_pack.glb"),
 		"AI environment/prop model pack is available")
+	for hull_id in ["kestrel", "wayfarer", "odyssey", "sovereign", "wraith", "vanguard",
+			"bastion", "dreadnought", "mule", "hauler", "freighter", "leviathan",
+			"prospector_scout", "prospector", "excavator", "motherlode"]:
+		failures += _expect(ResourceLoader.exists("res://assets/art3d/hulls/%s.glb" % hull_id),
+			"player hull model exists: " + hull_id)
+	for extra_model in ["asteroids/ferrous_a.glb", "asteroids/ferrous_b.glb",
+			"asteroids/ferrous_c.glb", "props/nav_buoy.glb"]:
+		failures += _expect(ResourceLoader.exists("res://assets/art3d/" + extra_model),
+			"stage 2 model exists: " + extra_model)
+	var hull_probe = ShipModelLibrary.player_model("kestrel", "s")
+	failures += _expect(hull_probe != null, "new Kestrel hull loads for the player")
+	var hull_lods: Array = hull_probe.find_children("*_LOD*", "MeshInstance3D", true, false) \
+		if hull_probe != null else []
+	failures += _expect(hull_lods.size() == 3, "Kestrel hull exposes three LOD meshes")
+	var hull_lod0: MeshInstance3D = null
+	if not hull_lods.is_empty():
+		hull_lod0 = hull_lods[0] as MeshInstance3D
+	failures += _expect(hull_lod0 != null and hull_lod0.visibility_range_end > 0.0,
+		"hull LOD visibility ranges are applied")
+	if hull_probe != null:
+		hull_probe.free()
+	ShipModelLibrary.release()
 	failures += _expect(FileAccess.file_exists("res://addons/fmod/fmod.gdextension"),
 		"FMOD GDExtension is present")
 	failures += _expect(Engine.has_singleton("FmodServer"),

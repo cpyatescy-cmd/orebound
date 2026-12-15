@@ -1,0 +1,1545 @@
+{
+ "project": "Orebound",
+ "engine": "Godot 4.8 Forward+",
+ "platforms": [
+  "Windows",
+  "Linux"
+ ],
+ "manifest_version": 1,
+ "conventions": {
+  "units": "1 unit = 1 m",
+  "axes": "+X forward, +Y up, +Z right (right-handed, as authored; note Godot forward is -Z)",
+  "transforms": "applied, no scale/rotation on nodes",
+  "origin": "bbox centre",
+  "mesh": "triangulated, edge-manifold, non-overlapping UV islands inside [0,1]",
+  "uv_range_checked": [
+   0.001953125,
+   0.998046875
+  ],
+  "materials": "glTF 2.0 PBR metallic-roughness; ORM texture shared for occlusion (R) and metallicRoughness (GB); normal = OpenGL (+Y) tangent-space; no tangents stored (importer generates)",
+  "godot_collision": "nodes named *-convcolonly import as convex collision shapes",
+  "lod_nodes": "*_LOD0/1/2 with visibility_range extras; see scripts/lod_setup.gd (untested)"
+ },
+ "audio_spec": {
+  "sample_rate": 48000,
+  "wav": "16-bit PCM (TPDF dither on one-shots), mono SFX, stereo ambience",
+  "ogg": "libvorbis -q5",
+  "loops_lufs_target": -16,
+  "oneshots_lufs_target": -18,
+  "peak_ceiling_dbtp": -1,
+  "oneshots_under_0_5s": "peak-normalised to -3 dBFS (too short for gated LUFS)",
+  "assumption": "loudness targets are my assumption; the brief gave none"
+ },
+ "assets": [
+  {
+   "id": "kestrel",
+   "kind": "player_hull",
+   "size_class": "S",
+   "livery": "concord",
+   "file": "models/hulls/kestrel.glb",
+   "glb_bytes": 3757192,
+   "bounds_m_xyz": [
+    24.13,
+    5.88,
+    16.22
+   ],
+   "lods": [
+    {
+     "node": "kestrel_LOD0",
+     "tris": 9796,
+     "verts": 6147,
+     "visibility_range_m": [
+      0,
+      120
+     ]
+    },
+    {
+     "node": "kestrel_LOD1",
+     "tris": 5444,
+     "verts": 3376,
+     "visibility_range_m": [
+      120,
+      400
+     ]
+    },
+    {
+     "node": "kestrel_LOD2",
+     "tris": 2160,
+     "verts": 1430,
+     "visibility_range_m": [
+      400,
+      1200
+     ]
+    }
+   ],
+   "collision": {
+    "kind": "5 convex hulls (body, wing_r, wing_l, eng_r, eng_l)",
+    "nodes_suffix": "-convcolonly",
+    "tris": {
+     "body": 114,
+     "wing_r": 100,
+     "wing_l": 94,
+     "eng_r": 138,
+     "eng_l": 138
+    }
+   },
+   "textures": {
+    "size": 2048,
+    "set": "textures/kestrel/kestrel_{basecolor,normal,orm,emissive}.png",
+    "orm": "R=AO G=roughness B=metallic",
+    "texel_density_px_per_m": 62.7
+   },
+   "palette_tests": [
+    "textures/kestrel/kestrel_freeholder_*.png",
+    "textures/kestrel/kestrel_syndicate_*.png"
+   ],
+   "uv": {
+    "islands": 219,
+    "overlapping_pairs": 0,
+    "texel_density_px_per_m": 62.7
+   },
+   "manifold": {
+    "edges": 14694,
+    "open_edges": 0,
+    "nonmanifold_edges": 0,
+    "degenerate_tris": 0
+   },
+   "budget": {
+    "class_range_tris": [
+     8000,
+     14000
+    ],
+    "lod0_pass": true
+   },
+   "display_name": "Kestrel Surveyor",
+   "length_m": 24.0
+  },
+  {
+   "id": "ferrous_a",
+   "kind": "asteroid",
+   "family": "ferrous",
+   "variant": "a",
+   "file": "models/asteroids/ferrous_a.glb",
+   "glb_bytes": 2202284,
+   "bounds_m_xyz": [
+    59.1,
+    45.2,
+    51.4
+   ],
+   "tris": 4800,
+   "verts": 2646,
+   "collision": {
+    "kind": "1 convex hull",
+    "nodes_suffix": "-convcolonly",
+    "tris": 182
+   },
+   "textures": {
+    "size": 1024,
+    "texel_density_px_per_m": 8.4
+   },
+   "manifold": {
+    "edges": 7200,
+    "open_edges": 0,
+    "nonmanifold_edges": 0,
+    "degenerate_tris": 0
+   },
+   "uv": {
+    "islands": 6,
+    "overlapping_pairs": 0,
+    "texel_density_px_per_m": 8.4
+   },
+   "budget": {
+    "class_range_tris": [
+     2000,
+     6000
+    ],
+    "pass_": true
+   }
+  },
+  {
+   "id": "ferrous_b",
+   "kind": "asteroid",
+   "family": "ferrous",
+   "variant": "b",
+   "file": "models/asteroids/ferrous_b.glb",
+   "glb_bytes": 2234808,
+   "bounds_m_xyz": [
+    101.3,
+    68.9,
+    63.8
+   ],
+   "tris": 4800,
+   "verts": 2646,
+   "collision": {
+    "kind": "1 convex hull",
+    "nodes_suffix": "-convcolonly",
+    "tris": 174
+   },
+   "textures": {
+    "size": 1024,
+    "texel_density_px_per_m": 5.2
+   },
+   "manifold": {
+    "edges": 7200,
+    "open_edges": 0,
+    "nonmanifold_edges": 0,
+    "degenerate_tris": 0
+   },
+   "uv": {
+    "islands": 6,
+    "overlapping_pairs": 0,
+    "texel_density_px_per_m": 5.2
+   },
+   "budget": {
+    "class_range_tris": [
+     2000,
+     6000
+    ],
+    "pass_": true
+   }
+  },
+  {
+   "id": "ferrous_c",
+   "kind": "asteroid",
+   "family": "ferrous",
+   "variant": "c",
+   "file": "models/asteroids/ferrous_c.glb",
+   "glb_bytes": 2248244,
+   "bounds_m_xyz": [
+    100.6,
+    110.7,
+    153.8
+   ],
+   "tris": 4800,
+   "verts": 2646,
+   "collision": {
+    "kind": "1 convex hull",
+    "nodes_suffix": "-convcolonly",
+    "tris": 166
+   },
+   "textures": {
+    "size": 1024,
+    "texel_density_px_per_m": 3.8
+   },
+   "manifold": {
+    "edges": 7200,
+    "open_edges": 0,
+    "nonmanifold_edges": 0,
+    "degenerate_tris": 0
+   },
+   "uv": {
+    "islands": 6,
+    "overlapping_pairs": 0,
+    "texel_density_px_per_m": 3.8
+   },
+   "budget": {
+    "class_range_tris": [
+     2000,
+     6000
+    ],
+    "pass_": true
+   }
+  },
+  {
+   "id": "nav_buoy",
+   "kind": "prop",
+   "file": "models/props/nav_buoy.glb",
+   "glb_bytes": 810664,
+   "bounds_m_xyz": [
+    2.34,
+    4.85,
+    2.34
+   ],
+   "tris": 1228,
+   "verts": 940,
+   "collision": {
+    "kind": "1 convex hull",
+    "nodes_suffix": "-convcolonly",
+    "tris": 32
+   },
+   "textures": {
+    "size": 1024,
+    "texel_density_px_per_m": 161.7
+   },
+   "manifold": {
+    "edges": 1842,
+    "open_edges": 0,
+    "nonmanifold_edges": 0,
+    "degenerate_tris": 0
+   },
+   "uv": {
+    "islands": 64,
+    "overlapping_pairs": 0,
+    "texel_density_px_per_m": 161.7
+   },
+   "budget": {
+    "class_range_tris": [
+     0,
+     2000
+    ],
+    "pass_": true
+   }
+  },
+  {
+   "id": "wayfarer",
+   "display_name": "Wayfarer Courier",
+   "kind": "player_hull",
+   "size_class": "M",
+   "role_group": "general",
+   "role": "Mid-size general courier with more mounts, cargo and power.",
+   "livery": "concord",
+   "file": "models/hulls/wayfarer.glb",
+   "glb_bytes": 3668496,
+   "length_m": 36.0,
+   "bounds_m_xyz": [
+    36.0,
+    10.01,
+    21.11
+   ],
+   "lods": [
+    {
+     "node": "wayfarer_LOD0",
+     "tris": 16314,
+     "verts": 9266
+    },
+    {
+     "node": "wayfarer_LOD1",
+     "tris": 7706,
+     "verts": 4598
+    },
+    {
+     "node": "wayfarer_LOD2",
+     "tris": 2888,
+     "verts": 1837
+    }
+   ],
+   "collision": {
+    "kind": "6 convex hulls",
+    "nodes_suffix": "-convcolonly",
+    "groups": {
+     "body": 124,
+     "wing_r": 98,
+     "wing_l": 94,
+     "e_r": 122,
+     "e_l": 122,
+     "e_c": 120
+    }
+   },
+   "textures": {
+    "size": 2048,
+    "embedded": true,
+    "texel_density_px_per_m": 40.0
+   },
+   "uv": {
+    "islands": 87,
+    "overlapping_pairs": 0,
+    "texel_density_px_per_m": 40.0
+   },
+   "manifold": {
+    "edges": 24471,
+    "open_edges": 0,
+    "nonmanifold_edges": 0,
+    "degenerate_tris": 0
+   },
+   "budget": {
+    "class_range_tris": [
+     12000,
+     20000
+    ],
+    "lod0_pass": true
+   }
+  },
+  {
+   "id": "odyssey",
+   "display_name": "Odyssey Long-Range",
+   "kind": "player_hull",
+   "size_class": "L",
+   "role_group": "general",
+   "role": "Large long-haul explorer for core-to-frontier runs.",
+   "livery": "concord",
+   "file": "models/hulls/odyssey.glb",
+   "glb_bytes": 3914220,
+   "length_m": 52.5,
+   "bounds_m_xyz": [
+    52.5,
+    12.91,
+    26.9
+   ],
+   "lods": [
+    {
+     "node": "odyssey_LOD0",
+     "tris": 26596,
+     "verts": 14754
+    },
+    {
+     "node": "odyssey_LOD1",
+     "tris": 12474,
+     "verts": 7220
+    },
+    {
+     "node": "odyssey_LOD2",
+     "tris": 4692,
+     "verts": 2934
+    }
+   ],
+   "collision": {
+    "kind": "8 convex hulls",
+    "nodes_suffix": "-convcolonly",
+    "groups": {
+     "body": 122,
+     "tank_r": 114,
+     "stab_r": 106,
+     "e_r": 122,
+     "tank_l": 116,
+     "stab_l": 100,
+     "e_l": 122,
+     "e_c": 120
+    }
+   },
+   "textures": {
+    "size": 2048,
+    "embedded": true,
+    "texel_density_px_per_m": 32.5
+   },
+   "uv": {
+    "islands": 78,
+    "overlapping_pairs": 0,
+    "texel_density_px_per_m": 32.5
+   },
+   "manifold": {
+    "edges": 39894,
+    "open_edges": 0,
+    "nonmanifold_edges": 0,
+    "degenerate_tris": 0
+   },
+   "budget": {
+    "class_range_tris": [
+     20000,
+     32000
+    ],
+    "lod0_pass": true
+   }
+  },
+  {
+   "id": "sovereign",
+   "display_name": "Sovereign Flagship",
+   "kind": "player_hull",
+   "size_class": "XL",
+   "role_group": "general",
+   "role": "Iridium-armoured capital command ship combining mining, hauling and firepower.",
+   "livery": "concord",
+   "file": "models/hulls/sovereign.glb",
+   "glb_bytes": 4882016,
+   "length_m": 75.0,
+   "bounds_m_xyz": [
+    75.0,
+    27.76,
+    49.66
+   ],
+   "lods": [
+    {
+     "node": "sovereign_LOD0",
+     "tris": 39854,
+     "verts": 22058
+    },
+    {
+     "node": "sovereign_LOD1",
+     "tris": 18650,
+     "verts": 10822
+    },
+    {
+     "node": "sovereign_LOD2",
+     "tris": 6004,
+     "verts": 3623
+    }
+   ],
+   "collision": {
+    "kind": "7 convex hulls",
+    "nodes_suffix": "-convcolonly",
+    "groups": {
+     "body": 122,
+     "arm_r": 96,
+     "arm_l": 104,
+     "ea_r": 120,
+     "eb_r": 120,
+     "ea_l": 120,
+     "eb_l": 120
+    }
+   },
+   "textures": {
+    "size": 2048,
+    "embedded": true,
+    "texel_density_px_per_m": 15.9
+   },
+   "uv": {
+    "islands": 171,
+    "overlapping_pairs": 0,
+    "texel_density_px_per_m": 15.9
+   },
+   "manifold": {
+    "edges": 59781,
+    "open_edges": 0,
+    "nonmanifold_edges": 0,
+    "degenerate_tris": 0
+   },
+   "budget": {
+    "class_range_tris": [
+     30000,
+     48000
+    ],
+    "lod0_pass": true
+   }
+  },
+  {
+   "id": "wraith",
+   "display_name": "Wraith Interceptor",
+   "kind": "player_hull",
+   "size_class": "S",
+   "role_group": "combat",
+   "role": "Slim, overpowered fast interceptor.",
+   "livery": "syndicate",
+   "file": "models/hulls/wraith.glb",
+   "glb_bytes": 2811024,
+   "length_m": 24.0,
+   "bounds_m_xyz": [
+    24.0,
+    3.87,
+    14.48
+   ],
+   "lods": [
+    {
+     "node": "wraith_LOD0",
+     "tris": 11172,
+     "verts": 6442
+    },
+    {
+     "node": "wraith_LOD1",
+     "tris": 5240,
+     "verts": 3178
+    },
+    {
+     "node": "wraith_LOD2",
+     "tris": 1968,
+     "verts": 1342
+    }
+   ],
+   "collision": {
+    "kind": "7 convex hulls",
+    "nodes_suffix": "-convcolonly",
+    "groups": {
+     "body": 122,
+     "wing_r": 104,
+     "canard_r": 108,
+     "e_r": 124,
+     "wing_l": 92,
+     "canard_l": 106,
+     "e_l": 124
+    }
+   },
+   "textures": {
+    "size": 2048,
+    "embedded": true,
+    "texel_density_px_per_m": 71.2
+   },
+   "uv": {
+    "islands": 54,
+    "overlapping_pairs": 0,
+    "texel_density_px_per_m": 71.2
+   },
+   "manifold": {
+    "edges": 16758,
+    "open_edges": 0,
+    "nonmanifold_edges": 0,
+    "degenerate_tris": 0
+   },
+   "budget": {
+    "class_range_tris": [
+     8000,
+     14000
+    ],
+    "lod0_pass": true
+   }
+  },
+  {
+   "id": "vanguard",
+   "display_name": "Vanguard Gunship",
+   "kind": "player_hull",
+   "size_class": "M",
+   "role_group": "combat",
+   "role": "Medium combat hull with multiple weapon mounts and reinforced shields.",
+   "livery": "concord",
+   "file": "models/hulls/vanguard.glb",
+   "glb_bytes": 3737076,
+   "length_m": 36.0,
+   "bounds_m_xyz": [
+    36.0,
+    8.75,
+    15.82
+   ],
+   "lods": [
+    {
+     "node": "vanguard_LOD0",
+     "tris": 16292,
+     "verts": 9260
+    },
+    {
+     "node": "vanguard_LOD1",
+     "tris": 7654,
+     "verts": 4652
+    },
+    {
+     "node": "vanguard_LOD2",
+     "tris": 2852,
+     "verts": 1812
+    }
+   ],
+   "collision": {
+    "kind": "5 convex hulls",
+    "nodes_suffix": "-convcolonly",
+    "groups": {
+     "body": 124,
+     "boom_r": 124,
+     "e_r": 120,
+     "boom_l": 124,
+     "e_l": 120
+    }
+   },
+   "textures": {
+    "size": 2048,
+    "embedded": true,
+    "texel_density_px_per_m": 43.5
+   },
+   "uv": {
+    "islands": 93,
+    "overlapping_pairs": 0,
+    "texel_density_px_per_m": 43.5
+   },
+   "manifold": {
+    "edges": 24438,
+    "open_edges": 0,
+    "nonmanifold_edges": 0,
+    "degenerate_tris": 0
+   },
+   "budget": {
+    "class_range_tris": [
+     12000,
+     20000
+    ],
+    "lod0_pass": true
+   }
+  },
+  {
+   "id": "bastion",
+   "display_name": "Bastion Line Cruiser",
+   "kind": "player_hull",
+   "size_class": "L",
+   "role_group": "combat",
+   "role": "Large frontline cruiser with heavy shields and broadside mounts.",
+   "livery": "concord",
+   "file": "models/hulls/bastion.glb",
+   "glb_bytes": 4443664,
+   "length_m": 52.5,
+   "bounds_m_xyz": [
+    52.5,
+    16.66,
+    24.2
+   ],
+   "lods": [
+    {
+     "node": "bastion_LOD0",
+     "tris": 26502,
+     "verts": 14871
+    },
+    {
+     "node": "bastion_LOD1",
+     "tris": 12500,
+     "verts": 7515
+    },
+    {
+     "node": "bastion_LOD2",
+     "tris": 4752,
+     "verts": 2836
+    }
+   ],
+   "collision": {
+    "kind": "6 convex hulls",
+    "nodes_suffix": "-convcolonly",
+    "groups": {
+     "body": 122,
+     "spons_r": 12,
+     "ea_r": 120,
+     "spons_l": 12,
+     "ea_l": 120,
+     "ec": 120
+    }
+   },
+   "textures": {
+    "size": 2048,
+    "embedded": true,
+    "texel_density_px_per_m": 24.0
+   },
+   "uv": {
+    "islands": 261,
+    "overlapping_pairs": 0,
+    "texel_density_px_per_m": 24.0
+   },
+   "manifold": {
+    "edges": 39753,
+    "open_edges": 0,
+    "nonmanifold_edges": 0,
+    "degenerate_tris": 0
+   },
+   "budget": {
+    "class_range_tris": [
+     20000,
+     32000
+    ],
+    "lod0_pass": true
+   }
+  },
+  {
+   "id": "dreadnought",
+   "display_name": "Dreadnought Command",
+   "kind": "player_hull",
+   "size_class": "XL",
+   "role_group": "combat",
+   "role": "Capital combat hull with spinal mounts and fleet-grade shields.",
+   "livery": "concord",
+   "file": "models/hulls/dreadnought.glb",
+   "glb_bytes": 5037764,
+   "length_m": 75.0,
+   "bounds_m_xyz": [
+    75.0,
+    28.83,
+    34.93
+   ],
+   "lods": [
+    {
+     "node": "dreadnought_LOD0",
+     "tris": 39796,
+     "verts": 22029
+    },
+    {
+     "node": "dreadnought_LOD1",
+     "tris": 18570,
+     "verts": 10807
+    },
+    {
+     "node": "dreadnought_LOD2",
+     "tris": 7016,
+     "verts": 4206
+    }
+   ],
+   "collision": {
+    "kind": "7 convex hulls",
+    "nodes_suffix": "-convcolonly",
+    "groups": {
+     "body": 122,
+     "spinal": 52,
+     "ea_r": 122,
+     "eb_r": 122,
+     "ea_l": 122,
+     "eb_l": 122,
+     "ec": 120
+    }
+   },
+   "textures": {
+    "size": 2048,
+    "embedded": true,
+    "texel_density_px_per_m": 17.7
+   },
+   "uv": {
+    "islands": 201,
+    "overlapping_pairs": 0,
+    "texel_density_px_per_m": 17.7
+   },
+   "manifold": {
+    "edges": 59694,
+    "open_edges": 0,
+    "nonmanifold_edges": 0,
+    "degenerate_tris": 0
+   },
+   "budget": {
+    "class_range_tris": [
+     30000,
+     48000
+    ],
+    "lod0_pass": true
+   }
+  },
+  {
+   "id": "mule",
+   "display_name": "Mule Cargo Runner",
+   "kind": "player_hull",
+   "size_class": "S",
+   "role_group": "hauling",
+   "role": "Small, cheap light cargo runner built around one oversized hold.",
+   "livery": "freeholder",
+   "file": "models/hulls/mule.glb",
+   "glb_bytes": 3602828,
+   "length_m": 24.0,
+   "bounds_m_xyz": [
+    24.0,
+    5.58,
+    5.47
+   ],
+   "lods": [
+    {
+     "node": "mule_LOD0",
+     "tris": 11212,
+     "verts": 6887
+    },
+    {
+     "node": "mule_LOD1",
+     "tris": 5560,
+     "verts": 3634
+    },
+    {
+     "node": "mule_LOD2",
+     "tris": 1692,
+     "verts": 1132
+    }
+   ],
+   "collision": {
+    "kind": "4 convex hulls",
+    "nodes_suffix": "-convcolonly",
+    "groups": {
+     "body": 122,
+     "hold": 114,
+     "e_r": 120,
+     "e_l": 120
+    }
+   },
+   "textures": {
+    "size": 2048,
+    "embedded": true,
+    "texel_density_px_per_m": 60.9
+   },
+   "uv": {
+    "islands": 60,
+    "overlapping_pairs": 0,
+    "texel_density_px_per_m": 60.9
+   },
+   "manifold": {
+    "edges": 16818,
+    "open_edges": 0,
+    "nonmanifold_edges": 0,
+    "degenerate_tris": 0
+   },
+   "budget": {
+    "class_range_tris": [
+     8000,
+     14000
+    ],
+    "lod0_pass": true
+   }
+  },
+  {
+   "id": "hauler",
+   "display_name": "Bastion Hauler",
+   "kind": "player_hull",
+   "size_class": "M",
+   "role_group": "hauling",
+   "role": "Slow, tough containerised freighter for long trade runs.",
+   "livery": "concord",
+   "file": "models/hulls/hauler.glb",
+   "glb_bytes": 4740180,
+   "length_m": 36.0,
+   "bounds_m_xyz": [
+    36.0,
+    8.65,
+    11.35
+   ],
+   "lods": [
+    {
+     "node": "hauler_LOD0",
+     "tris": 16356,
+     "verts": 9390
+    },
+    {
+     "node": "hauler_LOD1",
+     "tris": 7788,
+     "verts": 4850
+    },
+    {
+     "node": "hauler_LOD2",
+     "tris": 3020,
+     "verts": 1918
+    }
+   ],
+   "collision": {
+    "kind": "5 convex hulls",
+    "nodes_suffix": "-convcolonly",
+    "groups": {
+     "body": 108,
+     "cn_r": 12,
+     "e_r": 122,
+     "cn_l": 12,
+     "e_l": 122
+    }
+   },
+   "textures": {
+    "size": 2048,
+    "embedded": true,
+    "texel_density_px_per_m": 27.2
+   },
+   "uv": {
+    "islands": 150,
+    "overlapping_pairs": 0,
+    "texel_density_px_per_m": 27.2
+   },
+   "manifold": {
+    "edges": 24534,
+    "open_edges": 0,
+    "nonmanifold_edges": 0,
+    "degenerate_tris": 0
+   },
+   "budget": {
+    "class_range_tris": [
+     12000,
+     20000
+    ],
+    "lod0_pass": true
+   }
+  },
+  {
+   "id": "freighter",
+   "display_name": "Freeholder Freighter",
+   "kind": "player_hull",
+   "size_class": "L",
+   "role_group": "hauling",
+   "role": "Large multi-bay freight hull with long-range fuel systems.",
+   "livery": "freeholder",
+   "file": "models/hulls/freighter.glb",
+   "glb_bytes": 4339680,
+   "length_m": 52.5,
+   "bounds_m_xyz": [
+    52.5,
+    13.24,
+    20.9
+   ],
+   "lods": [
+    {
+     "node": "freighter_LOD0",
+     "tris": 26362,
+     "verts": 14967
+    },
+    {
+     "node": "freighter_LOD1",
+     "tris": 12372,
+     "verts": 7506
+    },
+    {
+     "node": "freighter_LOD2",
+     "tris": 4782,
+     "verts": 3173
+    }
+   ],
+   "collision": {
+    "kind": "13 convex hulls",
+    "nodes_suffix": "-convcolonly",
+    "groups": {
+     "body": 82,
+     "bay0r": 12,
+     "bay0l": 12,
+     "bay1r": 12,
+     "bay1l": 12,
+     "bay2r": 12,
+     "bay2l": 12,
+     "fuel_r": 104,
+     "ea_r": 122,
+     "eb_r": 122,
+     "fuel_l": 108,
+     "ea_l": 122,
+     "eb_l": 122
+    }
+   },
+   "textures": {
+    "size": 2048,
+    "embedded": true,
+    "texel_density_px_per_m": 21.0
+   },
+   "uv": {
+    "islands": 138,
+    "overlapping_pairs": 0,
+    "texel_density_px_per_m": 21.0
+   },
+   "manifold": {
+    "edges": 39543,
+    "open_edges": 0,
+    "nonmanifold_edges": 0,
+    "degenerate_tris": 0
+   },
+   "budget": {
+    "class_range_tris": [
+     20000,
+     32000
+    ],
+    "lod0_pass": true
+   }
+  },
+  {
+   "id": "leviathan",
+   "display_name": "Leviathan Bulk Carrier",
+   "kind": "player_hull",
+   "size_class": "XL",
+   "role_group": "hauling",
+   "role": "Capital bulk carrier measured in station storage, not cargo pods.",
+   "livery": "freeholder",
+   "file": "models/hulls/leviathan.glb",
+   "glb_bytes": 5725312,
+   "length_m": 75.0,
+   "bounds_m_xyz": [
+    75.0,
+    25.52,
+    29.91
+   ],
+   "lods": [
+    {
+     "node": "leviathan_LOD0",
+     "tris": 39708,
+     "verts": 23322
+    },
+    {
+     "node": "leviathan_LOD1",
+     "tris": 18618,
+     "verts": 11706
+    },
+    {
+     "node": "leviathan_LOD2",
+     "tris": 5946,
+     "verts": 3708
+    }
+   ],
+   "collision": {
+    "kind": "11 convex hulls",
+    "nodes_suffix": "-convcolonly",
+    "groups": {
+     "body": 12,
+     "tank0": 122,
+     "tank1": 122,
+     "tank2": 122,
+     "aft": 12,
+     "er0": 120,
+     "er1": 120,
+     "er2": 120,
+     "el0": 120,
+     "el1": 120,
+     "el2": 120
+    }
+   },
+   "textures": {
+    "size": 2048,
+    "embedded": true,
+    "texel_density_px_per_m": 13.3
+   },
+   "uv": {
+    "islands": 117,
+    "overlapping_pairs": 0,
+    "texel_density_px_per_m": 13.3
+   },
+   "manifold": {
+    "edges": 59562,
+    "open_edges": 0,
+    "nonmanifold_edges": 0,
+    "degenerate_tris": 0
+   },
+   "budget": {
+    "class_range_tris": [
+     30000,
+     48000
+    ],
+    "lod0_pass": true
+   }
+  },
+  {
+   "id": "prospector_scout",
+   "display_name": "Prospector Scout",
+   "kind": "player_hull",
+   "size_class": "S",
+   "role_group": "mining",
+   "role": "Light prospecting hull with fast scans and a focused cutting head.",
+   "livery": "concord",
+   "file": "models/hulls/prospector_scout.glb",
+   "glb_bytes": 3287012,
+   "length_m": 24.0,
+   "bounds_m_xyz": [
+    24.0,
+    3.2,
+    10.2
+   ],
+   "lods": [
+    {
+     "node": "prospector_scout_LOD0",
+     "tris": 11120,
+     "verts": 6461
+    },
+    {
+     "node": "prospector_scout_LOD1",
+     "tris": 5262,
+     "verts": 3248
+    },
+    {
+     "node": "prospector_scout_LOD2",
+     "tris": 1980,
+     "verts": 1324
+    }
+   ],
+   "collision": {
+    "kind": "5 convex hulls",
+    "nodes_suffix": "-convcolonly",
+    "groups": {
+     "body": 108,
+     "wing_r": 104,
+     "e_r": 122,
+     "wing_l": 100,
+     "e_l": 122
+    }
+   },
+   "textures": {
+    "size": 2048,
+    "embedded": true,
+    "texel_density_px_per_m": 76.2
+   },
+   "uv": {
+    "islands": 78,
+    "overlapping_pairs": 0,
+    "texel_density_px_per_m": 76.2
+   },
+   "manifold": {
+    "edges": 16680,
+    "open_edges": 0,
+    "nonmanifold_edges": 0,
+    "degenerate_tris": 0
+   },
+   "budget": {
+    "class_range_tris": [
+     8000,
+     14000
+    ],
+    "lod0_pass": true
+   }
+  },
+  {
+   "id": "prospector",
+   "display_name": "Prospector Mk II",
+   "kind": "player_hull",
+   "size_class": "M",
+   "role_group": "mining",
+   "role": "Reinforced mining hull with a carbide drill nose and expanded ore bay.",
+   "livery": "freeholder",
+   "file": "models/hulls/prospector.glb",
+   "glb_bytes": 4078788,
+   "length_m": 36.0,
+   "bounds_m_xyz": [
+    36.0,
+    7.46,
+    13.44
+   ],
+   "lods": [
+    {
+     "node": "prospector_LOD0",
+     "tris": 16328,
+     "verts": 9234
+    },
+    {
+     "node": "prospector_LOD1",
+     "tris": 7718,
+     "verts": 4570
+    },
+    {
+     "node": "prospector_LOD2",
+     "tris": 2524,
+     "verts": 1618
+    }
+   ],
+   "collision": {
+    "kind": "6 convex hulls",
+    "nodes_suffix": "-convcolonly",
+    "groups": {
+     "body": 122,
+     "drill": 80,
+     "fin_r": 100,
+     "e_r": 120,
+     "fin_l": 102,
+     "e_l": 120
+    }
+   },
+   "textures": {
+    "size": 2048,
+    "embedded": true,
+    "texel_density_px_per_m": 46.1
+   },
+   "uv": {
+    "islands": 72,
+    "overlapping_pairs": 0,
+    "texel_density_px_per_m": 46.1
+   },
+   "manifold": {
+    "edges": 24492,
+    "open_edges": 0,
+    "nonmanifold_edges": 0,
+    "degenerate_tris": 0
+   },
+   "budget": {
+    "class_range_tris": [
+     12000,
+     20000
+    ],
+    "lod0_pass": true
+   }
+  },
+  {
+   "id": "excavator",
+   "display_name": "Excavator Industrial",
+   "kind": "player_hull",
+   "size_class": "L",
+   "role_group": "mining",
+   "role": "Large industrial miner built around multiple cutting heads and ore bays.",
+   "livery": "freeholder",
+   "file": "models/hulls/excavator.glb",
+   "glb_bytes": 4642308,
+   "length_m": 52.5,
+   "bounds_m_xyz": [
+    52.5,
+    13.34,
+    26.28
+   ],
+   "lods": [
+    {
+     "node": "excavator_LOD0",
+     "tris": 26482,
+     "verts": 14754
+    },
+    {
+     "node": "excavator_LOD1",
+     "tris": 12272,
+     "verts": 7190
+    },
+    {
+     "node": "excavator_LOD2",
+     "tris": 4758,
+     "verts": 3048
+    }
+   ],
+   "collision": {
+    "kind": "10 convex hulls",
+    "nodes_suffix": "-convcolonly",
+    "groups": {
+     "body": 122,
+     "drill_c": 72,
+     "drill_r": 76,
+     "bay_r": 12,
+     "ea_r": 122,
+     "eb_r": 122,
+     "drill_l": 76,
+     "bay_l": 12,
+     "ea_l": 122,
+     "eb_l": 122
+    }
+   },
+   "textures": {
+    "size": 2048,
+    "embedded": true,
+    "texel_density_px_per_m": 26.2
+   },
+   "uv": {
+    "islands": 87,
+    "overlapping_pairs": 0,
+    "texel_density_px_per_m": 26.2
+   },
+   "manifold": {
+    "edges": 39723,
+    "open_edges": 0,
+    "nonmanifold_edges": 0,
+    "degenerate_tris": 0
+   },
+   "budget": {
+    "class_range_tris": [
+     20000,
+     32000
+    ],
+    "lod0_pass": true
+   }
+  },
+  {
+   "id": "motherlode",
+   "display_name": "Motherlode Platform",
+   "kind": "player_hull",
+   "size_class": "XL",
+   "role_group": "mining",
+   "role": "Capital mining platform with a spinal extraction array and huge ore hold.",
+   "livery": "freeholder",
+   "file": "models/hulls/motherlode.glb",
+   "glb_bytes": 5003096,
+   "length_m": 75.0,
+   "bounds_m_xyz": [
+    75.0,
+    20.43,
+    34.2
+   ],
+   "lods": [
+    {
+     "node": "motherlode_LOD0",
+     "tris": 39614,
+     "verts": 22512
+    },
+    {
+     "node": "motherlode_LOD1",
+     "tris": 18530,
+     "verts": 11105
+    },
+    {
+     "node": "motherlode_LOD2",
+     "tris": 5594,
+     "verts": 3458
+    }
+   ],
+   "collision": {
+    "kind": "7 convex hulls",
+    "nodes_suffix": "-convcolonly",
+    "groups": {
+     "boom": 52,
+     "body": 122,
+     "ea_r": 122,
+     "eb_r": 120,
+     "ea_l": 122,
+     "eb_l": 122,
+     "ec": 120
+    }
+   },
+   "textures": {
+    "size": 2048,
+    "embedded": true,
+    "texel_density_px_per_m": 19.2
+   },
+   "uv": {
+    "islands": 126,
+    "overlapping_pairs": 0,
+    "texel_density_px_per_m": 19.2
+   },
+   "manifold": {
+    "edges": 59421,
+    "open_edges": 0,
+    "nonmanifold_edges": 0,
+    "degenerate_tris": 0
+   },
+   "budget": {
+    "class_range_tris": [
+     30000,
+     48000
+    ],
+    "lod0_pass": true
+   }
+  }
+ ],
+ "audio": [
+  {
+   "id": "engine_idle_loop",
+   "kind": "loop",
+   "seconds": 4.0,
+   "channels": 1,
+   "lufs": -16.0,
+   "true_peak_dbtp": -1.99,
+   "seam_jump": 0.0015,
+   "note": "engine stem, crossfade on thrust 0..1 (layer 0)",
+   "wav": "audio/loops/engine_idle_loop.wav",
+   "ogg": "audio/loops/engine_idle_loop.ogg",
+   "sample_rate": 48000,
+   "bit_depth": 16,
+   "loop": true
+  },
+  {
+   "id": "engine_thrust_loop",
+   "kind": "loop",
+   "seconds": 4.0,
+   "channels": 1,
+   "lufs": -16.0,
+   "true_peak_dbtp": -1.98,
+   "seam_jump": 0.006,
+   "note": "engine stem, crossfade on thrust 0..1 (layer 1)",
+   "wav": "audio/loops/engine_thrust_loop.wav",
+   "ogg": "audio/loops/engine_thrust_loop.ogg",
+   "sample_rate": 48000,
+   "bit_depth": 16,
+   "loop": true
+  },
+  {
+   "id": "mining_beam_loop",
+   "kind": "loop",
+   "seconds": 3.0,
+   "channels": 1,
+   "lufs": -16.0,
+   "true_peak_dbtp": -6.06,
+   "seam_jump": 0.0281,
+   "note": "looped while the beam is active; pitch_scale tracks heat",
+   "wav": "audio/loops/mining_beam_loop.wav",
+   "ogg": "audio/loops/mining_beam_loop.ogg",
+   "sample_rate": 48000,
+   "bit_depth": 16,
+   "loop": true
+  },
+  {
+   "id": "space_ambience_loop",
+   "kind": "loop",
+   "seconds": 12.0,
+   "channels": 2,
+   "lufs": -16.0,
+   "true_peak_dbtp": -2.93,
+   "seam_jump": 0.002,
+   "note": "stereo bed, 12 s",
+   "wav": "audio/loops/space_ambience_loop.wav",
+   "ogg": "audio/loops/space_ambience_loop.ogg",
+   "sample_rate": 48000,
+   "bit_depth": 16,
+   "loop": true
+  },
+  {
+   "id": "mining_beam_start",
+   "kind": "oneshot",
+   "seconds": 0.6,
+   "channels": 1,
+   "lufs": -18.0,
+   "true_peak_dbtp": -12.03,
+   "wav": "audio/oneshots/mining_beam_start.wav",
+   "ogg": "audio/oneshots/mining_beam_start.ogg",
+   "sample_rate": 48000,
+   "bit_depth": 16,
+   "loop": false
+  },
+  {
+   "id": "mining_beam_stop",
+   "kind": "oneshot",
+   "seconds": 0.5,
+   "channels": 1,
+   "lufs": -18.0,
+   "true_peak_dbtp": -5.35,
+   "wav": "audio/oneshots/mining_beam_stop.wav",
+   "ogg": "audio/oneshots/mining_beam_stop.ogg",
+   "sample_rate": 48000,
+   "bit_depth": 16,
+   "loop": false
+  },
+  {
+   "id": "ore_chunk_break",
+   "kind": "oneshot",
+   "seconds": 0.9,
+   "channels": 1,
+   "lufs": -23.7,
+   "true_peak_dbtp": -1.0,
+   "wav": "audio/oneshots/ore_chunk_break.wav",
+   "ogg": "audio/oneshots/ore_chunk_break.ogg",
+   "sample_rate": 48000,
+   "bit_depth": 16,
+   "loop": false
+  },
+  {
+   "id": "docking_clamp_engage",
+   "kind": "oneshot",
+   "seconds": 1.3,
+   "channels": 1,
+   "lufs": -21.2,
+   "true_peak_dbtp": -1.0,
+   "wav": "audio/oneshots/docking_clamp_engage.wav",
+   "ogg": "audio/oneshots/docking_clamp_engage.ogg",
+   "sample_rate": 48000,
+   "bit_depth": 16,
+   "loop": false
+  },
+  {
+   "id": "cargo_pod_pickup",
+   "kind": "oneshot",
+   "seconds": 0.7,
+   "channels": 1,
+   "lufs": -18.0,
+   "true_peak_dbtp": -7.23,
+   "wav": "audio/oneshots/cargo_pod_pickup.wav",
+   "ogg": "audio/oneshots/cargo_pod_pickup.ogg",
+   "sample_rate": 48000,
+   "bit_depth": 16,
+   "loop": false
+  },
+  {
+   "id": "ui_confirm",
+   "kind": "oneshot",
+   "seconds": 0.25,
+   "channels": 1,
+   "lufs": null,
+   "true_peak_dbtp": -2.99,
+   "wav": "audio/oneshots/ui_confirm.wav",
+   "ogg": "audio/oneshots/ui_confirm.ogg",
+   "sample_rate": 48000,
+   "bit_depth": 16,
+   "loop": false
+  },
+  {
+   "id": "ui_warning",
+   "kind": "oneshot",
+   "seconds": 0.6,
+   "channels": 1,
+   "lufs": -18.0,
+   "true_peak_dbtp": -13.14,
+   "wav": "audio/oneshots/ui_warning.wav",
+   "ogg": "audio/oneshots/ui_warning.ogg",
+   "sample_rate": 48000,
+   "bit_depth": 16,
+   "loop": false
+  },
+  {
+   "id": "hull_impact",
+   "kind": "oneshot",
+   "seconds": 0.9,
+   "channels": 1,
+   "lufs": -20.3,
+   "true_peak_dbtp": -1.0,
+   "wav": "audio/oneshots/hull_impact.wav",
+   "ogg": "audio/oneshots/hull_impact.ogg",
+   "sample_rate": 48000,
+   "bit_depth": 16,
+   "loop": false
+  }
+ ],
+ "roadmap": {
+  "status": "stages 1 and 2 delivered: all 16 player hulls, ferrous asteroid family, nav buoy, 12 audio assets",
+  "proposed_asteroid_families": [
+   "ferrous (built)",
+   "silicate",
+   "carbonaceous",
+   "icy",
+   "crystalline",
+   "exotic"
+  ],
+  "proposed_anomaly_types": [
+   "derelict_wreck",
+   "ion_storm",
+   "gravity_well",
+   "dust_nebula",
+   "signal_source",
+   "crystal_bloom",
+   "spatial_rift"
+  ],
+  "note": "Anomaly and asteroid family names are placeholders proposed by the art partner; rename freely.",
+  "stages": [
+   "1 vertical slice (delivered)",
+   "2 all 16 player hulls (delivered)",
+   "3 pirate S/M/L/XL kits, patrols/escorts, civilians, logistics hauler",
+   "4 six stations, outpost, mining platform, jump gate",
+   "5 remaining 5 asteroid families, 7 anomalies",
+   "6 cargo pods, claim beacon, debris, VFX textures, full audio set"
+  ]
+ },
+ "hull_scale": {
+  "length_m": {
+   "S": 24.0,
+   "M": 36.0,
+   "L": 52.5,
+   "XL": 75.0
+  },
+  "basis": "ShipModelLibrary view lengths S 3.2 / M 4.8 / L 7.0 / XL 10.0 mapped onto the Kestrel at 24 m (assumption)",
+  "lod_visibility": "LOD0 0-5x length, LOD1 5-16.7x, LOD2 16.7-50x (assumption)"
+ },
+ "notes": [
+  "data/ships.json names the M hauler \"Bastion Hauler\" (id hauler), which collides with the L \"Bastion Line Cruiser\" (id bastion). Files and node names use the ids, so nothing here collides; the display_name field repeats your data as given.",
+  "Livery per hull is my assumption: Concord for kestrel, wayfarer, odyssey, sovereign, vanguard, bastion, dreadnought, hauler, prospector_scout; Freeholder for mule, freighter, leviathan, prospector, excavator, motherlode; Syndicate for wraith."
+ ]
+}

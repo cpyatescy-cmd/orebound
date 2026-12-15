@@ -73,8 +73,8 @@ Tested against a clean archive with the official 4.8 Windows build:
 | Check | Result |
 | --- | --- |
 | 4.8 `--import` | clean |
-| 4.8 Compatibility `--selftest` | 1029 / 0 |
-| 4.8 Forward+ `--selftest` | 1029 / 0 |
+| 4.8 Compatibility `--selftest` | 1052 / 0 |
+| 4.8 Forward+ `--selftest` | 1052 / 0 |
 | Compatibility `--screenshot --dock` | rendered via OpenGL 3.3 |
 | Forward+ `--screenshot --dock` | rendered via Vulkan 1.4 |
 | Draw calls / primitives | identical to 4.7.2 |
@@ -183,6 +183,11 @@ cost even though the middleware itself is free at this scale.
   S/M/L/XL models and Concord/Freeholder/Syndicate patrols and escorts use faction models;
 - the supplied environment scene became `env_pack.glb` (16 objects) for stations, asteroid
   fields, logistics haulers, anomalies and signal buoys;
+- the stage 2 procedural hull delivery became 16 per-hull GLBs under `assets/art3d/hulls/`
+  (S/M/L/XL player hulls with three LODs, 2K PBR textures and convex collision hulls stripped at
+  load), plus `ferrous_a/b/c` asteroids under `assets/art3d/asteroids/` and `nav_buoy.glb` under
+  `assets/art3d/props/`; `ShipModelLibrary` loads the matching hull by ship id and
+  `PropModelLibrary` uses the ferrous rocks for iron-family ores and the buoy for beacons;
 - the 3D mining view renders its focused asteroid as a destructible voxel body with ore-coloured
   patches; pixel art is limited to that view, while the rest of the 3D scene keeps its models;
 - procedural player hull, NPC/combat hulls, low-poly asteroid spheres, station ring/modules,
@@ -200,7 +205,7 @@ not mirrored to other multiplayer clients.
 
 | Phase | Scope | Estimate | Exit criteria |
 | --- | --- | --- | --- |
-| 0. Platform | 4.8 pin, Forward+, remove Android/APK, desktop CI/release, docs | 2-4 days | 1029/0, Windows/Linux exports, Forward+ screenshot |
+| 0. Platform | 4.8 pin, Forward+, remove Android/APK, desktop CI/release, docs | 2-4 days | 1052/0, Windows/Linux exports, Forward+ screenshot |
 | 1. 3D presentation spike | Sol-only `Node3D` mirror: ship, station, rocks, camera, light; **initial version now in branch** | 2-4 weeks | playable 3D-rendered flight with unchanged 2D simulation and saves |
 | 2. 3D content/runtime | all systems, LOD, instancing, particles, shield/weapon VFX, performance budgets | 3-6 weeks | 60 fps desktop at target settings, no gameplay regressions |
 | 3. Audio middleware | FMOD extension, semantic audio service, 20-event placeholder banks, buses; **initial version now in branch** | 2-4 weeks | no procedural main-thread cost, no dropouts, middleware fallback |
@@ -224,7 +229,7 @@ not mirrored to other multiplayer clients.
 | Texture memory | fit within 2 GB VRAM at high; 1 GB at low |
 | Build size | monitor Windows/Linux package growth; no mobile ceiling |
 | Audio main-thread | under 0.2 ms for music/mixer |
-| Regression | 1029 headless checks stay green; screenshot comparison per milestone |
+| Regression | 1052 headless checks stay green; screenshot comparison per milestone |
 
 ## Open decisions
 

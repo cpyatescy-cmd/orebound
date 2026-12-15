@@ -6,6 +6,7 @@ class_name ShipModelLibrary
 
 const PACK_PATH := "res://assets/art3d/ships/ship_pack.glb"
 const FACTION_PACK_PATH := "res://assets/art3d/ships/faction_pack.glb"
+const HULL_DIR := "res://assets/art3d/hulls/"
 const PACK_PREFIX := "pack_ship_"
 
 const PIRATE_MODELS := {
@@ -51,6 +52,7 @@ const SIZE_LENGTH := { "s": 3.2, "m": 4.8, "l": 7.0, "xl": 10.0 }
 
 static var _template: Node3D
 static var _faction_template: Node3D
+static var _hull_templates: Dictionary = {}
 static var _available := false
 static var _faction_available := false
 static var _checked := false
@@ -63,6 +65,9 @@ static func available() -> bool:
 
 
 static func player_model(ship_id: String, size_id: String = "s") -> Node3D:
+	var hull := _instantiate_hull(ship_id, size_id)
+	if hull != null:
+		return hull
 	var node_name := String(PLAYER_MODELS.get(ship_id, ""))
 	if node_name.is_empty():
 		node_name = _pick_for_size(size_id, ship_id.hash())
@@ -80,6 +85,10 @@ static func release() -> void:
 	_faction_template = null
 	_faction_available = false
 	_faction_checked = false
+	for hull_template in _hull_templates.values():
+		if hull_template != null and is_instance_valid(hull_template):
+			hull_template.free()
+	_hull_templates.clear()
 
 
 static func ship_model(size_id: String, seed_text: String = "") -> Node3D:
@@ -103,6 +112,63 @@ static func faction_model(faction_id: String, role: String, size_id: String,
 	if model != null:
 		return model
 	return ship_model(size_id, seed_text)
+
+
+static func _instantiate_hull(ship_id: String, size_id: String) -> Node3D:
+	var template := _get_hull_template(ship_id)
+	if template == null:
+		return null
+	var model := template.duplicate() as Node3D
+	if model == null:
+		return null
+	fit_length(model, float(SIZE_LENGTH.get(size_id, 2.4)))
+	return model
+
+
+static func _get_hull_template(ship_id: String) -> Node3D:
+	if ship_id.is_empty():
+		return null
+	if _hull_templates.has(ship_id):
+		var cached = _hull_templates[ship_id]
+		if cached != null and is_instance_valid(cached):
+			return cached
+	var path := HULL_DIR + ship_id + ".glb"
+	if not ResourceLoader.exists(path):
+		return null
+	var scene = load(path)
+	if not scene is PackedScene:
+		return null
+	var template := (scene as PackedScene).instantiate() as Node3D
+	if template == null:
+		return null
+	_prepare_hull_template(template)
+	_hull_templates[ship_id] = template
+	return template
+
+
+static func _prepare_hull_template(template: Node3D) -> void:
+	for mesh_node in template.find_children("*", "MeshInstance3D", true, false):
+		var mesh_instance := mesh_node as MeshInstance3D
+		var extras = mesh_instance.get_meta("extras", null)
+		if extras is Dictionary and (extras as Dictionary).has("visibility_range_end"):
+			mesh_instance.visibility_range_begin = float(extras.get("visibility_range_begin", 0.0))
+			mesh_instance.visibility_range_end = float(extras.get("visibility_range_end", 1200.0))
+			mesh_instance.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+	# The hull GLBs carry convex collision bodies for future physics; this is a
+	# presentation model, so drop them to keep per-instance trees light.
+	for body in template.find_children("*", "StaticBody3D", true, false):
+		if is_instance_valid(body):
+			var parent := body.get_parent()
+			if parent != null:
+				parent.remove_child(body)
+			body.free()
+	for shape in template.find_children("*", "CollisionShape3D", true, false):
+		if is_instance_valid(shape):
+			var parent := shape.get_parent()
+			if parent != null:
+				parent.remove_child(shape)
+			shape.free()
+	_apply_material_filtering(template)
 
 
 static func _pick_for_size(size_id: String, hash_value: int) -> String:

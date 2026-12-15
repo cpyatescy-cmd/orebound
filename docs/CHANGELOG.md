@@ -12,6 +12,12 @@
   models; Concord, Freeholder and Syndicate patrols/escorts use faction-specific models.
 - Processed the supplied environment scene into a 16-object pack used for stations, asteroid
   fields, logistics haulers, anomalies and signal buoys in the 3D view.
+- Added the stage 2 procedural ship assets: 16 per-hull GLB models in `assets/art3d/hulls/` with
+  three distance LODs, 2K PBR textures and convex collision hulls (stripped at load), mapped by
+  ship id through `ShipModelLibrary` so every player hull renders its own model. Also added the
+  `ferrous` asteroid family (`ferrous_a/b/c`) for iron-family ore rocks and the new `nav_buoy`
+  model for signal beacons, with their generator, report, manifest and previews kept under
+  `tools/art/orebound_stage2/`.
 - Polished the 3D presentation: asteroid ore/volatility tags, a focused 3D asteroid in the mining
   view, surface-clamped mining-beam impacts, visible player/hostile weapon beams, 3D ship-death
   explosions, mouse-wheel camera zoom, MSAA/anisotropic hull filtering, range scanning for nearby

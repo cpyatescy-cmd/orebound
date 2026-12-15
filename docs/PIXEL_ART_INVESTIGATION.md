@@ -43,7 +43,9 @@ Recommended sequence:
 - `assets/art3d/ships/ship_pack.glb` — 10.1 MB, 17 player/NPC hulls, 1.48M source tris
 - `assets/art3d/ships/faction_pack.glb` — 10.3 MB, 19 pirate/faction hulls, 1.49M source tris
 - `assets/art3d/environment/env_pack.glb` — 11.1 MB, 16 objects (stations, asteroids, haulers, beacon, anomaly), 1.47M source tris
-- total `assets/art3d`: **35.5 MB**, three GLBs with one 2048² texture each
+- `assets/art3d/hulls/*.glb` — 16 stage 2 procedural player hulls (S/M/L/XL), three LODs each, 2K PBR textures
+- `assets/art3d/asteroids/ferrous_*.glb` — three ferrous asteroid variants; `assets/art3d/props/nav_buoy.glb` — beacon buoy
+- stage 1 packs are three GLBs with one 2048² texture each; stage 2 source files, previews and the generator live under `tools/art/orebound_stage2/`
 - `ShipModelLibrary` / `PropModelLibrary` duplicate meshes and materials per instance for filtering
 - `Flight3DView` builds separate Node3D scenes for ships, stations, asteroids, anomalies, cargo, logistics, signals and portals, plus hand-written weapon beams and explosions
 
