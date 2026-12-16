@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Updated the 3D flight catalog with the supplied stage 3/4 individual models: all 16 player
+  hulls, 18 asteroids across 6 families (ferrous, silicate, carbonaceous, icy, crystalline,
+  exotic), pirate S/M/L/XL raiders, per-faction patrol/escort ships, civilian miner/trader/
+  fabricator and logistics hauler, six station models plus outpost, mining platform and
+  jump gate, seven anomaly models mapped onto all existing anomaly ids, three cargo pod
+  variants, claim beacon, navigation buoy and five debris models. Added deterministic
+  non-colliding wreck/belt debris clusters with 2D fallback art and 3D mirrors, deployed
+  mining platform meshes on large asteroids, new anomaly/cargo/portal visuals and copied
+  the supplied 13 VFX textures into `assets/art3d/vfx/`.
 - Added a thrust-reactive 3D engine plume to the player ship: while the engine is under thrust,
   layered additive exhaust cones extend and flicker behind the hull and the engine glow/light
   brightens, then fade out when coasting.
@@ -38,7 +47,7 @@
   standalone movable/resizable **Cargo & Storage** window with grid/list toggle, procedural
   item icons, tooltips, drag-drop transfers, persisted position/size and view mode; mobile
   keeps the inline cargo page. Mining drones now show extraction-cycle progress rings in both
-  2D and 3D mining views. Headless suite grew to 1158 checks (0 failures).
+  2D and 3D mining views. Headless suite grew to 1178 checks (0 failures).
 - Upgraded the graphics-phase1 track to Godot 4.8 and the Forward+ renderer. Android/mobile
   export was dropped; releases now build Windows and Linux only.
 - The 3D flight view is now the default presentation (including for older saves without the

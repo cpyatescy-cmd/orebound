@@ -46,8 +46,10 @@ being tuned and the story is still growing.
   the inline layout.
 - **Build a player corporation** with a shared bank and chat, post escrowed player contracts,
   trade securely through the host ledger, and contest system influence.
-- **Fly 16 hulls** across general, combat, hauling and mining classes in S/M/L/XL sizes, with
-  licenses, construction and size-gated refits.
+- **Fly 16 individually modelled hulls** across general, combat, hauling and mining classes in
+  S/M/L/XL sizes, with licenses, construction and size-gated refits. Pirate, faction patrol and
+  escort, civilian, logistics, station, outpost, platform, jump-gate, anomaly, cargo-pod,
+  beacon, buoy and debris models populate the 3D flight catalog alongside six asteroid families.
 - **Fight or run** with shields, momentum-based targeting, pirate packs that scale to your hull,
   escorts, officers and bounty contracts.
 - **Follow the story** through the First Light introduction and three interlocking arcs.
@@ -133,7 +135,7 @@ The graphics-phase1 3D track targets desktop only; Android and mobile export wer
 
 Orebound is a public alpha at **0.4alpha9** on the graphics-phase1 3D track.
 
-- The headless suite currently runs **1158 checks with 0 failures**.
+- The headless suite currently runs **1178 checks with 0 failures**.
 - CI runs on every push and pull request.
 - A nightly prerelease builds Windows and Linux.
 - A weekly versioned release bumps the alpha number and publishes the desktop set.

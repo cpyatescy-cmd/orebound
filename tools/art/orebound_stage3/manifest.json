@@ -1,0 +1,5880 @@
+{
+ "project": "Orebound",
+ "engine": "Godot 4.8 Forward+",
+ "platforms": [
+  "Windows",
+  "Linux"
+ ],
+ "manifest_version": 1,
+ "conventions": {
+  "units": "1 unit = 1 m",
+  "axes": "+X forward, +Y up, +Z right (right-handed, as authored; note Godot forward is -Z)",
+  "transforms": "applied, no scale/rotation on nodes",
+  "origin": "bbox centre",
+  "mesh": "triangulated, edge-manifold, non-overlapping UV islands inside [0,1]",
+  "uv_range_checked": [
+   0.001953125,
+   0.998046875
+  ],
+  "materials": "glTF 2.0 PBR metallic-roughness; ORM texture shared for occlusion (R) and metallicRoughness (GB); normal = OpenGL (+Y) tangent-space; no tangents stored (importer generates)",
+  "godot_collision": "nodes named *-convcolonly import as convex collision shapes",
+  "lod_nodes": "*_LOD0/1/2 with visibility_range extras; see scripts/lod_setup.gd (untested)"
+ },
+ "audio_spec": {
+  "sample_rate": 48000,
+  "wav": "16-bit PCM (TPDF dither on one-shots), mono SFX, stereo ambience",
+  "ogg": "libvorbis -q5",
+  "loops_lufs_target": "-16 (some secondary loops -18)",
+  "oneshots_lufs_target": -18,
+  "peak_ceiling_dbtp": -1,
+  "oneshots_under_0_5s": "peak-normalised to -3 dBFS (too short for gated LUFS)",
+  "assumption": "loudness targets are my assumption; the brief gave none",
+  "beds_lufs_target": -20,
+  "music_stems_lufs_target": -18,
+  "music_tempo": "120 BPM, 16 s = 32 beats, all stems same length for layering"
+ },
+ "assets": [
+  {
+   "id": "kestrel",
+   "kind": "player_hull",
+   "size_class": "S",
+   "livery": "concord",
+   "file": "models/hulls/kestrel.glb",
+   "glb_bytes": 3757192,
+   "bounds_m_xyz": [
+    24.13,
+    5.88,
+    16.22
+   ],
+   "lods": [
+    {
+     "node": "kestrel_LOD0",
+     "tris": 9796,
+     "verts": 6147,
+     "visibility_range_m": [
+      0,
+      120
+     ]
+    },
+    {
+     "node": "kestrel_LOD1",
+     "tris": 5444,
+     "verts": 3376,
+     "visibility_range_m": [
+      120,
+      400
+     ]
+    },
+    {
+     "node": "kestrel_LOD2",
+     "tris": 2160,
+     "verts": 1430,
+     "visibility_range_m": [
+      400,
+      1200
+     ]
+    }
+   ],
+   "collision": {
+    "kind": "5 convex hulls (body, wing_r, wing_l, eng_r, eng_l)",
+    "nodes_suffix": "-convcolonly",
+    "tris": {
+     "body": 114,
+     "wing_r": 100,
+     "wing_l": 94,
+     "eng_r": 138,
+     "eng_l": 138
+    }
+   },
+   "textures": {
+    "size": 2048,
+    "set": "textures/kestrel/kestrel_{basecolor,normal,orm,emissive}.png",
+    "orm": "R=AO G=roughness B=metallic",
+    "texel_density_px_per_m": 62.7
+   },
+   "palette_tests": [
+    "textures/kestrel/kestrel_freeholder_*.png",
+    "textures/kestrel/kestrel_syndicate_*.png"
+   ],
+   "uv": {
+    "islands": 219,
+    "overlapping_pairs": 0,
+    "texel_density_px_per_m": 62.7
+   },
+   "manifold": {
+    "edges": 14694,
+    "open_edges": 0,
+    "nonmanifold_edges": 0,
+    "degenerate_tris": 0
+   },
+   "budget": {
+    "class_range_tris": [
+     8000,
+     14000
+    ],
+    "lod0_pass": true
+   },
+   "display_name": "Kestrel Surveyor",
+   "length_m": 24.0
+  },
+  {
+   "id": "ferrous_a",
+   "kind": "asteroid",
+   "family": "ferrous",
+   "variant": "a",
+   "file": "models/asteroids/ferrous_a.glb",
+   "glb_bytes": 2202284,
+   "bounds_m_xyz": [
+    59.1,
+    45.2,
+    51.4
+   ],
+   "tris": 4800,
+   "verts": 2646,
+   "collision": {
+    "kind": "1 convex hull",
+    "nodes_suffix": "-convcolonly",
+    "tris": 182
+   },
+   "textures": {
+    "size": 1024,
+    "texel_density_px_per_m": 8.4
+   },
+   "manifold": {
+    "edges": 7200,
+    "open_edges": 0,
+    "nonmanifold_edges": 0,
+    "degenerate_tris": 0
+   },
+   "uv": {
+    "islands": 6,
+    "overlapping_pairs": 0,
+    "texel_density_px_per_m": 8.4
+   },
+   "budget": {
+    "class_range_tris": [
+     2000,
+     6000
+    ],
+    "pass_": true
+   }
+  },
+  {
+   "id": "ferrous_b",
+   "kind": "asteroid",
+   "family": "ferrous",
+   "variant": "b",
+   "file": "models/asteroids/ferrous_b.glb",
+   "glb_bytes": 2234808,
+   "bounds_m_xyz": [
+    101.3,
+    68.9,
+    63.8
+   ],
+   "tris": 4800,
+   "verts": 2646,
+   "collision": {
+    "kind": "1 convex hull",
+    "nodes_suffix": "-convcolonly",
+    "tris": 174
+   },
+   "textures": {
+    "size": 1024,
+    "texel_density_px_per_m": 5.2
+   },
+   "manifold": {
+    "edges": 7200,
+    "open_edges": 0,
+    "nonmanifold_edges": 0,
+    "degenerate_tris": 0
+   },
+   "uv": {
+    "islands": 6,
+    "overlapping_pairs": 0,
+    "texel_density_px_per_m": 5.2
+   },
+   "budget": {
+    "class_range_tris": [
+     2000,
+     6000
+    ],
+    "pass_": true
+   }
+  },
+  {
+   "id": "ferrous_c",
+   "kind": "asteroid",
+   "family": "ferrous",
+   "variant": "c",
+   "file": "models/asteroids/ferrous_c.glb",
+   "glb_bytes": 2248244,
+   "bounds_m_xyz": [
+    100.6,
+    110.7,
+    153.8
+   ],
+   "tris": 4800,
+   "verts": 2646,
+   "collision": {
+    "kind": "1 convex hull",
+    "nodes_suffix": "-convcolonly",
+    "tris": 166
+   },
+   "textures": {
+    "size": 1024,
+    "texel_density_px_per_m": 3.8
+   },
+   "manifold": {
+    "edges": 7200,
+    "open_edges": 0,
+    "nonmanifold_edges": 0,
+    "degenerate_tris": 0
+   },
+   "uv": {
+    "islands": 6,
+    "overlapping_pairs": 0,
+    "texel_density_px_per_m": 3.8
+   },
+   "budget": {
+    "class_range_tris": [
+     2000,
+     6000
+    ],
+    "pass_": true
+   }
+  },
+  {
+   "id": "nav_buoy",
+   "kind": "prop",
+   "file": "models/props/nav_buoy.glb",
+   "glb_bytes": 810664,
+   "bounds_m_xyz": [
+    2.34,
+    4.85,
+    2.34
+   ],
+   "tris": 1228,
+   "verts": 940,
+   "collision": {
+    "kind": "1 convex hull",
+    "nodes_suffix": "-convcolonly",
+    "tris": 32
+   },
+   "textures": {
+    "size": 1024,
+    "texel_density_px_per_m": 161.7
+   },
+   "manifold": {
+    "edges": 1842,
+    "open_edges": 0,
+    "nonmanifold_edges": 0,
+    "degenerate_tris": 0
+   },
+   "uv": {
+    "islands": 64,
+    "overlapping_pairs": 0,
+    "texel_density_px_per_m": 161.7
+   },
+   "budget": {
+    "class_range_tris": [
+     0,
+     2000
+    ],
+    "pass_": true
+   }
+  },
+  {
+   "id": "wayfarer",
+   "display_name": "Wayfarer Courier",
+   "kind": "player_hull",
+   "size_class": "M",
+   "role_group": "general",
+   "role": "Mid-size general courier with more mounts, cargo and power.",
+   "livery": "concord",
+   "file": "models/hulls/wayfarer.glb",
+   "glb_bytes": 3668496,
+   "length_m": 36.0,
+   "bounds_m_xyz": [
+    36.0,
+    10.01,
+    21.11
+   ],
+   "lods": [
+    {
+     "node": "wayfarer_LOD0",
+     "tris": 16314,
+     "verts": 9266
+    },
+    {
+     "node": "wayfarer_LOD1",
+     "tris": 7706,
+     "verts": 4598
+    },
+    {
+     "node": "wayfarer_LOD2",
+     "tris": 2888,
+     "verts": 1837
+    }
+   ],
+   "collision": {
+    "kind": "6 convex hulls",
+    "nodes_suffix": "-convcolonly",
+    "groups": {
+     "body": 124,
+     "wing_r": 98,
+     "wing_l": 94,
+     "e_r": 122,
+     "e_l": 122,
+     "e_c": 120
+    }
+   },
+   "textures": {
+    "size": 2048,
+    "embedded": true,
+    "texel_density_px_per_m": 40.0
+   },
+   "uv": {
+    "islands": 87,
+    "overlapping_pairs": 0,
+    "texel_density_px_per_m": 40.0
+   },
+   "manifold": {
+    "edges": 24471,
+    "open_edges": 0,
+    "nonmanifold_edges": 0,
+    "degenerate_tris": 0
+   },
+   "budget": {
+    "class_range_tris": [
+     12000,
+     20000
+    ],
+    "lod0_pass": true
+   }
+  },
+  {
+   "id": "odyssey",
+   "display_name": "Odyssey Long-Range",
+   "kind": "player_hull",
+   "size_class": "L",
+   "role_group": "general",
+   "role": "Large long-haul explorer for core-to-frontier runs.",
+   "livery": "concord",
+   "file": "models/hulls/odyssey.glb",
+   "glb_bytes": 3914220,
+   "length_m": 52.5,
+   "bounds_m_xyz": [
+    52.5,
+    12.91,
+    26.9
+   ],
+   "lods": [
+    {
+     "node": "odyssey_LOD0",
+     "tris": 26596,
+     "verts": 14754
+    },
+    {
+     "node": "odyssey_LOD1",
+     "tris": 12474,
+     "verts": 7220
+    },
+    {
+     "node": "odyssey_LOD2",
+     "tris": 4692,
+     "verts": 2934
+    }
+   ],
+   "collision": {
+    "kind": "8 convex hulls",
+    "nodes_suffix": "-convcolonly",
+    "groups": {
+     "body": 122,
+     "tank_r": 114,
+     "stab_r": 106,
+     "e_r": 122,
+     "tank_l": 116,
+     "stab_l": 100,
+     "e_l": 122,
+     "e_c": 120
+    }
+   },
+   "textures": {
+    "size": 2048,
+    "embedded": true,
+    "texel_density_px_per_m": 32.5
+   },
+   "uv": {
+    "islands": 78,
+    "overlapping_pairs": 0,
+    "texel_density_px_per_m": 32.5
+   },
+   "manifold": {
+    "edges": 39894,
+    "open_edges": 0,
+    "nonmanifold_edges": 0,
+    "degenerate_tris": 0
+   },
+   "budget": {
+    "class_range_tris": [
+     20000,
+     32000
+    ],
+    "lod0_pass": true
+   }
+  },
+  {
+   "id": "sovereign",
+   "display_name": "Sovereign Flagship",
+   "kind": "player_hull",
+   "size_class": "XL",
+   "role_group": "general",
+   "role": "Iridium-armoured capital command ship combining mining, hauling and firepower.",
+   "livery": "concord",
+   "file": "models/hulls/sovereign.glb",
+   "glb_bytes": 4882016,
+   "length_m": 75.0,
+   "bounds_m_xyz": [
+    75.0,
+    27.76,
+    49.66
+   ],
+   "lods": [
+    {
+     "node": "sovereign_LOD0",
+     "tris": 39854,
+     "verts": 22058
+    },
+    {
+     "node": "sovereign_LOD1",
+     "tris": 18650,
+     "verts": 10822
+    },
+    {
+     "node": "sovereign_LOD2",
+     "tris": 6004,
+     "verts": 3623
+    }
+   ],
+   "collision": {
+    "kind": "7 convex hulls",
+    "nodes_suffix": "-convcolonly",
+    "groups": {
+     "body": 122,
+     "arm_r": 96,
+     "arm_l": 104,
+     "ea_r": 120,
+     "eb_r": 120,
+     "ea_l": 120,
+     "eb_l": 120
+    }
+   },
+   "textures": {
+    "size": 2048,
+    "embedded": true,
+    "texel_density_px_per_m": 15.9
+   },
+   "uv": {
+    "islands": 171,
+    "overlapping_pairs": 0,
+    "texel_density_px_per_m": 15.9
+   },
+   "manifold": {
+    "edges": 59781,
+    "open_edges": 0,
+    "nonmanifold_edges": 0,
+    "degenerate_tris": 0
+   },
+   "budget": {
+    "class_range_tris": [
+     30000,
+     48000
+    ],
+    "lod0_pass": true
+   }
+  },
+  {
+   "id": "wraith",
+   "display_name": "Wraith Interceptor",
+   "kind": "player_hull",
+   "size_class": "S",
+   "role_group": "combat",
+   "role": "Slim, overpowered fast interceptor.",
+   "livery": "syndicate",
+   "file": "models/hulls/wraith.glb",
+   "glb_bytes": 2811024,
+   "length_m": 24.0,
+   "bounds_m_xyz": [
+    24.0,
+    3.87,
+    14.48
+   ],
+   "lods": [
+    {
+     "node": "wraith_LOD0",
+     "tris": 11172,
+     "verts": 6442
+    },
+    {
+     "node": "wraith_LOD1",
+     "tris": 5240,
+     "verts": 3178
+    },
+    {
+     "node": "wraith_LOD2",
+     "tris": 1968,
+     "verts": 1342
+    }
+   ],
+   "collision": {
+    "kind": "7 convex hulls",
+    "nodes_suffix": "-convcolonly",
+    "groups": {
+     "body": 122,
+     "wing_r": 104,
+     "canard_r": 108,
+     "e_r": 124,
+     "wing_l": 92,
+     "canard_l": 106,
+     "e_l": 124
+    }
+   },
+   "textures": {
+    "size": 2048,
+    "embedded": true,
+    "texel_density_px_per_m": 71.2
+   },
+   "uv": {
+    "islands": 54,
+    "overlapping_pairs": 0,
+    "texel_density_px_per_m": 71.2
+   },
+   "manifold": {
+    "edges": 16758,
+    "open_edges": 0,
+    "nonmanifold_edges": 0,
+    "degenerate_tris": 0
+   },
+   "budget": {
+    "class_range_tris": [
+     8000,
+     14000
+    ],
+    "lod0_pass": true
+   }
+  },
+  {
+   "id": "vanguard",
+   "display_name": "Vanguard Gunship",
+   "kind": "player_hull",
+   "size_class": "M",
+   "role_group": "combat",
+   "role": "Medium combat hull with multiple weapon mounts and reinforced shields.",
+   "livery": "concord",
+   "file": "models/hulls/vanguard.glb",
+   "glb_bytes": 3737076,
+   "length_m": 36.0,
+   "bounds_m_xyz": [
+    36.0,
+    8.75,
+    15.82
+   ],
+   "lods": [
+    {
+     "node": "vanguard_LOD0",
+     "tris": 16292,
+     "verts": 9260
+    },
+    {
+     "node": "vanguard_LOD1",
+     "tris": 7654,
+     "verts": 4652
+    },
+    {
+     "node": "vanguard_LOD2",
+     "tris": 2852,
+     "verts": 1812
+    }
+   ],
+   "collision": {
+    "kind": "5 convex hulls",
+    "nodes_suffix": "-convcolonly",
+    "groups": {
+     "body": 124,
+     "boom_r": 124,
+     "e_r": 120,
+     "boom_l": 124,
+     "e_l": 120
+    }
+   },
+   "textures": {
+    "size": 2048,
+    "embedded": true,
+    "texel_density_px_per_m": 43.5
+   },
+   "uv": {
+    "islands": 93,
+    "overlapping_pairs": 0,
+    "texel_density_px_per_m": 43.5
+   },
+   "manifold": {
+    "edges": 24438,
+    "open_edges": 0,
+    "nonmanifold_edges": 0,
+    "degenerate_tris": 0
+   },
+   "budget": {
+    "class_range_tris": [
+     12000,
+     20000
+    ],
+    "lod0_pass": true
+   }
+  },
+  {
+   "id": "bastion",
+   "display_name": "Bastion Line Cruiser",
+   "kind": "player_hull",
+   "size_class": "L",
+   "role_group": "combat",
+   "role": "Large frontline cruiser with heavy shields and broadside mounts.",
+   "livery": "concord",
+   "file": "models/hulls/bastion.glb",
+   "glb_bytes": 4443664,
+   "length_m": 52.5,
+   "bounds_m_xyz": [
+    52.5,
+    16.66,
+    24.2
+   ],
+   "lods": [
+    {
+     "node": "bastion_LOD0",
+     "tris": 26502,
+     "verts": 14871
+    },
+    {
+     "node": "bastion_LOD1",
+     "tris": 12500,
+     "verts": 7515
+    },
+    {
+     "node": "bastion_LOD2",
+     "tris": 4752,
+     "verts": 2836
+    }
+   ],
+   "collision": {
+    "kind": "6 convex hulls",
+    "nodes_suffix": "-convcolonly",
+    "groups": {
+     "body": 122,
+     "spons_r": 12,
+     "ea_r": 120,
+     "spons_l": 12,
+     "ea_l": 120,
+     "ec": 120
+    }
+   },
+   "textures": {
+    "size": 2048,
+    "embedded": true,
+    "texel_density_px_per_m": 24.0
+   },
+   "uv": {
+    "islands": 261,
+    "overlapping_pairs": 0,
+    "texel_density_px_per_m": 24.0
+   },
+   "manifold": {
+    "edges": 39753,
+    "open_edges": 0,
+    "nonmanifold_edges": 0,
+    "degenerate_tris": 0
+   },
+   "budget": {
+    "class_range_tris": [
+     20000,
+     32000
+    ],
+    "lod0_pass": true
+   }
+  },
+  {
+   "id": "dreadnought",
+   "display_name": "Dreadnought Command",
+   "kind": "player_hull",
+   "size_class": "XL",
+   "role_group": "combat",
+   "role": "Capital combat hull with spinal mounts and fleet-grade shields.",
+   "livery": "concord",
+   "file": "models/hulls/dreadnought.glb",
+   "glb_bytes": 5037764,
+   "length_m": 75.0,
+   "bounds_m_xyz": [
+    75.0,
+    28.83,
+    34.93
+   ],
+   "lods": [
+    {
+     "node": "dreadnought_LOD0",
+     "tris": 39796,
+     "verts": 22029
+    },
+    {
+     "node": "dreadnought_LOD1",
+     "tris": 18570,
+     "verts": 10807
+    },
+    {
+     "node": "dreadnought_LOD2",
+     "tris": 7016,
+     "verts": 4206
+    }
+   ],
+   "collision": {
+    "kind": "7 convex hulls",
+    "nodes_suffix": "-convcolonly",
+    "groups": {
+     "body": 122,
+     "spinal": 52,
+     "ea_r": 122,
+     "eb_r": 122,
+     "ea_l": 122,
+     "eb_l": 122,
+     "ec": 120
+    }
+   },
+   "textures": {
+    "size": 2048,
+    "embedded": true,
+    "texel_density_px_per_m": 17.7
+   },
+   "uv": {
+    "islands": 201,
+    "overlapping_pairs": 0,
+    "texel_density_px_per_m": 17.7
+   },
+   "manifold": {
+    "edges": 59694,
+    "open_edges": 0,
+    "nonmanifold_edges": 0,
+    "degenerate_tris": 0
+   },
+   "budget": {
+    "class_range_tris": [
+     30000,
+     48000
+    ],
+    "lod0_pass": true
+   }
+  },
+  {
+   "id": "mule",
+   "display_name": "Mule Cargo Runner",
+   "kind": "player_hull",
+   "size_class": "S",
+   "role_group": "hauling",
+   "role": "Small, cheap light cargo runner built around one oversized hold.",
+   "livery": "freeholder",
+   "file": "models/hulls/mule.glb",
+   "glb_bytes": 3602828,
+   "length_m": 24.0,
+   "bounds_m_xyz": [
+    24.0,
+    5.58,
+    5.47
+   ],
+   "lods": [
+    {
+     "node": "mule_LOD0",
+     "tris": 11212,
+     "verts": 6887
+    },
+    {
+     "node": "mule_LOD1",
+     "tris": 5560,
+     "verts": 3634
+    },
+    {
+     "node": "mule_LOD2",
+     "tris": 1692,
+     "verts": 1132
+    }
+   ],
+   "collision": {
+    "kind": "4 convex hulls",
+    "nodes_suffix": "-convcolonly",
+    "groups": {
+     "body": 122,
+     "hold": 114,
+     "e_r": 120,
+     "e_l": 120
+    }
+   },
+   "textures": {
+    "size": 2048,
+    "embedded": true,
+    "texel_density_px_per_m": 60.9
+   },
+   "uv": {
+    "islands": 60,
+    "overlapping_pairs": 0,
+    "texel_density_px_per_m": 60.9
+   },
+   "manifold": {
+    "edges": 16818,
+    "open_edges": 0,
+    "nonmanifold_edges": 0,
+    "degenerate_tris": 0
+   },
+   "budget": {
+    "class_range_tris": [
+     8000,
+     14000
+    ],
+    "lod0_pass": true
+   }
+  },
+  {
+   "id": "hauler",
+   "display_name": "Bastion Hauler",
+   "kind": "player_hull",
+   "size_class": "M",
+   "role_group": "hauling",
+   "role": "Slow, tough containerised freighter for long trade runs.",
+   "livery": "concord",
+   "file": "models/hulls/hauler.glb",
+   "glb_bytes": 4740180,
+   "length_m": 36.0,
+   "bounds_m_xyz": [
+    36.0,
+    8.65,
+    11.35
+   ],
+   "lods": [
+    {
+     "node": "hauler_LOD0",
+     "tris": 16356,
+     "verts": 9390
+    },
+    {
+     "node": "hauler_LOD1",
+     "tris": 7788,
+     "verts": 4850
+    },
+    {
+     "node": "hauler_LOD2",
+     "tris": 3020,
+     "verts": 1918
+    }
+   ],
+   "collision": {
+    "kind": "5 convex hulls",
+    "nodes_suffix": "-convcolonly",
+    "groups": {
+     "body": 108,
+     "cn_r": 12,
+     "e_r": 122,
+     "cn_l": 12,
+     "e_l": 122
+    }
+   },
+   "textures": {
+    "size": 2048,
+    "embedded": true,
+    "texel_density_px_per_m": 27.2
+   },
+   "uv": {
+    "islands": 150,
+    "overlapping_pairs": 0,
+    "texel_density_px_per_m": 27.2
+   },
+   "manifold": {
+    "edges": 24534,
+    "open_edges": 0,
+    "nonmanifold_edges": 0,
+    "degenerate_tris": 0
+   },
+   "budget": {
+    "class_range_tris": [
+     12000,
+     20000
+    ],
+    "lod0_pass": true
+   }
+  },
+  {
+   "id": "freighter",
+   "display_name": "Freeholder Freighter",
+   "kind": "player_hull",
+   "size_class": "L",
+   "role_group": "hauling",
+   "role": "Large multi-bay freight hull with long-range fuel systems.",
+   "livery": "freeholder",
+   "file": "models/hulls/freighter.glb",
+   "glb_bytes": 4339680,
+   "length_m": 52.5,
+   "bounds_m_xyz": [
+    52.5,
+    13.24,
+    20.9
+   ],
+   "lods": [
+    {
+     "node": "freighter_LOD0",
+     "tris": 26362,
+     "verts": 14967
+    },
+    {
+     "node": "freighter_LOD1",
+     "tris": 12372,
+     "verts": 7506
+    },
+    {
+     "node": "freighter_LOD2",
+     "tris": 4782,
+     "verts": 3173
+    }
+   ],
+   "collision": {
+    "kind": "13 convex hulls",
+    "nodes_suffix": "-convcolonly",
+    "groups": {
+     "body": 82,
+     "bay0r": 12,
+     "bay0l": 12,
+     "bay1r": 12,
+     "bay1l": 12,
+     "bay2r": 12,
+     "bay2l": 12,
+     "fuel_r": 104,
+     "ea_r": 122,
+     "eb_r": 122,
+     "fuel_l": 108,
+     "ea_l": 122,
+     "eb_l": 122
+    }
+   },
+   "textures": {
+    "size": 2048,
+    "embedded": true,
+    "texel_density_px_per_m": 21.0
+   },
+   "uv": {
+    "islands": 138,
+    "overlapping_pairs": 0,
+    "texel_density_px_per_m": 21.0
+   },
+   "manifold": {
+    "edges": 39543,
+    "open_edges": 0,
+    "nonmanifold_edges": 0,
+    "degenerate_tris": 0
+   },
+   "budget": {
+    "class_range_tris": [
+     20000,
+     32000
+    ],
+    "lod0_pass": true
+   }
+  },
+  {
+   "id": "leviathan",
+   "display_name": "Leviathan Bulk Carrier",
+   "kind": "player_hull",
+   "size_class": "XL",
+   "role_group": "hauling",
+   "role": "Capital bulk carrier measured in station storage, not cargo pods.",
+   "livery": "freeholder",
+   "file": "models/hulls/leviathan.glb",
+   "glb_bytes": 5725312,
+   "length_m": 75.0,
+   "bounds_m_xyz": [
+    75.0,
+    25.52,
+    29.91
+   ],
+   "lods": [
+    {
+     "node": "leviathan_LOD0",
+     "tris": 39708,
+     "verts": 23322
+    },
+    {
+     "node": "leviathan_LOD1",
+     "tris": 18618,
+     "verts": 11706
+    },
+    {
+     "node": "leviathan_LOD2",
+     "tris": 5946,
+     "verts": 3708
+    }
+   ],
+   "collision": {
+    "kind": "11 convex hulls",
+    "nodes_suffix": "-convcolonly",
+    "groups": {
+     "body": 12,
+     "tank0": 122,
+     "tank1": 122,
+     "tank2": 122,
+     "aft": 12,
+     "er0": 120,
+     "er1": 120,
+     "er2": 120,
+     "el0": 120,
+     "el1": 120,
+     "el2": 120
+    }
+   },
+   "textures": {
+    "size": 2048,
+    "embedded": true,
+    "texel_density_px_per_m": 13.3
+   },
+   "uv": {
+    "islands": 117,
+    "overlapping_pairs": 0,
+    "texel_density_px_per_m": 13.3
+   },
+   "manifold": {
+    "edges": 59562,
+    "open_edges": 0,
+    "nonmanifold_edges": 0,
+    "degenerate_tris": 0
+   },
+   "budget": {
+    "class_range_tris": [
+     30000,
+     48000
+    ],
+    "lod0_pass": true
+   }
+  },
+  {
+   "id": "prospector_scout",
+   "display_name": "Prospector Scout",
+   "kind": "player_hull",
+   "size_class": "S",
+   "role_group": "mining",
+   "role": "Light prospecting hull with fast scans and a focused cutting head.",
+   "livery": "concord",
+   "file": "models/hulls/prospector_scout.glb",
+   "glb_bytes": 3287012,
+   "length_m": 24.0,
+   "bounds_m_xyz": [
+    24.0,
+    3.2,
+    10.2
+   ],
+   "lods": [
+    {
+     "node": "prospector_scout_LOD0",
+     "tris": 11120,
+     "verts": 6461
+    },
+    {
+     "node": "prospector_scout_LOD1",
+     "tris": 5262,
+     "verts": 3248
+    },
+    {
+     "node": "prospector_scout_LOD2",
+     "tris": 1980,
+     "verts": 1324
+    }
+   ],
+   "collision": {
+    "kind": "5 convex hulls",
+    "nodes_suffix": "-convcolonly",
+    "groups": {
+     "body": 108,
+     "wing_r": 104,
+     "e_r": 122,
+     "wing_l": 100,
+     "e_l": 122
+    }
+   },
+   "textures": {
+    "size": 2048,
+    "embedded": true,
+    "texel_density_px_per_m": 76.2
+   },
+   "uv": {
+    "islands": 78,
+    "overlapping_pairs": 0,
+    "texel_density_px_per_m": 76.2
+   },
+   "manifold": {
+    "edges": 16680,
+    "open_edges": 0,
+    "nonmanifold_edges": 0,
+    "degenerate_tris": 0
+   },
+   "budget": {
+    "class_range_tris": [
+     8000,
+     14000
+    ],
+    "lod0_pass": true
+   }
+  },
+  {
+   "id": "prospector",
+   "display_name": "Prospector Mk II",
+   "kind": "player_hull",
+   "size_class": "M",
+   "role_group": "mining",
+   "role": "Reinforced mining hull with a carbide drill nose and expanded ore bay.",
+   "livery": "freeholder",
+   "file": "models/hulls/prospector.glb",
+   "glb_bytes": 4078788,
+   "length_m": 36.0,
+   "bounds_m_xyz": [
+    36.0,
+    7.46,
+    13.44
+   ],
+   "lods": [
+    {
+     "node": "prospector_LOD0",
+     "tris": 16328,
+     "verts": 9234
+    },
+    {
+     "node": "prospector_LOD1",
+     "tris": 7718,
+     "verts": 4570
+    },
+    {
+     "node": "prospector_LOD2",
+     "tris": 2524,
+     "verts": 1618
+    }
+   ],
+   "collision": {
+    "kind": "6 convex hulls",
+    "nodes_suffix": "-convcolonly",
+    "groups": {
+     "body": 122,
+     "drill": 80,
+     "fin_r": 100,
+     "e_r": 120,
+     "fin_l": 102,
+     "e_l": 120
+    }
+   },
+   "textures": {
+    "size": 2048,
+    "embedded": true,
+    "texel_density_px_per_m": 46.1
+   },
+   "uv": {
+    "islands": 72,
+    "overlapping_pairs": 0,
+    "texel_density_px_per_m": 46.1
+   },
+   "manifold": {
+    "edges": 24492,
+    "open_edges": 0,
+    "nonmanifold_edges": 0,
+    "degenerate_tris": 0
+   },
+   "budget": {
+    "class_range_tris": [
+     12000,
+     20000
+    ],
+    "lod0_pass": true
+   }
+  },
+  {
+   "id": "excavator",
+   "display_name": "Excavator Industrial",
+   "kind": "player_hull",
+   "size_class": "L",
+   "role_group": "mining",
+   "role": "Large industrial miner built around multiple cutting heads and ore bays.",
+   "livery": "freeholder",
+   "file": "models/hulls/excavator.glb",
+   "glb_bytes": 4642308,
+   "length_m": 52.5,
+   "bounds_m_xyz": [
+    52.5,
+    13.34,
+    26.28
+   ],
+   "lods": [
+    {
+     "node": "excavator_LOD0",
+     "tris": 26482,
+     "verts": 14754
+    },
+    {
+     "node": "excavator_LOD1",
+     "tris": 12272,
+     "verts": 7190
+    },
+    {
+     "node": "excavator_LOD2",
+     "tris": 4758,
+     "verts": 3048
+    }
+   ],
+   "collision": {
+    "kind": "10 convex hulls",
+    "nodes_suffix": "-convcolonly",
+    "groups": {
+     "body": 122,
+     "drill_c": 72,
+     "drill_r": 76,
+     "bay_r": 12,
+     "ea_r": 122,
+     "eb_r": 122,
+     "drill_l": 76,
+     "bay_l": 12,
+     "ea_l": 122,
+     "eb_l": 122
+    }
+   },
+   "textures": {
+    "size": 2048,
+    "embedded": true,
+    "texel_density_px_per_m": 26.2
+   },
+   "uv": {
+    "islands": 87,
+    "overlapping_pairs": 0,
+    "texel_density_px_per_m": 26.2
+   },
+   "manifold": {
+    "edges": 39723,
+    "open_edges": 0,
+    "nonmanifold_edges": 0,
+    "degenerate_tris": 0
+   },
+   "budget": {
+    "class_range_tris": [
+     20000,
+     32000
+    ],
+    "lod0_pass": true
+   }
+  },
+  {
+   "id": "motherlode",
+   "display_name": "Motherlode Platform",
+   "kind": "player_hull",
+   "size_class": "XL",
+   "role_group": "mining",
+   "role": "Capital mining platform with a spinal extraction array and huge ore hold.",
+   "livery": "freeholder",
+   "file": "models/hulls/motherlode.glb",
+   "glb_bytes": 5003096,
+   "length_m": 75.0,
+   "bounds_m_xyz": [
+    75.0,
+    20.43,
+    34.2
+   ],
+   "lods": [
+    {
+     "node": "motherlode_LOD0",
+     "tris": 39614,
+     "verts": 22512
+    },
+    {
+     "node": "motherlode_LOD1",
+     "tris": 18530,
+     "verts": 11105
+    },
+    {
+     "node": "motherlode_LOD2",
+     "tris": 5594,
+     "verts": 3458
+    }
+   ],
+   "collision": {
+    "kind": "7 convex hulls",
+    "nodes_suffix": "-convcolonly",
+    "groups": {
+     "boom": 52,
+     "body": 122,
+     "ea_r": 122,
+     "eb_r": 120,
+     "ea_l": 122,
+     "eb_l": 122,
+     "ec": 120
+    }
+   },
+   "textures": {
+    "size": 2048,
+    "embedded": true,
+    "texel_density_px_per_m": 19.2
+   },
+   "uv": {
+    "islands": 126,
+    "overlapping_pairs": 0,
+    "texel_density_px_per_m": 19.2
+   },
+   "manifold": {
+    "edges": 59421,
+    "open_edges": 0,
+    "nonmanifold_edges": 0,
+    "degenerate_tris": 0
+   },
+   "budget": {
+    "class_range_tris": [
+     30000,
+     48000
+    ],
+    "lod0_pass": true
+   }
+  },
+  {
+   "id": "anomaly_crystal_bloom",
+   "display_name": "Crystal Bloom",
+   "kind": "anomaly",
+   "category": "anomalies",
+   "size_class": null,
+   "role": "anomaly: emissive crystal growth",
+   "livery": "exotic",
+   "file": "models/anomalies/anomaly_crystal_bloom.glb",
+   "glb_bytes": 1070800,
+   "bounds_m_xyz": [
+    125.51,
+    132.9,
+    150.0
+   ],
+   "docking_axis": null,
+   "lods": [
+    {
+     "node": "anomaly_crystal_bloom_LOD0",
+     "tris": 11290,
+     "verts": 6786
+    },
+    {
+     "node": "anomaly_crystal_bloom_LOD1",
+     "tris": 5232,
+     "verts": 3410
+    },
+    {
+     "node": "anomaly_crystal_bloom_LOD2",
+     "tris": 1544,
+     "verts": 1127
+    }
+   ],
+   "collision": {
+    "kind": "1 convex hulls",
+    "nodes_suffix": "-convcolonly",
+    "groups": {
+     "body": 122
+    }
+   },
+   "textures": {
+    "size": 1024,
+    "embedded": true,
+    "texel_density_px_per_m": 3.5
+   },
+   "uv": {
+    "islands": 69,
+    "overlapping_pairs": 0,
+    "texel_density_px_per_m": 3.5
+   },
+   "manifold": {
+    "edges": 16935,
+    "open_edges": 0,
+    "nonmanifold_edges": 0,
+    "degenerate_tris": 0
+   },
+   "budget": {
+    "class_range_tris": [
+     6000,
+     16000
+    ],
+    "lod0_pass": true
+   },
+   "note": null
+  },
+  {
+   "id": "anomaly_derelict_wreck",
+   "display_name": "Derelict Wreck",
+   "kind": "anomaly",
+   "category": "anomalies",
+   "size_class": null,
+   "role": "anomaly: broken hull drifting",
+   "livery": "neutral",
+   "file": "models/anomalies/anomaly_derelict_wreck.glb",
+   "glb_bytes": 5424124,
+   "bounds_m_xyz": [
+    160.0,
+    28.13,
+    61.13
+   ],
+   "docking_axis": null,
+   "lods": [
+    {
+     "node": "anomaly_derelict_wreck_LOD0",
+     "tris": 14504,
+     "verts": 8009
+    },
+    {
+     "node": "anomaly_derelict_wreck_LOD1",
+     "tris": 6752,
+     "verts": 3918
+    },
+    {
+     "node": "anomaly_derelict_wreck_LOD2",
+     "tris": 2564,
+     "verts": 1583
+    }
+   ],
+   "collision": {
+    "kind": "5 convex hulls",
+    "nodes_suffix": "-convcolonly",
+    "groups": {
+     "body": 122,
+     "mid": 120,
+     "wing_r": 100,
+     "wingb_l": 106,
+     "eng": 122
+    }
+   },
+   "textures": {
+    "size": 2048,
+    "embedded": true,
+    "texel_density_px_per_m": 15.9
+   },
+   "uv": {
+    "islands": 45,
+    "overlapping_pairs": 0,
+    "texel_density_px_per_m": 15.9
+   },
+   "manifold": {
+    "edges": 21756,
+    "open_edges": 0,
+    "nonmanifold_edges": 0,
+    "degenerate_tris": 0
+   },
+   "budget": {
+    "class_range_tris": [
+     8000,
+     20000
+    ],
+    "lod0_pass": true
+   },
+   "note": null
+  },
+  {
+   "id": "anomaly_gravity_well",
+   "display_name": "Gravity Well",
+   "kind": "anomaly",
+   "category": "anomalies",
+   "size_class": null,
+   "role": "anomaly: core with accretion rings",
+   "livery": "neutral",
+   "file": "models/anomalies/anomaly_gravity_well.glb",
+   "glb_bytes": 593840,
+   "bounds_m_xyz": [
+    600.0,
+    168.06,
+    586.94
+   ],
+   "docking_axis": null,
+   "lods": [
+    {
+     "node": "anomaly_gravity_well_LOD0",
+     "tris": 10814,
+     "verts": 6260
+    },
+    {
+     "node": "anomaly_gravity_well_LOD1",
+     "tris": 5340,
+     "verts": 3278
+    },
+    {
+     "node": "anomaly_gravity_well_LOD2",
+     "tris": 1814,
+     "verts": 1116
+    }
+   ],
+   "collision": {
+    "kind": "1 convex hulls",
+    "nodes_suffix": "-convcolonly",
+    "groups": {
+     "body": 124
+    }
+   },
+   "textures": {
+    "size": 1024,
+    "embedded": true,
+    "texel_density_px_per_m": 0.5
+   },
+   "uv": {
+    "islands": 45,
+    "overlapping_pairs": 0,
+    "texel_density_px_per_m": 0.5
+   },
+   "manifold": {
+    "edges": 16221,
+    "open_edges": 0,
+    "nonmanifold_edges": 0,
+    "degenerate_tris": 0
+   },
+   "budget": {
+    "class_range_tris": [
+     6000,
+     16000
+    ],
+    "lod0_pass": true
+   },
+   "note": null
+  },
+  {
+   "id": "anomaly_ion_storm",
+   "display_name": "Ion Storm",
+   "kind": "anomaly",
+   "category": "anomalies",
+   "size_class": null,
+   "role": "anomaly: core with arcing bolts",
+   "livery": "concord",
+   "file": "models/anomalies/anomaly_ion_storm.glb",
+   "glb_bytes": 1170604,
+   "bounds_m_xyz": [
+    420.9,
+    461.81,
+    500.0
+   ],
+   "docking_axis": null,
+   "lods": [
+    {
+     "node": "anomaly_ion_storm_LOD0",
+     "tris": 11212,
+     "verts": 6988
+    },
+    {
+     "node": "anomaly_ion_storm_LOD1",
+     "tris": 5358,
+     "verts": 3662
+    },
+    {
+     "node": "anomaly_ion_storm_LOD2",
+     "tris": 1052,
+     "verts": 795
+    }
+   ],
+   "collision": {
+    "kind": "1 convex hulls",
+    "nodes_suffix": "-convcolonly",
+    "groups": {
+     "body": 124
+    }
+   },
+   "textures": {
+    "size": 1024,
+    "embedded": true,
+    "texel_density_px_per_m": 2.2
+   },
+   "uv": {
+    "islands": 87,
+    "overlapping_pairs": 0,
+    "texel_density_px_per_m": 2.2
+   },
+   "manifold": {
+    "edges": 16818,
+    "open_edges": 0,
+    "nonmanifold_edges": 0,
+    "degenerate_tris": 0
+   },
+   "budget": {
+    "class_range_tris": [
+     6000,
+     16000
+    ],
+    "lod0_pass": true
+   },
+   "note": null
+  },
+  {
+   "id": "anomaly_signal_source",
+   "display_name": "Signal Source",
+   "kind": "anomaly",
+   "category": "anomalies",
+   "size_class": null,
+   "role": "anomaly: emitting pylon",
+   "livery": "concord",
+   "file": "models/anomalies/anomaly_signal_source.glb",
+   "glb_bytes": 1351932,
+   "bounds_m_xyz": [
+    47.12,
+    80.0,
+    47.12
+   ],
+   "docking_axis": null,
+   "lods": [
+    {
+     "node": "anomaly_signal_source_LOD0",
+     "tris": 11424,
+     "verts": 6384
+    },
+    {
+     "node": "anomaly_signal_source_LOD1",
+     "tris": 5244,
+     "verts": 3132
+    },
+    {
+     "node": "anomaly_signal_source_LOD2",
+     "tris": 1972,
+     "verts": 1293
+    }
+   ],
+   "collision": {
+    "kind": "1 convex hulls",
+    "nodes_suffix": "-convcolonly",
+    "groups": {
+     "body": 20
+    }
+   },
+   "textures": {
+    "size": 1024,
+    "embedded": true,
+    "texel_density_px_per_m": 7.1
+   },
+   "uv": {
+    "islands": 63,
+    "overlapping_pairs": 0,
+    "texel_density_px_per_m": 7.1
+   },
+   "manifold": {
+    "edges": 17136,
+    "open_edges": 0,
+    "nonmanifold_edges": 0,
+    "degenerate_tris": 0
+   },
+   "budget": {
+    "class_range_tris": [
+     6000,
+     16000
+    ],
+    "lod0_pass": true
+   },
+   "note": null
+  },
+  {
+   "id": "anomaly_spatial_rift",
+   "display_name": "Spatial Rift",
+   "kind": "anomaly",
+   "category": "anomalies",
+   "size_class": null,
+   "role": "anomaly: torn space with shards",
+   "livery": "exotic",
+   "file": "models/anomalies/anomaly_spatial_rift.glb",
+   "glb_bytes": 1365128,
+   "bounds_m_xyz": [
+    66.23,
+    300.0,
+    299.86
+   ],
+   "docking_axis": null,
+   "lods": [
+    {
+     "node": "anomaly_spatial_rift_LOD0",
+     "tris": 11288,
+     "verts": 7014
+    },
+    {
+     "node": "anomaly_spatial_rift_LOD1",
+     "tris": 5628,
+     "verts": 3792
+    },
+    {
+     "node": "anomaly_spatial_rift_LOD2",
+     "tris": 2038,
+     "verts": 1513
+    }
+   ],
+   "collision": {
+    "kind": "1 convex hulls",
+    "nodes_suffix": "-convcolonly",
+    "groups": {
+     "body": 20
+    }
+   },
+   "textures": {
+    "size": 1024,
+    "embedded": true,
+    "texel_density_px_per_m": 2.5
+   },
+   "uv": {
+    "islands": 76,
+    "overlapping_pairs": 0,
+    "texel_density_px_per_m": 2.5
+   },
+   "manifold": {
+    "edges": 16932,
+    "open_edges": 0,
+    "nonmanifold_edges": 0,
+    "degenerate_tris": 0
+   },
+   "budget": {
+    "class_range_tris": [
+     6000,
+     16000
+    ],
+    "lod0_pass": true
+   },
+   "note": null
+  },
+  {
+   "id": "cargo_pod_l",
+   "display_name": "Cargo Pod (L)",
+   "kind": "cargo_pod",
+   "category": "props",
+   "size_class": null,
+   "role": "large pod",
+   "livery": "neutral",
+   "file": "models/props/cargo_pod_l.glb",
+   "glb_bytes": 1239488,
+   "bounds_m_xyz": [
+    7.0,
+    3.47,
+    3.51
+   ],
+   "docking_axis": null,
+   "lods": [
+    {
+     "node": "cargo_pod_l",
+     "tris": 1174,
+     "verts": 774
+    }
+   ],
+   "collision": {
+    "kind": "1 convex hulls",
+    "nodes_suffix": "-convcolonly",
+    "groups": {
+     "body": 90
+    }
+   },
+   "textures": {
+    "size": 1024,
+    "embedded": true,
+    "texel_density_px_per_m": 72.4
+   },
+   "uv": {
+    "islands": 39,
+    "overlapping_pairs": 0,
+    "texel_density_px_per_m": 72.4
+   },
+   "manifold": {
+    "edges": 1761,
+    "open_edges": 0,
+    "nonmanifold_edges": 0,
+    "degenerate_tris": 0
+   },
+   "budget": {
+    "class_range_tris": [
+     400,
+     1900
+    ],
+    "lod0_pass": true
+   },
+   "note": null
+  },
+  {
+   "id": "cargo_pod_s",
+   "display_name": "Cargo Pod (S)",
+   "kind": "cargo_pod",
+   "category": "props",
+   "size_class": null,
+   "role": "standard small pod",
+   "livery": "neutral",
+   "file": "models/props/cargo_pod_s.glb",
+   "glb_bytes": 1212992,
+   "bounds_m_xyz": [
+    4.4,
+    2.26,
+    2.29
+   ],
+   "docking_axis": null,
+   "lods": [
+    {
+     "node": "cargo_pod_s",
+     "tris": 1208,
+     "verts": 756
+    }
+   ],
+   "collision": {
+    "kind": "1 convex hulls",
+    "nodes_suffix": "-convcolonly",
+    "groups": {
+     "body": 88
+    }
+   },
+   "textures": {
+    "size": 1024,
+    "embedded": true,
+    "texel_density_px_per_m": 119.1
+   },
+   "uv": {
+    "islands": 27,
+    "overlapping_pairs": 0,
+    "texel_density_px_per_m": 119.1
+   },
+   "manifold": {
+    "edges": 1812,
+    "open_edges": 0,
+    "nonmanifold_edges": 0,
+    "degenerate_tris": 0
+   },
+   "budget": {
+    "class_range_tris": [
+     400,
+     1900
+    ],
+    "lod0_pass": true
+   },
+   "note": null
+  },
+  {
+   "id": "cargo_pod_sealed",
+   "display_name": "Cargo Pod (sealed)",
+   "kind": "cargo_pod",
+   "category": "props",
+   "size_class": null,
+   "role": "hazard-sealed pod",
+   "livery": "neutral",
+   "file": "models/props/cargo_pod_sealed.glb",
+   "glb_bytes": 1123964,
+   "bounds_m_xyz": [
+    6.0,
+    2.95,
+    2.71
+   ],
+   "docking_axis": null,
+   "lods": [
+    {
+     "node": "cargo_pod_sealed",
+     "tris": 1192,
+     "verts": 737
+    }
+   ],
+   "collision": {
+    "kind": "1 convex hulls",
+    "nodes_suffix": "-convcolonly",
+    "groups": {
+     "body": 118
+    }
+   },
+   "textures": {
+    "size": 1024,
+    "embedded": true,
+    "texel_density_px_per_m": 118.8
+   },
+   "uv": {
+    "islands": 21,
+    "overlapping_pairs": 0,
+    "texel_density_px_per_m": 118.8
+   },
+   "manifold": {
+    "edges": 1788,
+    "open_edges": 0,
+    "nonmanifold_edges": 0,
+    "degenerate_tris": 0
+   },
+   "budget": {
+    "class_range_tris": [
+     400,
+     1900
+    ],
+    "lod0_pass": true
+   },
+   "note": null
+  },
+  {
+   "id": "civilian_fabricator",
+   "display_name": "Civilian Fabricator",
+   "kind": "npc_ship",
+   "category": "ships",
+   "size_class": "M",
+   "role": "mobile fabricator with gantry arms",
+   "livery": "neutral",
+   "file": "models/ships/civilian_fabricator.glb",
+   "glb_bytes": 2242892,
+   "bounds_m_xyz": [
+    36.0,
+    12.67,
+    14.65
+   ],
+   "docking_axis": null,
+   "lods": [
+    {
+     "node": "civilian_fabricator_LOD0",
+     "tris": 16312,
+     "verts": 9144
+    },
+    {
+     "node": "civilian_fabricator_LOD1",
+     "tris": 7658,
+     "verts": 4551
+    },
+    {
+     "node": "civilian_fabricator_LOD2",
+     "tris": 2604,
+     "verts": 1654
+    }
+   ],
+   "collision": {
+    "kind": "4 convex hulls",
+    "nodes_suffix": "-convcolonly",
+    "groups": {
+     "body": 118,
+     "bay": 12,
+     "e_r": 122,
+     "e_l": 122
+    }
+   },
+   "textures": {
+    "size": 1024,
+    "embedded": true,
+    "texel_density_px_per_m": 18.6
+   },
+   "uv": {
+    "islands": 66,
+    "overlapping_pairs": 0,
+    "texel_density_px_per_m": 18.6
+   },
+   "manifold": {
+    "edges": 24468,
+    "open_edges": 0,
+    "nonmanifold_edges": 0,
+    "degenerate_tris": 0
+   },
+   "budget": {
+    "class_range_tris": [
+     12000,
+     20000
+    ],
+    "lod0_pass": true
+   },
+   "note": null
+  },
+  {
+   "id": "civilian_miner",
+   "display_name": "Civilian Miner",
+   "kind": "npc_ship",
+   "category": "ships",
+   "size_class": "S",
+   "role": "small independent miner",
+   "livery": "freeholder",
+   "file": "models/ships/civilian_miner.glb",
+   "glb_bytes": 1662632,
+   "bounds_m_xyz": [
+    24.0,
+    4.42,
+    4.33
+   ],
+   "docking_axis": null,
+   "lods": [
+    {
+     "node": "civilian_miner_LOD0",
+     "tris": 11252,
+     "verts": 6330
+    },
+    {
+     "node": "civilian_miner_LOD1",
+     "tris": 5388,
+     "verts": 3201
+    },
+    {
+     "node": "civilian_miner_LOD2",
+     "tris": 2064,
+     "verts": 1336
+    }
+   ],
+   "collision": {
+    "kind": "4 convex hulls",
+    "nodes_suffix": "-convcolonly",
+    "groups": {
+     "body": 122,
+     "drill": 82,
+     "e_r": 122,
+     "e_l": 122
+    }
+   },
+   "textures": {
+    "size": 1024,
+    "embedded": true,
+    "texel_density_px_per_m": 42.8
+   },
+   "uv": {
+    "islands": 39,
+    "overlapping_pairs": 0,
+    "texel_density_px_per_m": 42.8
+   },
+   "manifold": {
+    "edges": 16878,
+    "open_edges": 0,
+    "nonmanifold_edges": 0,
+    "degenerate_tris": 0
+   },
+   "budget": {
+    "class_range_tris": [
+     8000,
+     14000
+    ],
+    "lod0_pass": true
+   },
+   "note": null
+  },
+  {
+   "id": "civilian_trader",
+   "display_name": "Civilian Trader",
+   "kind": "npc_ship",
+   "category": "ships",
+   "size_class": "M",
+   "role": "merchant trader with cargo block",
+   "livery": "neutral",
+   "file": "models/ships/civilian_trader.glb",
+   "glb_bytes": 2177844,
+   "bounds_m_xyz": [
+    36.0,
+    5.67,
+    9.07
+   ],
+   "docking_axis": null,
+   "lods": [
+    {
+     "node": "civilian_trader_LOD0",
+     "tris": 16368,
+     "verts": 8974
+    },
+    {
+     "node": "civilian_trader_LOD1",
+     "tris": 7614,
+     "verts": 4372
+    },
+    {
+     "node": "civilian_trader_LOD2",
+     "tris": 2932,
+     "verts": 1794
+    }
+   ],
+   "collision": {
+    "kind": "4 convex hulls",
+    "nodes_suffix": "-convcolonly",
+    "groups": {
+     "body": 120,
+     "cargo": 12,
+     "e_r": 120,
+     "e_l": 120
+    }
+   },
+   "textures": {
+    "size": 1024,
+    "embedded": true,
+    "texel_density_px_per_m": 27.0
+   },
+   "uv": {
+    "islands": 42,
+    "overlapping_pairs": 0,
+    "texel_density_px_per_m": 27.0
+   },
+   "manifold": {
+    "edges": 24552,
+    "open_edges": 0,
+    "nonmanifold_edges": 0,
+    "degenerate_tris": 0
+   },
+   "budget": {
+    "class_range_tris": [
+     12000,
+     20000
+    ],
+    "lod0_pass": true
+   },
+   "note": null
+  },
+  {
+   "id": "claim_beacon",
+   "display_name": "Claim Beacon",
+   "kind": "claim_beacon",
+   "category": "props",
+   "size_class": null,
+   "role": "deployable claim marker",
+   "livery": "neutral",
+   "file": "models/props/claim_beacon.glb",
+   "glb_bytes": 1120456,
+   "bounds_m_xyz": [
+    1.18,
+    8.0,
+    6.01
+   ],
+   "docking_axis": null,
+   "lods": [
+    {
+     "node": "claim_beacon",
+     "tris": 1182,
+     "verts": 879
+    }
+   ],
+   "collision": {
+    "kind": "1 convex hulls",
+    "nodes_suffix": "-convcolonly",
+    "groups": {
+     "body": 74
+    }
+   },
+   "textures": {
+    "size": 1024,
+    "embedded": true,
+    "texel_density_px_per_m": 138.8
+   },
+   "uv": {
+    "islands": 57,
+    "overlapping_pairs": 0,
+    "texel_density_px_per_m": 138.8
+   },
+   "manifold": {
+    "edges": 1773,
+    "open_edges": 0,
+    "nonmanifold_edges": 0,
+    "degenerate_tris": 0
+   },
+   "budget": {
+    "class_range_tris": [
+     400,
+     1900
+    ],
+    "lod0_pass": true
+   },
+   "note": null
+  },
+  {
+   "id": "concord_escort",
+   "display_name": "Concord Escort",
+   "kind": "npc_ship",
+   "category": "ships",
+   "size_class": "M",
+   "role": "concord escort corvette",
+   "livery": "concord",
+   "file": "models/ships/concord_escort.glb",
+   "glb_bytes": 2023908,
+   "bounds_m_xyz": [
+    36.0,
+    8.77,
+    17.4
+   ],
+   "docking_axis": null,
+   "lods": [
+    {
+     "node": "concord_escort_LOD0",
+     "tris": 16302,
+     "verts": 9249
+    },
+    {
+     "node": "concord_escort_LOD1",
+     "tris": 7594,
+     "verts": 4603
+    },
+    {
+     "node": "concord_escort_LOD2",
+     "tris": 2942,
+     "verts": 1886
+    }
+   ],
+   "collision": {
+    "kind": "6 convex hulls",
+    "nodes_suffix": "-convcolonly",
+    "groups": {
+     "body": 122,
+     "wing_r": 100,
+     "ea_r": 122,
+     "wing_l": 90,
+     "ea_l": 122,
+     "ec": 122
+    }
+   },
+   "textures": {
+    "size": 1024,
+    "embedded": true,
+    "texel_density_px_per_m": 21.7
+   },
+   "uv": {
+    "islands": 87,
+    "overlapping_pairs": 0,
+    "texel_density_px_per_m": 21.7
+   },
+   "manifold": {
+    "edges": 24453,
+    "open_edges": 0,
+    "nonmanifold_edges": 0,
+    "degenerate_tris": 0
+   },
+   "budget": {
+    "class_range_tris": [
+     12000,
+     20000
+    ],
+    "lod0_pass": true
+   },
+   "note": null
+  },
+  {
+   "id": "concord_patrol",
+   "display_name": "Concord Patrol",
+   "kind": "npc_ship",
+   "category": "ships",
+   "size_class": "S",
+   "role": "concord patrol craft",
+   "livery": "concord",
+   "file": "models/ships/concord_patrol.glb",
+   "glb_bytes": 1537080,
+   "bounds_m_xyz": [
+    24.0,
+    4.68,
+    11.23
+   ],
+   "docking_axis": null,
+   "lods": [
+    {
+     "node": "concord_patrol_LOD0",
+     "tris": 11210,
+     "verts": 6379
+    },
+    {
+     "node": "concord_patrol_LOD1",
+     "tris": 5234,
+     "verts": 3161
+    },
+    {
+     "node": "concord_patrol_LOD2",
+     "tris": 2034,
+     "verts": 1326
+    }
+   ],
+   "collision": {
+    "kind": "5 convex hulls",
+    "nodes_suffix": "-convcolonly",
+    "groups": {
+     "body": 122,
+     "wing_r": 88,
+     "e_r": 122,
+     "wing_l": 86,
+     "e_l": 122
+    }
+   },
+   "textures": {
+    "size": 1024,
+    "embedded": true,
+    "texel_density_px_per_m": 34.4
+   },
+   "uv": {
+    "islands": 39,
+    "overlapping_pairs": 0,
+    "texel_density_px_per_m": 34.4
+   },
+   "manifold": {
+    "edges": 16815,
+    "open_edges": 0,
+    "nonmanifold_edges": 0,
+    "degenerate_tris": 0
+   },
+   "budget": {
+    "class_range_tris": [
+     8000,
+     14000
+    ],
+    "lod0_pass": true
+   },
+   "note": null
+  },
+  {
+   "id": "debris_chunk",
+   "display_name": "Debris Chunk",
+   "kind": "debris",
+   "category": "debris",
+   "size_class": null,
+   "role": "small debris",
+   "livery": "pirate",
+   "file": "models/debris/debris_chunk.glb",
+   "glb_bytes": 339596,
+   "bounds_m_xyz": [
+    4.4,
+    2.72,
+    3.78
+   ],
+   "docking_axis": null,
+   "lods": [
+    {
+     "node": "debris_chunk",
+     "tris": 1152,
+     "verts": 675
+    }
+   ],
+   "collision": {
+    "kind": "1 convex hulls",
+    "nodes_suffix": "-convcolonly",
+    "groups": {
+     "body": 122
+    }
+   },
+   "textures": {
+    "size": 512,
+    "embedded": true,
+    "texel_density_px_per_m": 60.0
+   },
+   "uv": {
+    "islands": 9,
+    "overlapping_pairs": 0,
+    "texel_density_px_per_m": 60.0
+   },
+   "manifold": {
+    "edges": 1728,
+    "open_edges": 0,
+    "nonmanifold_edges": 0,
+    "degenerate_tris": 0
+   },
+   "budget": {
+    "class_range_tris": [
+     300,
+     1900
+    ],
+    "lod0_pass": true
+   },
+   "note": null
+  },
+  {
+   "id": "debris_panel",
+   "display_name": "Debris Panel",
+   "kind": "debris",
+   "category": "debris",
+   "size_class": null,
+   "role": "small debris",
+   "livery": "syndicate",
+   "file": "models/debris/debris_panel.glb",
+   "glb_bytes": 438596,
+   "bounds_m_xyz": [
+    5.2,
+    0.38,
+    2.4
+   ],
+   "docking_axis": null,
+   "lods": [
+    {
+     "node": "debris_panel",
+     "tris": 1180,
+     "verts": 713
+    }
+   ],
+   "collision": {
+    "kind": "1 convex hulls",
+    "nodes_suffix": "-convcolonly",
+    "groups": {
+     "body": 72
+    }
+   },
+   "textures": {
+    "size": 512,
+    "embedded": true,
+    "texel_density_px_per_m": 84.2
+   },
+   "uv": {
+    "islands": 15,
+    "overlapping_pairs": 0,
+    "texel_density_px_per_m": 84.2
+   },
+   "manifold": {
+    "edges": 1770,
+    "open_edges": 0,
+    "nonmanifold_edges": 0,
+    "degenerate_tris": 0
+   },
+   "budget": {
+    "class_range_tris": [
+     300,
+     1900
+    ],
+    "lod0_pass": true
+   },
+   "note": null
+  },
+  {
+   "id": "debris_plate",
+   "display_name": "Debris Plate",
+   "kind": "debris",
+   "category": "debris",
+   "size_class": null,
+   "role": "small debris",
+   "livery": "concord",
+   "file": "models/debris/debris_plate.glb",
+   "glb_bytes": 349272,
+   "bounds_m_xyz": [
+    4.0,
+    0.53,
+    2.66
+   ],
+   "docking_axis": null,
+   "lods": [
+    {
+     "node": "debris_plate",
+     "tris": 1128,
+     "verts": 712
+    }
+   ],
+   "collision": {
+    "kind": "1 convex hulls",
+    "nodes_suffix": "-convcolonly",
+    "groups": {
+     "body": 12
+    }
+   },
+   "textures": {
+    "size": 512,
+    "embedded": true,
+    "texel_density_px_per_m": 68.0
+   },
+   "uv": {
+    "islands": 21,
+    "overlapping_pairs": 0,
+    "texel_density_px_per_m": 68.0
+   },
+   "manifold": {
+    "edges": 1692,
+    "open_edges": 0,
+    "nonmanifold_edges": 0,
+    "degenerate_tris": 0
+   },
+   "budget": {
+    "class_range_tris": [
+     300,
+     1900
+    ],
+    "lod0_pass": true
+   },
+   "note": null
+  },
+  {
+   "id": "debris_strut",
+   "display_name": "Debris Strut",
+   "kind": "debris",
+   "category": "debris",
+   "size_class": null,
+   "role": "small debris",
+   "livery": "neutral",
+   "file": "models/debris/debris_strut.glb",
+   "glb_bytes": 274340,
+   "bounds_m_xyz": [
+    7.0,
+    1.2,
+    1.2
+   ],
+   "docking_axis": null,
+   "lods": [
+    {
+     "node": "debris_strut",
+     "tris": 1128,
+     "verts": 712
+    }
+   ],
+   "collision": {
+    "kind": "1 convex hulls",
+    "nodes_suffix": "-convcolonly",
+    "groups": {
+     "body": 12
+    }
+   },
+   "textures": {
+    "size": 512,
+    "embedded": true,
+    "texel_density_px_per_m": 60.0
+   },
+   "uv": {
+    "islands": 21,
+    "overlapping_pairs": 0,
+    "texel_density_px_per_m": 60.0
+   },
+   "manifold": {
+    "edges": 1692,
+    "open_edges": 0,
+    "nonmanifold_edges": 0,
+    "degenerate_tris": 0
+   },
+   "budget": {
+    "class_range_tris": [
+     300,
+     1900
+    ],
+    "lod0_pass": true
+   },
+   "note": null
+  },
+  {
+   "id": "debris_tank",
+   "display_name": "Debris Tank",
+   "kind": "debris",
+   "category": "debris",
+   "size_class": null,
+   "role": "small debris",
+   "livery": "freeholder",
+   "file": "models/debris/debris_tank.glb",
+   "glb_bytes": 357084,
+   "bounds_m_xyz": [
+    3.6,
+    1.89,
+    1.89
+   ],
+   "docking_axis": null,
+   "lods": [
+    {
+     "node": "debris_tank",
+     "tris": 1168,
+     "verts": 689
+    }
+   ],
+   "collision": {
+    "kind": "1 convex hulls",
+    "nodes_suffix": "-convcolonly",
+    "groups": {
+     "body": 116
+    }
+   },
+   "textures": {
+    "size": 512,
+    "embedded": true,
+    "texel_density_px_per_m": 89.8
+   },
+   "uv": {
+    "islands": 9,
+    "overlapping_pairs": 0,
+    "texel_density_px_per_m": 89.8
+   },
+   "manifold": {
+    "edges": 1752,
+    "open_edges": 0,
+    "nonmanifold_edges": 0,
+    "degenerate_tris": 0
+   },
+   "budget": {
+    "class_range_tris": [
+     300,
+     1900
+    ],
+    "lod0_pass": true
+   },
+   "note": null
+  },
+  {
+   "id": "freeholder_escort",
+   "display_name": "Freeholder Escort",
+   "kind": "npc_ship",
+   "category": "ships",
+   "size_class": "M",
+   "role": "freeholder escort corvette",
+   "livery": "freeholder",
+   "file": "models/ships/freeholder_escort.glb",
+   "glb_bytes": 2054004,
+   "bounds_m_xyz": [
+    36.0,
+    8.77,
+    16.06
+   ],
+   "docking_axis": null,
+   "lods": [
+    {
+     "node": "freeholder_escort_LOD0",
+     "tris": 16302,
+     "verts": 9249
+    },
+    {
+     "node": "freeholder_escort_LOD1",
+     "tris": 7594,
+     "verts": 4603
+    },
+    {
+     "node": "freeholder_escort_LOD2",
+     "tris": 2942,
+     "verts": 1886
+    }
+   ],
+   "collision": {
+    "kind": "6 convex hulls",
+    "nodes_suffix": "-convcolonly",
+    "groups": {
+     "body": 120,
+     "wing_r": 114,
+     "ea_r": 122,
+     "wing_l": 114,
+     "ea_l": 122,
+     "ec": 122
+    }
+   },
+   "textures": {
+    "size": 1024,
+    "embedded": true,
+    "texel_density_px_per_m": 21.5
+   },
+   "uv": {
+    "islands": 87,
+    "overlapping_pairs": 0,
+    "texel_density_px_per_m": 21.5
+   },
+   "manifold": {
+    "edges": 24453,
+    "open_edges": 0,
+    "nonmanifold_edges": 0,
+    "degenerate_tris": 0
+   },
+   "budget": {
+    "class_range_tris": [
+     12000,
+     20000
+    ],
+    "lod0_pass": true
+   },
+   "note": null
+  },
+  {
+   "id": "freeholder_patrol",
+   "display_name": "Freeholder Patrol",
+   "kind": "npc_ship",
+   "category": "ships",
+   "size_class": "S",
+   "role": "freeholder patrol craft",
+   "livery": "freeholder",
+   "file": "models/ships/freeholder_patrol.glb",
+   "glb_bytes": 1497956,
+   "bounds_m_xyz": [
+    24.0,
+    4.68,
+    10.21
+   ],
+   "docking_axis": null,
+   "lods": [
+    {
+     "node": "freeholder_patrol_LOD0",
+     "tris": 11210,
+     "verts": 6379
+    },
+    {
+     "node": "freeholder_patrol_LOD1",
+     "tris": 5234,
+     "verts": 3161
+    },
+    {
+     "node": "freeholder_patrol_LOD2",
+     "tris": 2034,
+     "verts": 1326
+    }
+   ],
+   "collision": {
+    "kind": "5 convex hulls",
+    "nodes_suffix": "-convcolonly",
+    "groups": {
+     "body": 114,
+     "wing_r": 114,
+     "e_r": 122,
+     "wing_l": 114,
+     "e_l": 122
+    }
+   },
+   "textures": {
+    "size": 1024,
+    "embedded": true,
+    "texel_density_px_per_m": 32.8
+   },
+   "uv": {
+    "islands": 39,
+    "overlapping_pairs": 0,
+    "texel_density_px_per_m": 32.8
+   },
+   "manifold": {
+    "edges": 16815,
+    "open_edges": 0,
+    "nonmanifold_edges": 0,
+    "degenerate_tris": 0
+   },
+   "budget": {
+    "class_range_tris": [
+     8000,
+     14000
+    ],
+    "lod0_pass": true
+   },
+   "note": null
+  },
+  {
+   "id": "jump_gate",
+   "display_name": "Jump Gate",
+   "kind": "jump_gate",
+   "category": "structures",
+   "size_class": null,
+   "role": "twin-ring jump gate, fly-through",
+   "livery": "neutral",
+   "file": "models/structures/jump_gate.glb",
+   "glb_bytes": 3630516,
+   "bounds_m_xyz": [
+    78.26,
+    300.0,
+    300.0
+   ],
+   "docking_axis": "+X",
+   "lods": [
+    {
+     "node": "jump_gate_LOD0",
+     "tris": 32922,
+     "verts": 17829
+    },
+    {
+     "node": "jump_gate_LOD1",
+     "tris": 15144,
+     "verts": 8400
+    },
+    {
+     "node": "jump_gate_LOD2",
+     "tris": 5872,
+     "verts": 3560
+    }
+   ],
+   "collision": {
+    "kind": "17 convex hulls",
+    "nodes_suffix": "-convcolonly",
+    "groups": {
+     "ring0": 58,
+     "ring1": 56,
+     "ring2": 56,
+     "ring3": 56,
+     "ring4": 56,
+     "ring5": 58,
+     "ring6": 56,
+     "ring7": 58,
+     "ring20": 54,
+     "ring21": 58,
+     "ring22": 54,
+     "ring23": 54,
+     "ring24": 52,
+     "ring25": 54,
+     "ring26": 54,
+     "ring27": 52,
+     "body": 44
+    }
+   },
+   "textures": {
+    "size": 2048,
+    "embedded": true,
+    "texel_density_px_per_m": 2.5
+   },
+   "uv": {
+    "islands": 197,
+    "overlapping_pairs": 0,
+    "texel_density_px_per_m": 2.5
+   },
+   "manifold": {
+    "edges": 49383,
+    "open_edges": 0,
+    "nonmanifold_edges": 0,
+    "degenerate_tris": 0
+   },
+   "budget": {
+    "class_range_tris": [
+     25000,
+     40000
+    ],
+    "lod0_pass": true
+   },
+   "note": "tri budget not in brief; chosen by art partner; ring collision is 8 sector hulls per ring"
+  },
+  {
+   "id": "logistics_hauler",
+   "display_name": "Logistics Hauler",
+   "kind": "npc_ship",
+   "category": "ships",
+   "size_class": "M",
+   "role": "automated logistics container hauler",
+   "livery": "neutral",
+   "file": "models/ships/logistics_hauler.glb",
+   "glb_bytes": 2122876,
+   "bounds_m_xyz": [
+    36.0,
+    4.68,
+    6.11
+   ],
+   "docking_axis": null,
+   "lods": [
+    {
+     "node": "logistics_hauler_LOD0",
+     "tris": 16248,
+     "verts": 9284
+    },
+    {
+     "node": "logistics_hauler_LOD1",
+     "tris": 7544,
+     "verts": 4640
+    },
+    {
+     "node": "logistics_hauler_LOD2",
+     "tris": 2860,
+     "verts": 1928
+    }
+   ],
+   "collision": {
+    "kind": "8 convex hulls",
+    "nodes_suffix": "-convcolonly",
+    "groups": {
+     "body": 12,
+     "cr0": 12,
+     "cr1": 12,
+     "cr2": 12,
+     "er0": 122,
+     "er1": 122,
+     "el0": 122,
+     "el1": 122
+    }
+   },
+   "textures": {
+    "size": 1024,
+    "embedded": true,
+    "texel_density_px_per_m": 20.9
+   },
+   "uv": {
+    "islands": 96,
+    "overlapping_pairs": 0,
+    "texel_density_px_per_m": 20.9
+   },
+   "manifold": {
+    "edges": 24372,
+    "open_edges": 0,
+    "nonmanifold_edges": 0,
+    "degenerate_tris": 0
+   },
+   "budget": {
+    "class_range_tris": [
+     12000,
+     20000
+    ],
+    "lod0_pass": true
+   },
+   "note": null
+  },
+  {
+   "id": "mining_platform",
+   "display_name": "Mining Platform",
+   "kind": "mining_platform",
+   "category": "structures",
+   "size_class": null,
+   "role": "drilling platform with silos",
+   "livery": "freeholder",
+   "file": "models/structures/mining_platform.glb",
+   "glb_bytes": 5501176,
+   "bounds_m_xyz": [
+    192.01,
+    174.77,
+    220.0
+   ],
+   "docking_axis": "+X",
+   "lods": [
+    {
+     "node": "mining_platform_LOD0",
+     "tris": 26444,
+     "verts": 14683
+    },
+    {
+     "node": "mining_platform_LOD1",
+     "tris": 12452,
+     "verts": 7259
+    },
+    {
+     "node": "mining_platform_LOD2",
+     "tris": 3032,
+     "verts": 1957
+    }
+   ],
+   "collision": {
+    "kind": "4 convex hulls",
+    "nodes_suffix": "-convcolonly",
+    "groups": {
+     "body": 16,
+     "silo0": 124,
+     "silo1": 124,
+     "silo2": 124
+    }
+   },
+   "textures": {
+    "size": 2048,
+    "embedded": true,
+    "texel_density_px_per_m": 5.9
+   },
+   "uv": {
+    "islands": 63,
+    "overlapping_pairs": 0,
+    "texel_density_px_per_m": 5.9
+   },
+   "manifold": {
+    "edges": 39666,
+    "open_edges": 0,
+    "nonmanifold_edges": 0,
+    "degenerate_tris": 0
+   },
+   "budget": {
+    "class_range_tris": [
+     20000,
+     32000
+    ],
+    "lod0_pass": true
+   },
+   "note": "tri budget not in brief; chosen by art partner"
+  },
+  {
+   "id": "outpost",
+   "display_name": "Outpost",
+   "kind": "outpost",
+   "category": "structures",
+   "size_class": null,
+   "role": "small frontier outpost",
+   "livery": "freeholder",
+   "file": "models/structures/outpost.glb",
+   "glb_bytes": 5881348,
+   "bounds_m_xyz": [
+    82.5,
+    64.45,
+    90.0
+   ],
+   "docking_axis": "+X",
+   "lods": [
+    {
+     "node": "outpost_LOD0",
+     "tris": 20400,
+     "verts": 11049
+    },
+    {
+     "node": "outpost_LOD1",
+     "tris": 9426,
+     "verts": 5259
+    },
+    {
+     "node": "outpost_LOD2",
+     "tris": 3756,
+     "verts": 2270
+    }
+   ],
+   "collision": {
+    "kind": "3 convex hulls",
+    "nodes_suffix": "-convcolonly",
+    "groups": {
+     "body": 56,
+     "mod1": 120,
+     "mod-1": 122
+    }
+   },
+   "textures": {
+    "size": 2048,
+    "embedded": true,
+    "texel_density_px_per_m": 10.3
+   },
+   "uv": {
+    "islands": 90,
+    "overlapping_pairs": 0,
+    "texel_density_px_per_m": 10.3
+   },
+   "manifold": {
+    "edges": 30600,
+    "open_edges": 0,
+    "nonmanifold_edges": 0,
+    "degenerate_tris": 0
+   },
+   "budget": {
+    "class_range_tris": [
+     15000,
+     25000
+    ],
+    "lod0_pass": true
+   },
+   "note": "tri budget not in brief; chosen by art partner"
+  },
+  {
+   "id": "pirate_l",
+   "display_name": "Pirate Cruiser (L)",
+   "kind": "npc_ship",
+   "category": "ships",
+   "size_class": "L",
+   "role": "pirate kit L: raider cruiser with hangar and ram",
+   "livery": "pirate",
+   "file": "models/ships/pirate_l.glb",
+   "glb_bytes": 2993884,
+   "bounds_m_xyz": [
+    52.5,
+    11.75,
+    17.35
+   ],
+   "docking_axis": null,
+   "lods": [
+    {
+     "node": "pirate_l_LOD0",
+     "tris": 26306,
+     "verts": 14804
+    },
+    {
+     "node": "pirate_l_LOD1",
+     "tris": 12652,
+     "verts": 7613
+    },
+    {
+     "node": "pirate_l_LOD2",
+     "tris": 4800,
+     "verts": 2955
+    }
+   ],
+   "collision": {
+    "kind": "7 convex hulls",
+    "nodes_suffix": "-convcolonly",
+    "groups": {
+     "body": 122,
+     "sp_r": 12,
+     "ea_r": 120,
+     "eb_r": 122,
+     "sp_l": 12,
+     "ea_l": 120,
+     "eb_l": 122
+    }
+   },
+   "textures": {
+    "size": 1024,
+    "embedded": true,
+    "texel_density_px_per_m": 14.0
+   },
+   "uv": {
+    "islands": 192,
+    "overlapping_pairs": 0,
+    "texel_density_px_per_m": 14.0
+   },
+   "manifold": {
+    "edges": 39459,
+    "open_edges": 0,
+    "nonmanifold_edges": 0,
+    "degenerate_tris": 0
+   },
+   "budget": {
+    "class_range_tris": [
+     20000,
+     32000
+    ],
+    "lod0_pass": true
+   },
+   "note": null
+  },
+  {
+   "id": "pirate_m",
+   "display_name": "Pirate Gunboat (M)",
+   "kind": "npc_ship",
+   "category": "ships",
+   "size_class": "M",
+   "role": "pirate kit M: gunboat with side pods",
+   "livery": "pirate",
+   "file": "models/ships/pirate_m.glb",
+   "glb_bytes": 2125172,
+   "bounds_m_xyz": [
+    36.0,
+    6.73,
+    13.01
+   ],
+   "docking_axis": null,
+   "lods": [
+    {
+     "node": "pirate_m_LOD0",
+     "tris": 16362,
+     "verts": 9245
+    },
+    {
+     "node": "pirate_m_LOD1",
+     "tris": 7598,
+     "verts": 4536
+    },
+    {
+     "node": "pirate_m_LOD2",
+     "tris": 2980,
+     "verts": 1899
+    }
+   ],
+   "collision": {
+    "kind": "6 convex hulls",
+    "nodes_suffix": "-convcolonly",
+    "groups": {
+     "body": 114,
+     "pod_r": 12,
+     "e_r": 122,
+     "pod_l": 12,
+     "e_l": 122,
+     "e_c": 122
+    }
+   },
+   "textures": {
+    "size": 1024,
+    "embedded": true,
+    "texel_density_px_per_m": 22.2
+   },
+   "uv": {
+    "islands": 72,
+    "overlapping_pairs": 0,
+    "texel_density_px_per_m": 22.2
+   },
+   "manifold": {
+    "edges": 24543,
+    "open_edges": 0,
+    "nonmanifold_edges": 0,
+    "degenerate_tris": 0
+   },
+   "budget": {
+    "class_range_tris": [
+     12000,
+     20000
+    ],
+    "lod0_pass": true
+   },
+   "note": null
+  },
+  {
+   "id": "pirate_s",
+   "display_name": "Pirate Raider (S)",
+   "kind": "npc_ship",
+   "category": "ships",
+   "size_class": "S",
+   "role": "pirate kit S: fast raider",
+   "livery": "pirate",
+   "file": "models/ships/pirate_s.glb",
+   "glb_bytes": 1718588,
+   "bounds_m_xyz": [
+    24.0,
+    2.72,
+    9.94
+   ],
+   "docking_axis": null,
+   "lods": [
+    {
+     "node": "pirate_s_LOD0",
+     "tris": 11288,
+     "verts": 6559
+    },
+    {
+     "node": "pirate_s_LOD1",
+     "tris": 5368,
+     "verts": 3332
+    },
+    {
+     "node": "pirate_s_LOD2",
+     "tris": 2036,
+     "verts": 1367
+    }
+   ],
+   "collision": {
+    "kind": "6 convex hulls",
+    "nodes_suffix": "-convcolonly",
+    "groups": {
+     "body": 124,
+     "wing_r": 112,
+     "wing_l": 104,
+     "e_c": 122,
+     "e_l": 122,
+     "e_r": 122
+    }
+   },
+   "textures": {
+    "size": 1024,
+    "embedded": true,
+    "texel_density_px_per_m": 40.5
+   },
+   "uv": {
+    "islands": 51,
+    "overlapping_pairs": 0,
+    "texel_density_px_per_m": 40.5
+   },
+   "manifold": {
+    "edges": 16932,
+    "open_edges": 0,
+    "nonmanifold_edges": 0,
+    "degenerate_tris": 0
+   },
+   "budget": {
+    "class_range_tris": [
+     8000,
+     14000
+    ],
+    "lod0_pass": true
+   },
+   "note": null
+  },
+  {
+   "id": "pirate_xl",
+   "display_name": "Pirate Mothership (XL)",
+   "kind": "npc_ship",
+   "category": "ships",
+   "size_class": "XL",
+   "role": "pirate kit XL: scavenged container mothership",
+   "livery": "pirate",
+   "file": "models/ships/pirate_xl.glb",
+   "glb_bytes": 4119480,
+   "bounds_m_xyz": [
+    75.0,
+    31.5,
+    36.42
+   ],
+   "docking_axis": null,
+   "lods": [
+    {
+     "node": "pirate_xl_LOD0",
+     "tris": 39740,
+     "verts": 22221
+    },
+    {
+     "node": "pirate_xl_LOD1",
+     "tris": 18358,
+     "verts": 11015
+    },
+    {
+     "node": "pirate_xl_LOD2",
+     "tris": 7066,
+     "verts": 4275
+    }
+   ],
+   "collision": {
+    "kind": "9 convex hulls",
+    "nodes_suffix": "-convcolonly",
+    "groups": {
+     "body": 122,
+     "spinal": 64,
+     "cn_r": 12,
+     "ea_r": 120,
+     "eb_r": 120,
+     "cn_l": 12,
+     "ea_l": 120,
+     "eb_l": 120,
+     "ec": 120
+    }
+   },
+   "textures": {
+    "size": 1024,
+    "embedded": true,
+    "texel_density_px_per_m": 6.3
+   },
+   "uv": {
+    "islands": 282,
+    "overlapping_pairs": 0,
+    "texel_density_px_per_m": 6.3
+   },
+   "manifold": {
+    "edges": 59610,
+    "open_edges": 0,
+    "nonmanifold_edges": 0,
+    "degenerate_tris": 0
+   },
+   "budget": {
+    "class_range_tris": [
+     30000,
+     48000
+    ],
+    "lod0_pass": true
+   },
+   "note": null
+  },
+  {
+   "id": "station_bastion",
+   "display_name": "Bastion Station",
+   "kind": "station",
+   "category": "stations",
+   "size_class": null,
+   "role": "armoured military station",
+   "livery": "concord",
+   "file": "models/stations/station_bastion.glb",
+   "glb_bytes": 6887236,
+   "bounds_m_xyz": [
+    420.0,
+    233.92,
+    233.92
+   ],
+   "docking_axis": "+X",
+   "lods": [
+    {
+     "node": "station_bastion_LOD0",
+     "tris": 51982,
+     "verts": 27397
+    },
+    {
+     "node": "station_bastion_LOD1",
+     "tris": 24060,
+     "verts": 12870
+    },
+    {
+     "node": "station_bastion_LOD2",
+     "tris": 9216,
+     "verts": 4992
+    }
+   ],
+   "collision": {
+    "kind": "9 convex hulls",
+    "nodes_suffix": "-convcolonly",
+    "groups": {
+     "body": 46,
+     "ring0": 62,
+     "ring1": 62,
+     "ring2": 62,
+     "ring3": 62,
+     "ring4": 62,
+     "ring5": 62,
+     "ring6": 62,
+     "ring7": 62
+    }
+   },
+   "textures": {
+    "size": 2048,
+    "embedded": true,
+    "texel_density_px_per_m": 2.8
+   },
+   "uv": {
+    "islands": 256,
+    "overlapping_pairs": 0,
+    "texel_density_px_per_m": 2.8
+   },
+   "manifold": {
+    "edges": 77973,
+    "open_edges": 0,
+    "nonmanifold_edges": 0,
+    "degenerate_tris": 0
+   },
+   "budget": {
+    "class_range_tris": [
+     30000,
+     70000
+    ],
+    "lod0_pass": true
+   },
+   "note": null
+  },
+  {
+   "id": "station_habitat",
+   "display_name": "Habitat Station",
+   "kind": "station",
+   "category": "stations",
+   "size_class": null,
+   "role": "rotating habitat ring",
+   "livery": "neutral",
+   "file": "models/stations/station_habitat.glb",
+   "glb_bytes": 4671464,
+   "bounds_m_xyz": [
+    450.0,
+    414.17,
+    414.17
+   ],
+   "docking_axis": "+X",
+   "lods": [
+    {
+     "node": "station_habitat_LOD0",
+     "tris": 51832,
+     "verts": 27546
+    },
+    {
+     "node": "station_habitat_LOD1",
+     "tris": 24120,
+     "verts": 12834
+    },
+    {
+     "node": "station_habitat_LOD2",
+     "tris": 9016,
+     "verts": 4893
+    }
+   ],
+   "collision": {
+    "kind": "9 convex hulls",
+    "nodes_suffix": "-convcolonly",
+    "groups": {
+     "ring0": 62,
+     "ring1": 62,
+     "ring2": 62,
+     "ring3": 62,
+     "ring4": 60,
+     "ring5": 62,
+     "ring6": 62,
+     "ring7": 62,
+     "body": 28
+    }
+   },
+   "textures": {
+    "size": 2048,
+    "embedded": true,
+    "texel_density_px_per_m": 1.9
+   },
+   "uv": {
+    "islands": 328,
+    "overlapping_pairs": 0,
+    "texel_density_px_per_m": 1.9
+   },
+   "manifold": {
+    "edges": 77748,
+    "open_edges": 0,
+    "nonmanifold_edges": 0,
+    "degenerate_tris": 0
+   },
+   "budget": {
+    "class_range_tris": [
+     30000,
+     70000
+    ],
+    "lod0_pass": true
+   },
+   "note": null
+  },
+  {
+   "id": "station_refinery",
+   "display_name": "Refinery Station",
+   "kind": "station",
+   "category": "stations",
+   "size_class": null,
+   "role": "refinery: tanks, furnace, stacks",
+   "livery": "freeholder",
+   "file": "models/stations/station_refinery.glb",
+   "glb_bytes": 7312128,
+   "bounds_m_xyz": [
+    600.0,
+    340.01,
+    378.02
+   ],
+   "docking_axis": "+X",
+   "lods": [
+    {
+     "node": "station_refinery_LOD0",
+     "tris": 51832,
+     "verts": 27584
+    },
+    {
+     "node": "station_refinery_LOD1",
+     "tris": 24276,
+     "verts": 13363
+    },
+    {
+     "node": "station_refinery_LOD2",
+     "tris": 8824,
+     "verts": 4988
+    }
+   ],
+   "collision": {
+    "kind": "5 convex hulls",
+    "nodes_suffix": "-convcolonly",
+    "groups": {
+     "tank0": 118,
+     "tank1": 120,
+     "tank2": 122,
+     "furnace": 124,
+     "body": 32
+    }
+   },
+   "textures": {
+    "size": 2048,
+    "embedded": true,
+    "texel_density_px_per_m": 2.0
+   },
+   "uv": {
+    "islands": 114,
+    "overlapping_pairs": 0,
+    "texel_density_px_per_m": 2.0
+   },
+   "manifold": {
+    "edges": 77748,
+    "open_edges": 0,
+    "nonmanifold_edges": 0,
+    "degenerate_tris": 0
+   },
+   "budget": {
+    "class_range_tris": [
+     30000,
+     70000
+    ],
+    "lod0_pass": true
+   },
+   "note": null
+  },
+  {
+   "id": "station_research",
+   "display_name": "Research Station",
+   "kind": "station",
+   "category": "stations",
+   "size_class": null,
+   "role": "research lab sphere, dishes, ring",
+   "livery": "concord",
+   "file": "models/stations/station_research.glb",
+   "glb_bytes": 5028400,
+   "bounds_m_xyz": [
+    338.32,
+    192.44,
+    380.0
+   ],
+   "docking_axis": "+X",
+   "lods": [
+    {
+     "node": "station_research_LOD0",
+     "tris": 51896,
+     "verts": 27655
+    },
+    {
+     "node": "station_research_LOD1",
+     "tris": 23832,
+     "verts": 13173
+    },
+    {
+     "node": "station_research_LOD2",
+     "tris": 9246,
+     "verts": 5479
+    }
+   ],
+   "collision": {
+    "kind": "9 convex hulls",
+    "nodes_suffix": "-convcolonly",
+    "groups": {
+     "body": 58,
+     "ring0": 52,
+     "ring1": 52,
+     "ring2": 52,
+     "ring3": 52,
+     "ring4": 48,
+     "ring5": 52,
+     "ring6": 52,
+     "ring7": 52
+    }
+   },
+   "textures": {
+    "size": 2048,
+    "embedded": true,
+    "texel_density_px_per_m": 3.7
+   },
+   "uv": {
+    "islands": 112,
+    "overlapping_pairs": 0,
+    "texel_density_px_per_m": 3.7
+   },
+   "manifold": {
+    "edges": 77844,
+    "open_edges": 0,
+    "nonmanifold_edges": 0,
+    "degenerate_tris": 0
+   },
+   "budget": {
+    "class_range_tris": [
+     30000,
+     70000
+    ],
+    "lod0_pass": true
+   },
+   "note": null
+  },
+  {
+   "id": "station_shipyard",
+   "display_name": "Shipyard Station",
+   "kind": "station",
+   "category": "stations",
+   "size_class": null,
+   "role": "gantry shipyard with hull in cradle",
+   "livery": "neutral",
+   "file": "models/stations/station_shipyard.glb",
+   "glb_bytes": 8659716,
+   "bounds_m_xyz": [
+    700.0,
+    386.17,
+    382.67
+   ],
+   "docking_axis": "+X",
+   "lods": [
+    {
+     "node": "station_shipyard_LOD0",
+     "tris": 51804,
+     "verts": 27353
+    },
+    {
+     "node": "station_shipyard_LOD1",
+     "tris": 24342,
+     "verts": 13242
+    },
+    {
+     "node": "station_shipyard_LOD2",
+     "tris": 9372,
+     "verts": 5489
+    }
+   ],
+   "collision": {
+    "kind": "5 convex hulls",
+    "nodes_suffix": "-convcolonly",
+    "groups": {
+     "beam11": 12,
+     "beam1-1": 12,
+     "beam-11": 12,
+     "beam-1-1": 12,
+     "body": 36
+    }
+   },
+   "textures": {
+    "size": 2048,
+    "embedded": true,
+    "texel_density_px_per_m": 1.4
+   },
+   "uv": {
+    "islands": 240,
+    "overlapping_pairs": 0,
+    "texel_density_px_per_m": 1.4
+   },
+   "manifold": {
+    "edges": 77706,
+    "open_edges": 0,
+    "nonmanifold_edges": 0,
+    "degenerate_tris": 0
+   },
+   "budget": {
+    "class_range_tris": [
+     30000,
+     70000
+    ],
+    "lod0_pass": true
+   },
+   "note": null
+  },
+  {
+   "id": "station_transit",
+   "display_name": "Transit Station",
+   "kind": "station",
+   "category": "stations",
+   "size_class": null,
+   "role": "transit hub: spine, ring, 8 docking arms",
+   "livery": "neutral",
+   "file": "models/stations/station_transit.glb",
+   "glb_bytes": 6447488,
+   "bounds_m_xyz": [
+    500.0,
+    363.08,
+    363.08
+   ],
+   "docking_axis": "+X",
+   "lods": [
+    {
+     "node": "station_transit_LOD0",
+     "tris": 51846,
+     "verts": 27568
+    },
+    {
+     "node": "station_transit_LOD1",
+     "tris": 24152,
+     "verts": 13065
+    },
+    {
+     "node": "station_transit_LOD2",
+     "tris": 9378,
+     "verts": 5466
+    }
+   ],
+   "collision": {
+    "kind": "9 convex hulls",
+    "nodes_suffix": "-convcolonly",
+    "groups": {
+     "body": 34,
+     "ring0": 56,
+     "ring1": 54,
+     "ring2": 54,
+     "ring3": 54,
+     "ring4": 54,
+     "ring5": 56,
+     "ring6": 54,
+     "ring7": 56
+    }
+   },
+   "textures": {
+    "size": 2048,
+    "embedded": true,
+    "texel_density_px_per_m": 2.0
+   },
+   "uv": {
+    "islands": 319,
+    "overlapping_pairs": 0,
+    "texel_density_px_per_m": 2.0
+   },
+   "manifold": {
+    "edges": 77769,
+    "open_edges": 0,
+    "nonmanifold_edges": 0,
+    "degenerate_tris": 0
+   },
+   "budget": {
+    "class_range_tris": [
+     30000,
+     70000
+    ],
+    "lod0_pass": true
+   },
+   "note": null
+  },
+  {
+   "id": "syndicate_escort",
+   "display_name": "Syndicate Escort",
+   "kind": "npc_ship",
+   "category": "ships",
+   "size_class": "M",
+   "role": "syndicate escort corvette",
+   "livery": "syndicate",
+   "file": "models/ships/syndicate_escort.glb",
+   "glb_bytes": 2120208,
+   "bounds_m_xyz": [
+    36.0,
+    8.77,
+    20.08
+   ],
+   "docking_axis": null,
+   "lods": [
+    {
+     "node": "syndicate_escort_LOD0",
+     "tris": 16302,
+     "verts": 9249
+    },
+    {
+     "node": "syndicate_escort_LOD1",
+     "tris": 7594,
+     "verts": 4603
+    },
+    {
+     "node": "syndicate_escort_LOD2",
+     "tris": 2942,
+     "verts": 1886
+    }
+   ],
+   "collision": {
+    "kind": "6 convex hulls",
+    "nodes_suffix": "-convcolonly",
+    "groups": {
+     "body": 120,
+     "wing_r": 94,
+     "ea_r": 122,
+     "wing_l": 78,
+     "ea_l": 122,
+     "ec": 122
+    }
+   },
+   "textures": {
+    "size": 1024,
+    "embedded": true,
+    "texel_density_px_per_m": 21.6
+   },
+   "uv": {
+    "islands": 87,
+    "overlapping_pairs": 0,
+    "texel_density_px_per_m": 21.6
+   },
+   "manifold": {
+    "edges": 24453,
+    "open_edges": 0,
+    "nonmanifold_edges": 0,
+    "degenerate_tris": 0
+   },
+   "budget": {
+    "class_range_tris": [
+     12000,
+     20000
+    ],
+    "lod0_pass": true
+   },
+   "note": null
+  },
+  {
+   "id": "syndicate_patrol",
+   "display_name": "Syndicate Patrol",
+   "kind": "npc_ship",
+   "category": "ships",
+   "size_class": "S",
+   "role": "syndicate patrol craft",
+   "livery": "syndicate",
+   "file": "models/ships/syndicate_patrol.glb",
+   "glb_bytes": 1578564,
+   "bounds_m_xyz": [
+    24.0,
+    4.68,
+    13.28
+   ],
+   "docking_axis": null,
+   "lods": [
+    {
+     "node": "syndicate_patrol_LOD0",
+     "tris": 11210,
+     "verts": 6379
+    },
+    {
+     "node": "syndicate_patrol_LOD1",
+     "tris": 5234,
+     "verts": 3161
+    },
+    {
+     "node": "syndicate_patrol_LOD2",
+     "tris": 2034,
+     "verts": 1326
+    }
+   ],
+   "collision": {
+    "kind": "5 convex hulls",
+    "nodes_suffix": "-convcolonly",
+    "groups": {
+     "body": 114,
+     "wing_r": 98,
+     "e_r": 122,
+     "wing_l": 84,
+     "e_l": 122
+    }
+   },
+   "textures": {
+    "size": 1024,
+    "embedded": true,
+    "texel_density_px_per_m": 32.8
+   },
+   "uv": {
+    "islands": 39,
+    "overlapping_pairs": 0,
+    "texel_density_px_per_m": 32.8
+   },
+   "manifold": {
+    "edges": 16815,
+    "open_edges": 0,
+    "nonmanifold_edges": 0,
+    "degenerate_tris": 0
+   },
+   "budget": {
+    "class_range_tris": [
+     8000,
+     14000
+    ],
+    "lod0_pass": true
+   },
+   "note": null
+  },
+  {
+   "id": "silicate_a",
+   "kind": "asteroid",
+   "family": "silicate",
+   "variant": "a",
+   "file": "models/asteroids/silicate_a.glb",
+   "glb_bytes": 2335064,
+   "bounds_m_xyz": [
+    74.0,
+    48.6,
+    55.3
+   ],
+   "tris": 4800,
+   "verts": 2646,
+   "collision": {
+    "kind": "1 convex hull",
+    "nodes_suffix": "-convcolonly",
+    "tris": 174
+   },
+   "textures": {
+    "size": 1024,
+    "texel_density_px_per_m": 6.9
+   },
+   "manifold": {
+    "edges": 7200,
+    "open_edges": 0,
+    "nonmanifold_edges": 0,
+    "degenerate_tris": 0
+   },
+   "uv": {
+    "islands": 6,
+    "overlapping_pairs": 0,
+    "texel_density_px_per_m": 6.9
+   },
+   "budget": {
+    "class_range_tris": [
+     2000,
+     6000
+    ],
+    "pass_": true
+   }
+  },
+  {
+   "id": "silicate_b",
+   "kind": "asteroid",
+   "family": "silicate",
+   "variant": "b",
+   "file": "models/asteroids/silicate_b.glb",
+   "glb_bytes": 2306232,
+   "bounds_m_xyz": [
+    97.7,
+    87.3,
+    108.9
+   ],
+   "tris": 4800,
+   "verts": 2646,
+   "collision": {
+    "kind": "1 convex hull",
+    "nodes_suffix": "-convcolonly",
+    "tris": 172
+   },
+   "textures": {
+    "size": 1024,
+    "texel_density_px_per_m": 4.6
+   },
+   "manifold": {
+    "edges": 7200,
+    "open_edges": 0,
+    "nonmanifold_edges": 0,
+    "degenerate_tris": 0
+   },
+   "uv": {
+    "islands": 6,
+    "overlapping_pairs": 0,
+    "texel_density_px_per_m": 4.6
+   },
+   "budget": {
+    "class_range_tris": [
+     2000,
+     6000
+    ],
+    "pass_": true
+   }
+  },
+  {
+   "id": "silicate_c",
+   "kind": "asteroid",
+   "family": "silicate",
+   "variant": "c",
+   "file": "models/asteroids/silicate_c.glb",
+   "glb_bytes": 2343872,
+   "bounds_m_xyz": [
+    163.8,
+    109.5,
+    106.5
+   ],
+   "tris": 4800,
+   "verts": 2646,
+   "collision": {
+    "kind": "1 convex hull",
+    "nodes_suffix": "-convcolonly",
+    "tris": 170
+   },
+   "textures": {
+    "size": 1024,
+    "texel_density_px_per_m": 3.1
+   },
+   "manifold": {
+    "edges": 7200,
+    "open_edges": 0,
+    "nonmanifold_edges": 0,
+    "degenerate_tris": 0
+   },
+   "uv": {
+    "islands": 6,
+    "overlapping_pairs": 0,
+    "texel_density_px_per_m": 3.1
+   },
+   "budget": {
+    "class_range_tris": [
+     2000,
+     6000
+    ],
+    "pass_": true
+   }
+  },
+  {
+   "id": "carbonaceous_a",
+   "kind": "asteroid",
+   "family": "carbonaceous",
+   "variant": "a",
+   "file": "models/asteroids/carbonaceous_a.glb",
+   "glb_bytes": 2026624,
+   "bounds_m_xyz": [
+    56.7,
+    47.5,
+    52.3
+   ],
+   "tris": 4800,
+   "verts": 2646,
+   "collision": {
+    "kind": "1 convex hull",
+    "nodes_suffix": "-convcolonly",
+    "tris": 158
+   },
+   "textures": {
+    "size": 1024,
+    "texel_density_px_per_m": 8.4
+   },
+   "manifold": {
+    "edges": 7200,
+    "open_edges": 0,
+    "nonmanifold_edges": 0,
+    "degenerate_tris": 0
+   },
+   "uv": {
+    "islands": 6,
+    "overlapping_pairs": 0,
+    "texel_density_px_per_m": 8.4
+   },
+   "budget": {
+    "class_range_tris": [
+     2000,
+     6000
+    ],
+    "pass_": true
+   }
+  },
+  {
+   "id": "carbonaceous_b",
+   "kind": "asteroid",
+   "family": "carbonaceous",
+   "variant": "b",
+   "file": "models/asteroids/carbonaceous_b.glb",
+   "glb_bytes": 2054932,
+   "bounds_m_xyz": [
+    104.7,
+    80.4,
+    74.5
+   ],
+   "tris": 4800,
+   "verts": 2646,
+   "collision": {
+    "kind": "1 convex hull",
+    "nodes_suffix": "-convcolonly",
+    "tris": 160
+   },
+   "textures": {
+    "size": 1024,
+    "texel_density_px_per_m": 4.9
+   },
+   "manifold": {
+    "edges": 7200,
+    "open_edges": 0,
+    "nonmanifold_edges": 0,
+    "degenerate_tris": 0
+   },
+   "uv": {
+    "islands": 6,
+    "overlapping_pairs": 0,
+    "texel_density_px_per_m": 4.9
+   },
+   "budget": {
+    "class_range_tris": [
+     2000,
+     6000
+    ],
+    "pass_": true
+   }
+  },
+  {
+   "id": "carbonaceous_c",
+   "kind": "asteroid",
+   "family": "carbonaceous",
+   "variant": "c",
+   "file": "models/asteroids/carbonaceous_c.glb",
+   "glb_bytes": 2005708,
+   "bounds_m_xyz": [
+    108.6,
+    126.5,
+    152.6
+   ],
+   "tris": 4800,
+   "verts": 2646,
+   "collision": {
+    "kind": "1 convex hull",
+    "nodes_suffix": "-convcolonly",
+    "tris": 148
+   },
+   "textures": {
+    "size": 1024,
+    "texel_density_px_per_m": 3.5
+   },
+   "manifold": {
+    "edges": 7200,
+    "open_edges": 0,
+    "nonmanifold_edges": 0,
+    "degenerate_tris": 0
+   },
+   "uv": {
+    "islands": 6,
+    "overlapping_pairs": 0,
+    "texel_density_px_per_m": 3.5
+   },
+   "budget": {
+    "class_range_tris": [
+     2000,
+     6000
+    ],
+    "pass_": true
+   }
+  },
+  {
+   "id": "icy_a",
+   "kind": "asteroid",
+   "family": "icy",
+   "variant": "a",
+   "file": "models/asteroids/icy_a.glb",
+   "glb_bytes": 2533260,
+   "bounds_m_xyz": [
+    48.7,
+    43.6,
+    45.7
+   ],
+   "tris": 4800,
+   "verts": 2646,
+   "collision": {
+    "kind": "1 convex hull",
+    "nodes_suffix": "-convcolonly",
+    "tris": 186
+   },
+   "textures": {
+    "size": 1024,
+    "texel_density_px_per_m": 9.6
+   },
+   "manifold": {
+    "edges": 7200,
+    "open_edges": 0,
+    "nonmanifold_edges": 0,
+    "degenerate_tris": 0
+   },
+   "uv": {
+    "islands": 6,
+    "overlapping_pairs": 0,
+    "texel_density_px_per_m": 9.6
+   },
+   "budget": {
+    "class_range_tris": [
+     2000,
+     6000
+    ],
+    "pass_": true
+   }
+  },
+  {
+   "id": "icy_b",
+   "kind": "asteroid",
+   "family": "icy",
+   "variant": "b",
+   "file": "models/asteroids/icy_b.glb",
+   "glb_bytes": 2539184,
+   "bounds_m_xyz": [
+    87.4,
+    65.3,
+    78.0
+   ],
+   "tris": 4800,
+   "verts": 2646,
+   "collision": {
+    "kind": "1 convex hull",
+    "nodes_suffix": "-convcolonly",
+    "tris": 174
+   },
+   "textures": {
+    "size": 1024,
+    "texel_density_px_per_m": 5.6
+   },
+   "manifold": {
+    "edges": 7200,
+    "open_edges": 0,
+    "nonmanifold_edges": 0,
+    "degenerate_tris": 0
+   },
+   "uv": {
+    "islands": 6,
+    "overlapping_pairs": 0,
+    "texel_density_px_per_m": 5.6
+   },
+   "budget": {
+    "class_range_tris": [
+     2000,
+     6000
+    ],
+    "pass_": true
+   }
+  },
+  {
+   "id": "icy_c",
+   "kind": "asteroid",
+   "family": "icy",
+   "variant": "c",
+   "file": "models/asteroids/icy_c.glb",
+   "glb_bytes": 2559412,
+   "bounds_m_xyz": [
+    106.0,
+    103.1,
+    129.6
+   ],
+   "tris": 4800,
+   "verts": 2646,
+   "collision": {
+    "kind": "1 convex hull",
+    "nodes_suffix": "-convcolonly",
+    "tris": 178
+   },
+   "textures": {
+    "size": 1024,
+    "texel_density_px_per_m": 4.1
+   },
+   "manifold": {
+    "edges": 7200,
+    "open_edges": 0,
+    "nonmanifold_edges": 0,
+    "degenerate_tris": 0
+   },
+   "uv": {
+    "islands": 6,
+    "overlapping_pairs": 0,
+    "texel_density_px_per_m": 4.1
+   },
+   "budget": {
+    "class_range_tris": [
+     2000,
+     6000
+    ],
+    "pass_": true
+   }
+  },
+  {
+   "id": "crystalline_a",
+   "kind": "asteroid",
+   "family": "crystalline",
+   "variant": "a",
+   "file": "models/asteroids/crystalline_a.glb",
+   "glb_bytes": 2493580,
+   "bounds_m_xyz": [
+    41.1,
+    32.0,
+    39.7
+   ],
+   "tris": 4800,
+   "verts": 2646,
+   "collision": {
+    "kind": "1 convex hull",
+    "nodes_suffix": "-convcolonly",
+    "tris": 180
+   },
+   "textures": {
+    "size": 1024,
+    "texel_density_px_per_m": 11.4
+   },
+   "manifold": {
+    "edges": 7200,
+    "open_edges": 0,
+    "nonmanifold_edges": 0,
+    "degenerate_tris": 0
+   },
+   "uv": {
+    "islands": 6,
+    "overlapping_pairs": 0,
+    "texel_density_px_per_m": 11.4
+   },
+   "budget": {
+    "class_range_tris": [
+     2000,
+     6000
+    ],
+    "pass_": true
+   }
+  },
+  {
+   "id": "crystalline_b",
+   "kind": "asteroid",
+   "family": "crystalline",
+   "variant": "b",
+   "file": "models/asteroids/crystalline_b.glb",
+   "glb_bytes": 2499468,
+   "bounds_m_xyz": [
+    81.6,
+    62.0,
+    60.5
+   ],
+   "tris": 4800,
+   "verts": 2646,
+   "collision": {
+    "kind": "1 convex hull",
+    "nodes_suffix": "-convcolonly",
+    "tris": 174
+   },
+   "textures": {
+    "size": 1024,
+    "texel_density_px_per_m": 6.1
+   },
+   "manifold": {
+    "edges": 7200,
+    "open_edges": 0,
+    "nonmanifold_edges": 0,
+    "degenerate_tris": 0
+   },
+   "uv": {
+    "islands": 6,
+    "overlapping_pairs": 0,
+    "texel_density_px_per_m": 6.1
+   },
+   "budget": {
+    "class_range_tris": [
+     2000,
+     6000
+    ],
+    "pass_": true
+   }
+  },
+  {
+   "id": "crystalline_c",
+   "kind": "asteroid",
+   "family": "crystalline",
+   "variant": "c",
+   "file": "models/asteroids/crystalline_c.glb",
+   "glb_bytes": 2509940,
+   "bounds_m_xyz": [
+    87.3,
+    96.3,
+    124.4
+   ],
+   "tris": 4800,
+   "verts": 2646,
+   "collision": {
+    "kind": "1 convex hull",
+    "nodes_suffix": "-convcolonly",
+    "tris": 176
+   },
+   "textures": {
+    "size": 1024,
+    "texel_density_px_per_m": 4.4
+   },
+   "manifold": {
+    "edges": 7200,
+    "open_edges": 0,
+    "nonmanifold_edges": 0,
+    "degenerate_tris": 0
+   },
+   "uv": {
+    "islands": 6,
+    "overlapping_pairs": 0,
+    "texel_density_px_per_m": 4.4
+   },
+   "budget": {
+    "class_range_tris": [
+     2000,
+     6000
+    ],
+    "pass_": true
+   }
+  },
+  {
+   "id": "exotic_a",
+   "kind": "asteroid",
+   "family": "exotic",
+   "variant": "a",
+   "file": "models/asteroids/exotic_a.glb",
+   "glb_bytes": 2478948,
+   "bounds_m_xyz": [
+    50.0,
+    36.1,
+    42.8
+   ],
+   "tris": 4800,
+   "verts": 2646,
+   "collision": {
+    "kind": "1 convex hull",
+    "nodes_suffix": "-convcolonly",
+    "tris": 172
+   },
+   "textures": {
+    "size": 1024,
+    "texel_density_px_per_m": 9.8
+   },
+   "manifold": {
+    "edges": 7200,
+    "open_edges": 0,
+    "nonmanifold_edges": 0,
+    "degenerate_tris": 0
+   },
+   "uv": {
+    "islands": 6,
+    "overlapping_pairs": 0,
+    "texel_density_px_per_m": 9.8
+   },
+   "budget": {
+    "class_range_tris": [
+     2000,
+     6000
+    ],
+    "pass_": true
+   }
+  },
+  {
+   "id": "exotic_b",
+   "kind": "asteroid",
+   "family": "exotic",
+   "variant": "b",
+   "file": "models/asteroids/exotic_b.glb",
+   "glb_bytes": 2478288,
+   "bounds_m_xyz": [
+    74.5,
+    66.4,
+    84.2
+   ],
+   "tris": 4800,
+   "verts": 2646,
+   "collision": {
+    "kind": "1 convex hull",
+    "nodes_suffix": "-convcolonly",
+    "tris": 180
+   },
+   "textures": {
+    "size": 1024,
+    "texel_density_px_per_m": 5.9
+   },
+   "manifold": {
+    "edges": 7200,
+    "open_edges": 0,
+    "nonmanifold_edges": 0,
+    "degenerate_tris": 0
+   },
+   "uv": {
+    "islands": 6,
+    "overlapping_pairs": 0,
+    "texel_density_px_per_m": 5.9
+   },
+   "budget": {
+    "class_range_tris": [
+     2000,
+     6000
+    ],
+    "pass_": true
+   }
+  },
+  {
+   "id": "exotic_c",
+   "kind": "asteroid",
+   "family": "exotic",
+   "variant": "c",
+   "file": "models/asteroids/exotic_c.glb",
+   "glb_bytes": 2498616,
+   "bounds_m_xyz": [
+    125.1,
+    85.6,
+    97.4
+   ],
+   "tris": 4800,
+   "verts": 2646,
+   "collision": {
+    "kind": "1 convex hull",
+    "nodes_suffix": "-convcolonly",
+    "tris": 172
+   },
+   "textures": {
+    "size": 1024,
+    "texel_density_px_per_m": 4.0
+   },
+   "manifold": {
+    "edges": 7200,
+    "open_edges": 0,
+    "nonmanifold_edges": 0,
+    "degenerate_tris": 0
+   },
+   "uv": {
+    "islands": 6,
+    "overlapping_pairs": 0,
+    "texel_density_px_per_m": 4.0
+   },
+   "budget": {
+    "class_range_tris": [
+     2000,
+     6000
+    ],
+    "pass_": true
+   }
+  },
+  {
+   "id": "anomaly_dust_nebula",
+   "display_name": "Dust Nebula",
+   "kind": "anomaly",
+   "category": "anomalies",
+   "file": "models/anomalies/anomaly_dust_nebula.glb",
+   "glb_bytes": 761372,
+   "bounds_m_xyz": [
+    316.6,
+    302.5,
+    433.3
+   ],
+   "tris": 20,
+   "textures": {
+    "size": 1024,
+    "embedded": true,
+    "atlas": "textures/vfx/vfx_nebula_dust_atlas.png"
+   },
+   "material": "alpha blend, double sided",
+   "note": "10 intersecting cards; open mesh by design (VFX), no collision",
+   "budget": {
+    "class_range_tris": [
+     0,
+     16000
+    ],
+    "pass_": true
+   }
+  }
+ ],
+ "audio": [
+  {
+   "id": "engine_idle_loop",
+   "kind": "loop",
+   "seconds": 4.0,
+   "channels": 1,
+   "lufs": -16.0,
+   "true_peak_dbtp": -1.99,
+   "seam_jump": 0.0015,
+   "note": "engine stem, crossfade on thrust 0..1 (layer 0)",
+   "wav": "audio/loops/engine_idle_loop.wav",
+   "ogg": "audio/loops/engine_idle_loop.ogg",
+   "sample_rate": 48000,
+   "bit_depth": 16,
+   "loop": true
+  },
+  {
+   "id": "engine_thrust_loop",
+   "kind": "loop",
+   "seconds": 4.0,
+   "channels": 1,
+   "lufs": -16.0,
+   "true_peak_dbtp": -1.98,
+   "seam_jump": 0.006,
+   "note": "engine stem, crossfade on thrust 0..1 (layer 1)",
+   "wav": "audio/loops/engine_thrust_loop.wav",
+   "ogg": "audio/loops/engine_thrust_loop.ogg",
+   "sample_rate": 48000,
+   "bit_depth": 16,
+   "loop": true
+  },
+  {
+   "id": "mining_beam_loop",
+   "kind": "loop",
+   "seconds": 3.0,
+   "channels": 1,
+   "lufs": -16.0,
+   "true_peak_dbtp": -6.06,
+   "seam_jump": 0.0281,
+   "note": "looped while the beam is active; pitch_scale tracks heat",
+   "wav": "audio/loops/mining_beam_loop.wav",
+   "ogg": "audio/loops/mining_beam_loop.ogg",
+   "sample_rate": 48000,
+   "bit_depth": 16,
+   "loop": true
+  },
+  {
+   "id": "space_ambience_loop",
+   "kind": "loop",
+   "seconds": 12.0,
+   "channels": 2,
+   "lufs": -16.0,
+   "true_peak_dbtp": -2.93,
+   "seam_jump": 0.002,
+   "note": "stereo bed, 12 s",
+   "wav": "audio/loops/space_ambience_loop.wav",
+   "ogg": "audio/loops/space_ambience_loop.ogg",
+   "sample_rate": 48000,
+   "bit_depth": 16,
+   "loop": true
+  },
+  {
+   "id": "mining_beam_start",
+   "kind": "oneshot",
+   "seconds": 0.6,
+   "channels": 1,
+   "lufs": -18.0,
+   "true_peak_dbtp": -12.03,
+   "wav": "audio/oneshots/mining_beam_start.wav",
+   "ogg": "audio/oneshots/mining_beam_start.ogg",
+   "sample_rate": 48000,
+   "bit_depth": 16,
+   "loop": false
+  },
+  {
+   "id": "mining_beam_stop",
+   "kind": "oneshot",
+   "seconds": 0.5,
+   "channels": 1,
+   "lufs": -18.0,
+   "true_peak_dbtp": -5.35,
+   "wav": "audio/oneshots/mining_beam_stop.wav",
+   "ogg": "audio/oneshots/mining_beam_stop.ogg",
+   "sample_rate": 48000,
+   "bit_depth": 16,
+   "loop": false
+  },
+  {
+   "id": "ore_chunk_break",
+   "kind": "oneshot",
+   "seconds": 0.9,
+   "channels": 1,
+   "lufs": -23.7,
+   "true_peak_dbtp": -1.0,
+   "wav": "audio/oneshots/ore_chunk_break.wav",
+   "ogg": "audio/oneshots/ore_chunk_break.ogg",
+   "sample_rate": 48000,
+   "bit_depth": 16,
+   "loop": false
+  },
+  {
+   "id": "docking_clamp_engage",
+   "kind": "oneshot",
+   "seconds": 1.3,
+   "channels": 1,
+   "lufs": -21.2,
+   "true_peak_dbtp": -1.0,
+   "wav": "audio/oneshots/docking_clamp_engage.wav",
+   "ogg": "audio/oneshots/docking_clamp_engage.ogg",
+   "sample_rate": 48000,
+   "bit_depth": 16,
+   "loop": false
+  },
+  {
+   "id": "cargo_pod_pickup",
+   "kind": "oneshot",
+   "seconds": 0.7,
+   "channels": 1,
+   "lufs": -18.0,
+   "true_peak_dbtp": -7.23,
+   "wav": "audio/oneshots/cargo_pod_pickup.wav",
+   "ogg": "audio/oneshots/cargo_pod_pickup.ogg",
+   "sample_rate": 48000,
+   "bit_depth": 16,
+   "loop": false
+  },
+  {
+   "id": "ui_confirm",
+   "kind": "oneshot",
+   "seconds": 0.25,
+   "channels": 1,
+   "lufs": null,
+   "true_peak_dbtp": -2.99,
+   "wav": "audio/oneshots/ui_confirm.wav",
+   "ogg": "audio/oneshots/ui_confirm.ogg",
+   "sample_rate": 48000,
+   "bit_depth": 16,
+   "loop": false
+  },
+  {
+   "id": "ui_warning",
+   "kind": "oneshot",
+   "seconds": 0.6,
+   "channels": 1,
+   "lufs": -18.0,
+   "true_peak_dbtp": -13.14,
+   "wav": "audio/oneshots/ui_warning.wav",
+   "ogg": "audio/oneshots/ui_warning.ogg",
+   "sample_rate": 48000,
+   "bit_depth": 16,
+   "loop": false
+  },
+  {
+   "id": "hull_impact",
+   "kind": "oneshot",
+   "seconds": 0.9,
+   "channels": 1,
+   "lufs": -20.3,
+   "true_peak_dbtp": -1.0,
+   "wav": "audio/oneshots/hull_impact.wav",
+   "ogg": "audio/oneshots/hull_impact.ogg",
+   "sample_rate": 48000,
+   "bit_depth": 16,
+   "loop": false
+  },
+  {
+   "id": "engine_idle_loop_m",
+   "kind": "loop",
+   "seconds": 4.0,
+   "channels": 1,
+   "lufs": -16.1,
+   "true_peak_dbtp": -1.0,
+   "seam_ratio": 0.29,
+   "note": "engine stem layer 0 for class M",
+   "wav": "audio/loops/engine_idle_loop_m.wav",
+   "ogg": "audio/loops/engine_idle_loop_m.ogg",
+   "sample_rate": 48000,
+   "bit_depth": 16,
+   "loop": true
+  },
+  {
+   "id": "engine_thrust_loop_m",
+   "kind": "loop",
+   "seconds": 4.0,
+   "channels": 1,
+   "lufs": -16.0,
+   "true_peak_dbtp": -3.53,
+   "seam_ratio": 1.24,
+   "note": "engine stem layer 1 for class M",
+   "wav": "audio/loops/engine_thrust_loop_m.wav",
+   "ogg": "audio/loops/engine_thrust_loop_m.ogg",
+   "sample_rate": 48000,
+   "bit_depth": 16,
+   "loop": true
+  },
+  {
+   "id": "engine_idle_loop_l",
+   "kind": "loop",
+   "seconds": 4.0,
+   "channels": 1,
+   "lufs": -16.6,
+   "true_peak_dbtp": -1.0,
+   "seam_ratio": 0.47,
+   "note": "engine stem layer 0 for class L",
+   "wav": "audio/loops/engine_idle_loop_l.wav",
+   "ogg": "audio/loops/engine_idle_loop_l.ogg",
+   "sample_rate": 48000,
+   "bit_depth": 16,
+   "loop": true
+  },
+  {
+   "id": "engine_thrust_loop_l",
+   "kind": "loop",
+   "seconds": 4.0,
+   "channels": 1,
+   "lufs": -16.0,
+   "true_peak_dbtp": -2.6,
+   "seam_ratio": 0.21,
+   "note": "engine stem layer 1 for class L",
+   "wav": "audio/loops/engine_thrust_loop_l.wav",
+   "ogg": "audio/loops/engine_thrust_loop_l.ogg",
+   "sample_rate": 48000,
+   "bit_depth": 16,
+   "loop": true
+  },
+  {
+   "id": "engine_idle_loop_xl",
+   "kind": "loop",
+   "seconds": 4.0,
+   "channels": 1,
+   "lufs": -17.8,
+   "true_peak_dbtp": -1.0,
+   "seam_ratio": 0.09,
+   "note": "engine stem layer 0 for class XL",
+   "wav": "audio/loops/engine_idle_loop_xl.wav",
+   "ogg": "audio/loops/engine_idle_loop_xl.ogg",
+   "sample_rate": 48000,
+   "bit_depth": 16,
+   "loop": true
+  },
+  {
+   "id": "engine_thrust_loop_xl",
+   "kind": "loop",
+   "seconds": 4.0,
+   "channels": 1,
+   "lufs": -16.0,
+   "true_peak_dbtp": -2.74,
+   "seam_ratio": 0.99,
+   "note": "engine stem layer 1 for class XL",
+   "wav": "audio/loops/engine_thrust_loop_xl.wav",
+   "ogg": "audio/loops/engine_thrust_loop_xl.ogg",
+   "sample_rate": 48000,
+   "bit_depth": 16,
+   "loop": true
+  },
+  {
+   "id": "refinery_machine_loop",
+   "kind": "loop",
+   "seconds": 6.0,
+   "channels": 1,
+   "lufs": -16.0,
+   "true_peak_dbtp": -3.41,
+   "seam_ratio": 0.22,
+   "note": "machine bed",
+   "wav": "audio/loops/refinery_machine_loop.wav",
+   "ogg": "audio/loops/refinery_machine_loop.ogg",
+   "sample_rate": 48000,
+   "bit_depth": 16,
+   "loop": true
+  },
+  {
+   "id": "fabricator_loop",
+   "kind": "loop",
+   "seconds": 4.0,
+   "channels": 1,
+   "lufs": -16.0,
+   "true_peak_dbtp": -5.43,
+   "seam_ratio": 1.99,
+   "note": "fabricator servo loop",
+   "wav": "audio/loops/fabricator_loop.wav",
+   "ogg": "audio/loops/fabricator_loop.ogg",
+   "sample_rate": 48000,
+   "bit_depth": 16,
+   "loop": true
+  },
+  {
+   "id": "conveyor_loop",
+   "kind": "loop",
+   "seconds": 4.0,
+   "channels": 1,
+   "lufs": -16.0,
+   "true_peak_dbtp": -2.35,
+   "seam_ratio": 0.14,
+   "note": "conveyor loop",
+   "wav": "audio/loops/conveyor_loop.wav",
+   "ogg": "audio/loops/conveyor_loop.ogg",
+   "sample_rate": 48000,
+   "bit_depth": 16,
+   "loop": true
+  },
+  {
+   "id": "jump_gate_hum_loop",
+   "kind": "loop",
+   "seconds": 8.0,
+   "channels": 1,
+   "lufs": -16.0,
+   "true_peak_dbtp": -2.76,
+   "seam_ratio": 0.49,
+   "note": "gate hum, charge layer",
+   "wav": "audio/loops/jump_gate_hum_loop.wav",
+   "ogg": "audio/loops/jump_gate_hum_loop.ogg",
+   "sample_rate": 48000,
+   "bit_depth": 16,
+   "loop": true
+  },
+  {
+   "id": "scanner_loop",
+   "kind": "loop",
+   "seconds": 4.0,
+   "channels": 1,
+   "lufs": -16.0,
+   "true_peak_dbtp": -8.1,
+   "seam_ratio": 1.5,
+   "note": "scan sweep loop",
+   "wav": "audio/loops/scanner_loop.wav",
+   "ogg": "audio/loops/scanner_loop.ogg",
+   "sample_rate": 48000,
+   "bit_depth": 16,
+   "loop": true
+  },
+  {
+   "id": "alarm_red_loop",
+   "kind": "loop",
+   "seconds": 2.0,
+   "channels": 1,
+   "lufs": -16.0,
+   "true_peak_dbtp": -13.61,
+   "seam_ratio": 0.0,
+   "note": "red alert klaxon",
+   "wav": "audio/loops/alarm_red_loop.wav",
+   "ogg": "audio/loops/alarm_red_loop.ogg",
+   "sample_rate": 48000,
+   "bit_depth": 16,
+   "loop": true
+  },
+  {
+   "id": "shield_hum_loop",
+   "kind": "loop",
+   "seconds": 4.0,
+   "channels": 1,
+   "lufs": -18.0,
+   "true_peak_dbtp": -8.81,
+   "seam_ratio": 2.02,
+   "note": "shield idle",
+   "wav": "audio/loops/shield_hum_loop.wav",
+   "ogg": "audio/loops/shield_hum_loop.ogg",
+   "sample_rate": 48000,
+   "bit_depth": 16,
+   "loop": true
+  },
+  {
+   "id": "claim_beacon_pulse_loop",
+   "kind": "loop",
+   "seconds": 4.0,
+   "channels": 1,
+   "lufs": -18.0,
+   "true_peak_dbtp": -5.63,
+   "seam_ratio": 0.05,
+   "note": "beacon ping every 1 s",
+   "wav": "audio/loops/claim_beacon_pulse_loop.wav",
+   "ogg": "audio/loops/claim_beacon_pulse_loop.ogg",
+   "sample_rate": 48000,
+   "bit_depth": 16,
+   "loop": true
+  },
+  {
+   "id": "station_transit_bed",
+   "kind": "bed",
+   "seconds": 16.0,
+   "channels": 2,
+   "lufs": -20.0,
+   "true_peak_dbtp": -10.34,
+   "seam_ratio": 1.1,
+   "note": "transit hub hum + soft PA tones",
+   "wav": "audio/beds/station_transit_bed.wav",
+   "ogg": "audio/beds/station_transit_bed.ogg",
+   "sample_rate": 48000,
+   "bit_depth": 16,
+   "loop": true
+  },
+  {
+   "id": "station_bastion_bed",
+   "kind": "bed",
+   "seconds": 16.0,
+   "channels": 2,
+   "lufs": -20.0,
+   "true_peak_dbtp": -6.17,
+   "seam_ratio": 1.53,
+   "note": "armoured station: heavy hum + heartbeat pulse",
+   "wav": "audio/beds/station_bastion_bed.wav",
+   "ogg": "audio/beds/station_bastion_bed.ogg",
+   "sample_rate": 48000,
+   "bit_depth": 16,
+   "loop": true
+  },
+  {
+   "id": "station_refinery_bed",
+   "kind": "bed",
+   "seconds": 16.0,
+   "channels": 2,
+   "lufs": -20.0,
+   "true_peak_dbtp": -8.04,
+   "seam_ratio": 0.35,
+   "note": "refinery: rumble, clanks, steam",
+   "wav": "audio/beds/station_refinery_bed.wav",
+   "ogg": "audio/beds/station_refinery_bed.ogg",
+   "sample_rate": 48000,
+   "bit_depth": 16,
+   "loop": true
+  },
+  {
+   "id": "station_research_bed",
+   "kind": "bed",
+   "seconds": 16.0,
+   "channels": 2,
+   "lufs": -20.0,
+   "true_peak_dbtp": -9.86,
+   "seam_ratio": 0.93,
+   "note": "research: quiet hum + glints",
+   "wav": "audio/beds/station_research_bed.wav",
+   "ogg": "audio/beds/station_research_bed.ogg",
+   "sample_rate": 48000,
+   "bit_depth": 16,
+   "loop": true
+  },
+  {
+   "id": "station_habitat_bed",
+   "kind": "bed",
+   "seconds": 16.0,
+   "channels": 2,
+   "lufs": -20.0,
+   "true_peak_dbtp": -10.82,
+   "seam_ratio": 1.53,
+   "note": "habitat: warm hum + air",
+   "wav": "audio/beds/station_habitat_bed.wav",
+   "ogg": "audio/beds/station_habitat_bed.ogg",
+   "sample_rate": 48000,
+   "bit_depth": 16,
+   "loop": true
+  },
+  {
+   "id": "station_shipyard_bed",
+   "kind": "bed",
+   "seconds": 16.0,
+   "channels": 2,
+   "lufs": -20.0,
+   "true_peak_dbtp": -7.13,
+   "seam_ratio": 2.26,
+   "note": "shipyard: hammering + hum",
+   "wav": "audio/beds/station_shipyard_bed.wav",
+   "ogg": "audio/beds/station_shipyard_bed.ogg",
+   "sample_rate": 48000,
+   "bit_depth": 16,
+   "loop": true
+  },
+  {
+   "id": "anomaly_derelict_bed",
+   "kind": "bed",
+   "seconds": 8.0,
+   "channels": 2,
+   "lufs": -20.0,
+   "true_peak_dbtp": -6.62,
+   "seam_ratio": 0.82,
+   "note": "derelict: creaks + low hum",
+   "wav": "audio/beds/anomaly_derelict_bed.wav",
+   "ogg": "audio/beds/anomaly_derelict_bed.ogg",
+   "sample_rate": 48000,
+   "bit_depth": 16,
+   "loop": true
+  },
+  {
+   "id": "anomaly_gravity_well_bed",
+   "kind": "bed",
+   "seconds": 8.0,
+   "channels": 2,
+   "lufs": -20.0,
+   "true_peak_dbtp": -5.1,
+   "seam_ratio": 1.51,
+   "note": "gravity well: deep swirl",
+   "wav": "audio/beds/anomaly_gravity_well_bed.wav",
+   "ogg": "audio/beds/anomaly_gravity_well_bed.ogg",
+   "sample_rate": 48000,
+   "bit_depth": 16,
+   "loop": true
+  },
+  {
+   "id": "anomaly_ion_storm_bed",
+   "kind": "bed",
+   "seconds": 8.0,
+   "channels": 2,
+   "lufs": -20.0,
+   "true_peak_dbtp": -7.34,
+   "seam_ratio": 0.72,
+   "note": "ion storm: hiss + crackle",
+   "wav": "audio/beds/anomaly_ion_storm_bed.wav",
+   "ogg": "audio/beds/anomaly_ion_storm_bed.ogg",
+   "sample_rate": 48000,
+   "bit_depth": 16,
+   "loop": true
+  },
+  {
+   "id": "anomaly_signal_source_bed",
+   "kind": "bed",
+   "seconds": 8.0,
+   "channels": 2,
+   "lufs": -20.0,
+   "true_peak_dbtp": -9.98,
+   "seam_ratio": 0.45,
+   "note": "signal source: digital pulses",
+   "wav": "audio/beds/anomaly_signal_source_bed.wav",
+   "ogg": "audio/beds/anomaly_signal_source_bed.ogg",
+   "sample_rate": 48000,
+   "bit_depth": 16,
+   "loop": true
+  },
+  {
+   "id": "anomaly_crystal_bloom_bed",
+   "kind": "bed",
+   "seconds": 8.0,
+   "channels": 2,
+   "lufs": -20.0,
+   "true_peak_dbtp": -10.39,
+   "seam_ratio": 1.58,
+   "note": "crystal bloom: shimmering chimes",
+   "wav": "audio/beds/anomaly_crystal_bloom_bed.wav",
+   "ogg": "audio/beds/anomaly_crystal_bloom_bed.ogg",
+   "sample_rate": 48000,
+   "bit_depth": 16,
+   "loop": true
+  },
+  {
+   "id": "anomaly_spatial_rift_bed",
+   "kind": "bed",
+   "seconds": 8.0,
+   "channels": 2,
+   "lufs": -20.0,
+   "true_peak_dbtp": -9.3,
+   "seam_ratio": 2.0,
+   "note": "spatial rift: tearing drone",
+   "wav": "audio/beds/anomaly_spatial_rift_bed.wav",
+   "ogg": "audio/beds/anomaly_spatial_rift_bed.ogg",
+   "sample_rate": 48000,
+   "bit_depth": 16,
+   "loop": true
+  },
+  {
+   "id": "anomaly_dust_nebula_bed",
+   "kind": "bed",
+   "seconds": 8.0,
+   "channels": 2,
+   "lufs": -20.0,
+   "true_peak_dbtp": -9.04,
+   "seam_ratio": 0.56,
+   "note": "dust nebula: wind hush",
+   "wav": "audio/beds/anomaly_dust_nebula_bed.wav",
+   "ogg": "audio/beds/anomaly_dust_nebula_bed.ogg",
+   "sample_rate": 48000,
+   "bit_depth": 16,
+   "loop": true
+  },
+  {
+   "id": "music_explore_stem",
+   "kind": "music",
+   "seconds": 16.0,
+   "channels": 2,
+   "lufs": -18.0,
+   "true_peak_dbtp": -6.79,
+   "seam_ratio": 0.48,
+   "note": "calm exploration pad, 120 BPM, 32 beats",
+   "wav": "audio/music/music_explore_stem.wav",
+   "ogg": "audio/music/music_explore_stem.ogg",
+   "sample_rate": 48000,
+   "bit_depth": 16,
+   "loop": true
+  },
+  {
+   "id": "music_tension_stem",
+   "kind": "music",
+   "seconds": 16.0,
+   "channels": 2,
+   "lufs": -18.0,
+   "true_peak_dbtp": -7.63,
+   "seam_ratio": 3.11,
+   "note": "rising tension layer, 120 BPM",
+   "wav": "audio/music/music_tension_stem.wav",
+   "ogg": "audio/music/music_tension_stem.ogg",
+   "sample_rate": 48000,
+   "bit_depth": 16,
+   "loop": true
+  },
+  {
+   "id": "music_combat_stem",
+   "kind": "music",
+   "seconds": 16.0,
+   "channels": 2,
+   "lufs": -18.0,
+   "true_peak_dbtp": -2.53,
+   "seam_ratio": 0.0,
+   "note": "driving combat layer, 120 BPM",
+   "wav": "audio/music/music_combat_stem.wav",
+   "ogg": "audio/music/music_combat_stem.ogg",
+   "sample_rate": 48000,
+   "bit_depth": 16,
+   "loop": true
+  },
+  {
+   "id": "pulse_cannon_fire",
+   "kind": "oneshot",
+   "seconds": 0.5,
+   "channels": 1,
+   "lufs": -18.0,
+   "true_peak_dbtp": -3.31,
+   "seam_ratio": null,
+   "note": null,
+   "wav": "audio/oneshots/pulse_cannon_fire.wav",
+   "ogg": "audio/oneshots/pulse_cannon_fire.ogg",
+   "sample_rate": 48000,
+   "bit_depth": 16,
+   "loop": false
+  },
+  {
+   "id": "laser_burst",
+   "kind": "oneshot",
+   "seconds": 0.4,
+   "channels": 1,
+   "lufs": null,
+   "true_peak_dbtp": -2.96,
+   "seam_ratio": null,
+   "note": null,
+   "wav": "audio/oneshots/laser_burst.wav",
+   "ogg": "audio/oneshots/laser_burst.ogg",
+   "sample_rate": 48000,
+   "bit_depth": 16,
+   "loop": false
+  },
+  {
+   "id": "missile_launch",
+   "kind": "oneshot",
+   "seconds": 1.2,
+   "channels": 1,
+   "lufs": -18.0,
+   "true_peak_dbtp": -4.62,
+   "seam_ratio": null,
+   "note": null,
+   "wav": "audio/oneshots/missile_launch.wav",
+   "ogg": "audio/oneshots/missile_launch.ogg",
+   "sample_rate": 48000,
+   "bit_depth": 16,
+   "loop": false
+  },
+  {
+   "id": "railgun_fire",
+   "kind": "oneshot",
+   "seconds": 0.9,
+   "channels": 1,
+   "lufs": -20.5,
+   "true_peak_dbtp": -1.0,
+   "seam_ratio": null,
+   "note": null,
+   "wav": "audio/oneshots/railgun_fire.wav",
+   "ogg": "audio/oneshots/railgun_fire.ogg",
+   "sample_rate": 48000,
+   "bit_depth": 16,
+   "loop": false
+  },
+  {
+   "id": "shield_hit",
+   "kind": "oneshot",
+   "seconds": 0.5,
+   "channels": 1,
+   "lufs": -18.0,
+   "true_peak_dbtp": -2.63,
+   "seam_ratio": null,
+   "note": null,
+   "wav": "audio/oneshots/shield_hit.wav",
+   "ogg": "audio/oneshots/shield_hit.ogg",
+   "sample_rate": 48000,
+   "bit_depth": 16,
+   "loop": false
+  },
+  {
+   "id": "shield_down",
+   "kind": "oneshot",
+   "seconds": 1.0,
+   "channels": 1,
+   "lufs": -18.0,
+   "true_peak_dbtp": -5.89,
+   "seam_ratio": null,
+   "note": null,
+   "wav": "audio/oneshots/shield_down.wav",
+   "ogg": "audio/oneshots/shield_down.ogg",
+   "sample_rate": 48000,
+   "bit_depth": 16,
+   "loop": false
+  },
+  {
+   "id": "explosion_small",
+   "kind": "oneshot",
+   "seconds": 1.1,
+   "channels": 1,
+   "lufs": -18.0,
+   "true_peak_dbtp": -1.06,
+   "seam_ratio": null,
+   "note": null,
+   "wav": "audio/oneshots/explosion_small.wav",
+   "ogg": "audio/oneshots/explosion_small.ogg",
+   "sample_rate": 48000,
+   "bit_depth": 16,
+   "loop": false
+  },
+  {
+   "id": "explosion_large",
+   "kind": "oneshot",
+   "seconds": 2.4,
+   "channels": 1,
+   "lufs": -21.0,
+   "true_peak_dbtp": -1.0,
+   "seam_ratio": null,
+   "note": null,
+   "wav": "audio/oneshots/explosion_large.wav",
+   "ogg": "audio/oneshots/explosion_large.ogg",
+   "sample_rate": 48000,
+   "bit_depth": 16,
+   "loop": false
+  },
+  {
+   "id": "hull_breach",
+   "kind": "oneshot",
+   "seconds": 1.5,
+   "channels": 1,
+   "lufs": -18.0,
+   "true_peak_dbtp": -6.77,
+   "seam_ratio": null,
+   "note": null,
+   "wav": "audio/oneshots/hull_breach.wav",
+   "ogg": "audio/oneshots/hull_breach.ogg",
+   "sample_rate": 48000,
+   "bit_depth": 16,
+   "loop": false
+  },
+  {
+   "id": "mining_hit_rock",
+   "kind": "oneshot",
+   "seconds": 0.35,
+   "channels": 1,
+   "lufs": null,
+   "true_peak_dbtp": -2.98,
+   "seam_ratio": null,
+   "note": null,
+   "wav": "audio/oneshots/mining_hit_rock.wav",
+   "ogg": "audio/oneshots/mining_hit_rock.ogg",
+   "sample_rate": 48000,
+   "bit_depth": 16,
+   "loop": false
+  },
+  {
+   "id": "mining_hit_ice",
+   "kind": "oneshot",
+   "seconds": 0.4,
+   "channels": 1,
+   "lufs": null,
+   "true_peak_dbtp": -2.68,
+   "seam_ratio": null,
+   "note": null,
+   "wav": "audio/oneshots/mining_hit_ice.wav",
+   "ogg": "audio/oneshots/mining_hit_ice.ogg",
+   "sample_rate": 48000,
+   "bit_depth": 16,
+   "loop": false
+  },
+  {
+   "id": "mining_hit_crystal",
+   "kind": "oneshot",
+   "seconds": 0.6,
+   "channels": 1,
+   "lufs": -18.0,
+   "true_peak_dbtp": -3.14,
+   "seam_ratio": null,
+   "note": null,
+   "wav": "audio/oneshots/mining_hit_crystal.wav",
+   "ogg": "audio/oneshots/mining_hit_crystal.ogg",
+   "sample_rate": 48000,
+   "bit_depth": 16,
+   "loop": false
+  },
+  {
+   "id": "refinery_start",
+   "kind": "oneshot",
+   "seconds": 1.5,
+   "channels": 1,
+   "lufs": -18.0,
+   "true_peak_dbtp": -5.74,
+   "seam_ratio": null,
+   "note": null,
+   "wav": "audio/oneshots/refinery_start.wav",
+   "ogg": "audio/oneshots/refinery_start.ogg",
+   "sample_rate": 48000,
+   "bit_depth": 16,
+   "loop": false
+  },
+  {
+   "id": "refinery_stop",
+   "kind": "oneshot",
+   "seconds": 1.2,
+   "channels": 1,
+   "lufs": -18.0,
+   "true_peak_dbtp": -4.47,
+   "seam_ratio": null,
+   "note": null,
+   "wav": "audio/oneshots/refinery_stop.wav",
+   "ogg": "audio/oneshots/refinery_stop.ogg",
+   "sample_rate": 48000,
+   "bit_depth": 16,
+   "loop": false
+  },
+  {
+   "id": "fabricator_complete",
+   "kind": "oneshot",
+   "seconds": 0.9,
+   "channels": 1,
+   "lufs": -18.0,
+   "true_peak_dbtp": -5.83,
+   "seam_ratio": null,
+   "note": null,
+   "wav": "audio/oneshots/fabricator_complete.wav",
+   "ogg": "audio/oneshots/fabricator_complete.ogg",
+   "sample_rate": 48000,
+   "bit_depth": 16,
+   "loop": false
+  },
+  {
+   "id": "docking_request_chime",
+   "kind": "oneshot",
+   "seconds": 0.8,
+   "channels": 1,
+   "lufs": -18.0,
+   "true_peak_dbtp": -5.22,
+   "seam_ratio": null,
+   "note": null,
+   "wav": "audio/oneshots/docking_request_chime.wav",
+   "ogg": "audio/oneshots/docking_request_chime.ogg",
+   "sample_rate": 48000,
+   "bit_depth": 16,
+   "loop": false
+  },
+  {
+   "id": "airlock_cycle",
+   "kind": "oneshot",
+   "seconds": 2.0,
+   "channels": 1,
+   "lufs": -18.9,
+   "true_peak_dbtp": -1.0,
+   "seam_ratio": null,
+   "note": null,
+   "wav": "audio/oneshots/airlock_cycle.wav",
+   "ogg": "audio/oneshots/airlock_cycle.ogg",
+   "sample_rate": 48000,
+   "bit_depth": 16,
+   "loop": false
+  },
+  {
+   "id": "docking_clamp_release",
+   "kind": "oneshot",
+   "seconds": 0.9,
+   "channels": 1,
+   "lufs": -19.4,
+   "true_peak_dbtp": -1.0,
+   "seam_ratio": null,
+   "note": null,
+   "wav": "audio/oneshots/docking_clamp_release.wav",
+   "ogg": "audio/oneshots/docking_clamp_release.ogg",
+   "sample_rate": 48000,
+   "bit_depth": 16,
+   "loop": false
+  },
+  {
+   "id": "jump_gate_charge",
+   "kind": "oneshot",
+   "seconds": 3.0,
+   "channels": 1,
+   "lufs": -18.0,
+   "true_peak_dbtp": -8.83,
+   "seam_ratio": null,
+   "note": null,
+   "wav": "audio/oneshots/jump_gate_charge.wav",
+   "ogg": "audio/oneshots/jump_gate_charge.ogg",
+   "sample_rate": 48000,
+   "bit_depth": 16,
+   "loop": false
+  },
+  {
+   "id": "jump_gate_transit",
+   "kind": "oneshot",
+   "seconds": 2.2,
+   "channels": 1,
+   "lufs": -18.0,
+   "true_peak_dbtp": -3.28,
+   "seam_ratio": null,
+   "note": null,
+   "wav": "audio/oneshots/jump_gate_transit.wav",
+   "ogg": "audio/oneshots/jump_gate_transit.ogg",
+   "sample_rate": 48000,
+   "bit_depth": 16,
+   "loop": false
+  },
+  {
+   "id": "warp_arrive",
+   "kind": "oneshot",
+   "seconds": 1.5,
+   "channels": 1,
+   "lufs": -18.0,
+   "true_peak_dbtp": -1.8,
+   "seam_ratio": null,
+   "note": null,
+   "wav": "audio/oneshots/warp_arrive.wav",
+   "ogg": "audio/oneshots/warp_arrive.ogg",
+   "sample_rate": 48000,
+   "bit_depth": 16,
+   "loop": false
+  },
+  {
+   "id": "scan_ping",
+   "kind": "oneshot",
+   "seconds": 1.2,
+   "channels": 1,
+   "lufs": -18.0,
+   "true_peak_dbtp": -3.97,
+   "seam_ratio": null,
+   "note": null,
+   "wav": "audio/oneshots/scan_ping.wav",
+   "ogg": "audio/oneshots/scan_ping.ogg",
+   "sample_rate": 48000,
+   "bit_depth": 16,
+   "loop": false
+  },
+  {
+   "id": "claim_beacon_deploy",
+   "kind": "oneshot",
+   "seconds": 1.3,
+   "channels": 1,
+   "lufs": -18.0,
+   "true_peak_dbtp": -4.65,
+   "seam_ratio": null,
+   "note": null,
+   "wav": "audio/oneshots/claim_beacon_deploy.wav",
+   "ogg": "audio/oneshots/claim_beacon_deploy.ogg",
+   "sample_rate": 48000,
+   "bit_depth": 16,
+   "loop": false
+  },
+  {
+   "id": "claim_confirm",
+   "kind": "oneshot",
+   "seconds": 0.6,
+   "channels": 1,
+   "lufs": -18.0,
+   "true_peak_dbtp": -5.76,
+   "seam_ratio": null,
+   "note": null,
+   "wav": "audio/oneshots/claim_confirm.wav",
+   "ogg": "audio/oneshots/claim_confirm.ogg",
+   "sample_rate": 48000,
+   "bit_depth": 16,
+   "loop": false
+  },
+  {
+   "id": "cargo_pod_release",
+   "kind": "oneshot",
+   "seconds": 0.7,
+   "channels": 1,
+   "lufs": -18.0,
+   "true_peak_dbtp": -1.46,
+   "seam_ratio": null,
+   "note": null,
+   "wav": "audio/oneshots/cargo_pod_release.wav",
+   "ogg": "audio/oneshots/cargo_pod_release.ogg",
+   "sample_rate": 48000,
+   "bit_depth": 16,
+   "loop": false
+  },
+  {
+   "id": "comms_blip",
+   "kind": "oneshot",
+   "seconds": 0.22,
+   "channels": 1,
+   "lufs": null,
+   "true_peak_dbtp": -2.96,
+   "seam_ratio": null,
+   "note": null,
+   "wav": "audio/oneshots/comms_blip.wav",
+   "ogg": "audio/oneshots/comms_blip.ogg",
+   "sample_rate": 48000,
+   "bit_depth": 16,
+   "loop": false
+  },
+  {
+   "id": "ui_click",
+   "kind": "oneshot",
+   "seconds": 0.08,
+   "channels": 1,
+   "lufs": null,
+   "true_peak_dbtp": -2.91,
+   "seam_ratio": null,
+   "note": null,
+   "wav": "audio/oneshots/ui_click.wav",
+   "ogg": "audio/oneshots/ui_click.ogg",
+   "sample_rate": 48000,
+   "bit_depth": 16,
+   "loop": false
+  },
+  {
+   "id": "ui_hover",
+   "kind": "oneshot",
+   "seconds": 0.06,
+   "channels": 1,
+   "lufs": null,
+   "true_peak_dbtp": -2.94,
+   "seam_ratio": null,
+   "note": null,
+   "wav": "audio/oneshots/ui_hover.wav",
+   "ogg": "audio/oneshots/ui_hover.ogg",
+   "sample_rate": 48000,
+   "bit_depth": 16,
+   "loop": false
+  },
+  {
+   "id": "ui_error",
+   "kind": "oneshot",
+   "seconds": 0.35,
+   "channels": 1,
+   "lufs": null,
+   "true_peak_dbtp": -2.99,
+   "seam_ratio": null,
+   "note": null,
+   "wav": "audio/oneshots/ui_error.wav",
+   "ogg": "audio/oneshots/ui_error.ogg",
+   "sample_rate": 48000,
+   "bit_depth": 16,
+   "loop": false
+  },
+  {
+   "id": "ui_open",
+   "kind": "oneshot",
+   "seconds": 0.3,
+   "channels": 1,
+   "lufs": null,
+   "true_peak_dbtp": -2.99,
+   "seam_ratio": null,
+   "note": null,
+   "wav": "audio/oneshots/ui_open.wav",
+   "ogg": "audio/oneshots/ui_open.ogg",
+   "sample_rate": 48000,
+   "bit_depth": 16,
+   "loop": false
+  },
+  {
+   "id": "ui_close",
+   "kind": "oneshot",
+   "seconds": 0.3,
+   "channels": 1,
+   "lufs": null,
+   "true_peak_dbtp": -2.99,
+   "seam_ratio": null,
+   "note": null,
+   "wav": "audio/oneshots/ui_close.wav",
+   "ogg": "audio/oneshots/ui_close.ogg",
+   "sample_rate": 48000,
+   "bit_depth": 16,
+   "loop": false
+  },
+  {
+   "id": "ui_tick",
+   "kind": "oneshot",
+   "seconds": 0.05,
+   "channels": 1,
+   "lufs": null,
+   "true_peak_dbtp": -2.99,
+   "seam_ratio": null,
+   "note": null,
+   "wav": "audio/oneshots/ui_tick.wav",
+   "ogg": "audio/oneshots/ui_tick.ogg",
+   "sample_rate": 48000,
+   "bit_depth": 16,
+   "loop": false
+  },
+  {
+   "id": "alert_hostile_warn",
+   "kind": "oneshot",
+   "seconds": 1.2,
+   "channels": 1,
+   "lufs": -18.0,
+   "true_peak_dbtp": -12.07,
+   "seam_ratio": null,
+   "note": null,
+   "wav": "audio/oneshots/alert_hostile_warn.wav",
+   "ogg": "audio/oneshots/alert_hostile_warn.ogg",
+   "sample_rate": 48000,
+   "bit_depth": 16,
+   "loop": false
+  },
+  {
+   "id": "low_power_warn",
+   "kind": "oneshot",
+   "seconds": 1.0,
+   "channels": 1,
+   "lufs": -18.0,
+   "true_peak_dbtp": -5.39,
+   "seam_ratio": null,
+   "note": null,
+   "wav": "audio/oneshots/low_power_warn.wav",
+   "ogg": "audio/oneshots/low_power_warn.ogg",
+   "sample_rate": 48000,
+   "bit_depth": 16,
+   "loop": false
+  },
+  {
+   "id": "thruster_burst",
+   "kind": "oneshot",
+   "seconds": 0.8,
+   "channels": 1,
+   "lufs": -19.0,
+   "true_peak_dbtp": -1.0,
+   "seam_ratio": null,
+   "note": null,
+   "wav": "audio/oneshots/thruster_burst.wav",
+   "ogg": "audio/oneshots/thruster_burst.ogg",
+   "sample_rate": 48000,
+   "bit_depth": 16,
+   "loop": false
+  },
+  {
+   "id": "rcs_puff",
+   "kind": "oneshot",
+   "seconds": 0.3,
+   "channels": 1,
+   "lufs": null,
+   "true_peak_dbtp": -2.63,
+   "seam_ratio": null,
+   "note": null,
+   "wav": "audio/oneshots/rcs_puff.wav",
+   "ogg": "audio/oneshots/rcs_puff.ogg",
+   "sample_rate": 48000,
+   "bit_depth": 16,
+   "loop": false
+  },
+  {
+   "id": "collision_scrape",
+   "kind": "oneshot",
+   "seconds": 1.2,
+   "channels": 1,
+   "lufs": -18.0,
+   "true_peak_dbtp": -5.28,
+   "seam_ratio": null,
+   "note": null,
+   "wav": "audio/oneshots/collision_scrape.wav",
+   "ogg": "audio/oneshots/collision_scrape.ogg",
+   "sample_rate": 48000,
+   "bit_depth": 16,
+   "loop": false
+  },
+  {
+   "id": "debris_hit_small",
+   "kind": "oneshot",
+   "seconds": 0.4,
+   "channels": 1,
+   "lufs": null,
+   "true_peak_dbtp": -2.99,
+   "seam_ratio": null,
+   "note": null,
+   "wav": "audio/oneshots/debris_hit_small.wav",
+   "ogg": "audio/oneshots/debris_hit_small.ogg",
+   "sample_rate": 48000,
+   "bit_depth": 16,
+   "loop": false
+  }
+ ],
+ "roadmap": {
+  "status": "all catalog items delivered (procedural placeholder-grade art), untested in Godot",
+  "stages": [
+   "1 vertical slice",
+   "2 all 16 player hulls",
+   "3 NPC ships, stations, structures, asteroids, props, debris, anomalies, VFX textures, full audio set"
+  ],
+  "names_proposed": {
+   "asteroid_families": [
+    "ferrous",
+    "silicate",
+    "carbonaceous",
+    "icy",
+    "crystalline",
+    "exotic"
+   ],
+   "anomaly_types": [
+    "derelict_wreck",
+    "ion_storm",
+    "gravity_well",
+    "dust_nebula",
+    "signal_source",
+    "crystal_bloom",
+    "spatial_rift"
+   ]
+  }
+ },
+ "hull_scale": {
+  "length_m": {
+   "S": 24.0,
+   "M": 36.0,
+   "L": 52.5,
+   "XL": 75.0
+  },
+  "basis": "ShipModelLibrary view lengths S 3.2 / M 4.8 / L 7.0 / XL 10.0 mapped onto the Kestrel at 24 m (assumption)",
+  "lod_visibility": "LOD0 0-5x length, LOD1 5-16.7x, LOD2 16.7-50x (assumption)"
+ },
+ "notes": [
+  "data/ships.json names the M hauler \"Bastion Hauler\" (id hauler), which collides with the L \"Bastion Line Cruiser\" (id bastion). Files and node names use the ids, so nothing here collides; the display_name field repeats your data as given.",
+  "Livery per hull is my assumption: Concord for kestrel, wayfarer, odyssey, sovereign, vanguard, bastion, dreadnought, hauler, prospector_scout; Freeholder for mule, freighter, leviathan, prospector, excavator, motherlode; Syndicate for wraith."
+ ],
+ "vfx_textures": {
+  "vfx_engine_plume": {
+   "file": "textures/vfx/vfx_engine_plume.png",
+   "size": [
+    512,
+    512
+   ],
+   "blend": "additive",
+   "note": "thruster plume, nozzle at top; tint in shader",
+   "frames": null
+  },
+  "vfx_soft_glow": {
+   "file": "textures/vfx/vfx_soft_glow.png",
+   "size": [
+    512,
+    512
+   ],
+   "blend": "additive",
+   "note": "radial glow for engines, lamps, beacons",
+   "frames": null
+  },
+  "vfx_beam_core": {
+   "file": "textures/vfx/vfx_beam_core.png",
+   "size": [
+    512,
+    128
+   ],
+   "blend": "additive",
+   "note": "mining/laser beam strip 512x128, tile along length",
+   "frames": null
+  },
+  "vfx_spark_burst": {
+   "file": "textures/vfx/vfx_spark_burst.png",
+   "size": [
+    512,
+    512
+   ],
+   "blend": "additive",
+   "note": "impact sparks",
+   "frames": null
+  },
+  "vfx_explosion_flipbook_4x4": {
+   "file": "textures/vfx/vfx_explosion_flipbook_4x4.png",
+   "size": [
+    1024,
+    1024
+   ],
+   "blend": "alpha blend or additive",
+   "note": "16 frames, row-major, 256 px each",
+   "frames": {
+    "h": 4,
+    "v": 4,
+    "count": 16
+   }
+  },
+  "vfx_smoke_puff": {
+   "file": "textures/vfx/vfx_smoke_puff.png",
+   "size": [
+    512,
+    512
+   ],
+   "blend": "alpha blend",
+   "note": "RCS/damage smoke",
+   "frames": null
+  },
+  "vfx_dust_puff": {
+   "file": "textures/vfx/vfx_dust_puff.png",
+   "size": [
+    512,
+    512
+   ],
+   "blend": "alpha blend",
+   "note": "ore dust / debris impact",
+   "frames": null
+  },
+  "vfx_shield_ripple": {
+   "file": "textures/vfx/vfx_shield_ripple.png",
+   "size": [
+    512,
+    512
+   ],
+   "blend": "additive",
+   "note": "shield hit ripple; animate radius/UV scroll",
+   "frames": null
+  },
+  "vfx_scan_ring": {
+   "file": "textures/vfx/vfx_scan_ring.png",
+   "size": [
+    512,
+    512
+   ],
+   "blend": "additive",
+   "note": "scanner pulse ring",
+   "frames": null
+  },
+  "vfx_lens_star": {
+   "file": "textures/vfx/vfx_lens_star.png",
+   "size": [
+    512,
+    512
+   ],
+   "blend": "additive",
+   "note": "star flare / glint",
+   "frames": null
+  },
+  "vfx_jump_swirl": {
+   "file": "textures/vfx/vfx_jump_swirl.png",
+   "size": [
+    512,
+    512
+   ],
+   "blend": "additive",
+   "note": "jump gate event horizon; rotate in shader",
+   "frames": null
+  },
+  "vfx_nebula_dust_atlas": {
+   "file": "textures/vfx/vfx_nebula_dust_atlas.png",
+   "size": [
+    1024,
+    1024
+   ],
+   "blend": "alpha blend",
+   "note": "2x2 cloud variants used by anomaly_dust_nebula",
+   "frames": {
+    "h": 2,
+    "v": 2,
+    "count": 4
+   }
+  },
+  "vfx_ion_arc_atlas": {
+   "file": "textures/vfx/vfx_ion_arc_atlas.png",
+   "size": [
+    1024,
+    1024
+   ],
+   "blend": "additive",
+   "note": "2x2 lightning arcs for ion storm",
+   "frames": {
+    "h": 2,
+    "v": 2,
+    "count": 4
+   }
+  }
+ }
+}

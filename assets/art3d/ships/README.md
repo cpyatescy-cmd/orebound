@@ -1,31 +1,33 @@
-# AI ship model pack
+# Ship model packs
 
-Source: `9d22e866-2ea3-4865-ad89-ba627dc60c02_0.glb` supplied for Orebound
-(generated with Tripo3D). The original file is a single merged lineup of 17
-ships stacked along Y, one 1.48M-triangle mesh and one JPEG texture.
+## Individual NPC and faction ships (stage 4)
 
-The committed `ship_pack.glb` is a processed derivative:
+The per-ship GLBs in this folder are from the supplied stage 4 catalog
+delivery (original procedural models; generator sources under
+`tools/art/orebound_stage3/generator/`):
 
-- split into 17 named nodes (`pack_ship_01` … `pack_ship_17`) by connected
-  geometry clusters;
-- each cluster centered on its origin and rotated so forward is **+X**;
-- simplified to 25% of source triangles (about 370k triangles total);
-- one shared embedded 1.36 MB texture;
-- compact 10.6 MB GLB, suitable for the desktop 3D flight view.
+- `pirate_s.glb`, `pirate_m.glb`, `pirate_l.glb`, `pirate_xl.glb`
+- `concord_patrol.glb`, `concord_escort.glb`
+- `freeholder_patrol.glb`, `freeholder_escort.glb`
+- `syndicate_patrol.glb`, `syndicate_escort.glb`
+- `civilian_miner.glb`, `civilian_trader.glb`, `civilian_fabricator.glb`
+- `logistics_hauler.glb`
 
-`pack_ship_manifest.json` records source triangle counts, part counts and
-bounds per ship.
+Each ship has three LOD nodes whose visibility ranges are applied by
+`ShipModelLibrary`, embedded 1K PBR textures, `+X` forward orientation and an
+origin at the bounding-box centre. Convex collision bodies (`*_convcolonly`)
+are stripped at load because they are presentation models.
 
-`ShipModelLibrary` maps player hulls and size classes to the pack nodes. The
-current mapping is an art-placeholder assignment, not a final hull identity.
-Replace individual nodes or the mapping when production models arrive.
+`ShipModelLibrary` uses these files for pirate hostiles by size class, faction
+patrols/escorts, civilian NPC roles, logistics traffic and corporation mining
+pilots. The colliding/visual flight world still comes from the 2D simulation.
 
-## Faction / pirate pack
+## Legacy merged AI packs (fallback)
 
-`faction_pack.glb` is the second supplied AI lineup
-(`f01d3c1a-2c25-4176-ad53-d9d777e39b4c_0.glb`). It was processed the same
-way: 19 named nodes (`faction_ship_01` … `faction_ship_19`), dominant axis
-rotated to +X, centered, simplified to 25% and packed with a shared texture.
-`faction_pack_manifest.json` records the split bounds. Combat ships use named
-aliases from `ShipModelLibrary` for pirate S/M/L/XL and faction patrols/escorts.
-
+`ship_pack.glb` is the processed Tripo3D 17-ship lineup split into
+`pack_ship_01` … `pack_ship_17` with one shared atlas, and `faction_pack.glb`
+is the processed 19-ship faction/pirate lineup (`faction_ship_01` …
+`faction_ship_19`). They remain in the repository as fallbacks when an
+individual ship GLB is unavailable. `ShipModelLibrary.player_model()` loads
+the individual stage 2 hulls from `assets/art3d/hulls/` first and only falls
+back to the legacy pack for an unknown hull id.

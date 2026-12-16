@@ -765,7 +765,28 @@ func _sync_entities() -> void:
 	_sync_category(main.logistics_ships, "logistics", Callable(self, "_build_logistics"))
 	_sync_category(main.corp_miner_nodes.values(), "corpminer", Callable(self, "_build_corp_miner"))
 	_sync_category(main.signal_nodes, "signal", Callable(self, "_build_signal"))
+	_sync_category(main.debris_nodes, "debris", Callable(self, "_build_debris"))
+	if main.claim_beacon != null and is_instance_valid(main.claim_beacon):
+		_sync_category([main.claim_beacon], "claim", Callable(self, "_build_claim_beacon"))
+	else:
+		_sync_category([], "claim", Callable(self, "_build_claim_beacon"))
 	_sync_category(main._jump_portals, "portal", Callable(self, "_build_portal"))
+	_refresh_mining_platforms()
+
+
+func _refresh_mining_platforms() -> void:
+	for key in _mirrors.keys():
+		if not String(key).begins_with("large:"):
+			continue
+		var mirror = _mirrors[key]
+		if mirror == null or not is_instance_valid(mirror):
+			continue
+		var source = mirror.get_meta("source", null)
+		var platform = mirror.get_meta("mining_platform", null)
+		if platform == null or not is_instance_valid(platform) or source == null \
+				or not is_instance_valid(source):
+			continue
+		platform.visible = Game.platform_deployed(String(source.system_id), String(source.site_id))
 
 
 func _sync_category(nodes: Array, category: String, builder: Callable) -> void:
@@ -1168,20 +1189,27 @@ func _build_asteroid(node) -> Node3D:
 func _build_large_asteroid(node) -> Node3D:
 	var radius := maxf(1.0, float(node.radius) * WORLD_SCALE)
 	var ore := String(node.ore_id)
+	var root := Node3D.new()
 	var imported: Node3D = PropModelLibraryScript.asteroid(ore, radius * 2.0,
 		"large:" + str(node.get_instance_id()))
 	if imported != null:
-		imported.set_meta("lift", radius * 0.35)
-		_add_asteroid_tag(imported, node, ore, radius, true)
-		return imported
-	var root := Node3D.new()
-	var mesh := MeshInstance3D.new()
-	mesh.mesh = _sphere()
-	mesh.material_override = _material(DB.item_color(ore), 0.0, 0.05, 0.95)
-	mesh.scale = Vector3(radius, radius * 0.7, radius)
-	root.add_child(mesh)
-	root.set_meta("lift", radius * 0.45)
+		root.add_child(imported)
+	else:
+		var mesh := MeshInstance3D.new()
+		mesh.mesh = _sphere()
+		mesh.material_override = _material(DB.item_color(ore), 0.0, 0.05, 0.95)
+		mesh.scale = Vector3(radius, radius * 0.7, radius)
+		root.add_child(mesh)
+	root.set_meta("lift", radius * 0.35)
 	_add_asteroid_tag(root, node, ore, radius, true)
+	var platform: Node3D = PropModelLibraryScript.mining_platform(
+		clampf(radius * 0.95, 2.4, 7.5))
+	if platform != null:
+		platform.rotation = Vector3(0.0, -0.55, 0.0)
+		platform.position = Vector3(-radius * 0.08, radius * 0.46, radius * 0.04)
+		platform.visible = Game.platform_deployed(String(node.system_id), String(node.site_id))
+		root.add_child(platform)
+		root.set_meta("mining_platform", platform)
 	return root
 
 
@@ -1312,7 +1340,8 @@ func _add_station_label(root: Node3D, text: String, accent) -> void:
 
 
 func _build_corp_miner(node) -> Node3D:
-	var imported: Node3D = PropModelLibraryScript.hauler("corpminer:" + str(node.get_instance_id()))
+	var imported: Node3D = ShipModelLibraryScript.npc_model("miner",
+		"corpminer:" + str(node.get_instance_id()))
 	if imported != null:
 		imported.set_meta("lift", 0.0)
 		return imported
@@ -1464,7 +1493,9 @@ func _aabb_relative(node: Node, parent_xform: Transform3D) -> AABB:
 
 
 func _build_npc(node) -> Node3D:
-	var imported: Node3D = ShipModelLibraryScript.ship_model("m", String(node.get("display_name")))
+	var role := String(node.get("role") if node.get("role") != null else "trader")
+	var imported: Node3D = ShipModelLibraryScript.npc_model(role,
+		String(node.get("display_name")))
 	if imported != null:
 		imported.set_meta("lift", 0.0)
 		return imported
@@ -1487,13 +1518,13 @@ func _build_anomaly(node) -> Node3D:
 	var imported: Node3D = PropModelLibraryScript.anomaly(String(node.get("anomaly_id")),
 		radius * 1.8)
 	if imported != null:
-		## Keep the 2D anomaly's purple glow readable around the imported hull.
+		## Keep a small tinted beacon core readable around the detailed model.
 		var root := Node3D.new()
 		root.add_child(imported)
 		var core := MeshInstance3D.new()
 		core.mesh = _sphere()
-		core.material_override = _material(tint, 3.2, 0.0, 0.35)
-		core.scale = Vector3.ONE * radius * 0.55
+		core.material_override = _material(tint, 1.8, 0.0, 0.35)
+		core.scale = Vector3.ONE * radius * 0.20
 		root.add_child(core)
 		root.set_meta("lift", radius)
 		return root
@@ -1508,6 +1539,17 @@ func _build_anomaly(node) -> Node3D:
 
 
 func _build_cargo(node) -> Node3D:
+	var item_id := String(node.get("item_id") if node.get("item_id") != null else "")
+	var amount := int(node.get("amount") if node.get("amount") != null else 0)
+	var credits := int(node.get("credits") if node.get("credits") != null else 0)
+	var sealed := false
+	if not item_id.is_empty():
+		sealed = not DB.item_volatile(item_id).is_empty() or DB.is_contraband(item_id)
+	var pod_kind := "sealed" if sealed else ("l" if amount >= 20 or credits >= 500 else "s")
+	var imported: Node3D = PropModelLibraryScript.cargo_pod(pod_kind)
+	if imported != null:
+		imported.set_meta("lift", 0.35)
+		return imported
 	var root := Node3D.new()
 	var mesh := MeshInstance3D.new()
 	var box := BoxMesh.new()
@@ -1520,11 +1562,37 @@ func _build_cargo(node) -> Node3D:
 
 
 func _build_logistics(node) -> Node3D:
-	var imported: Node3D = PropModelLibraryScript.hauler(str(node.get_instance_id()))
+	var imported: Node3D = ShipModelLibraryScript.logistics_model(str(node.get_instance_id()))
 	if imported != null:
 		imported.set_meta("lift", 0.0)
 		return imported
 	return _build_npc(node)
+
+
+func _build_debris(node) -> Node3D:
+	var kind := String(node.get("kind") if node.get("kind") != null else "chunk")
+	var radius := float(node.get("radius") if node.get("radius") != null else 28.0)
+	var imported: Node3D = PropModelLibraryScript.debris(kind,
+		maxf(0.35, radius * WORLD_SCALE * 1.8))
+	if imported != null:
+		imported.set_meta("lift", 0.0)
+		return imported
+	return Node3D.new()
+
+
+func _build_claim_beacon(node) -> Node3D:
+	var imported: Node3D = PropModelLibraryScript.claim_beacon(2.4)
+	if imported != null:
+		imported.set_meta("lift", 1.0)
+		return imported
+	var root := Node3D.new()
+	var mesh := MeshInstance3D.new()
+	mesh.mesh = _sphere()
+	mesh.scale = Vector3.ONE * 0.55
+	mesh.material_override = _material(Color("#6ee7a8"), 2.0, 0.1, 0.3)
+	root.add_child(mesh)
+	root.set_meta("lift", 1.0)
+	return root
 
 
 func _build_signal(node) -> Node3D:
@@ -1541,10 +1609,13 @@ func _build_signal(node) -> Node3D:
 	return root
 
 
-func _build_portal(_node) -> Node3D:
-	var imported: Node3D = PropModelLibraryScript.station("transit", "hub", "portal")
+func _build_portal(node) -> Node3D:
+	var imported: Node3D = PropModelLibraryScript.jump_gate(11.0)
 	if imported != null:
 		imported.set_meta("lift", 0.0)
+		var portal_name := String(node.get("display_name") if node.get("display_name") != null \
+			else "Jump Portal")
+		_add_station_label(imported, portal_name, Color("#4fd1ff"))
 		return imported
 	return Node3D.new()
 

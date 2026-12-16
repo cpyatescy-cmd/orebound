@@ -32,6 +32,7 @@ const CargoCanisterScript := preload("res://scripts/world/cargo_canister.gd")
 const LogisticsShipScript := preload("res://scripts/world/logistics_ship.gd")
 const CorpMinerShipScript := preload("res://scripts/world/corp_miner_ship.gd")
 const NavDestinationMarkerScript := preload("res://scripts/world/nav_destination_marker.gd")
+const DebrisPieceScript := preload("res://scripts/world/debris_piece.gd")
 const BeltRingScript := preload("res://scripts/world/belt_ring.gd")
 const RemoteShipScript := preload("res://scripts/world/remote_ship.gd")
 const Flight3DViewScript := preload("res://scripts/world/flight3d_view.gd")
@@ -78,6 +79,7 @@ var escorts: Array = []
 var corp_miner_nodes: Dictionary = {}
 var corp_ambush_hostiles: Dictionary = {}
 var logistics_ships: Array = []
+var debris_nodes: Array = []
 var asteroid_catalog: Dictionary = {}
 
 var claim_pos := Vector2(-3650, 3050)
@@ -1854,6 +1856,7 @@ func _clear_world() -> void:
 	corp_miner_nodes.clear()
 	corp_ambush_hostiles.clear()
 	logistics_ships.clear()
+	debris_nodes.clear()
 	asteroid_catalog.clear()
 	_hub = null
 	_nav_marker = null
@@ -1989,6 +1992,7 @@ func _build_world() -> void:
 		_add_belt_ring(belt_center, inner, outer, String(belt.get("name", "Asteroid Belt")), belt.get("weights", {}))
 		belt_index += 1
 
+	_spawn_debris(data)
 	_spawn_faction_ships()
 	_spawn_patrols(data)
 	_spawn_escorts()
@@ -2004,6 +2008,46 @@ func hub_station() -> Station:
 
 func outpost_count() -> int:
 	return Game.outpost_count(Game.current_system)
+
+
+func _spawn_debris(data: Dictionary) -> void:
+	if world_root == null:
+		return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash("debris:%s:%d" % [Game.current_system, Game.galaxy_seed])
+	var kinds := ["chunk", "panel", "plate", "strut", "tank"]
+	var wreck_ids := ["derelict_freighter", "unstable_wreck", "hulk_cluster", "wreck_field",
+		"abandoned_station"]
+	for site in anomalies:
+		if not is_instance_valid(site):
+			continue
+		if String(site.anomaly_id) not in wreck_ids:
+			continue
+		var count := rng.randi_range(3, 5)
+		for i in range(count):
+			var piece: Variant = DebrisPieceScript.new()
+			piece.configure(String(kinds[rng.randi() % kinds.size()]),
+				rng.randf_range(18.0, 36.0), rng.randi())
+			var angle := rng.randf() * TAU
+			piece.position = site.position + Vector2(cos(angle), sin(angle)) * rng.randf_range(72.0, 180.0)
+			debris_nodes.append(piece)
+			world_root.add_child(piece)
+	var belts: Array = data.get("belts", [])
+	for belt_index in range(belts.size()):
+		if not (belts[belt_index] is Dictionary):
+			continue
+		var belt: Dictionary = belts[belt_index]
+		var center := _vec(belt.get("center", [0, 0])) * world_scale
+		var inner := float(belt.get("inner", 1300.0)) * world_scale
+		var outer := float(belt.get("outer", 1900.0)) * world_scale
+		for i in range(rng.randi_range(2, 3)):
+			var piece: Variant = DebrisPieceScript.new()
+			piece.configure(String(kinds[rng.randi() % kinds.size()]),
+				rng.randf_range(14.0, 30.0), rng.randi())
+			var angle := rng.randf() * TAU
+			piece.position = center + Vector2(cos(angle), sin(angle)) * rng.randf_range(inner, outer)
+			debris_nodes.append(piece)
+			world_root.add_child(piece)
 
 
 func _spawn_faction_ships() -> void:
@@ -6369,7 +6413,140 @@ func _run_selftest() -> void:
 		"hull LOD visibility ranges are applied")
 	if hull_probe != null:
 		hull_probe.free()
+	# stage 3/4 individual asset catalog
+	var asset_paths: Array = []
+	for family in ["ferrous", "silicate", "carbonaceous", "icy", "crystalline", "exotic"]:
+		for variant in ["a", "b", "c"]:
+			asset_paths.append("asteroids/%s_%s.glb" % [family, variant])
+	for ship_file in ["pirate_s", "pirate_m", "pirate_l", "pirate_xl",
+			"concord_patrol", "concord_escort", "freeholder_patrol", "freeholder_escort",
+			"syndicate_patrol", "syndicate_escort", "civilian_miner", "civilian_trader",
+			"civilian_fabricator", "logistics_hauler"]:
+		asset_paths.append("ships/%s.glb" % ship_file)
+	for extra in ["props/cargo_pod_s.glb", "props/cargo_pod_l.glb", "props/cargo_pod_sealed.glb",
+			"props/claim_beacon.glb", "debris/debris_chunk.glb", "debris/debris_panel.glb",
+			"debris/debris_plate.glb", "debris/debris_strut.glb", "debris/debris_tank.glb",
+			"structures/outpost.glb", "structures/mining_platform.glb", "structures/jump_gate.glb",
+			"stations/station_transit.glb", "stations/station_habitat.glb",
+			"stations/station_refinery.glb", "stations/station_research.glb",
+			"stations/station_bastion.glb", "stations/station_shipyard.glb"]:
+		asset_paths.append(extra)
+	for anomaly_file in ["anomaly_derelict_wreck", "anomaly_ion_storm", "anomaly_gravity_well",
+			"anomaly_dust_nebula", "anomaly_signal_source", "anomaly_crystal_bloom",
+			"anomaly_spatial_rift"]:
+		asset_paths.append("anomalies/%s.glb" % anomaly_file)
+	var missing_assets: Array = []
+	for rel_path in asset_paths:
+		if not ResourceLoader.exists("res://assets/art3d/" + String(rel_path)):
+			missing_assets.append(String(rel_path))
+	failures += _expect(missing_assets.is_empty(),
+		"stage 3/4 model catalog is complete (%d files)" % asset_paths.size())
+	for vfx_name in ["vfx_engine_plume.png", "vfx_soft_glow.png", "vfx_beam_core.png",
+			"vfx_spark_burst.png", "vfx_explosion_flipbook_4x4.png", "vfx_smoke_puff.png",
+			"vfx_dust_puff.png", "vfx_shield_ripple.png", "vfx_scan_ring.png",
+			"vfx_lens_star.png", "vfx_jump_swirl.png", "vfx_nebula_dust_atlas.png",
+			"vfx_ion_arc_atlas.png"]:
+		failures += _expect(ResourceLoader.exists("res://assets/art3d/vfx/" + vfx_name),
+			"VFX texture exists: " + vfx_name)
+	var family_checks := [
+		["hematite", "ferrous"], ["quartz", "silicate"], ["coal", "carbonaceous"],
+		["ice", "icy"], ["resonance_crystal", "crystalline"], ["platinum", "exotic"],
+	]
+	var families_ok := true
+	for pair in family_checks:
+		var picked := PropModelLibrary.asteroid_model_name(String(pair[0]), "test")
+		if not picked.begins_with(String(pair[1]) + "_"):
+			families_ok = false
+		var family_rock := PropModelLibrary.asteroid(String(pair[0]), 3.0, "test")
+		if family_rock == null \
+				or family_rock.find_children("*", "MeshInstance3D", true, false).is_empty():
+			families_ok = false
+		if family_rock != null:
+			family_rock.free()
+	failures += _expect(families_ok, "asteroid ores map across all six new families")
+	var new_rock_palette := PropModelLibrary.asteroid_palette("resonance_crystal", "test")
+	failures += _expect(not new_rock_palette.is_empty() and new_rock_palette.has("dark")
+		and new_rock_palette.has("mid"),
+		"new asteroid models provide a sampled mining palette")
+	var ship_models_ok := true
+	for size_key in ["s", "m", "l", "xl"]:
+		var hostile_probe = ShipModelLibrary.hostile_model(size_key, "probe")
+		if hostile_probe == null \
+				or hostile_probe.find_children("*_LOD0", "MeshInstance3D", true, false).is_empty():
+			ship_models_ok = false
+		if hostile_probe != null:
+			hostile_probe.free()
+	for faction_key in ["concord", "freeholders", "syndicate"]:
+		for role_key in ["patrol", "escort"]:
+			var faction_probe = ShipModelLibrary.faction_model(faction_key, role_key, "m", "probe")
+			if faction_probe == null:
+				ship_models_ok = false
+			if faction_probe != null:
+				faction_probe.free()
+	for role_key in ["miner", "trader", "fabricator"]:
+		var npc_probe = ShipModelLibrary.npc_model(role_key, "probe")
+		if npc_probe == null:
+			ship_models_ok = false
+		if npc_probe != null:
+			npc_probe.free()
+	var hauler_probe = ShipModelLibrary.logistics_model("probe")
+	if hauler_probe == null:
+		ship_models_ok = false
+	if hauler_probe != null:
+		hauler_probe.free()
+	failures += _expect(ship_models_ok,
+		"individual NPC, pirate, faction and logistics ship models load")
+	var structures_ok := true
+	for visual_key in ["transit", "refinery", "habitat", "research", "bastion", "shipyard", "outpost"]:
+		var station_probe = PropModelLibrary.station(visual_key, "hub", "probe")
+		if station_probe == null or station_probe.find_children("*", "MeshInstance3D", true, false).is_empty():
+			structures_ok = false
+		if station_probe != null:
+			station_probe.free()
+	var platform_probe = PropModelLibrary.mining_platform(5.0)
+	var gate_probe = PropModelLibrary.jump_gate(11.0)
+	if platform_probe == null or gate_probe == null:
+		structures_ok = false
+	if platform_probe != null:
+		platform_probe.free()
+	if gate_probe != null:
+		gate_probe.free()
+	for pod_kind in ["s", "l", "sealed"]:
+		var pod_probe = PropModelLibrary.cargo_pod(pod_kind)
+		if pod_probe == null:
+			structures_ok = false
+		if pod_probe != null:
+			pod_probe.free()
+	var beacon_probe = PropModelLibrary.claim_beacon()
+	if beacon_probe == null:
+		structures_ok = false
+	if beacon_probe != null:
+		beacon_probe.free()
+	for debris_kind in ["chunk", "panel", "plate", "strut", "tank"]:
+		var debris_probe = PropModelLibrary.debris(debris_kind)
+		if debris_probe == null:
+			structures_ok = false
+		if debris_probe != null:
+			debris_probe.free()
+	failures += _expect(structures_ok,
+		"new station, structure, cargo pod, beacon and debris models load")
+	var anomalies_ok := true
+	for anomaly_key in ["derelict_freighter", "unstable_wreck", "xenolith", "ghost_beacon",
+			"hulk_cluster", "planetary_research", "micro_jump", "wreck_field",
+			"abandoned_station", "rich_ore_cache"]:
+		var anomaly_probe = PropModelLibrary.anomaly(anomaly_key, 3.0)
+		if anomaly_probe == null:
+			anomalies_ok = false
+		if anomaly_probe != null:
+			anomaly_probe.free()
+	failures += _expect(anomalies_ok, "all anomaly IDs map to the new anomaly models")
+	var buoy_probe = PropModelLibrary.buoy("probe")
+	failures += _expect(buoy_probe != null and "ferrous" in PropModelLibrary.ORE_FAMILY.values(),
+		"new navigation buoy loads")
+	if buoy_probe != null:
+		buoy_probe.free()
 	ShipModelLibrary.release()
+	PropModelLibrary.release()
 	failures += _expect(FileAccess.file_exists("res://addons/fmod/fmod.gdextension"),
 		"FMOD GDExtension is present")
 	failures += _expect(Engine.has_singleton("FmodServer"),
