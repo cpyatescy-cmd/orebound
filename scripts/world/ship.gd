@@ -9,6 +9,7 @@ const DRAG := 0.5
 const MINING_RANGE := 210.0
 const SCAN_RANGE := 420.0
 const IMPACT_MIN_SPEED := 120.0
+const COLLISION_RADIUS := { "s": 22.0, "m": 29.0, "l": 40.0, "xl": 52.0 }
 
 var mining_target: Asteroid = null
 var is_mining := false
@@ -67,7 +68,8 @@ func _ready() -> void:
 
 	var shape_node := CollisionShape2D.new()
 	var circle := CircleShape2D.new()
-	circle.radius = 15.0 if shape in ["hauler", "cruiser"] else 12.5
+	var size_id := String(ship_data.get("size", "s"))
+	circle.radius = float(COLLISION_RADIUS.get(size_id, 22.0))
 	shape_node.shape = circle
 	add_child(shape_node)
 

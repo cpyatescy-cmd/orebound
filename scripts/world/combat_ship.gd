@@ -416,7 +416,12 @@ func take_damage(amount: float) -> void:
 			Audio.play_at("explosion", global_position, 1200.0)
 		_burst()
 		if role == "hostile":
-			Game.register_kill(system_id, "", hp_max)
+			var salvage_result = Game.register_kill(system_id, "", hp_max)
+			if salvage_result is Dictionary and main != null \
+					and main.has_method("spawn_salvage_overflow"):
+				var overflow = salvage_result.get("overflow", {})
+				if overflow is Dictionary and not overflow.is_empty():
+					main.spawn_salvage_overflow(overflow, global_position)
 		elif role == "patrol":
 			Game.toast.emit("Faction patrol destroyed", Color("#ff6b6b"))
 		elif pilot_id.is_empty():

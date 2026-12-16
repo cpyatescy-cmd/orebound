@@ -104,6 +104,7 @@ The graphics-phase1 3D track targets desktop only; Android and mobile export wer
 | `R` | Scan nearby asteroids from range, signals, anomalies or cargo |
 | `Space` | Fire at the nearest hostile in range |
 | Mouse wheel | Zoom the 3D flight and mining cameras; at max flight zoom-out it opens the local system map |
+| `M` | Open or close the paused local system map (shows current ship cargo) |
 | Right-click drag | Rotate the 3D flight camera, or rotate the asteroid in the 3D mining view |
 | `F` | Dock at a station |
 | `J` | Jump from a portal (direct with a Star Map destination, otherwise choose a system) |
@@ -135,7 +136,7 @@ The graphics-phase1 3D track targets desktop only; Android and mobile export wer
 
 Orebound is a public alpha at **0.4alpha9** on the graphics-phase1 3D track.
 
-- The headless suite currently runs **1178 checks with 0 failures**.
+- The headless suite currently runs **1196 checks with 0 failures**.
 - CI runs on every push and pull request.
 - A nightly prerelease builds Windows and Linux.
 - A weekly versioned release bumps the alpha number and publishes the desktop set.

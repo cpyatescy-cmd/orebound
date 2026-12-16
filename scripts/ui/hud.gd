@@ -1818,11 +1818,23 @@ func _fill_objective_log() -> int:
 		btn.pressed.connect(Game.set_active_objective.bind(id))
 		_objectives_box.add_child(btn)
 		if active:
-			var hint := String(o.get("hint", ""))
-			if not hint.is_empty():
-				var hint_lbl := _log_label("   " + hint, 10, MUTED)
-				hint_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-				hint_lbl.custom_minimum_size = Vector2(318, 0)
+			var required := Game.objective_required_resources(o)
+			if not required.is_empty():
+				for req in required:
+					var req_id := String(req.get("id", ""))
+					var req_have := int(req.get("have", 0))
+					var req_need := int(req.get("need", 0))
+					var req_lbl := _log_label("   %s   %d / %d" % [
+						DB.item_name(req_id), mini(req_have, req_need), req_need,
+					], 10, GREEN if req_have >= req_need else MUTED)
+					req_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+					req_lbl.custom_minimum_size = Vector2(318, 0)
+			else:
+				var hint := String(o.get("hint", ""))
+				if not hint.is_empty():
+					var hint_lbl := _log_label("   " + hint, 10, MUTED)
+					hint_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+					hint_lbl.custom_minimum_size = Vector2(318, 0)
 		shown += 1
 	for o in part_objs:
 		var id := String(o["id"])

@@ -85,10 +85,17 @@ const BUOY_MODELS := ["env_prop_08"]
 const ANOMALY_MODEL := "env_prop_01"
 
 const STATION_SIZE := {
-	"transit": 20.0, "commerce": 16.0, "refinery": 15.0, "mining": 15.0,
-	"research": 13.0, "habitat": 14.0, "bastion": 16.0, "shipyard": 20.0,
-	"outpost": 8.0,
+	"transit": 12.4, "hub": 12.4, "commerce": 11.2, "refinery": 11.0, "mining": 10.8,
+	"research": 10.0, "habitat": 10.4, "bastion": 11.2, "shipyard": 12.0,
+	"outpost": 6.0,
 }
+const STATION_RADIUS_PX_PER_M := 28.5714
+
+static func station_collision_radius(visual: String, tier: String = "") -> float:
+	var key := visual if STATION_FILES.has(visual) else tier
+	if not STATION_FILES.has(key):
+		key = "transit"
+	return float(STATION_SIZE.get(key, 12.0)) * 0.55 * STATION_RADIUS_PX_PER_M
 
 static var _template: Node3D
 static var _templates: Dictionary = {}

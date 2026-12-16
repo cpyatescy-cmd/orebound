@@ -31,7 +31,7 @@ const CIVILIAN_FILES := {
 
 const CIVILIAN_SIZE := { "miner": "s", "trader": "m", "fabricator": "m" }
 const LOGISTICS_FILE := "logistics_hauler.glb"
-const LOGISTICS_LENGTH := 5.2
+const LOGISTICS_LENGTH := 2.2
 
 ## Legacy merged pack node lookups retained as fallbacks.
 const PIRATE_MODELS := {
@@ -57,7 +57,7 @@ const SIZE_MODELS := {
 	"l": ["pack_ship_05", "pack_ship_06", "pack_ship_07", "pack_ship_09"],
 	"xl": ["pack_ship_02", "pack_ship_03", "pack_ship_13", "pack_ship_14"],
 }
-const SIZE_LENGTH := { "s": 3.2, "m": 4.8, "l": 7.0, "xl": 10.0 }
+const SIZE_LENGTH := { "s": 1.5, "m": 2.0, "l": 2.8, "xl": 3.6 }
 
 static var _template: Node3D
 static var _faction_template: Node3D

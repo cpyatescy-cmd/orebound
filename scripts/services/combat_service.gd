@@ -16,7 +16,7 @@ func damage_player(amount: float) -> void:
 	Game.changed.emit()
 
 
-func register_kill(system_id: String, faction_id: String = "", hp_max: float = 60.0) -> void:
+func register_kill(system_id: String, faction_id: String = "", hp_max: float = 60.0) -> Dictionary:
 	Game.kills += 1
 	for cid in Game.active_contracts:
 		var contract := DB.contract_by_id(String(cid))
@@ -35,14 +35,19 @@ func register_kill(system_id: String, faction_id: String = "", hp_max: float = 6
 	var size_id := DB.salvage_size_for_hp(hp_max)
 	var loot := _roll_salvage(size_id)
 	var taken: Dictionary = {}
+	var overflow: Dictionary = {}
 	for id in loot:
-		var added := Game.add_item(String(id), int(loot[id]))
+		var want := int(loot[id])
+		var added := Game.add_item(String(id), want)
 		if added > 0:
 			taken[String(id)] = added
-	var loot_text := _loot_text(taken)
+		if want > added:
+			overflow[String(id)] = want - added
+	var loot_text := _loot_text(taken, overflow)
 	Game.log_economy("PIRATE DESTROYED  //  %d cr bounty  //  %s" % [bounty, size_id.to_upper()])
 	Game.toast.emit("Hostile destroyed  (+%d cr bounty)  //  %s" % [bounty, loot_text], Color("#6ee7a8"))
 	Game._notify()
+	return { "bounty": bounty, "taken": taken, "overflow": overflow, "loot": loot }
 
 
 func _roll_salvage(size_id: String) -> Dictionary:
@@ -65,13 +70,22 @@ func _roll_salvage(size_id: String) -> Dictionary:
 	return out
 
 
-func _loot_text(taken: Dictionary) -> String:
-	if taken.is_empty():
-		return "SALVAGE LOST  //  CARGO FULL"
+func _loot_text(taken: Dictionary, overflow: Dictionary = {}) -> String:
 	var parts := PackedStringArray()
 	for id in taken:
 		parts.append("%s x%d" % [DB.item_name(String(id)), int(taken[id])])
-	return "SALVAGE: " + ", ".join(parts)
+	var text := ""
+	if not parts.is_empty():
+		text = "SALVAGE: " + ", ".join(parts)
+	if not overflow.is_empty():
+		var drop_parts := PackedStringArray()
+		for id in overflow:
+			drop_parts.append("%s x%d" % [DB.item_name(String(id)), int(overflow[id])])
+		var drop_text := "WRECK DROP: " + ", ".join(drop_parts)
+		text = drop_text if text.is_empty() else text + "  //  " + drop_text
+	if text.is_empty():
+		return "NO SALVAGE"
+	return text
 
 
 func enter_combat(_reason: String = "") -> void:

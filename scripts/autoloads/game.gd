@@ -363,6 +363,7 @@ func _setup_input() -> void:
 	_bind("tab_right", [KEY_E])
 	_bind("autopilot", [KEY_P])
 	_bind("chat", [KEY_T])
+	_bind("map", [KEY_M])
 	_bind("pause", [KEY_ESCAPE])
 
 	# Gamepad bindings. Turn uses the left stick so the ship flies twin-stick
@@ -1168,6 +1169,11 @@ func _tick_cargo_transfers() -> void:
 
 func item_count(id: String) -> int:
 	return int(items.get(id, 0))
+
+
+func owned_item_count(id: String) -> int:
+	## Cargo held in the ship plus this system's station storage.
+	return item_count(id) + storage_count(id)
 
 
 func add_item(id: String, amount: int) -> int:
@@ -4498,9 +4504,10 @@ func impact_damage(amount: float) -> void:
 	changed.emit()
 
 
-func register_kill(system_id: String, faction_id: String = "", hp_max: float = 60.0) -> void:
-	_combat.register_kill(system_id, faction_id, hp_max)
+func register_kill(system_id: String, faction_id: String = "", hp_max: float = 60.0) -> Dictionary:
+	var result: Dictionary = _combat.register_kill(system_id, faction_id, hp_max)
 	_story.on_kill(system_id)
+	return result
 
 
 func _tick_combat(delta: float) -> void:
@@ -6460,6 +6467,28 @@ func _deliver_platform_output(system_id: String, st: Dictionary) -> int:
 
 # ---------------------------------------------------------------- objectives
 
+func objective_required_resources(o: Dictionary) -> Array:
+	## Compact requirement list for the selected objective. Counts include both
+	## ship cargo and this system's station storage.
+	var goal: Dictionary = o.get("goal", {})
+	var out: Array = []
+	match String(goal.get("type", "")):
+		"item":
+			var item_id := String(goal.get("id", ""))
+			var need := int(goal.get("amount", 0))
+			if not item_id.is_empty() and need > 0:
+				out.append({ "id": item_id, "have": owned_item_count(item_id), "need": need })
+		"items":
+			for req in goal.get("items", []):
+				if not (req is Dictionary):
+					continue
+				var req_id := String(req.get("id", ""))
+				var req_need := int(req.get("amount", 1))
+				if not req_id.is_empty() and req_need > 0:
+					out.append({ "id": req_id, "have": owned_item_count(req_id), "need": req_need })
+	return out
+
+
 func objective_progress(o: Dictionary) -> Dictionary:
 	var goal: Dictionary = o.get("goal", {})
 	var need := int(goal.get("amount", 0))
@@ -6468,7 +6497,7 @@ func objective_progress(o: Dictionary) -> Dictionary:
 		"mined":
 			have = mined_total
 		"item":
-			have = item_count(String(goal.get("id", "")))
+			have = owned_item_count(String(goal.get("id", "")))
 		"credits_earned":
 			have = credits_earned
 		"sales_credits":
@@ -6496,7 +6525,7 @@ func objective_progress(o: Dictionary) -> Dictionary:
 			need = reqs.size()
 			for req in reqs:
 				var req_id := String(req.get("id", ""))
-				if crafting_item_count(req_id) >= int(req.get("amount", 1)):
+				if owned_item_count(req_id) >= int(req.get("amount", 1)):
 					have += 1
 	if need > 0:
 		have = mini(have, need)

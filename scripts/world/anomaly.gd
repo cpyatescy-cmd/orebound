@@ -29,6 +29,7 @@ func configure(data: Dictionary, p_system: String, p_site: String) -> void:
 
 func _ready() -> void:
 	z_index = 2
+	_ensure_hull()
 	_label = Label.new()
 	_label.text = display_name.to_upper()
 	_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -40,6 +41,20 @@ func _ready() -> void:
 	_label.add_theme_color_override("font_outline_color", Color(0.01, 0.02, 0.04, 0.95))
 	_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_label)
+
+
+func _ensure_hull() -> void:
+	## Match the 3D anomaly footprint so ships cannot fly through the model.
+	var body := StaticBody2D.new()
+	body.name = "AnomalyCore"
+	body.collision_layer = 1
+	body.collision_mask = 0
+	var shape := CollisionShape2D.new()
+	var circle := CircleShape2D.new()
+	circle.radius = maxf(24.0, radius * 0.9)
+	shape.shape = circle
+	body.add_child(shape)
+	add_child(body)
 
 
 func _process(delta: float) -> void:

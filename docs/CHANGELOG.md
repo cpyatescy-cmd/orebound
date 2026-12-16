@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- The mission log's selected objective now shows a compact required-resources list
+  (cargo plus current-system station storage) instead of the long hint paragraph, and
+  objective progress counts station storage alongside cargo. Added the **M** hotkey to
+  open/close the paused local system map, which now shows a live ship cargo panel
+  (`used / capacity`, free space and every carried item stack).
+- Hostile kills no longer delete salvage when the cargo hold is full: overflow loot is
+  dropped at the wreck as recoverable cargo pods that can be collected once space is
+  freed, and pod pickup still pays credits even if the item cannot fit.
+- Objects no longer clip: station, ship, asteroid, large-asteroid and anomaly 3D models
+  are scaled to their collision footprints, stations and anomalies carry solid hulls,
+  moving ships separate from each other and are pushed clear of obstacles, debris
+  spawns only in clear space, and NPC/logistics routes start clear of station hulls.
+  Headless suite grew to 1196 checks (0 failures).
 - Updated the 3D flight catalog with the supplied stage 3/4 individual models: all 16 player
   hulls, 18 asteroids across 6 families (ferrous, silicate, carbonaceous, icy, crystalline,
   exotic), pirate S/M/L/XL raiders, per-faction patrol/escort ships, civilian miner/trader/
@@ -47,7 +60,7 @@
   standalone movable/resizable **Cargo & Storage** window with grid/list toggle, procedural
   item icons, tooltips, drag-drop transfers, persisted position/size and view mode; mobile
   keeps the inline cargo page. Mining drones now show extraction-cycle progress rings in both
-  2D and 3D mining views. Headless suite grew to 1178 checks (0 failures).
+  2D and 3D mining views. Headless suite grew to 1196 checks (0 failures).
 - Upgraded the graphics-phase1 track to Godot 4.8 and the Forward+ renderer. Android/mobile
   export was dropped; releases now build Windows and Linux only.
 - The 3D flight view is now the default presentation (including for older saves without the

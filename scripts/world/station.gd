@@ -20,6 +20,10 @@ var _factory_timer := 0.0
 var _factory_defense := 0.0
 var _factory_modules := 0
 var _factory_damaged := 0
+var _collision_body: StaticBody2D
+var _collision_shape: CollisionShape2D
+var _collision_radius_current := -1.0
+var _collision_enabled := false
 
 
 func _ready() -> void:
@@ -48,6 +52,8 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	_t += delta
 	_factory_timer -= delta
+	if _collision_enabled:
+		_refresh_collision()
 	if _factory_timer <= 0.0:
 		_factory_timer = 0.6
 		var summary := Game.factory_summary(system_id)
@@ -59,6 +65,36 @@ func _process(delta: float) -> void:
 
 
 var _view: StationView
+
+
+func collision_radius() -> float:
+	return PropModelLibrary.station_collision_radius(visual, tier)
+
+
+func enable_collision() -> void:
+	_collision_enabled = true
+	_refresh_collision()
+
+
+func _refresh_collision() -> void:
+	var want := collision_radius()
+	if _collision_body == null or not is_instance_valid(_collision_body):
+		_collision_body = StaticBody2D.new()
+		_collision_body.name = "StationHull"
+		_collision_body.collision_layer = 1
+		_collision_body.collision_mask = 0
+		_collision_shape = CollisionShape2D.new()
+		var circle := CircleShape2D.new()
+		circle.radius = want
+		_collision_shape.shape = circle
+		_collision_body.add_child(_collision_shape)
+		add_child(_collision_body)
+		_collision_radius_current = want
+		return
+	if absf(want - _collision_radius_current) > 0.5 and _collision_shape != null \
+			and is_instance_valid(_collision_shape) and _collision_shape.shape is CircleShape2D:
+		(_collision_shape.shape as CircleShape2D).radius = want
+		_collision_radius_current = want
 
 
 func _ensure_view() -> void:

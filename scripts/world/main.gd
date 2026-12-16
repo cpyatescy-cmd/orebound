@@ -15,6 +15,7 @@ const WARP_SPOOL_SECONDS := 2.0
 const WARP_TUNNEL_SECONDS := 1.2
 const WARP_EXIT_DISTANCE := 3000.0
 const WARP_ARRIVAL_SECONDS := 30.0
+const SHIP_CLEARANCE := { "s": 24.0, "m": 32.0, "l": 44.0, "xl": 56.0 }
 const STAR_FUEL_RATE_MIN := 1.5
 const STAR_FUEL_RATE_MAX := 5.0
 const ACCENT := Color("#4fd1ff")
@@ -1374,6 +1375,13 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		return
 	if _game_started and not Game.ui_capture_text:
+		if event.is_action_pressed("map"):
+			if _local_map_layer != null and is_instance_valid(_local_map_layer):
+				close_local_map_view()
+			elif _pause_layer == null and _jump_layer == null and _report_layer == null:
+				open_local_map_view()
+			get_viewport().set_input_as_handled()
+			return
 		if event.is_action_pressed("save_game"):
 			Game.save_game()
 			get_viewport().set_input_as_handled()
@@ -1385,7 +1393,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			return
 		if event.is_action_pressed("help"):
-			Game.toast.emit("W/S thrust  A/D turn  E mine  R scan  F dock  J jump  SPACE fire  WHEEL zoom  P autopilot  ESC menu", Color("#4fd1ff"))
+			Game.toast.emit("W/S thrust  A/D turn  E mine  R scan  F dock  J jump  M map  SPACE fire  WHEEL zoom  P autopilot  ESC menu", Color("#4fd1ff"))
 			get_viewport().set_input_as_handled()
 			return
 	if _jump_open and event.is_action_pressed("pause"):
@@ -2025,11 +2033,23 @@ func _spawn_debris(data: Dictionary) -> void:
 			continue
 		var count := rng.randi_range(3, 5)
 		for i in range(count):
+			var kind := String(kinds[rng.randi() % kinds.size()])
+			var radius := rng.randf_range(18.0, 36.0)
+			var chosen := Vector2.ZERO
+			var placed := false
+			for _attempt in range(32):
+				var angle := rng.randf() * TAU
+				var candidate: Vector2 = site.position \
+					+ Vector2(cos(angle), sin(angle)) * rng.randf_range(86.0, 220.0)
+				if _cosmetic_position_clear(candidate, radius):
+					chosen = candidate
+					placed = true
+					break
+			if not placed:
+				continue
 			var piece: Variant = DebrisPieceScript.new()
-			piece.configure(String(kinds[rng.randi() % kinds.size()]),
-				rng.randf_range(18.0, 36.0), rng.randi())
-			var angle := rng.randf() * TAU
-			piece.position = site.position + Vector2(cos(angle), sin(angle)) * rng.randf_range(72.0, 180.0)
+			piece.configure(kind, radius, rng.randi())
+			piece.position = chosen
 			debris_nodes.append(piece)
 			world_root.add_child(piece)
 	var belts: Array = data.get("belts", [])
@@ -2041,13 +2061,70 @@ func _spawn_debris(data: Dictionary) -> void:
 		var inner := float(belt.get("inner", 1300.0)) * world_scale
 		var outer := float(belt.get("outer", 1900.0)) * world_scale
 		for i in range(rng.randi_range(2, 3)):
+			var kind := String(kinds[rng.randi() % kinds.size()])
+			var radius := rng.randf_range(14.0, 30.0)
+			var chosen := Vector2.ZERO
+			var placed := false
+			for _attempt in range(48):
+				var angle := rng.randf() * TAU
+				var candidate: Vector2 = center + Vector2(cos(angle), sin(angle)) * rng.randf_range(inner, outer)
+				if _cosmetic_position_clear(candidate, radius):
+					chosen = candidate
+					placed = true
+					break
+			if not placed:
+				continue
 			var piece: Variant = DebrisPieceScript.new()
-			piece.configure(String(kinds[rng.randi() % kinds.size()]),
-				rng.randf_range(14.0, 30.0), rng.randi())
-			var angle := rng.randf() * TAU
-			piece.position = center + Vector2(cos(angle), sin(angle)) * rng.randf_range(inner, outer)
+			piece.configure(kind, radius, rng.randi())
+			piece.position = chosen
 			debris_nodes.append(piece)
 			world_root.add_child(piece)
+
+
+func _cosmetic_position_clear(pos: Vector2, piece_radius: float) -> bool:
+	## Cosmetic scrap must not spawn inside solid structures, planets, stars,
+	## anomalies, gates or other debris.
+	if pos.length() < STAR_CORONA_RADIUS + piece_radius + 60.0:
+		return false
+	var data := DB.system_data(Game.current_system)
+	var planets: Array = data.get("planets", [])
+	if planets.is_empty() and not data.get("planet", {}).is_empty():
+		planets = [data.get("planet")]
+	for planet_data in planets:
+		var planet_pos := _vec(planet_data.get("pos", [0, 0])) * world_scale
+		var planet_radius := float(planet_data.get("radius", 300.0)) * 1.45
+		if pos.distance_to(planet_pos) < planet_radius + piece_radius + 20.0:
+			return false
+	if claim_pos != Vector2.ZERO and pos.distance_to(claim_pos) < 90.0 + piece_radius:
+		return false
+	for station in stations:
+		if not is_instance_valid(station):
+			continue
+		if pos.distance_to(station.position) < station.collision_radius() + piece_radius + 12.0:
+			return false
+	for rock in large_asteroids:
+		if is_instance_valid(rock) and pos.distance_to(rock.position) \
+				< float(rock.radius) * 0.82 + piece_radius + 12.0:
+			return false
+	for asteroid in asteroids:
+		if is_instance_valid(asteroid) and pos.distance_to(asteroid.position) \
+				< float(asteroid.radius) * 0.9 + piece_radius + 10.0:
+			return false
+	for node in anomalies:
+		if is_instance_valid(node) and pos.distance_to(node.position) \
+				< float(node.radius) * 0.95 + piece_radius + 10.0:
+			return false
+	for node in signal_nodes:
+		if is_instance_valid(node) and pos.distance_to(node.position) < 46.0 + piece_radius + 10.0:
+			return false
+	for portal in _jump_portals:
+		if is_instance_valid(portal) and pos.distance_to(portal.position) < 165.0 + piece_radius + 10.0:
+			return false
+	for node in debris_nodes:
+		if is_instance_valid(node) and pos.distance_to(node.position) \
+				< float(node.radius) * 0.8 + piece_radius + 6.0:
+			return false
+	return true
 
 
 func _spawn_faction_ships() -> void:
@@ -2066,7 +2143,7 @@ func _spawn_faction_ships() -> void:
 			var npc: Variant = NpcShipScript.new()
 			npc.configure(self, faction_id, String(role), Game.current_system)
 			var a := rng.randf() * TAU
-			npc.position = _hub.position + Vector2(cos(a), sin(a)) * rng.randf_range(170.0, 420.0) * world_scale
+			npc.position = _hub.position + Vector2(cos(a), sin(a)) * rng.randf_range(280.0, 460.0) * world_scale
 			world_root.add_child(npc)
 			npcs.append(npc)
 
@@ -2516,6 +2593,7 @@ func _spawn_pirate_outposts(_data: Dictionary) -> void:
 		station.docking_radius = 260.0
 		station.position = pos
 		station.set_meta("pirate_faction", String(site.get("faction", "rustjaw")))
+		station.enable_collision()
 		stations.append(station)
 		world_root.add_child(station)
 		Visuals.decorate_station(station)
@@ -2804,7 +2882,7 @@ func _spawn_escort_node(rec: Dictionary, index: int) -> Node2D:
 	var anchor := _hub.position if _hub != null else Vector2.ZERO
 	if _hub == null and is_instance_valid(ship):
 		anchor = ship.global_position
-	node.position = anchor + Vector2(-220.0 - float(index) * 44.0, 90.0 + float(index) * 40.0) * world_scale
+	node.position = anchor + Vector2(-280.0 - float(index) * 48.0, 150.0 + float(index) * 44.0) * world_scale
 	escorts.append(node)
 	combat_ships.append(node)
 	world_root.add_child(node)
@@ -3034,7 +3112,7 @@ func _spawn_logistics_ships() -> void:
 		var angle := rng.randf() * TAU
 		var point := _hub.position + Vector2(cos(angle), sin(angle)) * rng.randf_range(900.0, 2600.0) * world_scale
 		var node: Variant = LogisticsShipScript.new()
-		node.configure(self, _hub.position + Vector2(-160.0, 90.0), point,
+		node.configure(self, _hub.position + Vector2(-270.0, 150.0), point,
 			String(rec.get("manifest", DB.hauler_data(String(rec.get("hauler", ""))).get("name", "Freighter"))), Color("#6ee7a8"), true)
 		node.add_to_group("player_logistics")
 		logistics_ships.append(node)
@@ -3056,7 +3134,7 @@ func _spawn_logistics_ships() -> void:
 		if rock == null:
 			continue
 		var node2: Variant = LogisticsShipScript.new()
-		node2.configure(self, _hub.position + Vector2(140.0, -80.0), rock.global_position,
+		node2.configure(self, _hub.position + Vector2(260.0, -150.0), rock.global_position,
 			"ORE BARGE", Color("#4fd1ff"), true)
 		node2.add_to_group("player_logistics")
 		logistics_ships.append(node2)
@@ -3101,7 +3179,7 @@ func _on_shipment_dispatched(system_id: String, item_id: String, amount: int, de
 	var target := _hub.position + Vector2(cos(angle), sin(angle)) * 5200.0
 	var label := "%s x%d -> %s" % [DB.item_name(item_id), amount, String(DB.system_data(destination).get("name", destination))]
 	var node: Variant = LogisticsShipScript.new()
-	node.configure(self, _hub.position + Vector2(120.0, -40.0), target, label, Color("#ffcf6b"), false)
+	node.configure(self, _hub.position + Vector2(270.0, -150.0), target, label, Color("#ffcf6b"), false)
 	node.add_to_group("player_logistics")
 	logistics_ships.append(node)
 	world_root.add_child(node)
@@ -3189,6 +3267,32 @@ func nearest_cargo_drop(max_range: float = 160.0):
 	return best
 
 
+func spawn_salvage_overflow(items: Dictionary, pos: Vector2) -> int:
+	## Spawns recoverable cargo pods for hostile salvage that did not fit in the
+	## hold, so a full cargo bay never silently deletes a kill reward.
+	if items.is_empty():
+		return 0
+	var ids: Array = []
+	for id in items:
+		if int(items[id]) > 0:
+			ids.append(String(id))
+	var spawned := 0
+	for i in range(ids.size()):
+		var item_id := String(ids[i])
+		var pod: Variant = CargoCanisterScript.new()
+		pod.configure(item_id, int(items[item_id]), "SALVAGE")
+		pod.ttl = 300.0
+		var angle := TAU * float(i) / float(maxi(1, ids.size())) + 0.4
+		var radius := 56.0 if ids.size() <= 1 else 66.0
+		pod.position = pos + Vector2(cos(angle), sin(angle)) * radius
+		pod.drift = Vector2(cos(angle), sin(angle)) * 4.0
+		cargo_drops.append(pod)
+		if world_root != null and is_instance_valid(world_root):
+			world_root.add_child(pod)
+		spawned += 1
+	return spawned
+
+
 func _collect_cargo_drop(drop) -> void:
 	if drop == null or not is_instance_valid(drop):
 		return
@@ -3202,9 +3306,9 @@ func _collect_cargo_drop(drop) -> void:
 		accepted = Game.add_item(item_id, amount)
 		if accepted <= 0:
 			Game.toast.emit("Cargo hold is full", Color("#ff6b6b"))
-			return
-		drop.amount = amount - accepted
-		Game.toast.emit("Recovered %d %s" % [accepted, DB.item_name(item_id)], Color("#6ee7a8"))
+		else:
+			drop.amount = amount - accepted
+			Game.toast.emit("Recovered %d %s" % [accepted, DB.item_name(item_id)], Color("#6ee7a8"))
 	if credits > 0:
 		Game.credits += credits
 		drop.credits = 0
@@ -3229,6 +3333,7 @@ func _make_station(pos: Vector2, station_name: String, tier: String, system_id: 
 	s.tier = tier
 	s.system_id = system_id
 	s.position = pos
+	s.enable_collision()
 	if tier == "outpost":
 		s.visual = "habitat"
 	stations.append(s)
@@ -3860,6 +3965,7 @@ func _process(delta: float) -> void:
 	_tick_warp(delta)
 	if _warp_phase == "spool" or _warp_phase == "tunnel":
 		return
+	_resolve_ship_overlaps()
 	_update_nav_marker()
 	_update_anomaly_audio()
 	Game.playtime += delta
@@ -3900,6 +4006,115 @@ func _keep_in_bounds() -> void:
 	if d > world_bound:
 		ship.global_position = ship.global_position.normalized() * world_bound
 		ship.velocity *= 0.4
+
+
+func ship_clearance_radius(node) -> float:
+	if node == null or not is_instance_valid(node):
+		return 24.0
+	if node is Ship:
+		var sid := String(DB.ship_data(String(node.get("ship_id"))).get("size", "s"))
+		return float(SHIP_CLEARANCE.get(sid, 24.0))
+	var raw_size = node.get("size_id")
+	if raw_size is String and SHIP_CLEARANCE.has(String(raw_size)):
+		return float(SHIP_CLEARANCE[String(raw_size)])
+	if node.is_in_group("logistics_ships"):
+		return 34.0
+	if node.is_in_group("corp_miners"):
+		return 26.0
+	var role_value = node.get("role")
+	if role_value is String and String(role_value) in ["trader", "fabricator"]:
+		return 32.0
+	if role_value is String and String(role_value) == "miner":
+		return 24.0
+	return 28.0
+
+
+func _push_out_of_circle(pos: Vector2, center: Vector2, min_dist: float) -> Vector2:
+	var diff := pos - center
+	var d := diff.length()
+	if d >= min_dist:
+		return pos
+	var normal := diff / d if d > 0.001 else Vector2.RIGHT
+	return center + normal * min_dist
+
+
+func keep_clear_of_obstacles(pos: Vector2, radius: float) -> Vector2:
+	## Keeps ships and other objects outside solid hulls, rocks and anomalies so
+	## 3D models do not visually clip through one another.
+	var p := pos
+	for _pass in range(2):
+		for station in stations:
+			if is_instance_valid(station):
+				p = _push_out_of_circle(p, station.position, station.collision_radius() + radius)
+		for rock in large_asteroids:
+			if is_instance_valid(rock):
+				p = _push_out_of_circle(p, rock.position, float(rock.radius) * 0.82 + radius)
+		for asteroid in asteroids:
+			if is_instance_valid(asteroid):
+				p = _push_out_of_circle(p, asteroid.position, float(asteroid.radius) * 0.9 + radius)
+		for node in anomalies:
+			if is_instance_valid(node):
+				p = _push_out_of_circle(p, node.position, maxf(24.0, float(node.radius) * 0.95) + radius)
+	return p
+
+
+func _resolve_ship_overlaps() -> void:
+	var movers: Array = []
+	for node in combat_ships:
+		if is_instance_valid(node):
+			movers.append(node)
+	for node in npcs:
+		if is_instance_valid(node):
+			movers.append(node)
+	for node in logistics_ships:
+		if is_instance_valid(node):
+			movers.append(node)
+	for node in corp_miner_nodes.values():
+		if is_instance_valid(node):
+			movers.append(node)
+	var actors: Array = movers.duplicate()
+	if is_instance_valid(ship):
+		actors.append(ship)
+	for _pass in range(2):
+		for node in movers:
+			if not is_instance_valid(node):
+				continue
+			var radius := ship_clearance_radius(node)
+			var pos: Vector2 = node.global_position
+			var resolved := keep_clear_of_obstacles(pos, radius)
+			if resolved != pos:
+				node.global_position = resolved
+		for i in range(actors.size()):
+			var a = actors[i]
+			if not is_instance_valid(a):
+				continue
+			var ar := ship_clearance_radius(a)
+			for j in range(i + 1, actors.size()):
+				var b = actors[j]
+				if not is_instance_valid(b):
+					continue
+				var br := ship_clearance_radius(b)
+				var diff: Vector2 = a.global_position - b.global_position
+				var dist := diff.length()
+				var min_dist := ar + br
+				if dist >= min_dist:
+					continue
+				var normal := diff / dist if dist > 0.001 else Vector2.RIGHT
+				if dist <= 0.001:
+					var angle := float((i * 67 + j * 131) % 360) * PI / 180.0
+					normal = Vector2(cos(angle), sin(angle))
+				var overlap := min_dist - dist
+				var a_player: bool = a == ship
+				var b_player: bool = b == ship
+				if a_player and not b_player:
+					b.global_position -= normal * overlap
+				elif b_player and not a_player:
+					a.global_position += normal * overlap
+				else:
+					a.global_position += normal * overlap * 0.5
+					b.global_position -= normal * overlap * 0.5
+		# If a pair ended up inside a hull, the outer static pass on the next
+		# iteration clears it.
 
 
 func _apply_star_corona(delta: float) -> void:
@@ -5000,6 +5215,30 @@ func _run_selftest() -> void:
 		"hull material step completes after every input is gathered")
 	Game.items = hull_saved_items
 	Game.station_storage = hull_saved_storage
+	var coal_objective := {}
+	for o in DB.objectives:
+		if String(o.get("id", "")) == "coal_first":
+			coal_objective = o
+	var objective_items_saved := Game.items.duplicate(true)
+	var objective_storage_saved := Game.station_storage.duplicate(true)
+	Game.items = {}
+	Game.station_storage = { "sol": { "coal": 7 } }
+	var storage_progress := Game.objective_progress(coal_objective)
+	failures += _expect(int(storage_progress.get("have", 0)) == 7,
+		"objective progress counts station storage")
+	var coal_requirements := Game.objective_required_resources(coal_objective)
+	failures += _expect(coal_requirements.size() == 1
+		and String(coal_requirements[0].get("id", "")) == "coal"
+		and int(coal_requirements[0].get("have", 0)) == 7
+		and int(coal_requirements[0].get("need", 0)) == 10,
+		"objective requirement list includes station storage")
+	Game.add_item_force("coal", 3)
+	storage_progress = Game.objective_progress(coal_objective)
+	failures += _expect(int(storage_progress.get("have", 0)) == 10
+		and int(storage_progress.get("need", 0)) == 10,
+		"objective progress combines cargo and station storage")
+	Game.items = objective_items_saved
+	Game.station_storage = objective_storage_saved
 	failures += _expect(DB.systems.size() >= 5 and DB.core_system_ids().size() >= 5, "systems loaded (%d total, %d core)" % [DB.systems.size(), DB.core_system_ids().size()])
 	failures += _expect(DB.ships.size() == 16, "ships loaded (%d)" % DB.ships.size())
 	failures += _expect(DB.skills.size() >= 20, "skills loaded (%d)" % DB.skills.size())
@@ -6703,6 +6942,71 @@ func _run_selftest() -> void:
 			break
 	failures += _expect(bounty_salvage > 0, "bounty kill drops resources")
 
+	# full cargo holds must not delete hostile salvage
+	Game.reset_run()
+	Game.cargo_capacity = 60
+	Game.add_item_force("coal", 60)
+	var overflow_result := {}
+	for _attempt in range(12):
+		overflow_result = Game.register_kill("sol", "", 220.0)
+		if overflow_result is Dictionary \
+				and not (overflow_result.get("overflow", {}) as Dictionary).is_empty():
+			break
+	var overflow_map: Dictionary = overflow_result.get("overflow", {}) \
+		if overflow_result is Dictionary else {}
+	failures += _expect(not overflow_map.is_empty(),
+		"full cargo holds report hostile salvage overflow instead of deleting it")
+	var drops_before := cargo_drops.size()
+	var spawned_pods := spawn_salvage_overflow(overflow_map, Vector2(100.0, -80.0))
+	failures += _expect(spawned_pods > 0 and cargo_drops.size() == drops_before + spawned_pods,
+		"overflow hostile salvage drops as recoverable pods")
+	if cargo_drops.size() > drops_before:
+		var overflow_pod = cargo_drops[cargo_drops.size() - 1]
+		var pod_item := String(overflow_pod.item_id)
+		var pod_amount := int(overflow_pod.amount)
+		_collect_cargo_drop(overflow_pod)
+		failures += _expect(is_instance_valid(overflow_pod) and int(overflow_pod.amount) == pod_amount
+			and Game.item_count(pod_item) == 0,
+			"full hold leaves overflow salvage pod in space")
+		Game.remove_item("coal", 20)
+		_collect_cargo_drop(overflow_pod)
+		failures += _expect(Game.item_count(pod_item) >= pod_amount,
+			"freed cargo space lets the overflow salvage pod be collected")
+	else:
+		failures += _expect(false, "salvage overflow pod exists")
+	for i in range(cargo_drops.size() - 1, drops_before - 1, -1):
+		var pod_node = cargo_drops[i]
+		cargo_drops.remove_at(i)
+		if is_instance_valid(pod_node):
+			pod_node.queue_free()
+	# destroyed hostiles hand overflow pods to the world through the kill path
+	Game.reset_run()
+	Game.cargo_capacity = 60
+	Game.add_item_force("coal", 60)
+	var combat_drops_before := cargo_drops.size()
+	var combat_pod_spawned := false
+	for attempt in range(10):
+		var overflow_hostile: Variant = CombatShipScript.new()
+		overflow_hostile.configure(self, "hostile", "", "sol", 0)
+		overflow_hostile.hp_max = 220.0
+		overflow_hostile.hp = 1.0
+		overflow_hostile.position = Vector2(300.0 + float(attempt) * 12.0, -200.0)
+		if world_root != null and is_instance_valid(world_root):
+			world_root.add_child(overflow_hostile)
+		else:
+			add_child(overflow_hostile)
+		overflow_hostile.take_damage(50.0)
+		if cargo_drops.size() > combat_drops_before:
+			combat_pod_spawned = true
+			break
+	failures += _expect(combat_pod_spawned,
+		"destroyed hostiles drop overflow salvage pods in the world")
+	for i in range(cargo_drops.size() - 1, combat_drops_before - 1, -1):
+		var pod_node = cargo_drops[i]
+		cargo_drops.remove_at(i)
+		if is_instance_valid(pod_node):
+			pod_node.queue_free()
+
 	# pirates pick nearby NPC traffic, not only the player
 	var pirate_test: Variant = CombatShipScript.new()
 	pirate_test.configure(self, "hostile", "", "sol", 0)
@@ -6862,16 +7166,20 @@ func _run_selftest() -> void:
 		"mission log shows all navigation tabs")
 	story_hud._set_log_mode("objectives")
 	var campaign_shown := false
-	var hint_shown := false
+	var required_shown := false
+	var prose_hint_shown := false
 	for label in story_hud._objectives_box.get_children():
 		if not label is Label:
 			continue
 		if String(label.text).contains("CAMPAIGN"):
 			campaign_shown = true
+		if String(label.text).contains("Coal") and String(label.text).contains("10"):
+			required_shown = true
 		if String(label.text).contains("Coal is the first fuel"):
-			hint_shown = true
+			prose_hint_shown = true
 	failures += _expect(campaign_shown, "objectives view shows the campaign level")
-	failures += _expect(hint_shown, "mission log shows the current objective hint")
+	failures += _expect(required_shown, "selected objective shows required raw resources")
+	failures += _expect(not prose_hint_shown, "selected objective omits long prose hint")
 	story_hud._set_log_mode("story")
 	failures += _expect(story_hud._log_progress_label != null
 		and not story_hud._log_progress_label.text.is_empty(),
@@ -8458,6 +8766,60 @@ func _run_selftest() -> void:
 				- asteroids[i].radius - asteroids[j].radius
 			asteroid_gap_min = minf(asteroid_gap_min, surface_gap)
 	failures += _expect(asteroid_gap_min >= 150.0, "asteroids keep wider spacing within belts")
+	var debris_overlaps := 0
+	for piece in debris_nodes:
+		if not is_instance_valid(piece):
+			continue
+		for asteroid in asteroids:
+			if is_instance_valid(asteroid) and piece.position.distance_to(asteroid.position) \
+					< float(asteroid.radius) * 0.9 + float(piece.radius):
+				debris_overlaps += 1
+		for station_node in stations:
+			if is_instance_valid(station_node) and piece.position.distance_to(station_node.position) \
+					< station_node.collision_radius() + float(piece.radius):
+				debris_overlaps += 1
+		for anomaly_node in anomalies:
+			if is_instance_valid(anomaly_node) and piece.position.distance_to(anomaly_node.position) \
+					< maxf(24.0, float(anomaly_node.radius) * 0.95) + float(piece.radius):
+				debris_overlaps += 1
+	failures += _expect(debris_overlaps == 0, "cosmetic debris spawns clear of solid objects")
+	var station_hull_ok := _hub != null and _hub.collision_radius() > 100.0 \
+		and _hub._collision_body != null and _hub._collision_shape != null \
+		and _hub._collision_shape.shape is CircleShape2D
+	failures += _expect(station_hull_ok, "stations carry a collision hull matching their model")
+	var station_radius_ok := true
+	for visual_key in ["transit", "commerce", "refinery", "mining", "research", "habitat", "bastion", "shipyard", "outpost"]:
+		if PropModelLibrary.station_collision_radius(visual_key, "hub") >= 240.0:
+			station_radius_ok = false
+	failures += _expect(station_radius_ok, "station collision hulls stay inside their docking rings")
+	var clip_probe_a: Variant = CombatShipScript.new()
+	clip_probe_a.configure(self, "hostile", "", "sol", 0)
+	clip_probe_a.size_id = "m"
+	var clip_probe_b: Variant = CombatShipScript.new()
+	clip_probe_b.configure(self, "hostile", "", "sol", 0)
+	clip_probe_b.size_id = "m"
+	var clip_origin: Vector2 = _hub.global_position if _hub != null else Vector2.ZERO
+	var open_point := keep_clear_of_obstacles(clip_origin + Vector2(900.0, -900.0), 80.0)
+	clip_probe_a.position = clip_origin
+	clip_probe_b.position = open_point
+	combat_ships.append(clip_probe_a)
+	combat_ships.append(clip_probe_b)
+	world_root.add_child(clip_probe_a)
+	world_root.add_child(clip_probe_b)
+	_resolve_ship_overlaps()
+	var clip_station_gap: float = clip_probe_a.global_position.distance_to(_hub.global_position)
+	failures += _expect(clip_station_gap >= _hub.collision_radius() + ship_clearance_radius(clip_probe_a) - 0.5,
+		"ships are pushed clear of station hulls")
+	clip_probe_a.position = open_point
+	clip_probe_b.position = open_point + Vector2(4.0, 0.0)
+	_resolve_ship_overlaps()
+	failures += _expect(clip_probe_a.global_position.distance_to(clip_probe_b.global_position) \
+		>= ship_clearance_radius(clip_probe_a) + ship_clearance_radius(clip_probe_b) - 0.5,
+		"ships separate instead of overlapping each other")
+	combat_ships.erase(clip_probe_a)
+	combat_ships.erase(clip_probe_b)
+	clip_probe_a.queue_free()
+	clip_probe_b.queue_free()
 	var wreck_ids := ["derelict_freighter", "unstable_wreck", "hulk_cluster"]
 	var has_wreck := false
 	for site in anomalies:
@@ -8672,6 +9034,45 @@ func _run_selftest() -> void:
 		failures += _expect(String(Game.nav_destination.get("id", "")) == String(dest_entry.get("key", "")),
 			"save/load roundtrip nav destination")
 	local_map.queue_free()
+
+	# map shortcut and cargo panel
+	var map_action_bound := InputMap.has_action("map")
+	var map_key_found := false
+	if map_action_bound:
+		for ev in InputMap.action_get_events("map"):
+			if ev is InputEventKey and ev.physical_keycode == KEY_M:
+				map_key_found = true
+	failures += _expect(map_action_bound and map_key_found, "M is bound to the local map action")
+	var prev_game_started := _game_started
+	_game_started = true
+	var map_items_saved := Game.items.duplicate(true)
+	Game.items = { "hematite": 4, "steel": 2 }
+	var map_key := InputEventKey.new()
+	map_key.physical_keycode = KEY_M
+	map_key.keycode = KEY_M
+	map_key.pressed = true
+	_unhandled_input(map_key)
+	var map_overlay_opened := _local_map_layer != null and _local_map_view != null
+	failures += _expect(map_overlay_opened, "M opens the paused local map view")
+	var map_title_shown := false
+	var map_cargo_shown := false
+	if _local_map_view != null and is_instance_valid(_local_map_view):
+		_local_map_view._refresh_cargo()
+		for node in _local_map_view.find_children("*", "Label", true, false):
+			if node is Label:
+				var map_text := String((node as Label).text)
+				if map_text.contains("SHIP CARGO"):
+					map_title_shown = true
+				if map_text.contains("Hematite"):
+					map_cargo_shown = true
+	failures += _expect(map_title_shown and map_cargo_shown,
+		"local map view displays current cargo")
+	if _local_map_view != null and is_instance_valid(_local_map_view):
+		_local_map_view._input(map_key)
+	failures += _expect(_local_map_layer == null and _local_map_view == null and not get_tree().paused,
+		"M closes the local map view")
+	Game.items = map_items_saved
+	_game_started = prev_game_started
 	_clear_world()
 
 	# economy sanity: every transformation must add value

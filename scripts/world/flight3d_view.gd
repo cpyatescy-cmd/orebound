@@ -1169,7 +1169,9 @@ func _build_player(ship: Node) -> Node3D:
 func _build_asteroid(node) -> Node3D:
 	var radius := maxf(0.35, float(node.radius) * WORLD_SCALE)
 	var ore := String(node.ore_id)
-	var imported: Node3D = PropModelLibraryScript.asteroid(ore, radius * 2.0,
+	## Normalize to the collision footprint (0.9 x radius) so the model does
+	## not poke through the ship's physics circle.
+	var imported: Node3D = PropModelLibraryScript.asteroid(ore, radius * 2.0 * 0.9,
 		str(node.get_instance_id()))
 	if imported != null:
 		imported.set_meta("lift", radius * 0.5)
@@ -1190,7 +1192,7 @@ func _build_large_asteroid(node) -> Node3D:
 	var radius := maxf(1.0, float(node.radius) * WORLD_SCALE)
 	var ore := String(node.ore_id)
 	var root := Node3D.new()
-	var imported: Node3D = PropModelLibraryScript.asteroid(ore, radius * 2.0,
+	var imported: Node3D = PropModelLibraryScript.asteroid(ore, radius * 2.0 * 0.82,
 		"large:" + str(node.get_instance_id()))
 	if imported != null:
 		root.add_child(imported)
@@ -1198,7 +1200,7 @@ func _build_large_asteroid(node) -> Node3D:
 		var mesh := MeshInstance3D.new()
 		mesh.mesh = _sphere()
 		mesh.material_override = _material(DB.item_color(ore), 0.0, 0.05, 0.95)
-		mesh.scale = Vector3(radius, radius * 0.7, radius)
+		mesh.scale = Vector3(radius * 0.82, radius * 0.7, radius * 0.82)
 		root.add_child(mesh)
 	root.set_meta("lift", radius * 0.35)
 	_add_asteroid_tag(root, node, ore, radius, true)
@@ -1206,7 +1208,7 @@ func _build_large_asteroid(node) -> Node3D:
 		clampf(radius * 0.95, 2.4, 7.5))
 	if platform != null:
 		platform.rotation = Vector3(0.0, -0.55, 0.0)
-		platform.position = Vector3(-radius * 0.08, radius * 0.46, radius * 0.04)
+		platform.position = Vector3(-radius * 0.08, radius * 0.78, radius * 0.04)
 		platform.visible = Game.platform_deployed(String(node.system_id), String(node.site_id))
 		root.add_child(platform)
 		root.set_meta("mining_platform", platform)

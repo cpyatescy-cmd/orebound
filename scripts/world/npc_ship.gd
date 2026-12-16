@@ -139,7 +139,7 @@ func _separation() -> Vector2:
 func _orbit_point() -> Vector2:
 	if _orbit_target == Vector2.ZERO or global_position.distance_to(_orbit_target) < 36.0:
 		var a := _t * 0.22 + float(_rng.randi() % 7)
-		_orbit_target = _station_pos() + Vector2(cos(a), sin(a)) * _rng.randf_range(170.0, 310.0)
+		_orbit_target = _station_pos() + Vector2(cos(a), sin(a)) * _rng.randf_range(280.0, 420.0)
 	return _orbit_target
 
 
