@@ -5458,6 +5458,32 @@ func _run_selftest() -> void:
 		"asteroid impacts carry through to the hull")
 	Game.shield = impact_shield
 	Game.hull = impact_hull
+	var turn_ship: Ship = Ship.new()
+	turn_ship.configure("kestrel")
+	var effective_turn: float = turn_ship.turn_rate * Ship.TURN_RATE_SCALE
+	var max_turn_step: float = effective_turn * 0.05
+	var turn_start: float = turn_ship.rotation
+	turn_ship._step_turn(effective_turn, effective_turn, 0.05)
+	var turn_first: float = turn_ship.rotation - turn_start
+	failures += _expect(effective_turn < turn_ship.turn_rate * 0.6
+		and turn_first > 0.0 and turn_first < max_turn_step * 0.45,
+		"turning rate is reduced and eases in smoothly")
+	for _i in range(30):
+		var turn_before: float = turn_ship.rotation
+		turn_ship._step_turn(effective_turn, effective_turn, 0.05)
+		turn_first = turn_ship.rotation - turn_before
+	failures += _expect(absf(turn_ship._turn_velocity - effective_turn) < 0.01
+		and absf(turn_first - max_turn_step) < 0.01,
+		"turning settles at the reduced cruise rate")
+	var release_velocity: float = turn_ship._turn_velocity
+	var release_before: float = turn_ship.rotation
+	turn_ship._step_turn(0.0, effective_turn, 0.05)
+	var release_step: float = turn_ship.rotation - release_before
+	failures += _expect(turn_ship._turn_velocity > 0.0
+		and turn_ship._turn_velocity < release_velocity
+		and release_step > max_turn_step * 0.5 and release_step < max_turn_step * 0.95,
+		"turning eases out instead of snapping to a stop")
+	turn_ship.free()
 	var impact_items := Game.items.duplicate(true)
 	Game.items = { "hematite": 2, "coke": 1 }
 	failures += _expect(Game.can_craft(DB.recipe_by_id("iron")) and Game.crafting_item_count("coal") >= 1,

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Manual and autopilot turning is now slower and eased with angular inertia: hull turn
+  rates are scaled to about half speed, acceleration ramps up over roughly half a second
+  and releasing the key brakes smoothly instead of snapping the hull to a stop. The 3D
+  chase camera inherits the smoothed rotation.
 - Texture polish pass across the full stage 3/4 model catalog (all 74 individual models):
   stronger local contrast and richer paint, grime/weathering variation, edge wear, crevice
   darkening, subtle scratches, stronger normal depth, varied roughness/metalness and a soft
@@ -30,7 +34,7 @@
   are scaled to their collision footprints, stations and anomalies carry solid hulls,
   moving ships separate from each other and are pushed clear of obstacles, debris
   spawns only in clear space, and NPC/logistics routes start clear of station hulls.
-  Headless suite grew to 1201 checks (0 failures).
+  Headless suite grew to 1204 checks (0 failures).
 - Updated the 3D flight catalog with the supplied stage 3/4 individual models: all 16 player
   hulls, 18 asteroids across 6 families (ferrous, silicate, carbonaceous, icy, crystalline,
   exotic), pirate S/M/L/XL raiders, per-faction patrol/escort ships, civilian miner/trader/
@@ -76,7 +80,7 @@
   standalone movable/resizable **Cargo & Storage** window with grid/list toggle, procedural
   item icons, tooltips, drag-drop transfers, persisted position/size and view mode; mobile
   keeps the inline cargo page. Mining drones now show extraction-cycle progress rings in both
-  2D and 3D mining views. Headless suite grew to 1201 checks (0 failures).
+  2D and 3D mining views. Headless suite grew to 1204 checks (0 failures).
 - Upgraded the graphics-phase1 track to Godot 4.8 and the Forward+ renderer. Android/mobile
   export was dropped; releases now build Windows and Linux only.
 - The 3D flight view is now the default presentation (including for older saves without the

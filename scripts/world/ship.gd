@@ -10,6 +10,12 @@ const MINING_RANGE := 210.0
 const SCAN_RANGE := 420.0
 const IMPACT_MIN_SPEED := 120.0
 const COLLISION_RADIUS := { "s": 22.0, "m": 29.0, "l": 40.0, "xl": 52.0 }
+## Manual turning is geared down and ramped through angular inertia so keyboard
+## input eases in and out instead of snapping to the old full rotation rate.
+const TURN_RATE_SCALE := 0.52
+const TURN_ACCEL_FACTOR := 2.2
+const TURN_BRAKE_FACTOR := 2.8
+const TURN_AUTO_GAIN := 2.4
 
 var mining_target: Asteroid = null
 var is_mining := false
@@ -22,6 +28,7 @@ var visual := ""
 var hull_color := Color("#dbe7f3")
 var accent := Color("#4fd1ff")
 var turn_rate := 3.2
+var _turn_velocity := 0.0
 var thrust_power := 430.0
 var max_speed := 560.0
 var mining_rate := 9.0
@@ -52,6 +59,7 @@ func configure(id: String) -> void:
 	var draw_scale := float(ship_data.get("scale", 1.0))
 	scale = Vector2(draw_scale, draw_scale)
 	turn_rate = float(ship_data.get("turn", 3.2))
+	_turn_velocity = 0.0
 	max_speed = float(ship_data.get("speed", 560.0))
 	mining_rate = float(ship_data.get("mining", 9.0))
 	thrust_power = 430.0 * (max_speed / 560.0)
@@ -106,6 +114,7 @@ func _physics_process(delta: float) -> void:
 	if Game.ui_capture_text or Game.ui_menu_open:
 		thrusting = false
 		is_mining = false
+		_turn_velocity = 0.0
 		_beam.visible = false
 		if _engine_particles != null:
 			_engine_particles.emitting = false
@@ -125,12 +134,17 @@ func _physics_process(delta: float) -> void:
 			and mining_target != null and is_instance_valid(mining_target):
 		auto = true
 		auto_target = mining_target.global_position
-	var turn_in := Input.get_axis("turn_left", "turn_right")
+	var effective_turn := turn_rate * TURN_RATE_SCALE
+	var turn_target := 0.0
 	if auto:
 		var to_target := auto_target - global_position
-		rotation = lerp_angle(rotation, to_target.angle(), clampf(delta * 3.0, 0.0, 1.0))
+		if to_target.length_squared() > 0.0001:
+			var angle_diff := wrapf(to_target.angle() - rotation, -PI, PI)
+			turn_target = clampf(angle_diff * TURN_AUTO_GAIN, -effective_turn, effective_turn)
 	else:
-		rotation += turn_in * turn_rate * delta
+		var turn_in := Input.get_axis("turn_left", "turn_right")
+		turn_target = turn_in * effective_turn
+	_step_turn(turn_target, effective_turn, delta)
 
 	var forward := Vector2.RIGHT.rotated(rotation)
 	var engine := Game.engine_multiplier()
@@ -340,6 +354,19 @@ func _update_mining(delta: float) -> void:
 	_full_warn = maxf(0.0, _full_warn - delta)
 	if mining_target == null or not is_instance_valid(mining_target):
 		mining_target = null
+
+
+func _step_turn(target_velocity: float, effective_turn: float, delta: float) -> void:
+	## Eases angular velocity toward `target_velocity`, with faster braking than
+	## acceleration so releasing the key settles instead of snapping.
+	var reversing := absf(_turn_velocity) > 0.001 \
+		and signf(target_velocity) != signf(_turn_velocity)
+	var slowing := reversing or (absf(_turn_velocity) > 0.001
+		and absf(target_velocity) < absf(_turn_velocity))
+	var factor := TURN_BRAKE_FACTOR if slowing else TURN_ACCEL_FACTOR
+	var accel := maxf(0.01, effective_turn) * factor
+	_turn_velocity = move_toward(_turn_velocity, target_velocity, accel * delta)
+	rotation += _turn_velocity * delta
 
 
 var _view: ShipView
