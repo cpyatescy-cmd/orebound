@@ -42,6 +42,7 @@ const SystemMapScript := preload("res://scripts/ui/system_map.gd")
 const TouchControlsScript := preload("res://scripts/ui/touch_controls.gd")
 const MiningViewScript := preload("res://scripts/ui/mining_view.gd")
 const LocalMapOverlayScript := preload("res://scripts/ui/local_map_overlay.gd")
+const LoadingSplashScript := preload("res://scripts/ui/loading_splash.gd")
 const WarpOverlayScript := preload("res://scripts/ui/warp_overlay.gd")
 const ModLoaderScript := preload("res://scripts/services/mod_loader.gd")
 const ContentValidatorScript := preload("res://scripts/services/content_validator.gd")
@@ -59,6 +60,8 @@ var _mining_layer: CanvasLayer
 var _mining_view: Control
 var _local_map_layer: CanvasLayer
 var _local_map_view: Control
+var _loading_layer: CanvasLayer
+var _loading_splash: Control
 var _jump_layer: CanvasLayer
 var _jump_root: Control
 var _jump_open := false
@@ -934,10 +937,45 @@ func _open_new_game_picker() -> void:
 
 
 func _confirm_new_game() -> void:
+	if _loading_layer != null and is_instance_valid(_loading_layer):
+		return
 	if _new_game_name_edit != null and is_instance_valid(_new_game_name_edit):
 		_menu_pilot_name = _new_game_name_edit.text
+	var seed_value := _menu_seed()
 	_close_new_game_picker()
-	_start_game(true, _menu_seed())
+	_begin_loading_splash(true, seed_value)
+
+
+func _begin_loading_splash(fresh: bool, seed_value: int) -> void:
+	if _loading_layer != null and is_instance_valid(_loading_layer):
+		return
+	_loading_layer = CanvasLayer.new()
+	_loading_layer.name = "LoadingSplashLayer"
+	_loading_layer.layer = 180
+	_loading_layer.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(_loading_layer)
+	var splash: Control = LoadingSplashScript.new()
+	_loading_layer.add_child(splash)
+	splash.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var avatar := _menu_avatar if Game.is_valid_avatar(_menu_avatar) else Game.random_avatar_id()
+	splash.setup(_menu_pilot_name, avatar, seed_value, fresh)
+	_loading_splash = splash
+	splash.finished.connect(_on_loading_splash_finished.bind(fresh, seed_value))
+	splash.closed.connect(_on_loading_splash_closed)
+
+
+func _on_loading_splash_finished(fresh: bool, seed_value: int) -> void:
+	if not _game_started:
+		_start_game(fresh, seed_value)
+	if _loading_splash != null and is_instance_valid(_loading_splash):
+		_loading_splash.dismiss()
+
+
+func _on_loading_splash_closed() -> void:
+	if _loading_layer != null and is_instance_valid(_loading_layer):
+		_loading_layer.queue_free()
+	_loading_layer = null
+	_loading_splash = null
 
 
 func _close_new_game_picker() -> void:
@@ -5461,6 +5499,22 @@ func _run_selftest() -> void:
 		"save/load roundtrip restores the pilot name")
 	Game.player_name = "Pilot"
 	Game.player_avatar = "pilot_01"
+	# loading splash for new runs
+	var loading_probe: Variant = LoadingSplashScript.new()
+	add_child(loading_probe)
+	loading_probe.setup("Nova Reyes", "pilot_01", 4242, true)
+	var loading_state := [false, false]
+	loading_probe.finished.connect(func(): loading_state[0] = true)
+	loading_probe.closed.connect(func(): loading_state[1] = true)
+	loading_probe._process(2.0)
+	failures += _expect(bool(loading_state[0]) and loading_probe.progress >= 0.999
+		and loading_probe.pilot_name == "Nova Reyes",
+		"new-run loading splash completes and carries pilot identity")
+	loading_probe.dismiss()
+	loading_probe._process(1.0)
+	failures += _expect(bool(loading_state[1]), "new-run loading splash fades out and closes")
+	if is_instance_valid(loading_probe) and loading_probe.is_inside_tree():
+		loading_probe.queue_free()
 	var objective_before := Game.next_objective()
 	Game.set_active_objective(String(objective_before.get("id", "")))
 	failures += _expect(String(Game.active_objective_data().get("id", ""))
