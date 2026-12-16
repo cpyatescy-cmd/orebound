@@ -6,6 +6,7 @@ extends Node3D
 const ShipModelLibraryScript := preload("res://scripts/services/ship_model_library.gd")
 const PropModelLibraryScript := preload("res://scripts/services/prop_model_library.gd")
 const MiningVoxelAsteroidScript := preload("res://scripts/world/mining_voxel_asteroid.gd")
+const PlanetAtmosphereShader := preload("res://assets/shaders/planet_atmosphere.gdshader")
 const WORLD_SCALE := 0.035
 const CAMERA_BACK := 40.0
 const CAMERA_HEIGHT := 55.0
@@ -22,6 +23,7 @@ var _mirrors: Dictionary = {}
 var _player_mesh: Node3D
 var _hull_mesh: Mesh
 var _sphere_mesh: SphereMesh
+var _planet_sphere_mesh: SphereMesh
 var _materials: Dictionary = {}
 var _star_light: DirectionalLight3D
 var _environment: Environment
@@ -127,6 +129,10 @@ func _process(delta: float) -> void:
 		_mining_voxels.sync(_mining_focus, _mining_stone_carved)
 	_update_weapon_fx()
 	_apply_warp_visual()
+	for entry in _backdrop_planets:
+		var planet_node = entry.get("node")
+		if planet_node != null and is_instance_valid(planet_node):
+			planet_node.rotate_y(delta * 0.022)
 	_update_camera(delta)
 
 
@@ -685,7 +691,7 @@ func _build_system_backdrop() -> void:
 	var star_color := Color(String(data.get("star_color", "#fff0c0")))
 	var star_radius := float(data.get("star_radius", 340.0)) * 1.35 * WORLD_SCALE
 	var star := MeshInstance3D.new()
-	star.mesh = _sphere()
+	star.mesh = _planet_sphere()
 	star.material_override = _material(star_color, 4.0, 0.0, 0.35)
 	var star_size: float = maxf(3.0, star_radius * 2.0)
 	star.scale = Vector3.ONE * star_size
@@ -705,14 +711,28 @@ func _build_system_backdrop() -> void:
 		planets = [data.get("planet")]
 	for planet_data in planets:
 		var planet := MeshInstance3D.new()
-		planet.mesh = _sphere()
-		planet.material_override = _material(Color(String(planet_data.get("base", "#2c5478"))),
-			0.0, 0.1, 0.85)
+		planet.mesh = _planet_sphere()
+		planet.material_override = _planet_material(str(Game.current_system),
+			str(planet_data.get("name", "")), planet_data)
 		var planet_size: float = maxf(4.0, float(planet_data.get("radius", 380.0)) * 1.45 * WORLD_SCALE * 2.0)
 		planet.scale = Vector3.ONE * planet_size
 		var p2: Vector2 = Vector2(main._vec(planet_data.get("pos", [1700, -1000]))) * float(main.world_scale) * WORLD_SCALE
 		planet.position = Vector3(p2.x, -planet_size * 0.5 - 4.0, p2.y)
 		_system_root.add_child(planet)
+		# Thin additive atmosphere shell so planets read with a lit limb.
+		var atmo := MeshInstance3D.new()
+		atmo.mesh = _planet_sphere()
+		var atmo_mat := ShaderMaterial.new()
+		atmo_mat.shader = PlanetAtmosphereShader
+		var accent := Color(String(planet_data.get("accent", "#4f89b8")))
+		var base_col := Color(String(planet_data.get("base", "#2c5478")))
+		atmo_mat.set_shader_parameter("atmosphere_color",
+			Color(accent.r, accent.g, accent.b, 0.55).lerp(Color(0.45, 0.72, 1.0, 0.5), 0.3))
+		atmo_mat.set_shader_parameter("rim_power", 3.4)
+		atmo.material_override = atmo_mat
+		atmo.scale = Vector3.ONE * 1.045
+		atmo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		planet.add_child(atmo)
 		_backdrop_planets.append({
 			"node": planet,
 			"pos": planet.position,
@@ -721,6 +741,45 @@ func _build_system_backdrop() -> void:
 		})
 
 	_build_starfield()
+
+
+func _planet_sphere() -> SphereMesh:
+	if _planet_sphere_mesh != null:
+		return _planet_sphere_mesh
+	_planet_sphere_mesh = SphereMesh.new()
+	_planet_sphere_mesh.radius = 0.5
+	_planet_sphere_mesh.height = 1.0
+	_planet_sphere_mesh.radial_segments = 48
+	_planet_sphere_mesh.rings = 24
+	return _planet_sphere_mesh
+
+
+func _planet_material(system_id: String, planet_name: String, planet_data: Dictionary) -> StandardMaterial3D:
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color.WHITE
+	mat.roughness = 1.0
+	mat.metallic = 0.0
+	mat.metallic_specular = 0.18
+	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	mat.cull_mode = BaseMaterial3D.CULL_BACK
+	var base_col := Color(String(planet_data.get("base", "#2c5478")))
+	var slug := Cosmetics.planet_slug(system_id, planet_name)
+	var albedo_path := "res://assets/art3d/planets/%s_albedo.png" % slug
+	var normal_path := "res://assets/art3d/planets/%s_normal.png" % slug
+	var rough_path := "res://assets/art3d/planets/%s_rough.png" % slug
+	if ResourceLoader.exists(albedo_path):
+		mat.albedo_texture = load(albedo_path) as Texture2D
+	else:
+		mat.albedo_color = base_col
+		mat.roughness = 0.88
+	if ResourceLoader.exists(normal_path):
+		mat.normal_enabled = true
+		mat.normal_texture = load(normal_path) as Texture2D
+		mat.normal_scale = 1.15
+	if ResourceLoader.exists(rough_path):
+		mat.roughness_texture = load(rough_path) as Texture2D
+		mat.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
+	return mat
 
 
 func _build_starfield() -> void:

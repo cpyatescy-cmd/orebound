@@ -3,6 +3,24 @@ class_name Cosmetics
 ## Cosmetics - small self-drawing props that need no textures.
 ## Used as `Cosmetics.Star.new()` etc. from the world builder.
 
+static func slugify(value: String) -> String:
+	var out := ""
+	var last_underscore := true
+	for i in range(value.length()):
+		var ch := value.substr(i, 1).to_lower()
+		var allowed := (ch >= "a" and ch <= "z") or (ch >= "0" and ch <= "9")
+		if allowed:
+			out += ch
+			last_underscore = false
+		elif not last_underscore:
+			out += "_"
+			last_underscore = true
+	return out.trim_suffix("_")
+
+
+static func planet_slug(system_id: String, planet_name: String) -> String:
+	return "%s_%s" % [slugify(system_id), slugify(planet_name)]
+
 class Star extends Node2D:
 	var radius := 260.0
 	var core := Color("#fff0c0")
@@ -25,12 +43,32 @@ class Planet extends Node2D:
 	var radius := 340.0
 	var base := Color("#2f5f8a")
 	var accent := Color("#4a86b8")
+	var system_id := ""
+	var planet_name := ""
+	var _disc: Texture2D
+	var _disc_checked := false
 
 	func _ready() -> void:
 		z_index = -6
+		_ensure_disc()
 		queue_redraw()
 
+	func _ensure_disc() -> void:
+		if _disc_checked:
+			return
+		_disc_checked = true
+		if planet_name.is_empty():
+			return
+		var path := "res://assets/art3d/planets/%s_disc.png" % Cosmetics.planet_slug(system_id, planet_name)
+		if ResourceLoader.exists(path):
+			_disc = load(path) as Texture2D
+
 	func _draw() -> void:
+		draw_circle(Vector2.ZERO, radius * 1.06, Color(accent.r, accent.g, accent.b, 0.10))
+		if _disc != null:
+			var diameter := radius * 2.0
+			draw_texture_rect(_disc, Rect2(-radius, -radius, diameter, diameter), false)
+			return
 		draw_circle(Vector2.ZERO, radius * 1.04, Color(base.r, base.g, base.b, 0.18))
 		draw_circle(Vector2.ZERO, radius, base)
 		# latitude bands

@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- Texture polish pass across the full stage 3/4 model catalog (all 74 individual models):
+  stronger local contrast and richer paint, grime/weathering variation, edge wear, crevice
+  darkening, subtle scratches, stronger normal depth, varied roughness/metalness and a soft
+  emissive halo around lit strips; asteroid sets gained mineral mottling, crack/vein networks
+  and crystalline/exotic emissive veins. Re-run scripts and embedded GLB images are kept under
+  `tools/art/orebound_stage4/`.
+- Planets are now textured: every system planet has generated 1024x512 equirectangular
+  albedo/normal/roughness maps and a pre-lit 512x512 2D disc sprite (oceans, continents, cloud
+  systems, polar caps, cratered moons, fractured ice worlds and banded gas giants). The 3D
+  flight backdrop maps them onto 48x24 spheres with additive fresnel atmosphere shells and slow
+  rotation; the 2D backdrop draws the matching disc sprites.
 - Fixed the pinned active-recipe progress bar disappearing after the Star Map's
   **Local System** sub-tab had been opened; production pages no longer inherit that
   star-map sub-tab flag when deciding whether to show the progress panel.
@@ -19,7 +30,7 @@
   are scaled to their collision footprints, stations and anomalies carry solid hulls,
   moving ships separate from each other and are pushed clear of obstacles, debris
   spawns only in clear space, and NPC/logistics routes start clear of station hulls.
-  Headless suite grew to 1199 checks (0 failures).
+  Headless suite grew to 1201 checks (0 failures).
 - Updated the 3D flight catalog with the supplied stage 3/4 individual models: all 16 player
   hulls, 18 asteroids across 6 families (ferrous, silicate, carbonaceous, icy, crystalline,
   exotic), pirate S/M/L/XL raiders, per-faction patrol/escort ships, civilian miner/trader/
@@ -65,7 +76,7 @@
   standalone movable/resizable **Cargo & Storage** window with grid/list toggle, procedural
   item icons, tooltips, drag-drop transfers, persisted position/size and view mode; mobile
   keeps the inline cargo page. Mining drones now show extraction-cycle progress rings in both
-  2D and 3D mining views. Headless suite grew to 1199 checks (0 failures).
+  2D and 3D mining views. Headless suite grew to 1201 checks (0 failures).
 - Upgraded the graphics-phase1 track to Godot 4.8 and the Forward+ renderer. Android/mobile
   export was dropped; releases now build Windows and Linux only.
 - The 3D flight view is now the default presentation (including for older saves without the

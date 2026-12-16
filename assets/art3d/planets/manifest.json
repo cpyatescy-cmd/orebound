@@ -1,0 +1,219 @@
+{
+ "texture_size": [
+  1024,
+  512
+ ],
+ "disc_size": 512,
+ "planets": [
+  {
+   "system": "sol",
+   "planet": "Sol Belt Prime",
+   "slug": "sol_sol_belt_prime",
+   "size": [
+    1024,
+    512
+   ],
+   "disc": 512
+  },
+  {
+   "system": "sol",
+   "planet": "Ceres Foundry Moon",
+   "slug": "sol_ceres_foundry_moon",
+   "size": [
+    1024,
+    512
+   ],
+   "disc": 512
+  },
+  {
+   "system": "sol",
+   "planet": "Jupiter Reach",
+   "slug": "sol_jupiter_reach",
+   "size": [
+    1024,
+    512
+   ],
+   "disc": 512
+  },
+  {
+   "system": "proxima",
+   "planet": "Proxima Centauri Prime",
+   "slug": "proxima_proxima_centauri_prime",
+   "size": [
+    1024,
+    512
+   ],
+   "disc": 512
+  },
+  {
+   "system": "proxima",
+   "planet": "Proxima Ice Moon",
+   "slug": "proxima_proxima_ice_moon",
+   "size": [
+    1024,
+    512
+   ],
+   "disc": 512
+  },
+  {
+   "system": "proxima",
+   "planet": "Centauri Gas Giant",
+   "slug": "proxima_centauri_gas_giant",
+   "size": [
+    1024,
+    512
+   ],
+   "disc": 512
+  },
+  {
+   "system": "vega",
+   "planet": "Vega Reach Prime",
+   "slug": "vega_vega_reach_prime",
+   "size": [
+    1024,
+    512
+   ],
+   "disc": 512
+  },
+  {
+   "system": "vega",
+   "planet": "Vega Forge Moon",
+   "slug": "vega_vega_forge_moon",
+   "size": [
+    1024,
+    512
+   ],
+   "disc": 512
+  },
+  {
+   "system": "vega",
+   "planet": "Vega Outer Giant",
+   "slug": "vega_vega_outer_giant",
+   "size": [
+    1024,
+    512
+   ],
+   "disc": 512
+  },
+  {
+   "system": "tau_ceti",
+   "planet": "Tau Ceti Prime",
+   "slug": "tau_ceti_tau_ceti_prime",
+   "size": [
+    1024,
+    512
+   ],
+   "disc": 512
+  },
+  {
+   "system": "tau_ceti",
+   "planet": "Ceti Dry Moon",
+   "slug": "tau_ceti_ceti_dry_moon",
+   "size": [
+    1024,
+    512
+   ],
+   "disc": 512
+  },
+  {
+   "system": "tau_ceti",
+   "planet": "Ceti Ice Giant",
+   "slug": "tau_ceti_ceti_ice_giant",
+   "size": [
+    1024,
+    512
+   ],
+   "disc": 512
+  },
+  {
+   "system": "outer_rim",
+   "planet": "Outer Rim Prime",
+   "slug": "outer_rim_outer_rim_prime",
+   "size": [
+    1024,
+    512
+   ],
+   "disc": 512
+  },
+  {
+   "system": "outer_rim",
+   "planet": "Rim Volatile Moon",
+   "slug": "outer_rim_rim_volatile_moon",
+   "size": [
+    1024,
+    512
+   ],
+   "disc": 512
+  },
+  {
+   "system": "outer_rim",
+   "planet": "Rim Dark Giant",
+   "slug": "outer_rim_rim_dark_giant",
+   "size": [
+    1024,
+    512
+   ],
+   "disc": 512
+  },
+  {
+   "system": "silent_verge",
+   "planet": "Verge Prime",
+   "slug": "silent_verge_verge_prime",
+   "size": [
+    1024,
+    512
+   ],
+   "disc": 512
+  },
+  {
+   "system": "silent_verge",
+   "planet": "Verge Dry Moon",
+   "slug": "silent_verge_verge_dry_moon",
+   "size": [
+    1024,
+    512
+   ],
+   "disc": 512
+  },
+  {
+   "system": "silent_nave",
+   "planet": "Nave Prime",
+   "slug": "silent_nave_nave_prime",
+   "size": [
+    1024,
+    512
+   ],
+   "disc": 512
+  },
+  {
+   "system": "silent_nave",
+   "planet": "Nave Ice Giant",
+   "slug": "silent_nave_nave_ice_giant",
+   "size": [
+    1024,
+    512
+   ],
+   "disc": 512
+  },
+  {
+   "system": "silent_core",
+   "planet": "Core Prime",
+   "slug": "silent_core_core_prime",
+   "size": [
+    1024,
+    512
+   ],
+   "disc": 512
+  },
+  {
+   "system": "silent_core",
+   "planet": "Core Dark Moon",
+   "slug": "silent_core_core_dark_moon",
+   "size": [
+    1024,
+    512
+   ],
+   "disc": 512
+  }
+ ]
+}

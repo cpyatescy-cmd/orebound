@@ -1932,6 +1932,8 @@ func _build_world() -> void:
 		planet.position = _vec(planet_data.get("pos", [1700, -1000])) * world_scale
 		planet.base = Color(String(planet_data.get("base", "#2c5478")))
 		planet.accent = Color(String(planet_data.get("accent", "#4f89b8")))
+		planet.system_id = Game.current_system
+		planet.planet_name = String(planet_data.get("name", ""))
 		world_root.add_child(planet)
 
 	var station_defs: Array = data.get("stations", [])
@@ -6687,6 +6689,27 @@ func _run_selftest() -> void:
 			"vfx_ion_arc_atlas.png"]:
 		failures += _expect(ResourceLoader.exists("res://assets/art3d/vfx/" + vfx_name),
 			"VFX texture exists: " + vfx_name)
+	var planet_textures_ok := true
+	var planet_texture_count := 0
+	for sys_id in DB.system_ids_sorted():
+		var sys_data := DB.system_data(String(sys_id))
+		for planet_row in sys_data.get("planets", []):
+			if not (planet_row is Dictionary):
+				continue
+			var p_slug := Cosmetics.planet_slug(String(sys_id), String(planet_row.get("name", "")))
+			for suffix in ["albedo", "normal", "rough", "disc"]:
+				if not ResourceLoader.exists(
+						"res://assets/art3d/planets/%s_%s.png" % [p_slug, suffix]):
+					planet_textures_ok = false
+			planet_texture_count += 1
+	failures += _expect(planet_textures_ok and planet_texture_count >= 20,
+		"textured planet maps exist for every system planet (%d)" % planet_texture_count)
+	var disc_planet := Cosmetics.Planet.new()
+	disc_planet.system_id = "sol"
+	disc_planet.planet_name = "Sol Belt Prime"
+	disc_planet._ensure_disc()
+	failures += _expect(disc_planet._disc != null, "2D planets load their disc texture")
+	disc_planet.free()
 	var family_checks := [
 		["hematite", "ferrous"], ["quartz", "silicate"], ["coal", "carbonaceous"],
 		["ice", "icy"], ["resonance_crystal", "crystalline"], ["platinum", "exotic"],
