@@ -1353,7 +1353,7 @@ func _update_pinned_job_visibility() -> void:
 	if _pinned_job_panel == null or not is_instance_valid(_pinned_job_panel):
 		return
 	_pinned_job_panel.visible = Game.crafting_busy() and _is_production_page() \
-		and not _starmap_local and not _factory_mode
+		and not _factory_mode
 
 
 func _set_factory_mode(enabled: bool) -> void:

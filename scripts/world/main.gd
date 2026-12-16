@@ -10111,6 +10111,17 @@ func _run_selftest() -> void:
 	prod_ui._rebuild()
 	failures += _expect(prod_ui._pinned_job_panel != null and prod_ui._pinned_job_panel.visible,
 		"fabricate view also keeps the active recipe pinned")
+	prod_ui._starmap_local = true
+	prod_ui._select_page_by_title(Loc.t("tab.refine", "Refine"))
+	var prod_bar_visible := false
+	if prod_ui._pinned_job_panel != null and is_instance_valid(prod_ui._pinned_job_panel):
+		for bar_node in prod_ui._pinned_job_panel.find_children("*", "ProgressBar", true, false):
+			if bar_node is ProgressBar and (bar_node as ProgressBar).visible:
+				prod_bar_visible = true
+	failures += _expect(prod_ui._pinned_job_panel != null and prod_ui._pinned_job_panel.visible
+		and prod_bar_visible,
+		"active recipe progress bar stays visible after visiting the local map tab")
+	prod_ui._starmap_local = false
 	prod_ui.close()
 	prod_ui.queue_free()
 
