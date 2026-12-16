@@ -96,8 +96,21 @@ var autopilot_route_target_valid := false
 var upgrades: Dictionary = {}
 var completed: Array = []
 var active_objective := ""
-const AVATAR_IDS := ["vey", "rine", "toma", "mara", "sable", "ilo", "vex", "cinder"]
-var player_avatar := "vey"
+const AVATAR_IDS := [
+	"pilot_01", "pilot_02", "pilot_03", "pilot_04", "pilot_05", "pilot_06",
+	"pilot_07", "pilot_08", "pilot_09", "pilot_10", "pilot_11", "pilot_12",
+]
+const LEGACY_AVATAR_IDS := ["vey", "rine", "toma", "mara", "sable", "ilo", "vex", "cinder"]
+const PILOT_FIRST_NAMES := [
+	"Ada", "Miko", "Tomas", "Amara", "Dev", "Sana", "Rook", "Elena", "Kofi",
+	"Nadia", "Juno", "Rafael", "Aiko", "Malik", "Freya", "Hector", "Leila", "Silas",
+]
+const PILOT_LAST_NAMES := [
+	"Vargas", "Okafor", "Sato", "Reyes", "Khan", "Novak", "Mercer", "Lin",
+	"Castillo", "Adeyemi", "Haddad", "Kowalski", "Bauer", "Ferreira", "Singh", "Park",
+]
+var player_avatar := "pilot_01"
+var player_name := "Pilot"
 var researched_laser_mk2: bool = false
 var playtime: float = 0.0
 
@@ -6591,12 +6604,59 @@ func active_objective_data() -> Dictionary:
 	return next_objective()
 
 
+func is_valid_avatar(id: String) -> bool:
+	return id in AVATAR_IDS or id in LEGACY_AVATAR_IDS
+
+
+func avatar_path(id: String) -> String:
+	## Rendered pilot portraits are PNG/JPG/WebP; the eight original story
+	## portraits remain SVG and are still accepted for old saves.
+	var safe_id := id if is_valid_avatar(id) else String(AVATAR_IDS[0])
+	for ext in [".png", ".jpg", ".webp", ".svg"]:
+		var path := "res://assets/portraits/%s%s" % [safe_id, ext]
+		if ResourceLoader.exists(path):
+			return path
+	return "res://assets/portraits/%s.svg" % String(LEGACY_AVATAR_IDS[0])
+
+
+func avatar_label(id: String) -> String:
+	if id in AVATAR_IDS:
+		return "Pilot %02d" % (AVATAR_IDS.find(id) + 1)
+	return id.capitalize()
+
+
+func random_avatar_id() -> String:
+	return String(AVATAR_IDS[randi() % AVATAR_IDS.size()])
+
+
+func random_pilot_name() -> String:
+	return "%s %s" % [
+		String(PILOT_FIRST_NAMES[randi() % PILOT_FIRST_NAMES.size()]),
+		String(PILOT_LAST_NAMES[randi() % PILOT_LAST_NAMES.size()]),
+	]
+
+
+func sanitize_pilot_name(value: String) -> String:
+	var cleaned := value.strip_edges().replace("\n", " ").replace("\t", " ").replace("\r", " ")
+	while cleaned.contains("  "):
+		cleaned = cleaned.replace("  ", " ")
+	cleaned = cleaned.substr(0, 24).strip_edges()
+	return cleaned if not cleaned.is_empty() else "Pilot"
+
+
+func set_player_name(value: String) -> void:
+	var cleaned := sanitize_pilot_name(value)
+	if player_name != cleaned:
+		player_name = cleaned
+		_notify()
+
+
 func player_avatar_path() -> String:
-	return "res://assets/portraits/%s.svg" % player_avatar
+	return avatar_path(player_avatar)
 
 
 func set_player_avatar(id: String) -> void:
-	if id not in AVATAR_IDS:
+	if not is_valid_avatar(id):
 		return
 	if player_avatar != id:
 		player_avatar = id
@@ -6814,7 +6874,8 @@ func reset_run() -> void:
 	upgrades = _default_upgrades()
 	completed = []
 	active_objective = ""
-	player_avatar = "vey"
+	player_avatar = "pilot_01"
+	player_name = "Pilot"
 	researched_laser_mk2 = false
 	playtime = 0.0
 	current_system = "sol"
@@ -6955,6 +7016,7 @@ func to_dict() -> Dictionary:
 		"completed": completed.duplicate(),
 		"active_objective": active_objective,
 		"player_avatar": player_avatar,
+		"player_name": player_name,
 		"researched_laser_mk2": researched_laser_mk2,
 		"playtime": playtime,
 		"current_system": current_system,
@@ -7107,9 +7169,10 @@ func from_dict(d: Dictionary) -> void:
 	_normalize_upgrades()
 	completed = d.get("completed", [])
 	active_objective = String(d.get("active_objective", ""))
-	player_avatar = String(d.get("player_avatar", "vey"))
-	if player_avatar not in AVATAR_IDS:
-		player_avatar = "vey"
+	player_avatar = String(d.get("player_avatar", "pilot_01"))
+	if not is_valid_avatar(player_avatar):
+		player_avatar = String(AVATAR_IDS[0])
+	player_name = sanitize_pilot_name(String(d.get("player_name", "Pilot")))
 	researched_laser_mk2 = bool(d.get("researched_laser_mk2", false))
 	playtime = float(d.get("playtime", 0.0))
 

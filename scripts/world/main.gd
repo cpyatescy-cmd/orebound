@@ -151,9 +151,11 @@ var _menu_name_edit: LineEdit
 var _menu_seed_edit: LineEdit
 var _menu_invite_edit: LineEdit
 var _menu_net_status: Label
-var _menu_avatar := "vey"
+var _menu_avatar := "pilot_01"
+var _menu_pilot_name := "Pilot"
 var _menu_avatar_buttons: Array = []
 var _new_game_overlay: Control
+var _new_game_name_edit: LineEdit
 var _join_overlay: Control
 var _join_name_edit: LineEdit
 var _join_status: Label
@@ -300,8 +302,11 @@ func _start_game(fresh: bool, seed_value: int = -1) -> void:
 		_menu_layer = null
 	if fresh:
 		Game.reset_run()
-		if _menu_avatar in Game.AVATAR_IDS:
+		if Game.is_valid_avatar(_menu_avatar):
 			Game.player_avatar = _menu_avatar
+		else:
+			Game.player_avatar = Game.random_avatar_id()
+		Game.player_name = Game.sanitize_pilot_name(_menu_pilot_name)
 		if seed_value >= 0:
 			Game.new_galaxy(seed_value)
 		elif not _shot_mode and not _has_flag("--autostart"):
@@ -526,7 +531,8 @@ func _menu_callsign() -> String:
 func _host_network() -> void:
 	var seed_value := _menu_seed()
 	var callsign := _menu_callsign()
-	Game.player_avatar = _menu_avatar if _menu_avatar in Game.AVATAR_IDS else "vey"
+	Game.player_avatar = _menu_avatar if Game.is_valid_avatar(_menu_avatar) else String(Game.AVATAR_IDS[0])
+	Game.player_name = Game.sanitize_pilot_name(callsign)
 	Game.new_galaxy(seed_value)
 	if not Net.host_game(callsign, Net.DEFAULT_PORT, Game.player_avatar):
 		if _menu_net_status != null:
@@ -550,6 +556,7 @@ func _confirm_join() -> void:
 	var callsign := Net.sanitize_name(_join_name_edit.text if _join_name_edit != null else _menu_callsign())
 	if callsign.is_empty():
 		callsign = "Pilot"
+	Game.player_name = Game.sanitize_pilot_name(callsign)
 	if not Net.join_game(code, callsign, _menu_avatar):
 		if _join_status != null:
 			_join_status.text = Net.last_error
@@ -572,7 +579,7 @@ func _open_join_picker() -> void:
 			_menu_net_status.add_theme_color_override("font_color", Color("#ff6b6b"))
 		return
 	_close_join_picker()
-	_menu_avatar = Game.player_avatar if Game.player_avatar in Game.AVATAR_IDS else "vey"
+	_menu_avatar = Game.player_avatar if Game.is_valid_avatar(Game.player_avatar) else String(Game.AVATAR_IDS[0])
 	var shade := ColorRect.new()
 	shade.color = Color(0.0, 0.0, 0.0, 0.62)
 	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -846,11 +853,11 @@ func _menu_label(parent: Node, text: String, size: int, color: Color) -> Label:
 
 func _menu_avatar_button(parent: Node, pid: String, index: int) -> Button:
 	var b := Button.new()
-	b.icon = load("res://assets/portraits/%s.svg" % pid) as Texture2D
+	b.icon = load(Game.avatar_path(pid)) as Texture2D
 	b.expand_icon = true
 	b.flat = true
 	b.custom_minimum_size = Vector2(56, 56)
-	b.tooltip_text = pid.capitalize()
+	b.tooltip_text = Game.avatar_label(pid)
 	b.pressed.connect(_select_menu_avatar.bind(index))
 	parent.add_child(b)
 	return b
@@ -860,7 +867,8 @@ func _open_new_game_picker() -> void:
 	if _menu_root == null or not is_instance_valid(_menu_root):
 		return
 	_close_new_game_picker()
-	_menu_avatar = Game.player_avatar if Game.player_avatar in Game.AVATAR_IDS else "vey"
+	_menu_avatar = Game.random_avatar_id()
+	_menu_pilot_name = Game.random_pilot_name()
 	var shade := ColorRect.new()
 	shade.color = Color(0.0, 0.0, 0.0, 0.62)
 	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -882,13 +890,26 @@ func _open_new_game_picker() -> void:
 	sb.content_margin_top = 22
 	sb.content_margin_bottom = 22
 	panel.add_theme_stylebox_override("panel", sb)
-	panel.custom_minimum_size = Vector2(520, 0)
+	panel.custom_minimum_size = Vector2(544, 0)
 	center.add_child(panel)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 12)
 	panel.add_child(v)
 	_menu_label(v, "CHOOSE YOUR PILOT", 28, Color("#4fd1ff"))
-	_menu_label(v, "Select a portrait before the new run begins.", 12, Color("#7f90a8"))
+	_menu_label(v, "Enter a pilot name and choose a portrait before the new run begins.", 12, Color("#7f90a8"))
+	var name_row := HBoxContainer.new()
+	name_row.add_theme_constant_override("separation", 8)
+	v.add_child(name_row)
+	var name_label := _menu_label(name_row, "PILOT NAME", 10, Color("#7f90a8"))
+	name_label.custom_minimum_size = Vector2(120, 0)
+	_new_game_name_edit = LineEdit.new()
+	_new_game_name_edit.text = _menu_pilot_name
+	_new_game_name_edit.placeholder_text = "Enter pilot name"
+	_new_game_name_edit.max_length = 24
+	_new_game_name_edit.custom_minimum_size = Vector2(0, 32)
+	_new_game_name_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_new_game_name_edit.select_all_on_focus = true
+	name_row.add_child(_new_game_name_edit)
 	var grid := GridContainer.new()
 	grid.columns = 4
 	grid.add_theme_constant_override("h_separation", 10)
@@ -913,6 +934,8 @@ func _open_new_game_picker() -> void:
 
 
 func _confirm_new_game() -> void:
+	if _new_game_name_edit != null and is_instance_valid(_new_game_name_edit):
+		_menu_pilot_name = _new_game_name_edit.text
 	_close_new_game_picker()
 	_start_game(true, _menu_seed())
 
@@ -921,6 +944,7 @@ func _close_new_game_picker() -> void:
 	if _new_game_overlay != null and is_instance_valid(_new_game_overlay):
 		_new_game_overlay.queue_free()
 	_new_game_overlay = null
+	_new_game_name_edit = null
 	_menu_avatar_buttons.clear()
 
 
@@ -1594,7 +1618,7 @@ func _on_net_welcome(seed_value: int, _game_mode: String) -> void:
 	if _game_started:
 		return
 	var me = Net.players.get(Net.local_peer_id(), {})
-	if me is Dictionary and String(me.get("avatar", "")) in Game.AVATAR_IDS:
+	if me is Dictionary and Game.is_valid_avatar(String(me.get("avatar", ""))):
 		Game.player_avatar = String(me.get("avatar", Game.player_avatar))
 	_start_game(true, seed_value)
 
@@ -5415,6 +5439,28 @@ func _run_selftest() -> void:
 	Game.set_player_avatar("rine")
 	failures += _expect(Game.player_avatar == "rine", "avatar picker sets the pilot portrait")
 	Game.player_avatar = "vey"
+	var portrait_pool_ok := Game.AVATAR_IDS.size() == 12
+	for portrait_id in Game.AVATAR_IDS:
+		var portrait_path := Game.avatar_path(String(portrait_id))
+		if not portrait_path.ends_with(".png") or not ResourceLoader.exists(portrait_path):
+			portrait_pool_ok = false
+	failures += _expect(portrait_pool_ok, "random pilot portrait pool uses rendered PNG portraits")
+	failures += _expect(Game.is_valid_avatar("vey") and Game.avatar_path("vey").ends_with(".svg"),
+		"legacy pilot portraits remain valid fallbacks")
+	var suggested_name := Game.random_pilot_name()
+	failures += _expect(Game.sanitize_pilot_name("  Ada   Lovelace  ") == "Ada Lovelace"
+		and Game.sanitize_pilot_name("   ") == "Pilot"
+		and not suggested_name.is_empty() and suggested_name.contains(" "),
+		"pilot names are prompted, sanitized and defaulted")
+	Game.set_player_name("Nova Reyes")
+	var pilot_name_save := Game.to_dict()
+	Game.reset_run()
+	failures += _expect(Game.player_name == "Pilot", "reset restores the default pilot name")
+	Game.from_dict(pilot_name_save)
+	failures += _expect(Game.player_name == "Nova Reyes",
+		"save/load roundtrip restores the pilot name")
+	Game.player_name = "Pilot"
+	Game.player_avatar = "pilot_01"
 	var objective_before := Game.next_objective()
 	Game.set_active_objective(String(objective_before.get("id", "")))
 	failures += _expect(String(Game.active_objective_data().get("id", ""))

@@ -4697,7 +4697,7 @@ func _build_corporation_tab(v: VBoxContainer) -> void:
 
 
 func _corp_portrait(parent: Node, portrait_id: String) -> void:
-	var path := "res://assets/portraits/%s.svg" % portrait_id
+	var path := Game.avatar_path(portrait_id)
 	if ResourceLoader.exists(path):
 		var rect := TextureRect.new()
 		rect.texture = load(path) as Texture2D

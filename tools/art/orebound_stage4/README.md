@@ -16,5 +16,10 @@ Original procedural generator scripts for the texture polish pass:
   bloom halo. Basecolour maps are stored as compact 192-colour adaptive-palette
   PNGs.
 
-Requires Python 3 with numpy, scipy and Pillow. Both scripts are deterministic
+Requires Python 3 with numpy, scipy and Pillow. The scripts are deterministic
 and safe to re-run over the committed catalog.
+
+`generate_portraits.py` renders the twelve original `assets/portraits/pilot_01..12.png`
+head-and-shoulders pilot portraits (mixed skin tones, genders, ages, hair, facial hair,
+glasses, freckles, scars and uniform accents) using procedural PIL/numpy shading only,
+with no external images.

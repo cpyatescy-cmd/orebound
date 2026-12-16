@@ -20,6 +20,7 @@ var main
 
 var _root: Control
 var _system_label: Label
+var _pilot_label: Label
 var _ship_label: Label
 var _credits: Label
 var _hull_label: Label
@@ -183,6 +184,7 @@ func _build_status_panel() -> void:
 	title.add_theme_constant_override("outline_size", 0)
 	title.visible = not mobile
 
+	_pilot_label = _label(v, "PILOT", 10 if mobile else 11, MUTED)
 	_system_label = _label(v, "SOL BELT", 10 if mobile else 11, MUTED)
 	_ship_label = _label(v, "KESTREL-7 SURVEYOR", 12 if mobile else 13, TEXT)
 
@@ -420,10 +422,10 @@ func _build_avatar_picker() -> void:
 	for i in range(Game.AVATAR_IDS.size()):
 		var pid := String(Game.AVATAR_IDS[i])
 		var btn := Button.new()
-		btn.icon = load("res://assets/portraits/%s.svg" % pid) as Texture2D
+		btn.icon = load(Game.avatar_path(pid)) as Texture2D
 		btn.expand_icon = true
 		btn.custom_minimum_size = Vector2(64, 64)
-		btn.tooltip_text = pid.capitalize()
+		btn.tooltip_text = Game.avatar_label(pid)
 		btn.pressed.connect(_select_avatar.bind(i))
 		grid.add_child(btn)
 		_avatar_picker_buttons.append(btn)
@@ -447,7 +449,7 @@ func _select_avatar(index: int) -> void:
 	_update_avatar_picker_selection()
 	if _avatar_picker != null:
 		_avatar_picker.hide()
-	Game.toast.emit("Avatar: %s" % Game.player_avatar.capitalize(), Color("#54e6ff"))
+	Game.toast.emit("%s selected" % Game.avatar_label(Game.player_avatar), Color("#54e6ff"))
 
 
 func _apply_log_visibility() -> void:
@@ -1386,6 +1388,8 @@ func _refresh() -> void:
 
 	var sys := DB.system_data(Game.current_system)
 	_system_label.text = String(sys.get("name", Game.current_system)).to_upper()
+	if _pilot_label != null and is_instance_valid(_pilot_label):
+		_pilot_label.text = "PILOT  //  %s" % Game.player_name.to_upper()
 	var ship := DB.ship_data(Game.current_ship)
 	_ship_label.text = "%s  //  %s" % [
 		String(ship.get("name", Game.current_ship)).to_upper(),

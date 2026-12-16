@@ -159,7 +159,7 @@ func join_game(code: String, p_name: String, p_avatar: String = "vey") -> bool:
 	invite_code = code.strip_edges()
 	session_token = String(info["token"])
 	_pending_name = sanitize_name(p_name)
-	_pending_avatar = p_avatar if p_avatar in Game.AVATAR_IDS else "vey"
+	_pending_avatar = p_avatar if Game.is_valid_avatar(p_avatar) else String(Game.AVATAR_IDS[0])
 	_pending_code = invite_code
 	port = int(info["port"])
 	players.clear()
@@ -285,7 +285,7 @@ func _on_peer_disconnected(peer_id: int) -> void:
 
 
 func _register_player(peer_id: int, p_name: String, p_avatar: String = "vey", address: String = "") -> void:
-	var avatar := p_avatar if p_avatar in Game.AVATAR_IDS else "vey"
+	var avatar := p_avatar if Game.is_valid_avatar(p_avatar) else String(Game.AVATAR_IDS[0])
 	players[peer_id] = {
 		"name": sanitize_name(p_name),
 		"avatar": avatar,
