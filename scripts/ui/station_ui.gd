@@ -2200,6 +2200,26 @@ func _build_shipyard_tab(v: VBoxContainer) -> void:
 	full_btn.pressed.connect(_refuel)
 	_update_fuel_preview()
 
+	var repair_card := _card(v)
+	var repair_head := HBoxContainer.new()
+	repair_head.add_theme_constant_override("separation", 10)
+	repair_card.add_child(repair_head)
+	_label(repair_head, "HULL  %d / %d" % [int(round(Game.hull)), int(round(Game.hull_max))], 13, TEXT)
+	var hull_pct := int(round(Game.hull / maxf(1.0, Game.hull_max) * 100.0))
+	_label(repair_head, "%d%%" % hull_pct, 13, GREEN if hull_pct >= 50 else GOLD)
+	var repair_note := _label(repair_card, "Hull repair restores the ship to full hull. Cost scales with missing hull and the local repair modifier.", 11, MUTED)
+	repair_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	repair_note.custom_minimum_size = Vector2(0, 0)
+	var repair_actions := HBoxContainer.new()
+	repair_actions.add_theme_constant_override("separation", 8)
+	repair_card.add_child(repair_actions)
+	var repair_cost := Game.repair_cost()
+	var repair_btn := _cost_button(repair_actions,
+		"REPAIR  //  %d cr" % repair_cost if repair_cost > 0 else "HULL INTACT",
+		GREEN, 190, repair_cost)
+	repair_btn.disabled = repair_cost <= 0 or Game.credits < repair_cost
+	repair_btn.pressed.connect(_repair)
+
 	var current := Game.current_ship_data()
 	var card := _card(v)
 	var h := HBoxContainer.new()

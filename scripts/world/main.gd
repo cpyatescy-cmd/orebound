@@ -8164,6 +8164,31 @@ func _run_selftest() -> void:
 	Game.fuel_max = refuel_saved_max
 	Game.credits = refuel_saved_credits
 	test_ui._fuel_credits = 0
+	var repair_saved_hull := Game.hull
+	var repair_saved_hull_max := Game.hull_max
+	var repair_saved_credits := Game.credits
+	Game.hull_max = 100.0
+	Game.hull = 40.0
+	Game.credits = 5000
+	test_ui._select_page_by_title(Loc.t("tab.shipyard", "Shipyard"))
+	test_ui._rebuild()
+	var repair_cost_expected := Game.repair_cost()
+	var repair_button_found := false
+	for node in test_ui.find_children("*", "Button", true, false):
+		if node is Button and String((node as Button).text).contains("REPAIR") \
+				and String((node as Button).text).contains(str(repair_cost_expected)):
+			repair_button_found = true
+			break
+	failures += _expect(repair_button_found and repair_cost_expected > 0,
+		"shipyard lists hull repair with its cost under refuel")
+	test_ui._repair()
+	failures += _expect(is_equal_approx(Game.hull, 100.0)
+		and Game.credits == 5000 - repair_cost_expected,
+		"shipyard repair restores the hull and charges credits")
+	Game.hull = repair_saved_hull
+	Game.hull_max = repair_saved_hull_max
+	Game.credits = repair_saved_credits
+	test_ui._rebuild()
 	test_ui._starmap_local = false
 	test_ui._starmap_local_system = ""
 	test_ui._starmap_selected = Game.current_system
