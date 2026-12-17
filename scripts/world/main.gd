@@ -2342,14 +2342,18 @@ func _on_shipment_dispatched(system_id: String, item_id: String, amount: int, de
 
 
 func nearest_hostile(max_range: float = 999999.0):
-	if not is_instance_valid(ship):
+	var player_ship: Variant = ship
+	if player_ship == null or not is_instance_valid(player_ship):
 		return null
+	var player_position: Vector2 = player_ship.global_position
 	var best = null
 	var best_d := max_range * max_range
 	for node in get_tree().get_nodes_in_group("hostiles"):
-		if not is_instance_valid(node) or node.hp <= 0.0:
+		if node == null or not is_instance_valid(node):
 			continue
-		var d: float = node.global_position.distance_squared_to(ship.global_position)
+		if node.hp <= 0.0:
+			continue
+		var d: float = node.global_position.distance_squared_to(player_position)
 		if d < best_d:
 			best_d = d
 			best = node
