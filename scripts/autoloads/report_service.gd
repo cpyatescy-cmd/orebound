@@ -35,6 +35,7 @@ var _last_issue_url := ""
 var _gh_exe := ""
 var _gh_checked := false
 var _retry_timer := 0.0
+var _gh_thread: Thread
 
 
 func _ready() -> void:
@@ -51,6 +52,12 @@ func _ready() -> void:
 	add_child(_http)
 	if not _selftest:
 		call_deferred("_startup")
+
+
+func _exit_tree() -> void:
+	if _gh_thread != null and _gh_thread.is_started():
+		_gh_thread.wait_to_finish()
+	_gh_thread = null
 
 
 func _process(delta: float) -> void:
@@ -555,13 +562,15 @@ func _dispatch_github(report: Dictionary) -> Dictionary:
 
 
 func _dispatch_gh(report: Dictionary) -> Dictionary:
-	var thread := Thread.new()
-	var err := thread.start(_dispatch_gh_sync.bind(report))
+	_gh_thread = Thread.new()
+	var err := _gh_thread.start(_dispatch_gh_sync.bind(report))
 	if err != OK:
+		_gh_thread = null
 		return { "ok": false, "error": "Could not start the GitHub CLI worker." }
-	while thread.is_alive():
+	while _gh_thread.is_alive():
 		await get_tree().process_frame
-	var result = thread.wait_to_finish()
+	var result = _gh_thread.wait_to_finish()
+	_gh_thread = null
 	return result if result is Dictionary else { "ok": false, "error": "GitHub CLI worker failed." }
 
 
