@@ -55,7 +55,7 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
-	if _gh_thread != null and _gh_thread.is_started():
+	if _gh_thread != null:
 		_gh_thread.wait_to_finish()
 	_gh_thread = null
 
