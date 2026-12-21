@@ -153,7 +153,9 @@ func _ready() -> void:
 		var server_seed := int(_arg_value("--seed", "0"))
 		var server_name := _arg_value("--server-name", "Orebound Dedicated")
 		var log_file := _arg_value("--log-file", "")
-		Net.start_dedicated_server(server_name, server_port, server_seed, log_file)
+		if not Net.start_dedicated_server(server_name, server_port, server_seed, log_file):
+			DebugLog.mark_clean_exit("dedicated_server_start_failed")
+			get_tree().quit(1)
 		return
 	_shot_mode = _has_flag("--screenshot")
 	_shot_dock = _has_flag("--dock")
