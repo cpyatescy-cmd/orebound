@@ -112,6 +112,11 @@ func log_error(message: String) -> void:
 		_logger._append("ERROR", message)
 
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		mark_clean_exit("window_close_request")
+
+
 func _exit_tree() -> void:
 	if _clean:
 		return
