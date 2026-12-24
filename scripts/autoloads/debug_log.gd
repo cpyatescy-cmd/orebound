@@ -25,6 +25,7 @@ func _ready() -> void:
 	_logger = CrashLoggerScript.new()
 	_logger.path = log_path
 	OS.add_logger(_logger)
+	get_tree().root.close_requested.connect(_on_window_close_requested)
 	_report_previous_session()
 	_clean = false
 	_write_session()
@@ -115,6 +116,10 @@ func log_error(message: String) -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST:
 		mark_clean_exit("window_close_request")
+
+
+func _on_window_close_requested() -> void:
+	mark_clean_exit("window_close_request")
 
 
 func _exit_tree() -> void:

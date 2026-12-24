@@ -3814,6 +3814,9 @@ func _run_selftest() -> void:
 		"ambient score produces bounded stereo samples")
 	failures += _expect(DebugLog.log_path.ends_with("orebound_debug.log"),
 		"debug log path is configured")
+	failures += _expect(get_tree().root.close_requested.is_connected(
+		DebugLog._on_window_close_requested),
+		"window close signal is connected to crash-session cleanup")
 	DebugLog.log_debug("selftest debug marker")
 	DebugLog.heartbeat()
 	var debug_snapshot := DebugLog.snapshot()
