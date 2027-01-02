@@ -125,12 +125,7 @@ func _on_window_close_requested() -> void:
 func _exit_tree() -> void:
 	if _clean:
 		return
-	var session := _read_session()
-	session["clean"] = false
-	session["exit_reason"] = "autoload_exit_without_clean_marker"
-	session["ended"] = Time.get_datetime_string_from_system()
-	_write_session_data(session)
-	log_debug("Unclean shutdown detected in _exit_tree")
+	mark_clean_exit("autoload_exit_tree")
 
 
 func _ensure_log_dir() -> void:

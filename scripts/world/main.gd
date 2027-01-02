@@ -3825,6 +3825,21 @@ func _run_selftest() -> void:
 	failures += _expect(FileAccess.file_exists(DebugLog.log_path)
 		and FileAccess.file_exists(DebugLog.session_path),
 		"debug log and crash heartbeat files are written")
+	var exit_session_path := "user://logs/selftest_exit_session.json"
+	var exit_session_file := FileAccess.open(exit_session_path, FileAccess.WRITE)
+	var exit_session_ready := exit_session_file != null
+	if exit_session_file != null:
+		exit_session_file.store_string(JSON.stringify({"clean": false}))
+		exit_session_file.close()
+	var exit_probe = DebugLog.get_script().new()
+	exit_probe.session_path = exit_session_path
+	exit_probe._exit_tree()
+	var exit_session = JSON.parse_string(FileAccess.get_file_as_string(exit_session_path))
+	failures += _expect(exit_session_ready and exit_session is Dictionary
+		and bool(exit_session.get("clean", false))
+		and String(exit_session.get("exit_reason", "")) == "autoload_exit_tree",
+		"autoload teardown records a clean session exit")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(exit_session_path))
 	# crash and bug reporting
 	Reports.clear_pending()
 	failures += _expect(Reports.is_prerelease() and Reports.channel() == "alpha",
